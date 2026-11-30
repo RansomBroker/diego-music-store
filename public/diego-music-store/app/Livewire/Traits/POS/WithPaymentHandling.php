@@ -351,8 +351,12 @@ trait WithPaymentHandling
     public function startNewTransaction()
     {
         $this->showHeldModal = false;
+        $this->isHeldModalMandatory = false;
         $this->editingSaleId = null;
-        $this->clearCart();
+        $this->currentDraftId = null;
+        $this->lastSavedDraftHash = null;
+
+        $this->resetCartState(deleteDraft: false, notify: false);
         $this->invoiceDate = now()->format('Y-m-d');
         $this->enableTax = false;
         $this->taxPercent = 11;

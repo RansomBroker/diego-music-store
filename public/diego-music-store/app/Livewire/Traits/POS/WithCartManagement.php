@@ -375,12 +375,33 @@ trait WithCartManagement
         return $pointsToUse * self::POINT_VALUATION;
     }
     
+    protected function clearComputedCartTotals(): void
+    {
+        unset(
+            $this->subtotal,
+            $this->discountAmount,
+            $this->taxAmount,
+            $this->grandTotal,
+            $this->pointDiscountAmount,
+            $this->cartVariants,
+            $this->heldTransactionsCount,
+            $this->heldTransactions,
+        );
+    }
+
     public function clearCart()
+    {
+        $this->resetCartState(deleteDraft: true, notify: true);
+    }
+
+    protected function resetCartState(bool $deleteDraft = true, bool $notify = true): void
     {
         $this->cart = [];
         $this->clearCustomer();
         $this->discountValue = 0;
         $this->discountType = 'fixed';
+        $this->enableTax = false;
+        $this->taxPercent = 11;
         $this->usePoints = false;
         $this->selectedSalesRepId = Auth::id();
         $this->selectedSalesRepName = Auth::user() ? Auth::user()->name : '';
@@ -388,13 +409,18 @@ trait WithCartManagement
         $this->saleCategory = $this->getDefaultSaleCategoryName();
         $this->updatedSaleCategory();
 
-        $this->autoSaveDraft();
+        if ($deleteDraft) {
+            $this->autoSaveDraft();
+        }
+        $this->clearComputedCartTotals();
         $this->syncCartStateToModal();
 
-        Notification::make()
-            ->title('Keranjang Direset')
-            ->body('Seluruh item belanja dan data pelanggan telah dikosongkan.')
-            ->info()
-            ->send();
+        if ($notify) {
+            Notification::make()
+                ->title('Keranjang Direset')
+                ->body('Seluruh item belanja dan data pelanggan telah dikosongkan.')
+                ->info()
+                ->send();
+        }
     }
 }

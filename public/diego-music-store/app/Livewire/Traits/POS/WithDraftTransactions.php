@@ -78,6 +78,7 @@ trait WithDraftTransactions
             return;
         }
 
+        $this->autoSaveDraft();
         $this->startNewTransaction();
 
         Notification::make()
@@ -120,6 +121,7 @@ trait WithDraftTransactions
 
         $this->currentDraftId = $held->id;
         $this->showHeldModal = false;
+        $this->clearComputedCartTotals();
         $this->syncCartStateToModal();
 
         Notification::make()
