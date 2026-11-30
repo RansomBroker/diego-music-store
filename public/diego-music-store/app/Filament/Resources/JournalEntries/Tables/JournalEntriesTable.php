@@ -2,8 +2,10 @@
 
 namespace App\Filament\Resources\JournalEntries\Tables;
 
+use App\Actions\Accounting\DeleteJournalEntry;
 use App\Actions\Accounting\PostJournalEntry;
 use App\Actions\Accounting\UpdateJournalEntry;
+use App\Filament\Resources\JournalEntries\JournalEntryResource;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
@@ -11,11 +13,13 @@ use Filament\Actions\EditAction;
 use Filament\Actions\Action;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\DatePicker;
+use Filament\Notifications\Notification;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 
 class JournalEntriesTable
@@ -129,11 +133,75 @@ class JournalEntriesTable
                     }),
 
                 DeleteAction::make()
-                    ->visible(fn ($record) => $record->status === 'draft' && \App\Filament\Resources\JournalEntries\JournalEntryResource::canDelete($record)),
+                    ->label('Hapus')
+                    ->visible(fn ($record) => JournalEntryResource::canDelete($record))
+                    ->modalHeading(fn ($record) => "Hapus Jurnal {$record->entry_no}?")
+                    ->modalDescription(function ($record): string {
+                        if ($record->status === 'posted') {
+                            $refInfo = $record->reference_type
+                                ? " Jurnal ini terkait referensi '{$record->reference_type}'."
+                                : '';
+
+                            return "PERHATIAN: Jurnal ini sudah berstatus POSTED. Menghapusnya akan langsung memengaruhi saldo COA, Buku Besar, Neraca, dan Laba Rugi.{$refInfo} Lanjutkan hapus?";
+                        }
+
+                        return 'Jurnal draft beserta seluruh baris akunnya akan dihapus permanen.';
+                    })
+                    ->action(function (Model $record): void {
+                        abort_unless(JournalEntryResource::canDelete($record), 403);
+
+                        try {
+                            app(DeleteJournalEntry::class)->execute($record);
+
+                            Notification::make()
+                                ->title('Jurnal Berhasil Dihapus')
+                                ->body("Jurnal {$record->entry_no} telah dihapus.")
+                                ->success()
+                                ->send();
+                        } catch (\Throwable $e) {
+                            Notification::make()
+                                ->title('Gagal Menghapus Jurnal')
+                                ->body($e->getMessage())
+                                ->danger()
+                                ->send();
+                        }
+                    }),
             ])
             ->bulkActions([
                 BulkActionGroup::make([
-                    DeleteBulkAction::make(),
+                    DeleteBulkAction::make()
+                        ->visible(fn () => JournalEntryResource::canDeleteAny())
+                        ->modalDescription('PERHATIAN: Jurnal yang dipilih (termasuk yang berstatus POSTED) akan dihapus permanen dan langsung memengaruhi saldo COA serta laporan keuangan.')
+                        ->action(function (Collection $records): void {
+                            abort_unless(JournalEntryResource::canDeleteAny(), 403);
+
+                            $deleted = 0;
+                            $errors = [];
+
+                            foreach ($records as $record) {
+                                try {
+                                    app(DeleteJournalEntry::class)->execute($record);
+                                    $deleted++;
+                                } catch (\Throwable $e) {
+                                    $errors[] = "{$record->entry_no}: {$e->getMessage()}";
+                                }
+                            }
+
+                            if ($deleted > 0) {
+                                Notification::make()
+                                    ->title("{$deleted} Jurnal Dihapus")
+                                    ->success()
+                                    ->send();
+                            }
+
+                            if (!empty($errors)) {
+                                Notification::make()
+                                    ->title('Sebagian Jurnal Gagal Dihapus')
+                                    ->body(implode("\n", array_slice($errors, 0, 5)))
+                                    ->danger()
+                                    ->send();
+                            }
+                        }),
                 ]),
             ]);
     }

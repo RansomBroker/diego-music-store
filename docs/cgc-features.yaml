@@ -380,6 +380,7 @@ features:
     entry_points:
       - app/Actions/Accounting/CreateJournalEntry.php
       - app/Actions/Accounting/PostJournalEntry.php
+      - app/Actions/Accounting/DeleteJournalEntry.php
       - app/Actions/Accounting/CreateScheduledJournalEntry.php
       - app/Actions/Accounting/ProcessScheduledJournalEntries.php
       - app/Actions/Accounting/ExecuteMonthlyClosing.php
