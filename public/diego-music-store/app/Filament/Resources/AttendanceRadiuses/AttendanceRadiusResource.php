@@ -55,33 +55,21 @@ class AttendanceRadiusResource extends Resource
                     ->label('Radius Toleransi Absensi (Meter)')
                     ->helperText('Batas jarak maksimal karyawan dari lokasi cabang saat Clock In / Out'),
 
-                TextInput::make('shift_start_time')
-                    ->required()
-                    ->default('09:00')
-                    ->label('Jam Masuk Shift (HH:MM)')
-                    ->placeholder('09:00')
-                    ->helperText('Jam mulai kerja cabang. Karyawan yang Clock In setelah jam ini dianggap terlambat.'),
-
-                TextInput::make('shift_end_time')
-                    ->required()
-                    ->default('17:00')
-                    ->label('Jam Pulang Shift (HH:MM)')
-                    ->placeholder('17:00')
-                    ->helperText('Jam selesai kerja cabang. Karyawan yang Clock Out sebelum jam ini dianggap pulang cepat.'),
-
                 TextInput::make('latitude')
                     ->numeric()
+                    ->step('any')
                     ->required()
-                    ->readOnly()
                     ->label('Koordinat Latitude GPS')
-                    ->placeholder('-0.03470087552402962'),
+                    ->placeholder('-0.03470087552402962')
+                    ->helperText('Bisa diketik/tempel manual atau klik peta di bawah'),
 
                 TextInput::make('longitude')
                     ->numeric()
+                    ->step('any')
                     ->required()
-                    ->readOnly()
                     ->label('Koordinat Longitude GPS')
-                    ->placeholder('109.33239215349418'),
+                    ->placeholder('109.33239215349418')
+                    ->helperText('Peta otomatis menyesuaikan saat koordinat diubah'),
 
                 ViewField::make('leaflet_map')
                     ->view('filament.components.leaflet-map-picker')
@@ -120,12 +108,6 @@ class AttendanceRadiusResource extends Resource
                     ->suffix(' Meter')
                     ->sortable()
                     ->label('Radius Toleransi'),
-
-                TextColumn::make('shift_time')
-                    ->label('Jam Shift Kerja')
-                    ->badge()
-                    ->color('info')
-                    ->getStateUsing(fn ($record) => ($record->shift_start_time ? substr($record->shift_start_time, 0, 5) : '09:00') . ' - ' . ($record->shift_end_time ? substr($record->shift_end_time, 0, 5) : '17:00')),
 
                 IconColumn::make('is_active')
                     ->boolean()

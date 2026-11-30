@@ -63,6 +63,10 @@
         {{ $slot }}
     @endif
 
+    @auth
+        <livewire:pos.profile-modal />
+    @endauth
+
     @livewireScripts
     <script>
         // Check for saved dark mode preference or system preference

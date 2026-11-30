@@ -458,7 +458,37 @@
 
                     {{-- Action Menu List --}}
                     <div class="space-y-1">
-                        {{-- 1. Toggle Mode Gelap / Terang --}}
+                        {{-- 1. Edit Profil Saya --}}
+                        <button
+                            type="button"
+                            @click="openUserDropdown = false; $dispatch('open-pos-profile-modal', { tab: 'profile' })"
+                            class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition cursor-pointer group"
+                        >
+                            <div class="flex items-center gap-2.5">
+                                <div class="w-7 h-7 rounded-lg bg-blue-50 dark:bg-blue-950/40 text-primary dark:text-blue-400 flex items-center justify-center border border-blue-200/60 dark:border-blue-800/40">
+                                    <i class="ph-bold ph-user-circle text-sm"></i>
+                                </div>
+                                <span>Edit Profil Saya</span>
+                            </div>
+                            <i class="ph-bold ph-caret-right text-xs text-slate-400 group-hover:text-slate-600 dark:group-hover:text-slate-300"></i>
+                        </button>
+
+                        {{-- 2. Ganti Password --}}
+                        <button
+                            type="button"
+                            @click="openUserDropdown = false; $dispatch('open-pos-profile-modal', { tab: 'password' })"
+                            class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition cursor-pointer group"
+                        >
+                            <div class="flex items-center gap-2.5">
+                                <div class="w-7 h-7 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 flex items-center justify-center border border-indigo-200/60 dark:border-indigo-800/40">
+                                    <i class="ph-bold ph-lock-key text-sm"></i>
+                                </div>
+                                <span>Ganti Password</span>
+                            </div>
+                            <i class="ph-bold ph-caret-right text-xs text-slate-400 group-hover:text-slate-600 dark:group-hover:text-slate-300"></i>
+                        </button>
+
+                        {{-- 3. Toggle Mode Gelap / Terang --}}
                         <button
                             type="button"
                             onclick="toggleDarkMode()"
@@ -479,7 +509,7 @@
 
                         <div class="h-[1px] bg-slate-150 dark:bg-slate-700/70 my-1"></div>
 
-                        {{-- 2. Tombol Logout --}}
+                        {{-- 4. Tombol Logout --}}
                         <form action="{{ route('pos.logout') }}" method="POST" class="w-full">
                             @csrf
                             <button
@@ -674,6 +704,26 @@
                     title="Tutup Menu"
                 >
                     <i class="ph-bold ph-x text-base"></i>
+                </button>
+            </div>
+
+            <!-- Quick Account Actions (Mobile) -->
+            <div class="grid grid-cols-2 gap-2">
+                <button
+                    type="button"
+                    @click="mobileMenuOpen = false; $dispatch('open-pos-profile-modal', { tab: 'profile' })"
+                    class="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-blue-50 dark:bg-blue-950/30 text-primary dark:text-blue-400 border border-blue-200/80 dark:border-blue-800/60 text-xs font-extrabold cursor-pointer"
+                >
+                    <i class="ph-bold ph-user-gear text-sm"></i>
+                    <span>Edit Profil</span>
+                </button>
+                <button
+                    type="button"
+                    @click="mobileMenuOpen = false; $dispatch('open-pos-profile-modal', { tab: 'password' })"
+                    class="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-extrabold cursor-pointer"
+                >
+                    <i class="ph-bold ph-lock-key text-sm"></i>
+                    <span>Ganti Password</span>
                 </button>
             </div>
 

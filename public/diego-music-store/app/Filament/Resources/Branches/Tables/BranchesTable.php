@@ -32,6 +32,7 @@ class BranchesTable
             ->columns([
                 ImageColumn::make('logo_path')
                     ->label('Logo')
+                    ->disk('public')
                     ->circular()
                     ->defaultImageUrl('/images/default-store-logo.png'),
 

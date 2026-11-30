@@ -156,15 +156,22 @@ class EmployeeAttendances extends Page implements HasTable
             ->orderBy('name')
             ->pluck('name', 'branches.id')
             ->all();
+        $employeeOptions = Employee::query()
+            ->where('is_active', true)
+            ->when($allowedBranchIds->isNotEmpty(), fn (Builder $q) => $q->whereIn('branch_id', $allowedBranchIds))
+            ->orderBy('name')
+            ->get()
+            ->mapWithKeys(fn (Employee $e): array => [$e->id => "{$e->name} ({$e->nik})"])
+            ->all();
 
         if ($this->activeTab === 'backdate_requests') {
-            return $this->configureBackdateRequestsTable($table, $allowedBranchIds, $branchOptions);
+            return $this->configureBackdateRequestsTable($table, $allowedBranchIds, $branchOptions, $employeeOptions);
         }
 
-        return $this->configureAttendancesTable($table, $allowedBranchIds, $branchOptions);
+        return $this->configureAttendancesTable($table, $allowedBranchIds, $branchOptions, $employeeOptions);
     }
 
-    protected function configureAttendancesTable(Table $table, $allowedBranchIds, array $branchOptions): Table
+    protected function configureAttendancesTable(Table $table, $allowedBranchIds, array $branchOptions, array $employeeOptions): Table
     {
         return $table
             ->query(
@@ -254,6 +261,12 @@ class EmployeeAttendances extends Page implements HasTable
                     })
                     ->indicateUsing(fn (array $data): ?string => ! empty($data['month']) ? 'Bulan: ' . $data['month'] : null),
 
+                SelectFilter::make('employee_id')
+                    ->label('Karyawan')
+                    ->options($employeeOptions)
+                    ->searchable()
+                    ->preload(),
+
                 SelectFilter::make('branch_id')
                     ->label('Cabang')
                     ->options($branchOptions),
@@ -289,7 +302,7 @@ class EmployeeAttendances extends Page implements HasTable
             ->emptyStateDescription('Data presensi atau off day karyawan pada periode yang dipilih akan tampil di sini.');
     }
 
-    protected function configureBackdateRequestsTable(Table $table, $allowedBranchIds, array $branchOptions): Table
+    protected function configureBackdateRequestsTable(Table $table, $allowedBranchIds, array $branchOptions, array $employeeOptions): Table
     {
         return $table
             ->query(
@@ -350,6 +363,12 @@ class EmployeeAttendances extends Page implements HasTable
                         'approved' => 'Disetujui',
                         'rejected' => 'Ditolak',
                     ]),
+
+                SelectFilter::make('employee_id')
+                    ->label('Karyawan')
+                    ->options($employeeOptions)
+                    ->searchable()
+                    ->preload(),
 
                 SelectFilter::make('branch_id')
                     ->label('Cabang')

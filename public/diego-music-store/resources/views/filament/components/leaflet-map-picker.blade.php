@@ -4,6 +4,7 @@
         marker: null,
         circle: null,
         getting: false,
+        isProgrammaticUpdate: false,
 
         init() {
             setTimeout(() => this.renderMap(), 300);
@@ -25,9 +26,22 @@
         setVal(field, val) {
             const el = this.findInput(field);
             if (el) {
+                this.isProgrammaticUpdate = true;
                 el.value = val;
                 el.dispatchEvent(new Event('input', { bubbles: true }));
                 el.dispatchEvent(new Event('change', { bubbles: true }));
+                setTimeout(() => { this.isProgrammaticUpdate = false; }, 0);
+            }
+        },
+
+        syncMapFromInputs() {
+            if (this.isProgrammaticUpdate || !this.map || !this.marker) return;
+            const lat = parseFloat(String(this.getVal('latitude') || '').replace(',', '.'));
+            const lng = parseFloat(String(this.getVal('longitude') || '').replace(',', '.'));
+            if (Number.isFinite(lat) && Number.isFinite(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
+                this.marker.setLatLng([lat, lng]);
+                if (this.circle) this.circle.setLatLng([lat, lng]);
+                this.map.setView([lat, lng], this.map.getZoom() || 16);
             }
         },
 
@@ -96,6 +110,15 @@
                     if (this.circle) this.circle.setRadius(newRadius);
                 });
             }
+
+            const latEl = this.findInput('latitude');
+            const lngEl = this.findInput('longitude');
+            [latEl, lngEl].forEach((el) => {
+                if (el) {
+                    el.addEventListener('input', () => this.syncMapFromInputs());
+                    el.addEventListener('change', () => this.syncMapFromInputs());
+                }
+            });
 
             setInterval(() => {
                 let currentVal = this.getVal('attendance_radius_meters');

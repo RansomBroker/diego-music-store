@@ -603,11 +603,13 @@ features:
       - app/Actions/Privilege/UpdateRolePermissions.php
       - app/Actions/User/CreateUser.php
       - app/Actions/User/UpdateUser.php
+      - app/Actions/User/UpdateOwnProfile.php
       - app/Helpers/PermissionHelper.php
       - app/Filament/Pages/UserPrivileges.php
       - app/Filament/Pages/Auth/CustomLogin.php
       - app/Filament/Resources/Users/
       - app/Livewire/POSLogin.php
+      - app/Livewire/Pos/ProfileModal.php
       - app/Livewire/PosPrivileges.php
       - app/Livewire/PosUsers.php
       - app/Models/User.php
