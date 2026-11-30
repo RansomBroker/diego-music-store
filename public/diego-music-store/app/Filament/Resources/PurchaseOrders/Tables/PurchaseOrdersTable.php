@@ -61,8 +61,24 @@ class PurchaseOrdersTable
                     ->label('Uang Muka (DP)')
                     ->money('idr')
                     ->badge()
-                    ->color(fn ($state): string => intval($state) > 0 ? 'success' : 'gray')
-                    ->description(fn (Model $record): ?string => $record->dp_amount > 0 ? ($record->dpAccount?->name ?? 'Terbayar') : null)
+                    ->color(function (Model $record, $state): string {
+                        if ($record->hasPostedDp()) {
+                            return 'success';
+                        }
+                        return intval($state) > 0 ? 'warning' : 'gray';
+                    })
+                    ->description(function (Model $record): ?string {
+                        if (intval($record->dp_amount ?? 0) <= 0) {
+                            return null;
+                        }
+                        if (!$record->hasPostedDp()) {
+                            return 'Rencana DP (Belum Dijurnal)';
+                        }
+                        if ($record->dp_amount >= $record->grand_total && $record->grand_total > 0) {
+                            return 'Lunas di Muka • ' . ($record->dpAccount?->name ?? 'Kas/Bank');
+                        }
+                        return $record->dpAccount?->name ?? 'Terbayar';
+                    })
                     ->sortable(),
             ])
             ->actions([
@@ -115,7 +131,7 @@ class PurchaseOrdersTable
                     ->label('Bayar DP')
                     ->icon('heroicon-o-banknotes')
                     ->color('warning')
-                    ->visible(fn (Model $record) => $record->status === 'approved' && ($record->dp_amount ?? 0) == 0 && \App\Filament\Resources\PurchaseOrders\PurchaseOrderResource::canEdit($record))
+                    ->visible(fn (Model $record) => $record->status === 'approved' && !$record->hasPostedDp() && \App\Filament\Resources\PurchaseOrders\PurchaseOrderResource::canEdit($record))
                     ->modalHeading(fn (Model $record) => "Setor Uang Muka (DP) - PO #{$record->po_number}")
                     ->modalDescription(fn (Model $record) => "Grand Total PO: Rp " . number_format($record->grand_total, 0, ',', '.') . " ke " . ($record->supplier?->name ?? 'Supplier'))
                     ->modalWidth('lg')
@@ -126,12 +142,13 @@ class PurchaseOrdersTable
                             ->prefix('Rp')
                             ->required()
                             ->minValue(1)
-                            ->default(fn (Model $record) => (int) round($record->grand_total * 0.3))
+                            ->default(fn (Model $record) => intval($record->dp_amount ?? 0) > 0 ? intval($record->dp_amount) : (int) round($record->grand_total * 0.3))
                             ->helperText(fn (Model $record) => 'Maksimal: Rp ' . number_format($record->grand_total, 0, ',', '.')),
 
                         \Filament\Forms\Components\Select::make('dp_account_id')
                             ->label('Rekening Kas / Bank')
-                            ->options(fn () => \App\Helpers\AccountHelper::cashAndBankQuery()->pluck('name', 'id'))
+                            ->options(fn (Model $record) => \App\Helpers\AccountHelper::cashAndBankQuery($record->branch_id ? (int) $record->branch_id : null)->pluck('name', 'id'))
+                            ->default(fn (Model $record) => $record->dp_account_id)
                             ->required()
                             ->searchable()
                             ->preload()
@@ -139,15 +156,17 @@ class PurchaseOrdersTable
 
                         \Filament\Forms\Components\DatePicker::make('dp_paid_at')
                             ->label('Tanggal Transfer')
-                            ->default(now())
+                            ->default(fn (Model $record) => $record->dp_paid_at ?? now())
                             ->required(),
 
                         \Filament\Forms\Components\TextInput::make('dp_reference_no')
                             ->label('No. Bukti / Referensi Transfer')
+                            ->default(fn (Model $record) => $record->dp_reference_no)
                             ->placeholder('Contoh: TRF-BCA-12345'),
 
                         \Filament\Forms\Components\Textarea::make('dp_notes')
                             ->label('Catatan')
+                            ->default(fn (Model $record) => $record->dp_notes)
                             ->placeholder('Catatan opsional pembayaran DP')
                             ->rows(2),
                     ])
@@ -169,7 +188,7 @@ class PurchaseOrdersTable
                     ->label('Rincian DP')
                     ->icon('heroicon-o-check-badge')
                     ->color('success')
-                    ->visible(fn (Model $record) => ($record->dp_amount ?? 0) > 0)
+                    ->visible(fn (Model $record) => $record->hasPostedDp())
                     ->modalHeading(fn (Model $record) => "Rincian Uang Muka (DP) - PO #{$record->po_number}")
                     ->modalWidth('md')
                     ->modalSubmitAction(false)

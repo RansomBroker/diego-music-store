@@ -103,7 +103,12 @@ class PostPurchaseReturn
                     $refundAccName = Account::find($debitAccId)?->name ?? 'Kas/Bank';
                     $notes = "Penerimaan Refund Retur Pembelian ke {$refundAccName} (Retur {$purchaseReturn->return_no})";
                 } elseif ($purchaseReturn->return_type === 'supplier_credit') {
-                    $debitAccId = $resolveAccount('111201006', 'Uang Muka Pembelian', 'asset');
+                    $debitAccId = \App\Helpers\AccountHelper::resolveAccountId(
+                        \App\Helpers\AccountHelper::PURCHASE_ADVANCE_CODE,
+                        'UANG MUKA PEMBELIAN',
+                        'asset',
+                        $purchaseReturn->branch_id ? (int) $purchaseReturn->branch_id : null
+                    );
                     $notes = "Pencatatan Saldo Deposit / Kredit Supplier dari Retur Pembelian (Retur {$purchaseReturn->return_no})";
                 } else {
                     $debitAccId = $resolveAccount('111101001', 'KAS', 'asset');

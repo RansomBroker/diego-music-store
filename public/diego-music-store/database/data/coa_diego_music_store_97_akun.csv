@@ -19,6 +19,7 @@ no,kode_akun,nama_akun,account_type,account_subtype,normal_balance
 21,111801001,ASURANSI DIBAYAR DIMUKA,asset,prepaid_expense,debit
 22,111901001,PPN DIBAYAR DIMUKA,asset,tax_receivable,debit
 23,112001001,PPH 25 DIBAYAR DIMUKA (PPN MASUKAN),asset,tax_receivable,debit
+24,112301001,UANG MUKA PEMBELIAN,asset,purchase_advance,debit
 24,121101001,KENDARAAN,asset,fixed_asset,debit
 25,121201001,AKUMULASI PENYUSUTAN KENDARAAN,asset,accumulated_depreciation,credit
 26,121501001,INVENTARIS KANTOR,asset,fixed_asset,debit

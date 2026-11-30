@@ -321,6 +321,16 @@
                     <td>GRAND TOTAL:</td>
                     <td class="text-right">Rp {{ number_format($purchaseOrder->grand_total, 0, ',', '.') }}</td>
                 </tr>
+                @if(($purchaseOrder->dp_amount ?? 0) > 0)
+                <tr>
+                    <td style="font-size: 11px; color: #047857; font-weight: bold;">Uang Muka (DP):</td>
+                    <td class="text-right" style="font-size: 11px; color: #047857; font-weight: bold;">- Rp {{ number_format($purchaseOrder->dp_amount, 0, ',', '.') }}</td>
+                </tr>
+                <tr>
+                    <td style="font-size: 12px; font-weight: bold;">Sisa Pembayaran:</td>
+                    <td class="text-right" style="font-size: 12px; font-weight: bold;">Rp {{ number_format(max(0, $purchaseOrder->grand_total - $purchaseOrder->dp_amount), 0, ',', '.') }}</td>
+                </tr>
+                @endif
             </table>
         </div>
         <div class="clear"></div>

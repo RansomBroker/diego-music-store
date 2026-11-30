@@ -103,6 +103,11 @@ class CreatePurchaseOrder
             $shippingCostInGrandTotal = ($shippingBorneBy === 'self_direct') ? $otherCost : 0;
             $grandTotal = $totalAmount - $discHeader + $totalTaxAmount + $shippingCostInGrandTotal;
 
+            $dpAmount = max(0, intval($data['dp_amount'] ?? 0));
+            if ($dpAmount > $grandTotal) {
+                throw new \Exception("Nominal DP (Rp " . number_format($dpAmount, 0, ',', '.') . ") tidak boleh melebihi Grand Total PO (Rp " . number_format($grandTotal, 0, ',', '.') . ").");
+            }
+
             $po->update([
                 'total_amount' => $totalAmount,
                 'discount_amount' => $discHeader,
@@ -115,7 +120,22 @@ class CreatePurchaseOrder
                 'tax_rate' => $taxMode === 'GLOBAL' ? $globalTaxRate : 0,
                 'tax_amount' => $totalTaxAmount,
                 'grand_total' => $grandTotal,
+                'dp_amount' => $dpAmount,
+                'dp_account_id' => $dpAmount > 0 ? ($data['dp_account_id'] ?? null) : null,
+                'dp_paid_at' => $dpAmount > 0 ? ($data['dp_paid_at'] ?? null) : null,
+                'dp_reference_no' => $dpAmount > 0 ? (trim((string) ($data['dp_reference_no'] ?? '')) ?: null) : null,
+                'dp_notes' => $dpAmount > 0 ? (trim((string) ($data['dp_notes'] ?? '')) ?: null) : null,
             ]);
+
+            if ($po->status === 'approved' && $dpAmount > 0) {
+                $po = app(PayPurchaseOrderDownPayment::class)->execute($po, [
+                    'dp_amount' => $dpAmount,
+                    'dp_account_id' => $data['dp_account_id'] ?? null,
+                    'dp_paid_at' => $data['dp_paid_at'] ?? $po->order_date?->format('Y-m-d'),
+                    'dp_reference_no' => $data['dp_reference_no'] ?? null,
+                    'dp_notes' => $data['dp_notes'] ?? null,
+                ], Auth::id());
+            }
 
             return $po;
         });

@@ -72,6 +72,17 @@ class PurchaseTransactionsTable
                 TextColumn::make('grand_total')
                     ->label('Grand Total')
                     ->money('idr')
+                    ->description(function (Model $record): ?string {
+                        $dp = intval($record->down_payment_amount ?? 0);
+                        if ($dp <= 0) {
+                            return null;
+                        }
+                        $remaining = max(0, intval($record->grand_total ?? 0) - $dp);
+                        if ($remaining === 0 && intval($record->grand_total ?? 0) > 0) {
+                            return 'Lunas via DP (Rp ' . number_format($dp, 0, ',', '.') . ')';
+                        }
+                        return 'DP: Rp ' . number_format($dp, 0, ',', '.') . ' • Sisa: Rp ' . number_format($remaining, 0, ',', '.');
+                    })
                     ->sortable(),
 
                 TextColumn::make('status')

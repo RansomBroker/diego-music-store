@@ -107,6 +107,12 @@ class CreatePurchaseTransaction
             $shippingCostInGrandTotal = ($shippingBorneBy === 'self_direct') ? $shippingCost : 0;
             $grandTotal = $subtotal - $discount + $taxAmount + $shippingCostInGrandTotal + $otherCost - $pphAmount;
 
+            $downPaymentAmount = max(0, intval($data['down_payment_amount'] ?? 0));
+            if ($pt->po_id && ($po = \App\Models\PurchaseOrder::find($pt->po_id))) {
+                $downPaymentAmount = min($downPaymentAmount, $po->getRemainingDpAmount($pt->id));
+            }
+            $downPaymentAmount = min($downPaymentAmount, max(0, $grandTotal));
+
             $pt->update([
                 'subtotal' => $subtotal,
                 'discount' => $discount,
@@ -119,6 +125,7 @@ class CreatePurchaseTransaction
                 'tax_amount' => $taxAmount,
                 'pph_amount' => $pphAmount,
                 'grand_total' => $grandTotal,
+                'down_payment_amount' => $downPaymentAmount,
             ]);
 
             // 4. Trigger posting if status was set to posted in input

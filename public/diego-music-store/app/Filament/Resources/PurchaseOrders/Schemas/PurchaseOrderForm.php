@@ -86,6 +86,7 @@ class PurchaseOrderForm
                                         'closed' => 'Closed',
                                     ])
                                     ->default('draft')
+                                    ->live()
                                     ->required(),
 
                                 Toggle::make('enable_tax')
@@ -484,6 +485,64 @@ class PurchaseOrderForm
                     ])
                     ->columnSpanFull(),
 
+                Section::make('Uang Muka (DP) ke Supplier')
+                    ->description('Opsional. Jika diisi dan status PO Approved, sistem otomatis menerbitkan jurnal Debit Uang Muka Pembelian (112301001) & Kredit Kas/Bank.')
+                    ->schema([
+                        Grid::make(3)
+                            ->schema([
+                                TextInput::make('dp_amount')
+                                    ->label('Nominal Uang Muka (DP)')
+                                    ->numeric()
+                                    ->prefix('Rp')
+                                    ->default(0)
+                                    ->minValue(0)
+                                    ->live(onBlur: true)
+                                    ->disabled(fn ($record) => $record?->hasPostedDp() ?? false)
+                                    ->dehydrated()
+                                    ->helperText(fn ($record, $get) => ($record?->hasPostedDp() ?? false)
+                                        ? "Sudah dijurnal ({$record->dp_journal_no})."
+                                        : (($get('status') === 'approved')
+                                            ? 'Akan langsung dijurnal ke akun 112301001 - UANG MUKA PEMBELIAN saat disimpan.'
+                                            : 'Tersimpan sebagai rencana DP (otomatis dijurnal saat status PO diubah ke Approved).')),
+
+                                Select::make('dp_account_id')
+                                    ->label('Rekening Kas / Bank Sumber DP')
+                                    ->options(fn ($get) => AccountHelper::cashAndBankQuery($get('branch_id') ? (int) $get('branch_id') : null)->pluck('name', 'id'))
+                                    ->searchable()
+                                    ->preload()
+                                    ->required(fn ($get, $record) => !($record?->hasPostedDp() ?? false) && intval($get('dp_amount') ?? 0) > 0 && ($get('status') === 'approved'))
+                                    ->visible(fn ($get, $record) => intval($get('dp_amount') ?? 0) > 0 || ($record?->hasPostedDp() ?? false))
+                                    ->disabled(fn ($record) => $record?->hasPostedDp() ?? false)
+                                    ->dehydrated()
+                                    ->helperText('Rekening Kas/Bank yang digunakan untuk transfer DP ke supplier.'),
+
+                                DatePicker::make('dp_paid_at')
+                                    ->label('Tanggal Transfer DP')
+                                    ->default(now())
+                                    ->required(fn ($get, $record) => !($record?->hasPostedDp() ?? false) && intval($get('dp_amount') ?? 0) > 0 && ($get('status') === 'approved'))
+                                    ->visible(fn ($get, $record) => intval($get('dp_amount') ?? 0) > 0 || ($record?->hasPostedDp() ?? false))
+                                    ->disabled(fn ($record) => $record?->hasPostedDp() ?? false)
+                                    ->dehydrated(),
+
+                                TextInput::make('dp_reference_no')
+                                    ->label('No. Bukti / Referensi Transfer DP')
+                                    ->placeholder('Contoh: TRF-BCA-12345')
+                                    ->visible(fn ($get, $record) => intval($get('dp_amount') ?? 0) > 0 || ($record?->hasPostedDp() ?? false))
+                                    ->disabled(fn ($record) => $record?->hasPostedDp() ?? false)
+                                    ->dehydrated(),
+
+                                Textarea::make('dp_notes')
+                                    ->label('Catatan DP')
+                                    ->placeholder('Catatan opsional pembayaran DP')
+                                    ->rows(1)
+                                    ->columnSpan(2)
+                                    ->visible(fn ($get, $record) => intval($get('dp_amount') ?? 0) > 0 || ($record?->hasPostedDp() ?? false))
+                                    ->disabled(fn ($record) => $record?->hasPostedDp() ?? false)
+                                    ->dehydrated(),
+                            ]),
+                    ])
+                    ->columnSpanFull(),
+
                 Section::make('Ringkasan Total Harga')
                     ->schema([
                         Placeholder::make('total_summary_header')
@@ -535,6 +594,8 @@ class PurchaseOrderForm
                                 $shippingCostInGrandTotal = ($shippingBorneBy === 'self_direct') ? $otherCost : 0;
                                 $grandTotal = $totalAmount - $discHeader + $totalTax + $shippingCostInGrandTotal;
                                 
+                                $dpAmount = max(0, intval($get('dp_amount') ?? 0));
+
                                 return view('backoffice.purchase-orders.summary-placeholder', [
                                     'totalAmount' => $totalAmount,
                                     'taxAmount' => $totalTax,
@@ -542,6 +603,7 @@ class PurchaseOrderForm
                                     'otherCost' => $otherCost,
                                     'shippingBorneBy' => $shippingBorneBy,
                                     'grandTotal' => $grandTotal,
+                                    'dpAmount' => $dpAmount,
                                     'physicalQtyString' => $physicalQtyString,
                                     'smallestQtyString' => $smallestQtyString,
                                 ]);

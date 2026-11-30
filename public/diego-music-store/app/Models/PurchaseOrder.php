@@ -129,4 +129,40 @@ class PurchaseOrder extends Model
     {
         return $this->belongsTo(Account::class, 'dp_account_id');
     }
+
+    public function hasPostedDp(): bool
+    {
+        return !empty($this->dp_journal_entry_id) || !empty($this->dp_journal_no);
+    }
+
+    public function getAllocatedDpAmount(?int $excludePurchaseTransactionId = null): int
+    {
+        $query = $this->purchaseTransactions()
+            ->where('status', '!=', 'cancelled');
+
+        if ($excludePurchaseTransactionId !== null) {
+            $query->where('id', '!=', $excludePurchaseTransactionId);
+        }
+
+        return (int) $query->sum('down_payment_amount');
+    }
+
+    public function getRemainingDpAmount(?int $excludePurchaseTransactionId = null): int
+    {
+        if (!$this->hasPostedDp() && intval($this->dp_amount ?? 0) <= 0) {
+            return 0;
+        }
+
+        $totalDp = intval($this->dp_amount ?? 0);
+        if ($totalDp <= 0) {
+            return 0;
+        }
+
+        return max(0, $totalDp - $this->getAllocatedDpAmount($excludePurchaseTransactionId));
+    }
+
+    public function getRemainingDpAmountAttribute(): int
+    {
+        return $this->getRemainingDpAmount();
+    }
 }

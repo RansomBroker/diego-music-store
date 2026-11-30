@@ -109,7 +109,7 @@ class PurchaseTransactionForm
                                                     ];
                                                 }
                                                 $set('items', $items);
-                                                $set('down_payment_amount', $po->dp_amount ?? 0);
+                                                $set('down_payment_amount', $po->getRemainingDpAmount());
                                             }
                                         } else {
                                             $set('down_payment_amount', 0);

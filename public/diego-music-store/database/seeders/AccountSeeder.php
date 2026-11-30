@@ -109,7 +109,7 @@ class AccountSeeder extends Seeder
         $subtypeHeadersMap = [
             'cash' => ['code' => '111100000', 'name' => 'KAS'],
             'bank' => ['code' => '111200000', 'name' => 'BANK'],
-            'purchase_advance' => ['code' => '111300000', 'name' => 'UANG MUKA PEMBELIAN'],
+            'purchase_advance' => ['code' => '112300000', 'name' => 'UANG MUKA PEMBELIAN'],
             'current_other' => ['code' => '111400000', 'name' => 'ASET LANCAR LAINNYA'],
             'settlement' => ['code' => '111500000', 'name' => 'PENAMPUNGAN / SETTLEMENT'],
             'receivable' => ['code' => '111600000', 'name' => 'PIUTANG USAHA'],

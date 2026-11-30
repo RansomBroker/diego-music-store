@@ -45,5 +45,23 @@
         <div class="text-lg font-extrabold text-right text-primary-600 dark:text-primary-400">
             Rp {{ number_format($grandTotal, 0, ',', '.') }}
         </div>
+
+        @if(($dpAmount ?? 0) > 0)
+            @php
+                $remainingAfterDp = max(0, $grandTotal - $dpAmount);
+            @endphp
+            <div class="text-sm font-medium text-emerald-700 dark:text-emerald-400">Uang Muka (DP):</div>
+            <div class="text-sm font-bold text-right text-emerald-700 dark:text-emerald-400">
+                - Rp {{ number_format($dpAmount, 0, ',', '.') }}
+            </div>
+
+            <div class="text-sm font-bold text-gray-800 dark:text-white">Sisa Estimasi Pembayaran:</div>
+            <div class="text-base font-extrabold text-right {{ $remainingAfterDp === 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400' }}">
+                Rp {{ number_format($remainingAfterDp, 0, ',', '.') }}
+                @if($remainingAfterDp === 0 && $grandTotal > 0)
+                    <span class="text-xs font-semibold block">(Lunas di Muka)</span>
+                @endif
+            </div>
+        @endif
     </div>
 </div>

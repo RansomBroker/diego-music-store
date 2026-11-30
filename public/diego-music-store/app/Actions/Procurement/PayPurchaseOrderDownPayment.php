@@ -27,8 +27,8 @@ class PayPurchaseOrderDownPayment
             throw new Exception("Pembayaran DP hanya dapat diproses untuk Purchase Order dengan status 'Approved'.");
         }
 
-        if (($po->dp_amount ?? 0) > 0) {
-            throw new Exception("Purchase Order ini sudah memiliki Uang Muka (DP) sebesar Rp " . number_format($po->dp_amount, 0, ',', '.') . ".");
+        if ($po->hasPostedDp()) {
+            throw new Exception("Purchase Order ini sudah memiliki jurnal Uang Muka (DP) sebesar Rp " . number_format($po->dp_amount, 0, ',', '.') . ".");
         }
 
         $amount = intval($data['dp_amount'] ?? 0);
@@ -51,8 +51,13 @@ class PayPurchaseOrderDownPayment
         $notes = trim((string) ($data['dp_notes'] ?? ''));
 
         return DB::transaction(function () use ($po, $amount, $bankAccount, $paidAt, $referenceNo, $notes, $userId) {
-            // 1. Resolve Advance Payment account (111201006 - Uang Muka Pembelian)
-            $advanceAccId = AccountHelper::resolveAccountId('111201006', 'Uang Muka Pembelian', 'asset');
+            // 1. Resolve Advance Payment account (112301001 - UANG MUKA PEMBELIAN) scoped to PO branch
+            $advanceAccId = AccountHelper::resolveAccountId(
+                AccountHelper::PURCHASE_ADVANCE_CODE,
+                'UANG MUKA PEMBELIAN',
+                'asset',
+                $po->branch_id ? (int) $po->branch_id : null
+            );
 
             // 2. Generate journal number
             $journalNo = 'JV-DP-PO-' . now()->format('Ymd') . '-' . str_pad((string) rand(1, 9999), 4, '0', STR_PAD_LEFT);
@@ -71,7 +76,7 @@ class PayPurchaseOrderDownPayment
                 'posted_by'      => $userId,
             ]);
 
-            // 4. Debit: 111201006 - Uang Muka Pembelian (Asset increase)
+            // 4. Debit: 112301001 - UANG MUKA PEMBELIAN (Asset increase)
             JournalItem::create([
                 'journal_entry_id' => $journal->id,
                 'account_id'       => $advanceAccId,

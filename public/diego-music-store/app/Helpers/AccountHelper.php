@@ -6,6 +6,8 @@ use App\Models\Account;
 
 class AccountHelper
 {
+    public const PURCHASE_ADVANCE_CODE = '112301001';
+
     /**
      * Mapping from legacy short account codes to new 9-digit COA codes.
      */
@@ -25,7 +27,7 @@ class AccountHelper
         '1-1110' => '111201001', // BANK BCA
         '1-1200' => '111301001', // PIUTANG DAGANG
         '1-1300' => '111401001', // PERSEDIAAN BARANG DAGANG
-        '1-1400' => '111201006', // Uang Muka Pembelian
+        '1-1400' => '112301001', // UANG MUKA PEMBELIAN
         '1-1500' => '111901001', // PPN DIBAYAR DIMUKA
         '2-1000' => '211101001', // HUTANG DAGANG
         '2-1100' => '211301001', // HUTANG PPH PASAL 21
@@ -46,7 +48,8 @@ class AccountHelper
      * @var array<int, string>
      */
     public const NON_CASH_BANK_CODES = [
-        '111201006', // Uang Muka Pembelian (advance/prepaid asset, not liquid cash/bank)
+        '112301001', // UANG MUKA PEMBELIAN (advance/prepaid asset, not liquid cash/bank)
+        '111201006', // Legacy Uang Muka Pembelian
         '1-1400',    // Legacy Uang Muka Pembelian
     ];
 

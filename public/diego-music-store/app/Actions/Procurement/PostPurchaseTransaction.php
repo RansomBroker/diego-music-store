@@ -262,9 +262,14 @@ class PostPurchaseTransaction
             $dpAmount = intval($pt->down_payment_amount ?? 0);
             $remainingCredit = max(0, $pt->grand_total - $dpAmount);
 
-            // If down payment exists, credit Uang Muka Pembelian to offset the advance asset
+            // If down payment exists, credit Uang Muka Pembelian (112301001) to offset the advance asset
             if ($dpAmount > 0) {
-                $advanceAccId = $resolveAccount('111201006', 'Uang Muka Pembelian');
+                $advanceAccId = \App\Helpers\AccountHelper::resolveAccountId(
+                    \App\Helpers\AccountHelper::PURCHASE_ADVANCE_CODE,
+                    'UANG MUKA PEMBELIAN',
+                    'asset',
+                    $pt->branch_id ? (int) $pt->branch_id : null
+                );
                 \App\Models\JournalItem::create([
                     'journal_entry_id' => $journalEntry->id,
                     'account_id'       => $advanceAccId,

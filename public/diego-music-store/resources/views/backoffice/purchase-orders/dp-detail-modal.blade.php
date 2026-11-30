@@ -39,12 +39,17 @@
         @endif
     </div>
 
+    @php
+        $debitItem = $record->dpJournalEntry?->items?->firstWhere('debit', '>', 0);
+        $debitCode = $debitItem?->account?->code ?? \App\Helpers\AccountHelper::PURCHASE_ADVANCE_CODE;
+        $debitName = $debitItem?->account?->name ?? 'UANG MUKA PEMBELIAN';
+    @endphp
     <div class="p-3 rounded-lg border border-blue-100 dark:border-blue-900/40 bg-blue-50/60 dark:bg-blue-950/20 text-[11px] space-y-1">
         <div class="font-bold text-gray-800 dark:text-gray-200">
             Jurnal Akuntansi:
         </div>
         <div class="font-mono text-gray-700 dark:text-gray-300 pl-3 space-y-0.5">
-            <div>[D] 111201006 - Uang Muka Pembelian: Rp {{ number_format($record->dp_amount, 0, ',', '.') }}</div>
+            <div>[D] {{ $debitCode }} - {{ $debitName }}: Rp {{ number_format($record->dp_amount, 0, ',', '.') }}</div>
             <div>[K] {{ $record->dpAccount?->code ?? '111101001' }} - {{ $record->dpAccount?->name ?? 'Kas / Bank' }}: Rp {{ number_format($record->dp_amount, 0, ',', '.') }}</div>
         </div>
     </div>

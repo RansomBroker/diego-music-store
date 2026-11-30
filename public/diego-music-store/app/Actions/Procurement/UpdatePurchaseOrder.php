@@ -96,7 +96,45 @@ class UpdatePurchaseOrder
             $shippingCostInGrandTotal = ($shippingBorneBy === 'self_direct') ? $otherCost : 0;
             $grandTotal = $totalAmount - $discHeader + $totalTaxAmount + $shippingCostInGrandTotal;
 
-            $po->update([
+            $dpUpdateData = [];
+            $shouldPostDp = false;
+            $dpPayload = [];
+
+            if (!$po->hasPostedDp()) {
+                $dpAmount = array_key_exists('dp_amount', $data)
+                    ? max(0, intval($data['dp_amount'] ?? 0))
+                    : intval($po->dp_amount ?? 0);
+
+                if ($dpAmount > $grandTotal) {
+                    throw new \Exception("Nominal DP (Rp " . number_format($dpAmount, 0, ',', '.') . ") tidak boleh melebihi Grand Total PO (Rp " . number_format($grandTotal, 0, ',', '.') . ").");
+                }
+
+                $dpAccountId = array_key_exists('dp_account_id', $data) ? $data['dp_account_id'] : $po->dp_account_id;
+                $dpPaidAt = array_key_exists('dp_paid_at', $data) ? $data['dp_paid_at'] : $po->dp_paid_at?->format('Y-m-d');
+                $dpReferenceNo = array_key_exists('dp_reference_no', $data) ? $data['dp_reference_no'] : $po->dp_reference_no;
+                $dpNotes = array_key_exists('dp_notes', $data) ? $data['dp_notes'] : $po->dp_notes;
+
+                $dpUpdateData = [
+                    'dp_amount' => $dpAmount,
+                    'dp_account_id' => $dpAmount > 0 ? $dpAccountId : null,
+                    'dp_paid_at' => $dpAmount > 0 ? $dpPaidAt : null,
+                    'dp_reference_no' => $dpAmount > 0 ? (trim((string) ($dpReferenceNo ?? '')) ?: null) : null,
+                    'dp_notes' => $dpAmount > 0 ? (trim((string) ($dpNotes ?? '')) ?: null) : null,
+                ];
+
+                if (($data['status'] ?? $po->status) === 'approved' && $dpAmount > 0) {
+                    $shouldPostDp = true;
+                    $dpPayload = [
+                        'dp_amount' => $dpAmount,
+                        'dp_account_id' => $dpAccountId,
+                        'dp_paid_at' => $dpPaidAt ?: $po->order_date?->format('Y-m-d'),
+                        'dp_reference_no' => $dpReferenceNo,
+                        'dp_notes' => $dpNotes,
+                    ];
+                }
+            }
+
+            $po->update(array_merge([
                 'total_amount' => $totalAmount,
                 'discount_amount' => $discHeader,
                 'discount_type' => $discHeaderType,
@@ -104,11 +142,20 @@ class UpdatePurchaseOrder
                 'other_cost' => $otherCost,
                 'shipping_borne_by' => $shippingBorneBy,
                 'shipping_carrier_name' => $shippingCarrierName,
+                'shipping_payment_account_id' => $data['shipping_payment_account_id'] ?? $po->shipping_payment_account_id,
                 'tax_mode' => $taxMode,
                 'tax_rate' => $taxMode === 'GLOBAL' ? $globalTaxRate : 0,
                 'tax_amount' => $totalTaxAmount,
                 'grand_total' => $grandTotal,
-            ]);
+            ], $dpUpdateData));
+
+            if ($shouldPostDp) {
+                $po = app(PayPurchaseOrderDownPayment::class)->execute(
+                    $po->fresh(['supplier']),
+                    $dpPayload,
+                    \Illuminate\Support\Facades\Auth::id()
+                );
+            }
 
             return $po;
         });
