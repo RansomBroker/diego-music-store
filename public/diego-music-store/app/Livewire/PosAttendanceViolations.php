@@ -230,10 +230,15 @@ class PosAttendanceViolations extends Component
 
     public function exportCsv()
     {
+        $isOwnerOrManager = PermissionHelper::isOwnerOrManager(Auth::user());
+        $currentEmployeeId = Auth::user()?->employee?->id ?? 0;
+
         [$year, $month] = explode('-', $this->filterMonth ?: now()->format('Y-m'));
 
         $employeesQuery = Employee::with(['branch'])->where('is_active', true);
-        if ($this->filterBranchId) {
+        if (! $isOwnerOrManager) {
+            $employeesQuery->whereKey($currentEmployeeId);
+        } elseif ($this->filterBranchId) {
             $employeesQuery->where('branch_id', $this->filterBranchId);
         }
         $employees = $employeesQuery->orderBy('name', 'asc')->get();
@@ -294,10 +299,15 @@ class PosAttendanceViolations extends Component
 
         $branches = \App\Helpers\BranchHelper::getAllowedBranchesQuery()->where('is_active', true)->get();
 
+        $isOwnerOrManager = PermissionHelper::isOwnerOrManager(Auth::user());
+        $currentEmployeeId = Auth::user()?->employee?->id ?? 0;
+
         [$year, $month] = explode('-', $this->filterMonth ?: now()->format('Y-m'));
 
         $employeesQuery = Employee::where('is_active', true);
-        if ($this->filterBranchId) {
+        if (! $isOwnerOrManager) {
+            $employeesQuery->whereKey($currentEmployeeId);
+        } elseif ($this->filterBranchId) {
             $employeesQuery->where('branch_id', $this->filterBranchId);
         }
         $employees = $employeesQuery->orderBy('name', 'asc')->get();
@@ -345,14 +355,18 @@ class PosAttendanceViolations extends Component
             ->whereYear('date', $year)
             ->whereMonth('date', $month);
 
-        if ($this->filterBranchId) {
-            $logsQuery->whereHas('employee', function ($q) {
-                $q->where('branch_id', $this->filterBranchId);
-            });
-        }
+        if (! $isOwnerOrManager) {
+            $logsQuery->where('employee_id', $currentEmployeeId);
+        } else {
+            if ($this->filterBranchId) {
+                $logsQuery->whereHas('employee', function ($q) {
+                    $q->where('branch_id', $this->filterBranchId);
+                });
+            }
 
-        if ($this->selectedEmployeeId) {
-            $logsQuery->where('employee_id', $this->selectedEmployeeId);
+            if ($this->selectedEmployeeId) {
+                $logsQuery->where('employee_id', $this->selectedEmployeeId);
+            }
         }
 
         $logs = $logsQuery->orderBy('date', 'desc')->orderBy('id', 'desc')->paginate($this->perPage > 0 ? $this->perPage : 1000);

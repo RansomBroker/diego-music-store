@@ -9,7 +9,8 @@ use Illuminate\Support\Facades\DB;
 class ApproveStockTransfer
 {
     /**
-     * Approve transfer from PENDING to APPROVED.
+     * Approve transfer from PENDING and automatically move to IN_TRANSIT
+     * so the receiving branch can confirm receipt upon arrival.
      */
     public function execute(StockTransfer $transfer): StockTransfer
     {
@@ -18,9 +19,11 @@ class ApproveStockTransfer
         }
 
         return DB::transaction(function () use ($transfer) {
+            $now = now();
             $transfer->update([
-                'status' => 'APPROVED',
-                'approved_at' => now(),
+                'status' => 'IN_TRANSIT',
+                'approved_at' => $now,
+                'in_transit_at' => $now,
             ]);
 
             return $transfer;

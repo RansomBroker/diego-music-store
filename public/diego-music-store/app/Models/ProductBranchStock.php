@@ -13,6 +13,8 @@ class ProductBranchStock extends Model
     protected $fillable = [
         'product_variant_id',
         'branch_id',
+        'branch_sku',
+        'branch_product_name',
         'stock',
         'hpp',
     ];

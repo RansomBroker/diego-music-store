@@ -221,6 +221,9 @@ jobs:
               echo "Running database migrations..."
               php artisan migrate --force
 
+              echo "Syncing permission definitions (non-destructive)..."
+              php artisan tinker --execute="\App\Helpers\PermissionHelper::ensureAllPermissionsExist(); \Spatie\Permission\Models\Role::where('name', 'owner')->where('guard_name', 'web')->first()?->syncPermissions(\App\Helpers\PermissionHelper::getAllPermissionNames()); app(\Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();"
+
               echo "Optimizing application..."
               php artisan optimize:clear
               php artisan optimize

@@ -79,7 +79,7 @@
             </a>
 
             <!-- POS Portal -->
-            <a href="/pos" class="group relative bg-white dark:bg-slate-800 p-8 rounded-3xl border border-slate-200/60 dark:border-slate-700/60 shadow-xl shadow-slate-100/50 dark:shadow-none hover:shadow-2xl hover:shadow-primary/5 dark:hover:border-primary/40 hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between overflow-hidden">
+            <a href="/pos/front-office" class="group relative bg-white dark:bg-slate-800 p-8 rounded-3xl border border-slate-200/60 dark:border-slate-700/60 shadow-xl shadow-slate-100/50 dark:shadow-none hover:shadow-2xl hover:shadow-primary/5 dark:hover:border-primary/40 hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between overflow-hidden">
                 <div class="absolute -right-16 -bottom-16 w-44 h-44 rounded-full bg-primary/5 group-hover:scale-125 transition-transform duration-500"></div>
                 
                 <div>

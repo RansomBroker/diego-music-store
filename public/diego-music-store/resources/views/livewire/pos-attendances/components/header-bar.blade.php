@@ -48,7 +48,7 @@
             Request Backdate
         </x-pos.utility.button>
 
-        @if (\App\Helpers\PermissionHelper::can(Auth::user(), 'fo.attendances.manage'))
+        @if ($canSelectOtherEmployees || $currentEmployee)
             <x-pos.utility.button
                 variant="primary"
                 size="sm"

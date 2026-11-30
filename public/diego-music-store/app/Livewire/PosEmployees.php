@@ -99,6 +99,10 @@ class PosEmployees extends Component
         abort_unless(PermissionHelper::can(auth()->user(), 'fo.employees.edit'), 403);
         $employee = Employee::findOrFail($id);
 
+        if (! PermissionHelper::isOwnerOrManager(auth()->user())) {
+            abort_unless((int) $employee->user_id === (int) auth()->id(), 403);
+        }
+
         $this->editingId              = $id;
         $this->isEditing              = true;
         $this->nik                    = $employee->nik ?? '';
@@ -140,6 +144,13 @@ class PosEmployees extends Component
         try {
             if ($this->isEditing && $this->editingId) {
                 $employee = Employee::findOrFail($this->editingId);
+                if (! PermissionHelper::isOwnerOrManager(auth()->user())) {
+                    abort_unless((int) $employee->user_id === (int) auth()->id(), 403);
+                    $validated['branch_id'] = $employee->branch_id;
+                    $validated['user_id'] = $employee->user_id;
+                    $validated['monthly_off_days_quota'] = $employee->monthly_off_days_quota;
+                    $validated['is_active'] = (bool) $employee->is_active;
+                }
                 if (! $canViewSalary) {
                     $validated['basic_salary'] = (float) ($employee->basic_salary ?? 0);
                 }
@@ -229,9 +240,11 @@ class PosEmployees extends Component
     // ── Render ───────────────────────────────────────────────────────────
     public function render()
     {
+        $isOwnerOrManager = PermissionHelper::isOwnerOrManager(auth()->user());
         $activeBranchId = \App\Helpers\BranchHelper::getActiveBranchId();
         $query = Employee::with(['user.roles', 'branch'])
-            ->when($activeBranchId, fn ($q) => $q->where('branch_id', $activeBranchId));
+            ->when($activeBranchId, fn ($q) => $q->where('branch_id', $activeBranchId))
+            ->when(! $isOwnerOrManager, fn ($q) => $q->where('user_id', auth()->id()));
 
         if (!empty(trim($this->search))) {
             $searchTerm = '%' . trim($this->search) . '%';
@@ -250,7 +263,9 @@ class PosEmployees extends Component
 
         $isOwner = PermissionHelper::isOwner(auth()->user());
         $usersQuery = User::where('is_active', true);
-        if (!$isOwner) {
+        if (!$isOwnerOrManager) {
+            $usersQuery->whereKey(auth()->id());
+        } elseif (!$isOwner) {
             $usersQuery->when($activeBranchId, fn ($q) => $q->whereHas('branches', fn ($sq) => $sq->where('branches.id', $activeBranchId)))
                 ->whereDoesntHave('roles', fn ($q) => $q->whereIn('name', ['owner', 'Owner']));
         }

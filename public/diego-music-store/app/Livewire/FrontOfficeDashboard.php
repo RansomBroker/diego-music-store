@@ -16,7 +16,7 @@ class FrontOfficeDashboard extends Component
 {
     public function boot(): void
     {
-        abort_unless(PermissionHelper::canAccessFrontofficeFeature(Auth::user(), 'fo.dashboard.view'), 403);
+        abort_unless(PermissionHelper::canAccessFrontoffice(Auth::user()), 403);
     }
 
     public function render()

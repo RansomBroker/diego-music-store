@@ -23,7 +23,9 @@ class StockTransfer extends Model
         'journal_entry_id',
         'submitted_at',
         'approved_at',
+        'in_transit_at',
         'completed_at',
+        'received_by',
         'cancelled_at',
     ];
 
@@ -33,6 +35,7 @@ class StockTransfer extends Model
         'total_cost' => 'decimal:2',
         'submitted_at' => 'datetime',
         'approved_at' => 'datetime',
+        'in_transit_at' => 'datetime',
         'completed_at' => 'datetime',
         'cancelled_at' => 'datetime',
     ];
@@ -67,6 +70,11 @@ class StockTransfer extends Model
     public function journalEntry(): BelongsTo
     {
         return $this->belongsTo(JournalEntry::class, 'journal_entry_id');
+    }
+
+    public function receivedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'received_by');
     }
 
     /**

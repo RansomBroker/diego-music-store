@@ -201,7 +201,7 @@
             <x-pos.utility.button
                 variant="secondary"
                 size="sm"
-                @click="stopWebcam(); $set('showClockModal', false);"
+                @click="stopWebcam(); $wire.closeClockModal();"
             >
                 Batal
             </x-pos.utility.button>

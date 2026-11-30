@@ -105,8 +105,10 @@ features:
       - z report
       - daily cash
       - kas harian
+      - laporan kas harian
       - kas masuk
       - kas keluar
+      - arus kas bersih
       - selisih kas
     entry_points:
       - app/Actions/CashSession/OpenCashSession.php
@@ -116,9 +118,11 @@ features:
       - app/Actions/CashManagement/PostCashTransaction.php
       - app/Livewire/POSCashSession.php
       - app/Livewire/POSDailyCash.php
+      - app/Livewire/PosReportsDailyCash.php
       - app/Filament/Resources/CashTransactions/
       - app/Http/Controllers/POS/ZReportController.php
       - app/Helpers/CashSessionHelper.php
+      - app/Helpers/ReportHelper.php
       - app/Models/CashSession.php
       - app/Models/CashTransaction.php
 
@@ -154,6 +158,8 @@ features:
       - varian
       - variant
       - pricing tier
+      - sensor harga
+      - censor prices
       - harga cabang
       - harga grosir
       - barcode
@@ -166,6 +172,7 @@ features:
     entry_points:
       - app/Actions/Product/CreateProduct.php
       - app/Actions/Product/UpdateProduct.php
+      - app/Actions/Product/UpdateProductVariantTierPrices.php
       - app/Actions/Product/DuplicateProduct.php
       - app/Actions/Product/ImportProducts.php
       - app/Actions/Product/ResetProductsForImport.php
@@ -233,22 +240,30 @@ features:
       - faktur pembelian
       - purchase transaction
       - purchase-transactions
+      - edit posted
+      - hapus posted
       - reset transaksi pembelian
       - konsinyasi
       - hutang konsinyasi
       - retur pembelian
       - hutang supplier
+      - laporan hutang
       - supplier payment
       - smart assist
       - hpp
+      - hpp setelah ongkir
     entry_points:
       - app/Actions/Procurement/CreatePurchaseOrder.php
       - app/Actions/Procurement/PayPurchaseOrderDownPayment.php
       - app/Actions/Procurement/CreateDeliveryOrder.php
       - app/Actions/Procurement/ReceiveDeliveryOrder.php
       - app/Actions/Procurement/CreatePurchaseTransaction.php
+      - app/Actions/Procurement/UpdatePurchaseTransaction.php
       - app/Actions/Procurement/PostPurchaseTransaction.php
+      - app/Actions/Procurement/RevertPurchaseTransactionPosting.php
+      - app/Actions/Procurement/DeletePurchaseTransaction.php
       - app/Actions/Procurement/ResetPurchaseTransactions.php
+      - app/Actions/Procurement/GenerateAccountsPayableReport.php
       - app/Actions/Procurement/EvaluatePoFinancialHealth.php
       - app/Actions/Purchases/CreatePurchaseReturn.php
       - app/Actions/Purchases/PostPurchaseReturn.php
@@ -260,6 +275,7 @@ features:
       - app/Filament/Resources/PurchaseReturns/
       - app/Filament/Resources/SupplierPayments/
       - app/Filament/Resources/Suppliers/
+      - app/Filament/Pages/Reports/AccountsPayableReport.php
       - app/Filament/Pages/Settings/PoSmartAssistSettingsPage.php
       - app/Helpers/PoSmartAssistHelper.php
       - app/Models/PurchaseOrder.php
@@ -276,8 +292,15 @@ features:
       - mutasi barang
       - inventory mutation
       - transfer stok
+      - transfer antar cabang
       - pindah stok
       - stock transfer
+      - in transit
+      - terima barang
+      - konflik sku
+      - sinkronisasi sku
+      - pisahkan sku
+      - temuan selisih
       - kartu stok
       - stock movement
       - stok cabang
@@ -289,6 +312,8 @@ features:
       - app/Actions/InventoryMutation/ProcessInventoryMutationReceived.php
       - app/Actions/StockTransfer/SubmitStockTransfer.php
       - app/Actions/StockTransfer/ApproveStockTransfer.php
+      - app/Actions/StockTransfer/AnalyzeStockTransferItemSkuConflict.php
+      - app/Actions/StockTransfer/ResolveStockTransferSkuConflict.php
       - app/Actions/StockTransfer/CompleteStockTransfer.php
       - app/Actions/FocusProduct/EvaluateFocusRules.php
       - app/Filament/Resources/InventoryMutations/
@@ -298,6 +323,7 @@ features:
       - app/Http/Controllers/BackOffice/InventoryMutationPrintController.php
       - app/Models/InventoryMutation.php
       - app/Models/StockTransfer.php
+      - app/Models/StockTransferItem.php
       - app/Models/StockMovement.php
       - app/Models/FocusProduct.php
 
@@ -389,7 +415,12 @@ features:
       - store profile
       - profil toko
       - setting struk
+      - struk dan tagihan
+      - master data struk
       - receipt setting
+      - direct print agent
+      - jadwal shift hari
+      - shift_schedules
       - backup database
       - replikasi coa
     entry_points:
@@ -401,10 +432,15 @@ features:
       - app/Actions/Setting/UpdateReceiptSettings.php
       - app/Actions/Settings/CreateDatabaseBackup.php
       - app/Filament/Resources/Branches/
+      - app/Filament/Resources/ReceiptSettings/
       - app/Filament/Pages/Settings/DatabaseBackup.php
       - app/Http/Controllers/POS/PosWebController.php
+      - app/Http/Controllers/POS/POSReceiptController.php
+      - app/Livewire/PosReceiptSettings.php
       - app/Helpers/BranchHelper.php
+      - app/Helpers/ReceiptFormatterHelper.php
       - app/Models/Branch.php
+      - app/Models/ReceiptSetting.php
 
   - id: hr-payroll-attendance
     name: "SDM, Absensi GPS, Cuti, Kasbon & Payroll Gaji"
@@ -444,6 +480,7 @@ features:
       - app/Http/Controllers/POS/BulkPayrollPayslipController.php
       - app/Livewire/PosPayrollManagement.php
       - app/Livewire/PosAttendances.php
+      - app/Filament/Pages/EmployeeAttendances.php
       - app/Filament/Resources/Employees/
       - app/Filament/Resources/Payrolls/
       - app/Filament/Resources/EmployeeCashAdvances/

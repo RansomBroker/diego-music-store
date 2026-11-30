@@ -126,6 +126,25 @@ class PermissionHelper
     }
 
     /**
+     * Determine whether the user holds Owner or any Manager role.
+     */
+    public static function isOwnerOrManager(?User $user = null): bool
+    {
+        $user = $user ?? Auth::user();
+        if (! $user) {
+            return false;
+        }
+
+        if (static::isOwner($user)) {
+            return true;
+        }
+
+        return $user->roles()
+            ->pluck('name')
+            ->contains(fn (string $roleName): bool => str_contains(strtolower($roleName), 'manager'));
+    }
+
+    /**
      * Return all configured RBAC sections from config/permissions.php.
      *
      * @return array<string, array<string, mixed>>

@@ -470,6 +470,13 @@ return [
                                 'bo.employees.delete' => 'Hapus',
                             ],
                         ],
+                        'bo_attendances' => [
+                            'label' => 'Presensi & Off Day Karyawan',
+                            'permissions' => [
+                                'bo.attendances.view' => 'Tampil & Lihat Semua Karyawan',
+                                'bo.attendances.manage' => 'Catat Off Day / Approve Backdate',
+                            ],
+                        ],
                         'bo_attendance_radiuses' => [
                             'label' => 'Radius Presensi',
                             'permissions' => [

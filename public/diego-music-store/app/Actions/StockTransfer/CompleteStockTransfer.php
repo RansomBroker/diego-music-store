@@ -6,23 +6,32 @@ use App\Models\StockTransfer;
 use App\Models\StockMovement;
 use App\Models\JournalEntry;
 use App\Models\JournalItem;
-use App\Models\Account;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Exception;
 
 class CompleteStockTransfer
 {
-    public function execute(StockTransfer $transfer): StockTransfer
+    /**
+     * Selesaikan penerimaan transfer antar cabang (dari IN_TRANSIT atau APPROVED ke COMPLETED).
+     *
+     * @param  StockTransfer  $transfer
+     * @param  array<int, array{qty_received?: int|string, resolution?: ?string}>  $receivedItems
+     * @param  int|null  $receivedBy
+     */
+    public function execute(StockTransfer $transfer, array $receivedItems = [], ?int $receivedBy = null): StockTransfer
     {
-        if ($transfer->status !== 'APPROVED') {
-            throw new Exception("Hanya transfer dengan status APPROVED yang dapat diproses menjadi COMPLETED.");
+        if (! in_array($transfer->status, ['IN_TRANSIT', 'APPROVED'], true)) {
+            throw new Exception("Hanya transfer dengan status IN_TRANSIT atau APPROVED yang dapat diterima dan diselesaikan.");
         }
 
-        return DB::transaction(function () use ($transfer) {
-            $transfer->load(['fromBranch', 'toBranch', 'items.productVariant']);
+        return DB::transaction(function () use ($transfer, $receivedItems, $receivedBy) {
+            $transfer->load(['fromBranch', 'toBranch', 'items.productVariant.product']);
 
             $fromBranch = $transfer->fromBranch;
             $toBranch = $transfer->toBranch;
+            $analyzer = app(AnalyzeStockTransferItemSkuConflict::class);
+            $resolver = app(ResolveStockTransferSkuConflict::class);
 
             // 1. Validasi COA
             if (!$fromBranch->inventory_account_id || !$fromBranch->interbranch_receivable_account_id) {
@@ -59,67 +68,142 @@ class CompleteStockTransfer
 
             $totalValue = 0;
 
-            // 3. Proses Stock Movements
+            // 3. Proses Resolusi SKU, Temuan Selisih Qty, & Stock Movements
             foreach ($transfer->items as $item) {
                 $variant = $item->productVariant;
-                
-                // Ambil nilai unit_cost dari item (yang disnaphot waktu transfer dibuat)
-                $unitCost = (float) $item->unit_cost;
-                $lineTotal = (float) ($item->qty * $unitCost);
-                $totalValue += $lineTotal;
+                $itemInput = $receivedItems[$item->id] ?? null;
 
-                // Pengurangan Stok Cabang Asal
+                // Qty diterima: wajib diisi manual ketika modal penerimaan dipakai; fallback ke qty kirim untuk pemanggilan langsung legacy
+                $qtySent = (int) $item->qty;
+                if ($itemInput !== null && array_key_exists('qty_received', $itemInput)) {
+                    if ($itemInput['qty_received'] === null || $itemInput['qty_received'] === '') {
+                        throw new Exception("Qty diterima untuk produk {$variant->product->name} ({$variant->sku}) wajib diisi manual.");
+                    }
+                    $qtyReceived = (int) $itemInput['qty_received'];
+                    if ($qtyReceived < 0) {
+                        throw new Exception("Qty diterima untuk produk {$variant->product->name} tidak boleh negatif.");
+                    }
+                } else {
+                    $qtyReceived = $qtySent;
+                }
+
+                // Evaluasi 4 Aturan Transfer SKU (Pusat -> Cabang)
+                $analysis = $analyzer->execute($transfer, $item);
+                $chosenResolution = $itemInput['resolution'] ?? null;
+
+                if ($analysis['requires_action'] && empty($item->sku_resolution_action)) {
+                    if (in_array($chosenResolution, ['sync', 'separate'], true)) {
+                        $resolver->execute($transfer, $item, $chosenResolution);
+                        $item->refresh();
+                    } elseif ($itemInput !== null) {
+                        throw new Exception("Produk [{$variant->sku}] {$variant->product->name} memerlukan tindakan ({$analysis['label']}) sebelum diterima.");
+                    }
+                } elseif (empty($item->sku_resolution_action)) {
+                    $defaultAction = $analysis['rule'] === AnalyzeStockTransferItemSkuConflict::RULE_3_AUTO_COPY
+                        ? 'auto_copied'
+                        : 'direct';
+                    $item->update([
+                        'sku_rule_detected' => $analysis['rule'],
+                        'sku_resolution_action' => $defaultAction,
+                        'resolution_note' => $analysis['description'],
+                    ]);
+                }
+
+                // Catat temuan selisih qty diterima vs qty dikirim
+                $discrepancyQty = $qtyReceived - $qtySent;
+                if ($discrepancyQty < 0) {
+                    $discrepancyStatus = 'shortage';
+                    $discrepancyNote = 'Qty diterima kurang ' . abs($discrepancyQty) . " unit (dikirim {$qtySent}, diterima {$qtyReceived})";
+                } elseif ($discrepancyQty > 0) {
+                    $discrepancyStatus = 'excess';
+                    $discrepancyNote = "Qty diterima lebih {$discrepancyQty} unit (dikirim {$qtySent}, diterima {$qtyReceived})";
+                } else {
+                    $discrepancyStatus = 'match';
+                    $discrepancyNote = 'Sesuai';
+                }
+
+                $item->update([
+                    'qty_received' => $qtyReceived,
+                    'discrepancy_qty' => $discrepancyQty,
+                    'discrepancy_status' => $discrepancyStatus,
+                    'discrepancy_note' => $discrepancyNote,
+                ]);
+
+                // Ambil nilai unit_cost dari item (yang disnapshot waktu transfer dibuat)
+                $unitCost = (float) $item->unit_cost;
+                $originLineTotal = (float) ($qtySent * $unitCost);
+                $destLineTotal = (float) ($qtyReceived * $unitCost);
+                $totalValue += $originLineTotal;
+
+                // Pengurangan Stok Cabang Asal (sebesar qty dikirim)
                 StockMovement::create([
                     'product_variant_id' => $variant->id,
                     'branch_id' => $fromBranch->id,
                     'type' => 'out',
-                    'quantity' => $item->qty,
+                    'quantity' => $qtySent,
                     'reference_type' => StockTransfer::class,
                     'reference_id' => $transfer->id,
                     'description' => "Transfer Keluar ke {$toBranch->name} (No: {$transfer->transfer_number})",
                     'unit_cost' => $unitCost,
-                    'total_cost' => $lineTotal,
+                    'total_cost' => $originLineTotal,
                 ]);
 
-                // Penambahan Stok Cabang Tujuan
-                StockMovement::create([
-                    'product_variant_id' => $variant->id,
-                    'branch_id' => $toBranch->id,
-                    'type' => 'in',
-                    'quantity' => $item->qty,
-                    'reference_type' => StockTransfer::class,
-                    'reference_id' => $transfer->id,
-                    'description' => "Transfer Masuk dari {$fromBranch->name} (No: {$transfer->transfer_number})",
-                    'unit_cost' => $unitCost,
-                    'total_cost' => $lineTotal,
-                ]);
+                // Penambahan Stok Cabang Tujuan (sebesar qty diterima fisik)
+                if ($qtyReceived > 0) {
+                    StockMovement::create([
+                        'product_variant_id' => $variant->id,
+                        'branch_id' => $toBranch->id,
+                        'type' => 'in',
+                        'quantity' => $qtyReceived,
+                        'reference_type' => StockTransfer::class,
+                        'reference_id' => $transfer->id,
+                        'description' => "Transfer Masuk dari {$fromBranch->name} (No: {$transfer->transfer_number})" . ($discrepancyStatus !== 'match' ? " — {$discrepancyNote}" : ''),
+                        'unit_cost' => $unitCost,
+                        'total_cost' => $destLineTotal,
+                    ]);
+                }
 
                 // Update saldo qty fisik di ProductBranchStock
                 // Kurangi dari asal
                 $originStock = $variant->branchStocks()->firstOrCreate(
                     ['branch_id' => $fromBranch->id],
-                    ['stock' => 0, 'hpp' => (int) $unitCost]
+                    [
+                        'stock' => 0,
+                        'hpp' => (int) $unitCost,
+                        'branch_sku' => $variant->sku,
+                        'branch_product_name' => $variant->product?->name,
+                    ]
                 );
-                $originStock->decrement('stock', $item->qty);
+                $originStock->decrement('stock', $qtySent);
 
-                // Tambah ke tujuan
+                // Tambah ke tujuan (Auto Copy metadata SKU & Nama dari Pusat jika baru)
                 $destStock = $variant->branchStocks()->firstOrCreate(
                     ['branch_id' => $toBranch->id],
-                    ['stock' => 0, 'hpp' => (int) $unitCost]
+                    [
+                        'stock' => 0,
+                        'hpp' => (int) $unitCost,
+                        'branch_sku' => $variant->sku,
+                        'branch_product_name' => $variant->product?->name,
+                    ]
                 );
-                
-                // Perbarui HPP tujuan jika belum ada
+
+                if (empty($destStock->branch_sku)) {
+                    $destStock->branch_sku = $variant->sku;
+                }
+                if (empty($destStock->branch_product_name)) {
+                    $destStock->branch_product_name = $variant->product?->name;
+                }
                 if (!$destStock->hpp || $destStock->hpp == 0) {
                     $destStock->hpp = (int) $unitCost;
                 }
-                $destStock->increment('stock', $item->qty);
+                if ($qtyReceived > 0) {
+                    $destStock->increment('stock', $qtyReceived);
+                }
                 $destStock->save();
             }
 
             // 4. Proses Jurnal Items (Pola Simetris 2 Buku Besar)
-            
             // --- Sisi Buku Besar Cabang Asal ($fromBranch) ---
-            // Debit: Piutang Antar Cabang
             JournalItem::create([
                 'journal_entry_id' => $originJournal->id,
                 'account_id' => $fromBranch->interbranch_receivable_account_id,
@@ -127,7 +211,6 @@ class CompleteStockTransfer
                 'debit' => $totalValue,
                 'credit' => 0,
             ]);
-            // Credit: Persediaan Cabang Asal
             JournalItem::create([
                 'journal_entry_id' => $originJournal->id,
                 'account_id' => $fromBranch->inventory_account_id,
@@ -137,7 +220,6 @@ class CompleteStockTransfer
             ]);
 
             // --- Sisi Buku Besar Cabang Tujuan ($toBranch) ---
-            // Debit: Persediaan Cabang Tujuan
             JournalItem::create([
                 'journal_entry_id' => $destJournal->id,
                 'account_id' => $toBranch->inventory_account_id,
@@ -145,7 +227,6 @@ class CompleteStockTransfer
                 'debit' => $totalValue,
                 'credit' => 0,
             ]);
-            // Credit: Hutang Antar Cabang
             JournalItem::create([
                 'journal_entry_id' => $destJournal->id,
                 'account_id' => $toBranch->interbranch_payable_account_id,
@@ -158,6 +239,7 @@ class CompleteStockTransfer
             $transfer->update([
                 'status' => 'COMPLETED',
                 'completed_at' => now(),
+                'received_by' => $receivedBy ?? Auth::id(),
                 'journal_entry_id' => $originJournal->id,
                 'total_cost' => $totalValue,
             ]);

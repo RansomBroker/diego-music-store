@@ -18,7 +18,16 @@ class RecordAttendance
     public function execute(Employee $employee, array $data): EmployeeAttendance
     {
         $user = auth()->user();
-        abort_unless($user && \App\Helpers\PermissionHelper::can($user, 'fo.attendances.manage'), 403);
+        $canManageAll = $user && (
+            \App\Helpers\PermissionHelper::isOwner($user)
+            || \App\Helpers\PermissionHelper::can($user, 'bo.attendances.manage')
+        );
+        $isSelfRecord = $user
+            && \App\Helpers\PermissionHelper::canAccessFrontofficeFeature($user, 'fo.attendances.view')
+            && $user->employee
+            && (int) $user->employee->id === (int) $employee->id;
+
+        abort_unless($canManageAll || $isSelfRecord, 403);
         $branchId = (int) ($data['branch_id'] ?? $employee->branch_id ?? 0);
         abort_unless($employee->branch_id && $branchId === (int) $employee->branch_id, 403);
         abort_unless(\App\Helpers\BranchHelper::getAllowedBranchesQuery()->where('branches.id', $branchId)->exists(), 403);

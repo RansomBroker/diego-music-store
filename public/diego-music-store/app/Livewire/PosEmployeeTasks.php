@@ -230,10 +230,12 @@ class PosEmployeeTasks extends Component
         
         $query = EmployeeTask::query()->with(['employee', 'owner'])
             ->when($this->search, function ($q) {
-                $q->where('title', 'like', '%' . $this->search . '%')
-                  ->orWhereHas('employee', function($q) {
-                      $q->where('name', 'like', '%' . $this->search . '%');
-                  });
+                $q->where(function ($sub) {
+                    $sub->where('title', 'like', '%' . $this->search . '%')
+                        ->orWhereHas('employee', function ($eq) {
+                            $eq->where('name', 'like', '%' . $this->search . '%');
+                        });
+                });
             })
             ->when($this->statusFilter, function ($q) {
                 $q->where('status', $this->statusFilter);

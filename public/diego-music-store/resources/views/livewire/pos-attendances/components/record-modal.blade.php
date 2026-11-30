@@ -8,17 +8,39 @@
 >
     <form wire:submit.prevent="saveRecord" class="space-y-4">
         <!-- Pilih Karyawan -->
-        <x-pos.form.dropdown
-            label="Pilih Karyawan"
-            model="selectedEmployeeId"
-            icon="ph-user"
-            placeholder="-- Pilih Karyawan --"
-            required
-        >
-            @foreach ($employees as $e)
-                <option value="{{ $e->id }}">{{ $e->name }} ({{ $e->nik }})</option>
-            @endforeach
-        </x-pos.form.dropdown>
+        @if ($canSelectOtherEmployees)
+            <x-pos.form.dropdown
+                label="Pilih Karyawan"
+                model="selectedEmployeeId"
+                icon="ph-user"
+                placeholder="-- Pilih Karyawan --"
+                required
+            >
+                @foreach ($employees as $e)
+                    <option value="{{ $e->id }}">{{ $e->name }} ({{ $e->nik }})</option>
+                @endforeach
+            </x-pos.form.dropdown>
+        @else
+            <div>
+                <label class="block text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-200 mb-1.5">
+                    Karyawan
+                </label>
+                <div class="relative flex items-center">
+                    <i class="ph-bold ph-user text-slate-400 text-base absolute left-3.5 pointer-events-none"></i>
+                    <input
+                        type="text"
+                        value="{{ $currentEmployee ? ($currentEmployee->name . ' (' . $currentEmployee->nik . ')') : (auth()->user()?->name ?? '-') }}"
+                        readonly
+                        disabled
+                        class="w-full pl-10 pr-10 py-2.5 bg-slate-100 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-xl font-bold text-sm text-slate-700 dark:text-slate-300 cursor-not-allowed"
+                    >
+                    <i class="ph-bold ph-lock-simple text-slate-400 text-sm absolute right-3.5 pointer-events-none" title="Otomatis terpilih untuk diri sendiri"></i>
+                </div>
+                <p class="mt-1 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                    Otomatis terpilih untuk akun Anda sendiri.
+                </p>
+            </div>
+        @endif
 
         <!-- Tanggal -->
         <x-pos.form.input

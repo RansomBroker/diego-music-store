@@ -108,6 +108,14 @@ class PosAttendances extends Component
         $this->showClockModal = true;
     }
 
+    public function closeClockModal(): void
+    {
+        $this->showClockModal = false;
+        $this->webcamDataUrl = null;
+        $this->attendancePhoto = null;
+        $this->errorMessage = null;
+    }
+
     public function quickClockIn(ClockIn $actionClass): void
     {
         try {
@@ -194,8 +202,12 @@ class PosAttendances extends Component
 
     public function openRecordModal(): void
     {
-        abort_unless($this->isManagementUser(), 403);
-        $this->selectedEmployeeId = auth()->user()?->employee?->id;
+        $canSelectOthers = $this->canSelectOtherEmployeesForRecord();
+        $currentEmployee = auth()->user()?->employee;
+
+        abort_unless($canSelectOthers || $currentEmployee, 403);
+
+        $this->selectedEmployeeId = $currentEmployee?->id;
         $this->attendanceDate = now()->format('Y-m-d');
         $this->status = 'off_day';
         $this->notes = '';
@@ -204,15 +216,13 @@ class PosAttendances extends Component
 
     public function saveRecord(RecordAttendance $actionClass): void
     {
-        abort_unless($this->isManagementUser(), 403);
-
         $user = auth()->user();
-        $isManagement = $this->isManagementUser();
+        $canSelectOthers = $this->canSelectOtherEmployeesForRecord();
         $currentEmployee = $user?->employee;
 
-        abort_unless($isManagement || $currentEmployee, 403);
+        abort_unless($canSelectOthers || $currentEmployee, 403);
 
-        if (!$isManagement) {
+        if (!$canSelectOthers) {
             $this->selectedEmployeeId = $currentEmployee->id;
         }
 
@@ -224,12 +234,12 @@ class PosAttendances extends Component
 
         try {
             $employeeQuery = Employee::query();
-            if (!$isManagement) {
+            if (!$canSelectOthers) {
                 $employeeQuery->whereKey($currentEmployee->id);
             }
             $employee = $employeeQuery->findOrFail($this->selectedEmployeeId);
 
-            $branchId = $isManagement
+            $branchId = $canSelectOthers
                 ? ($this->filterBranchId ?: $employee->branch_id)
                 : $employee->branch_id;
             abort_unless($branchId && (int) $branchId === (int) $employee->branch_id, 403);
@@ -329,7 +339,12 @@ class PosAttendances extends Component
 
     private function isManagementUser(): bool
     {
-        return PermissionHelper::can(auth()->user(), 'fo.attendances.manage');
+        return PermissionHelper::isOwner(auth()->user());
+    }
+
+    private function canSelectOtherEmployeesForRecord(): bool
+    {
+        return PermissionHelper::isOwner(auth()->user());
     }
 
     public function render()
@@ -365,7 +380,8 @@ class PosAttendances extends Component
             ->orderBy('id', 'desc')
             ->paginate($this->perPage > 0 ? $this->perPage : 1000);
 
-        $employees = $isOwnerUser
+        $canSelectOtherEmployees = $this->canSelectOtherEmployeesForRecord();
+        $employees = ($isOwnerUser || $canSelectOtherEmployees)
             ? Employee::where('is_active', true)
                 ->withActiveUser()
                 ->when($this->filterBranchId, fn ($q) => $q->where('branch_id', $this->filterBranchId))
@@ -400,6 +416,8 @@ class PosAttendances extends Component
             'selectedLogoUrl'         => $selectedLogoUrl,
             'pendingBackdateRequests' => $pendingBackdateRequests,
             'isOwnerUser'             => $isOwnerUser,
+            'canSelectOtherEmployees' => $this->canSelectOtherEmployeesForRecord(),
+            'currentEmployee'         => auth()->user()?->employee,
         ])->layout('layouts.pos', ['title' => 'Presensi & Absensi Karyawan — POS']);
     }
 }

@@ -194,12 +194,13 @@ class StockTransferTest extends TestCase
         $this->assertEquals('PENDING', $transfer->status);
         $this->assertNotNull($transfer->submitted_at);
 
-        // 2. Approve (PENDING -> APPROVED)
+        // 2. Approve (PENDING -> IN_TRANSIT)
         app(ApproveStockTransfer::class)->execute($transfer);
         $transfer->refresh();
 
-        $this->assertEquals('APPROVED', $transfer->status);
+        $this->assertEquals('IN_TRANSIT', $transfer->status);
         $this->assertNotNull($transfer->approved_at);
+        $this->assertNotNull($transfer->in_transit_at);
     }
 
     #[Test]

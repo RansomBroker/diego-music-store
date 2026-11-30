@@ -250,17 +250,37 @@ class PosPayrollManagement extends Component
 
     public function exportExcel(int $payrollId)
     {
+        abort_unless(
+            PermissionHelper::isOwnerOrManager(auth()->user())
+                && PermissionHelper::can(auth()->user(), ['fo.payroll.create', 'fo.payroll.edit']),
+            403
+        );
+
         return app(\App\Actions\Payroll\ExportPayrollToExcel::class)->execute($payrollId);
     }
 
     public function render()
     {
-        $branches = Branch::where('is_active', true)->orderBy('name')->get();
+        $isOwnerOrManager = PermissionHelper::isOwnerOrManager(auth()->user());
+        $currentEmployeeId = auth()->user()?->employee?->id ?? 0;
 
-        $branchId = !empty($this->filterBranchId) ? (int) $this->filterBranchId : null;
+        $branches = $isOwnerOrManager
+            ? Branch::where('is_active', true)->orderBy('name')->get()
+            : \App\Helpers\BranchHelper::getAllowedBranchesQuery()->where('is_active', true)->get();
 
-        $payrollQuery = Payroll::with(['items.employee', 'branch'])
-            ->where('period', $this->filterMonth);
+        $branchId = $isOwnerOrManager
+            ? (!empty($this->filterBranchId) ? (int) $this->filterBranchId : null)
+            : (auth()->user()?->employee?->branch_id ?: \App\Helpers\BranchHelper::getActiveBranchId());
+
+        $payrollQuery = Payroll::with([
+            'items' => function ($q) use ($isOwnerOrManager, $currentEmployeeId) {
+                if (! $isOwnerOrManager) {
+                    $q->where('employee_id', $currentEmployeeId);
+                }
+                $q->with('employee');
+            },
+            'branch',
+        ])->where('period', $this->filterMonth);
 
         if ($branchId) {
             $payrollQuery->where('branch_id', $branchId);

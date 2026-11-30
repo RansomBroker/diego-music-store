@@ -34,11 +34,8 @@ class POSLogin extends Component
 
     public function mount()
     {
-        if (Auth::check()) {
-            $targetUrl = PermissionHelper::resolveFirstAccessibleFrontofficeUrl(Auth::user());
-            if ($targetUrl) {
-                return redirect()->to($targetUrl);
-            }
+        if (Auth::check() && PermissionHelper::canAccessFrontoffice(Auth::user())) {
+            return redirect()->route('pos.front-office');
         }
     }
 
@@ -92,7 +89,7 @@ class POSLogin extends Component
                 ->send();
             $this->dispatch('toast', type: 'success', title: 'Berhasil Masuk', body: 'Selamat datang kembali di sistem kasir.');
 
-            return $this->redirect(PermissionHelper::resolveFirstAccessibleFrontofficeUrl($user) ?? '/pos/front-office');
+            return $this->redirect('/pos/front-office');
         }
 
         RateLimiter::hit($throttleKey, 60);
@@ -130,7 +127,7 @@ class POSLogin extends Component
             ->send();
         $this->dispatch('toast', type: 'success', title: 'Berhasil Masuk', body: 'Cabang Aktif: ' . ($branch?->name ?: 'POS Store'));
 
-        return $this->redirect(PermissionHelper::resolveFirstAccessibleFrontofficeUrl($user) ?? '/pos/front-office');
+        return $this->redirect('/pos/front-office');
     }
 
     public function backToCredentials()

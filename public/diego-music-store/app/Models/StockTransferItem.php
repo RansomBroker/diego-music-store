@@ -14,12 +14,22 @@ class StockTransferItem extends Model
         'stock_transfer_id',
         'product_variant_id',
         'qty',
+        'qty_received',
+        'discrepancy_qty',
+        'discrepancy_status',
+        'discrepancy_note',
+        'sku_rule_detected',
+        'sku_resolution_action',
+        'resolved_branch_sku',
+        'resolution_note',
         'unit_cost',
         'total_cost',
     ];
 
     protected $casts = [
         'qty' => 'integer',
+        'qty_received' => 'integer',
+        'discrepancy_qty' => 'integer',
         'unit_cost' => 'decimal:2',
         'total_cost' => 'decimal:2',
     ];

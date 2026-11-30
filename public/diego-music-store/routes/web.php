@@ -25,7 +25,6 @@ Route::post('/pos/logout', [App\Http\Controllers\POS\PosWebController::class, 'l
 Route::middleware('auth.pos')->group(function () {
     // General Operasional POS
     Route::get('/pos/front-office', App\Livewire\FrontOfficeDashboard::class)
-        ->middleware('feature.permission:fo.dashboard.view')
         ->name('pos.front-office');
     Route::get('/pos/catalog', App\Livewire\PosCatalog::class)
         ->middleware('feature.permission:fo.catalog.view')
