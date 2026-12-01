@@ -87,8 +87,15 @@ class StrictBranchProductIsolationTest extends TestCase
         ]);
         $this->assertEquals(0, ProductBranchStock::where('branch_id', $branchB->id)->count());
 
-        // 2. Service product must NOT create product_branch_stocks rows
+        // 2. Service product is strictly registered ONLY in Branch A (with stock=0, hpp=0) and NOT Branch B
+        $this->assertDatabaseHas('product_branch_stocks', [
+            'branch_id' => $branchA->id,
+            'product_variant_id' => $serviceVariant->id,
+            'stock' => 0,
+            'hpp' => 0,
+        ]);
         $this->assertDatabaseMissing('product_branch_stocks', [
+            'branch_id' => $branchB->id,
             'product_variant_id' => $serviceVariant->id,
         ]);
 
@@ -112,28 +119,28 @@ class StrictBranchProductIsolationTest extends TestCase
             'product_variant_id' => $variantB->id,
         ]);
 
-        // 4. PosCatalog in Branch B only shows Branch B physical product + service, NOT Branch A physical product
+        // 4. PosCatalog in Branch B only shows Branch B products — neither Branch A physical nor Branch A service leaks in
         $staffB = $this->createBranchStaff($branchB, ['fo.access', 'fo.catalog.view', 'fo.pos.view', 'bo.products.view']);
         $this->actingAs($staffB);
         session(['pos_active_branch_id' => $branchB->id]);
 
         Livewire::test(PosCatalog::class)
             ->assertSee('Gitar Eksklusif Soft Guitar')
-            ->assertSee('ONGKOS PASANG SENAR')
+            ->assertDontSee('ONGKOS PASANG SENAR')
             ->assertDontSee('Gitar Eksklusif Diego');
 
-        // 5. ProductSearchModal in Branch B only returns Branch B physical product + service
+        // 5. ProductSearchModal in Branch B strictly returns ONLY Branch B products
         $modalComponent = Livewire::test(ProductSearchModal::class, ['branchId' => $branchB->id])
             ->set('show', true);
         $modalSkus = $modalComponent->instance()->products->pluck('sku')->all();
         $this->assertContains('SG-0001', $modalSkus);
-        $this->assertContains('DMS-P-SVC1', $modalSkus);
+        $this->assertNotContains('DMS-P-SVC1', $modalSkus);
         $this->assertNotContains('DMS-P-0001', $modalSkus);
 
-        // 6. Backoffice ProductResource::getEloquentQuery() for Branch B staff excludes Branch A-only physical product
+        // 6. Backoffice ProductResource::getEloquentQuery() for Branch B staff excludes all Branch A items (physical & service)
         $boSkus = ProductResource::getEloquentQuery()->pluck('sku')->all();
         $this->assertContains('SG-0001', $boSkus);
-        $this->assertContains('DMS-P-SVC1', $boSkus);
+        $this->assertNotContains('DMS-P-SVC1', $boSkus);
         $this->assertNotContains('DMS-P-0001', $boSkus);
 
         // 7. Owner switching navbar branch to Branch B ALSO sees only Branch B products & receipt settings

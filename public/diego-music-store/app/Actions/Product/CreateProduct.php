@@ -156,8 +156,8 @@ class CreateProduct
                 }
             }
 
-            // Strict per-branch catalog isolation: register newly created non-service variants only in the target branch.
-            if ($targetBranchId !== null && !$product->isService()) {
+            // Strict per-branch catalog isolation: register all newly created variants (including services with stock=0) only in the target branch.
+            if ($targetBranchId !== null) {
                 foreach ($createdVariants as $createdVariant) {
                     ProductBranchStock::firstOrCreate(
                         [

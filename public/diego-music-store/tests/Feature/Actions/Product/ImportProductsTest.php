@@ -352,10 +352,13 @@ CSV;
             $this->assertEquals('Jasa/Service', $ongkosVariant->product->category);
             $this->assertEquals(50000, $ongkosVariant->price);
 
-            // Must NOT record branch stock or InitialStock stock movement for ONGKOS
-            $this->assertDatabaseMissing('product_branch_stocks', [
+            // ONGKOS is registered in target branch with stock=0 & hpp=0 for strict branch isolation,
+            // while still recording NO InitialStock stock movement and Rp 0 inventory journal value.
+            $this->assertDatabaseHas('product_branch_stocks', [
                 'product_variant_id' => $ongkosVariant->id,
                 'branch_id' => $this->branch->id,
+                'stock' => 0,
+                'hpp' => 0,
             ]);
             $this->assertDatabaseMissing('stock_movements', [
                 'product_variant_id' => $ongkosVariant->id,

@@ -315,12 +315,7 @@ class POS extends Component
 
         return cache()->remember($cacheKey, 300, function () use ($branchId) {
             return \App\Models\Product::where('is_active', true)
-                ->when($branchId, function ($q) use ($branchId) {
-                    $q->where(function ($scope) use ($branchId) {
-                        $scope->where('type', 'service')
-                            ->orWhereHas('variants.branchStocks', fn ($bs) => $bs->where('branch_id', $branchId));
-                    });
-                })
+                ->when($branchId, fn ($q) => $q->whereHas('variants.branchStocks', fn ($bs) => $bs->where('branch_id', $branchId)))
                 ->whereNotNull('category')
                 ->where('category', '!=', '')
                 ->selectRaw('category, COUNT(*) as total')
@@ -378,14 +373,11 @@ class POS extends Component
             ->where('product_variants.is_active', true)
             ->where('products.is_active', true)
             ->when($branchId, function ($q) use ($branchId) {
-                $q->where(function ($scope) use ($branchId) {
-                    $scope->where('products.type', 'service')
-                        ->orWhereExists(function ($sub) use ($branchId) {
-                            $sub->selectRaw('1')
-                                ->from('product_branch_stocks')
-                                ->whereColumn('product_branch_stocks.product_variant_id', 'product_variants.id')
-                                ->where('product_branch_stocks.branch_id', $branchId);
-                        });
+                $q->whereExists(function ($sub) use ($branchId) {
+                    $sub->selectRaw('1')
+                        ->from('product_branch_stocks')
+                        ->whereColumn('product_branch_stocks.product_variant_id', 'product_variants.id')
+                        ->where('product_branch_stocks.branch_id', $branchId);
                 });
             });
 

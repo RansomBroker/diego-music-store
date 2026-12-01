@@ -520,10 +520,15 @@ class ImportProducts
             }
 
             if ($productType === 'service') {
-                ProductBranchStock::query()
-                    ->where('product_variant_id', $variant->id)
-                    ->where('branch_id', $branchId)
-                    ->update(['stock' => 0]);
+                ProductBranchStock::updateOrCreate([
+                    'product_variant_id' => $variant->id,
+                    'branch_id' => $branchId,
+                ], [
+                    'stock' => 0,
+                    'hpp' => 0,
+                    'branch_sku' => $sku,
+                    'branch_product_name' => $name,
+                ]);
 
                 return ['status' => 'updated', 'value' => 0];
             }
@@ -596,8 +601,18 @@ class ImportProducts
             'is_active' => true,
         ]);
 
-        // Ongkos / Jasa items are imported into master catalog only without stock valuation or InitialStock movements.
+        // Ongkos / Jasa items are registered in the target branch with zero stock/HPP and no InitialStock movement or journal valuation.
         if ($productType === 'service') {
+            ProductBranchStock::updateOrCreate([
+                'product_variant_id' => $variant->id,
+                'branch_id' => $branchId,
+            ], [
+                'stock' => 0,
+                'hpp' => 0,
+                'branch_sku' => $sku,
+                'branch_product_name' => $name,
+            ]);
+
             return ['status' => 'imported', 'value' => 0];
         }
 

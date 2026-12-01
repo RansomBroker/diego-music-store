@@ -150,10 +150,16 @@ class ImportProductsBranchSkuPrefixTest extends TestCase
             ->firstOrFail();
         $this->assertSame(5, (int) $mainStock->stock);
 
-        // Row with name starting with ONGKOS and empty category is imported as service (no branch stock)
+        // Row with name starting with ONGKOS and empty category is imported as service (stock=0, hpp=0, isolated to target branch)
         $ongkosVariant = ProductVariant::where('sku', 'SG-S0072')->with('product')->firstOrFail();
         $this->assertSame('service', $ongkosVariant->product->type);
-        $this->assertDatabaseMissing('product_branch_stocks', [
+        $this->assertDatabaseHas('product_branch_stocks', [
+            'product_variant_id' => $ongkosVariant->id,
+            'branch_id' => $softGuitar->id,
+            'stock' => 0,
+            'hpp' => 0,
+        ]);
+        $this->assertDatabaseMissing('stock_movements', [
             'product_variant_id' => $ongkosVariant->id,
             'branch_id' => $softGuitar->id,
         ]);

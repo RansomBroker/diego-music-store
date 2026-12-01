@@ -58,10 +58,7 @@ class ProductResource extends Resource
 
         $activeBranchId = BranchHelper::getActiveBranchId();
 
-        return $query->where(function (Builder $branchScope) use ($activeBranchId) {
-            $branchScope->whereHas('product', fn (Builder $pq) => $pq->where('type', 'service'))
-                ->orWhereHas('branchStocks', fn (Builder $bs) => $bs->where('branch_id', $activeBranchId));
-        });
+        return $query->whereHas('branchStocks', fn (Builder $bs) => $bs->where('branch_id', $activeBranchId));
     }
 
     public static function getRelations(): array

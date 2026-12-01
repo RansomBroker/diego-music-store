@@ -47,13 +47,9 @@ class PosCatalog extends Component
 
         $products = Product::query()
             ->where('is_active', true)
-            ->where(function (Builder $branchScope) use ($branchId) {
-                $branchScope->where('type', 'service')
-                    ->whereHas('variants', fn (Builder $vq) => $vq->where('is_active', true))
-                    ->orWhereHas('variants', function (Builder $query) use ($branchId) {
-                        $query->where('is_active', true)
-                            ->whereHas('branchStocks', fn (Builder $bs) => $bs->where('branch_id', $branchId));
-                    });
+            ->whereHas('variants', function (Builder $query) use ($branchId) {
+                $query->where('is_active', true)
+                    ->whereHas('branchStocks', fn (Builder $bs) => $bs->where('branch_id', $branchId));
             })
             ->when($this->search !== '', function (Builder $query) {
                 $term = '%' . trim($this->search) . '%';
@@ -74,10 +70,7 @@ class PosCatalog extends Component
             ->when($this->category !== '', fn (Builder $query) => $query->where('category', $this->category))
             ->with([
                 'variants' => fn ($query) => $query->where('is_active', true)
-                    ->where(function ($vq) use ($branchId) {
-                        $vq->whereHas('product', fn ($pq) => $pq->where('type', 'service'))
-                            ->orWhereHas('branchStocks', fn ($bs) => $bs->where('branch_id', $branchId));
-                    })
+                    ->whereHas('branchStocks', fn ($bs) => $bs->where('branch_id', $branchId))
                     ->orderBy('name'),
                 'variants.branchStocks' => fn ($query) => $query->where('branch_id', $branchId),
                 'variants.branchPrices' => fn ($query) => $query->where('branch_id', $branchId),
@@ -88,10 +81,7 @@ class PosCatalog extends Component
 
         $categories = Product::query()
             ->where('is_active', true)
-            ->where(function (Builder $branchScope) use ($branchId) {
-                $branchScope->where('type', 'service')
-                    ->orWhereHas('variants.branchStocks', fn (Builder $bs) => $bs->where('branch_id', $branchId));
-            })
+            ->whereHas('variants.branchStocks', fn (Builder $bs) => $bs->where('branch_id', $branchId))
             ->whereNotNull('category')
             ->where('category', '!=', '')
             ->distinct()
