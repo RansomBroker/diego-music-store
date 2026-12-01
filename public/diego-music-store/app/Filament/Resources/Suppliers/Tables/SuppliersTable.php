@@ -35,6 +35,16 @@ class SuppliersTable
                         default => 'gray',
                     }),
 
+                TextColumn::make('payable_account_code')
+                    ->label('COA Hutang')
+                    ->badge()
+                    ->state(fn (Supplier $record): string => $record->resolvePayableAccountCode() . ' - ' . $record->resolvePayableAccountName())
+                    ->color(fn (Supplier $record): string => match ($record->resolvePayableAccountCode()) {
+                        Supplier::PAYABLE_CODE_SHIPPING => 'success',
+                        Supplier::PAYABLE_CODE_OTHER => 'warning',
+                        default => 'gray',
+                    }),
+
                 TextColumn::make('address')
                     ->label('Alamat')
                     ->searchable()

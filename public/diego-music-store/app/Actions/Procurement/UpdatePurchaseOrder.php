@@ -91,7 +91,21 @@ class UpdatePurchaseOrder
             $discHeader = $discHeaderType === 'percent' ? (int) round($totalAmount * ($discHeaderVal / 100)) : $discHeaderVal;
             $otherCost = intval($data['other_cost'] ?? 0); // Ongkir / biaya lain
             $shippingBorneBy = $data['shipping_borne_by'] ?? 'self_direct';
-            $shippingCarrierName = $data['shipping_carrier_name'] ?? null;
+            $shippingVendorId = $shippingBorneBy === 'third_party'
+                ? (array_key_exists('shipping_vendor_id', $data) ? $data['shipping_vendor_id'] : $po->shipping_vendor_id)
+                : null;
+            $shippingCarrierName = $shippingBorneBy === 'third_party' ? ($data['shipping_carrier_name'] ?? $po->shipping_carrier_name) : null;
+            $shippingPaymentAccountId = $shippingBorneBy === 'third_party' ? ($data['shipping_payment_account_id'] ?? $po->shipping_payment_account_id) : null;
+
+            if ($shippingBorneBy === 'third_party' && $shippingVendorId && ($vendor = \App\Models\Supplier::find($shippingVendorId))) {
+                $shippingCarrierName = $vendor->name;
+                $shippingPaymentAccountId = \App\Helpers\AccountHelper::resolveAccountId(
+                    $vendor->resolvePayableAccountCode(),
+                    $vendor->resolvePayableAccountName(),
+                    'liability',
+                    !empty($data['branch_id']) ? (int) $data['branch_id'] : ($po->branch_id ? (int) $po->branch_id : null)
+                );
+            }
             
             $shippingCostInGrandTotal = ($shippingBorneBy === 'self_direct') ? $otherCost : 0;
             $grandTotal = $totalAmount - $discHeader + $totalTaxAmount + $shippingCostInGrandTotal;
@@ -106,7 +120,9 @@ class UpdatePurchaseOrder
                     : intval($po->dp_amount ?? 0);
 
                 if ($dpAmount > $grandTotal) {
-                    throw new \Exception("Nominal DP (Rp " . number_format($dpAmount, 0, ',', '.') . ") tidak boleh melebihi Grand Total PO (Rp " . number_format($grandTotal, 0, ',', '.') . ").");
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'dp_amount' => "Nominal DP (Rp " . number_format($dpAmount, 0, ',', '.') . ") tidak boleh melebihi Grand Total PO (Rp " . number_format($grandTotal, 0, ',', '.') . ").",
+                    ]);
                 }
 
                 $dpAccountId = array_key_exists('dp_account_id', $data) ? $data['dp_account_id'] : $po->dp_account_id;
@@ -141,8 +157,9 @@ class UpdatePurchaseOrder
                 'discount_value' => $discHeaderVal,
                 'other_cost' => $otherCost,
                 'shipping_borne_by' => $shippingBorneBy,
+                'shipping_vendor_id' => $shippingVendorId,
                 'shipping_carrier_name' => $shippingCarrierName,
-                'shipping_payment_account_id' => $data['shipping_payment_account_id'] ?? $po->shipping_payment_account_id,
+                'shipping_payment_account_id' => $shippingPaymentAccountId,
                 'tax_mode' => $taxMode,
                 'tax_rate' => $taxMode === 'GLOBAL' ? $globalTaxRate : 0,
                 'tax_amount' => $totalTaxAmount,

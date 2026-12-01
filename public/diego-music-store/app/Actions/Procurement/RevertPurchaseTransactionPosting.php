@@ -69,6 +69,13 @@ class RevertPurchaseTransactionPosting
             }
         }
 
+        // 2b. Rollback hutang vendor ekspedisi (ongkir pihak ke-3) jika ada
+        if (($pt->shipping_borne_by ?? 'self_direct') === 'third_party' && $pt->shipping_vendor_id && (int) $pt->shipping_cost > 0 && $pt->shippingVendor) {
+            $pt->shippingVendor->update([
+                'outstanding_debt' => max(0, (float) $pt->shippingVendor->outstanding_debt - (int) $pt->shipping_cost),
+            ]);
+        }
+
         // 3. Hapus jurnal akuntansi terkait
         $journalEntryId = $pt->journal_entry_id;
         $journalNo = $pt->journal_no;

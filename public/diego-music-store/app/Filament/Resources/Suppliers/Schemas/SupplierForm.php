@@ -39,7 +39,27 @@ class SupplierForm
                             })
                             ->default(Supplier::STATUS_SUPPLIER)
                             ->required()
+                            ->live()
+                            ->afterStateUpdated(function (?string $state, callable $set, $get): void {
+                                if (strtoupper((string) $state) === Supplier::STATUS_VENDOR) {
+                                    if (blank($get('payable_account_code'))) {
+                                        $set('payable_account_code', Supplier::PAYABLE_CODE_OTHER);
+                                    }
+                                } else {
+                                    $set('payable_account_code', null);
+                                }
+                            })
                             ->native(false),
+
+                        Select::make('payable_account_code')
+                            ->label('Akun COA Hutang (Vendor)')
+                            ->options(Supplier::vendorPayableAccountOptions())
+                            ->default(Supplier::PAYABLE_CODE_OTHER)
+                            ->visible(fn ($get): bool => strtoupper((string) $get('status')) === Supplier::STATUS_VENDOR)
+                            ->required(fn ($get): bool => strtoupper((string) $get('status')) === Supplier::STATUS_VENDOR)
+                            ->dehydrated()
+                            ->native(false)
+                            ->helperText('Default ke Hutang Lain-Lain (211601001). Pilih Hutang Ongkir (211601002) khusus untuk vendor ekspedisi/ongkir.'),
 
                         TextInput::make('contact_person')
                             ->maxLength(255)

@@ -79,7 +79,9 @@ class ProcessSupplierPaymentComplete
                     continue;
                 }
 
-                if ($item->purchaseTransaction?->isConsignment()) {
+                if ($item->isShipping()) {
+                    $tradePayablePaid += $paidAmount;
+                } elseif ($item->purchaseTransaction?->isConsignment()) {
                     $consignmentPaid += $paidAmount;
                 } else {
                     $tradePayablePaid += $paidAmount;
@@ -88,15 +90,22 @@ class ProcessSupplierPaymentComplete
 
             $cashBankAccountId = $payment->account_id; // Cash/Bank account chosen in the payment form
 
-            // Debit: Hutang Dagang (reducing trade payable)
+            // Debit: Hutang Dagang / Hutang Lain-Lain / Hutang Ongkir (reducing payable)
             if ($tradePayablePaid > 0) {
-                $apAccountId = $resolveAccount('211101001', 'HUTANG DAGANG', 'liability');
+                $payableCode = $supplier->resolvePayableAccountCode();
+                $payableName = $supplier->resolvePayableAccountName();
+                $apAccountId = \App\Helpers\AccountHelper::resolveAccountId(
+                    $payableCode,
+                    $payableName,
+                    'liability',
+                    $payment->branch_id ? (int) $payment->branch_id : null
+                );
                 JournalItem::create([
                     'journal_entry_id' => $journalEntry->id,
                     'account_id' => $apAccountId,
                     'debit' => $tradePayablePaid,
                     'credit' => 0,
-                    'notes' => "Pelunasan Hutang Dagang ke {$supplier->name}",
+                    'notes' => "Pelunasan {$payableName} ke {$supplier->name}",
                 ]);
             }
 

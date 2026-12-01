@@ -35,6 +35,7 @@ class PurchaseTransaction extends Model
         'status', // draft, posted, cancelled
         'shipping_borne_by',
         'shipping_carrier_name',
+        'shipping_vendor_id',
         'shipping_payment_account_id',
         'posted_at',
         'journal_no',
@@ -161,8 +162,12 @@ class PurchaseTransaction extends Model
             return 0;
         }
 
-        // Sum up all payments made for this purchase from POSTED payments
+        // Sum up all payments made for this purchase (goods invoice) from POSTED payments
         $paid = $this->supplierPaymentItems()
+            ->where(function ($q) {
+                $q->where('item_type', SupplierPaymentItem::TYPE_PURCHASE)
+                    ->orWhereNull('item_type');
+            })
             ->whereHas('supplierPayment', function ($query) {
                 $query->where('status', 'posted');
             })
@@ -177,8 +182,32 @@ class PurchaseTransaction extends Model
         return max(0, $this->grand_total - ($this->down_payment_amount ?? 0) - $paid - $returnedDeductions);
     }
 
+    /**
+     * Get the remaining unpaid balance for third-party shipping vendor cost on this purchase transaction.
+     */
+    public function getRemainingShippingUnpaidAmount(): int
+    {
+        if (($this->shipping_borne_by ?? 'self_direct') !== 'third_party' || ! $this->shipping_vendor_id || (int) $this->shipping_cost <= 0) {
+            return 0;
+        }
+
+        $paid = $this->supplierPaymentItems()
+            ->where('item_type', SupplierPaymentItem::TYPE_SHIPPING)
+            ->whereHas('supplierPayment', function ($query) {
+                $query->where('status', 'posted');
+            })
+            ->sum('amount_paid');
+
+        return max(0, (int) $this->shipping_cost - (int) $paid);
+    }
+
     public function shippingPaymentAccount(): BelongsTo
     {
         return $this->belongsTo(Account::class, 'shipping_payment_account_id');
+    }
+
+    public function shippingVendor(): BelongsTo
+    {
+        return $this->belongsTo(Supplier::class, 'shipping_vendor_id');
     }
 }

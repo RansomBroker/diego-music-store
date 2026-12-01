@@ -73,6 +73,7 @@ class PurchaseTransactionForm
                                                 $set('discount_value', $po->discount_value);
                                                 $set('item_discount_type', $po->item_discount_type);
                                                 $set('shipping_borne_by', $po->shipping_borne_by);
+                                                $set('shipping_vendor_id', $po->shipping_vendor_id);
                                                 $set('shipping_carrier_name', $po->shipping_carrier_name);
                                                 $set('shipping_payment_account_id', $po->shipping_payment_account_id);
                                                 $set('shipping_cost', $po->other_cost);
@@ -313,37 +314,80 @@ class PurchaseTransactionForm
                                     ->label('Pembebanan Ongkir')
                                     ->options([
                                         'self_direct' => 'Langsung (Ditagih Supplier)',
-                                        'third_party' => 'Pihak Ke-3 (Ekspedisi)',
+                                        'third_party' => 'Pihak Ke-3 (Ekspedisi / Vendor)',
                                         'supplier' => 'Ditanggung Supplier (Free Ongkir)',
                                     ])
                                     ->default('self_direct')
                                     ->required()
-                                    ->reactive()
+                                    ->live()
                                     ->afterStateUpdated(function ($state, callable $set) {
-                                        if ($state === 'supplier') {
-                                            $set('shipping_cost', 0);
+                                        if ($state !== 'third_party') {
+                                            $set('shipping_vendor_id', null);
                                             $set('shipping_carrier_name', null);
                                             $set('shipping_payment_account_id', null);
                                         }
+                                        if ($state === 'supplier') {
+                                            $set('shipping_cost', 0);
+                                        }
                                     }),
 
-                                TextInput::make('shipping_carrier_name')
-                                    ->label('Nama Ekspedisi (Pihak Ke-3)')
-                                    ->placeholder('Misal: JNE, J&T, GoSend')
-                                    ->required(fn ($get) => $get('shipping_borne_by') === 'third_party')
-                                    ->visible(fn ($get) => $get('shipping_borne_by') === 'third_party'),
-
-                                Select::make('shipping_payment_account_id')
-                                    ->label('Metode Pembayaran Ongkir')
-                                    ->options(fn () => AccountHelper::cashAndBankQuery(BranchHelper::getActiveBranchId())
+                                Select::make('shipping_vendor_id')
+                                    ->label('Vendor Ekspedisi (Pihak Ke-3)')
+                                    ->options(fn () => \App\Models\Supplier::query()
+                                        ->whereRaw('UPPER(status) = ?', [\App\Models\Supplier::STATUS_VENDOR])
+                                        ->orderBy('name')
                                         ->get()
-                                        ->mapWithKeys(fn ($acc) => [$acc->id => "[{$acc->code}] {$acc->name}"])
-                                    )
+                                        ->mapWithKeys(fn (\App\Models\Supplier $vendor) => [
+                                            $vendor->id => "{$vendor->name} ({$vendor->resolvePayableAccountCode()} - {$vendor->resolvePayableAccountName()})",
+                                        ]))
                                     ->searchable()
                                     ->preload()
-                                    ->placeholder('Pilih Akun Kas & Bank')
+                                    ->live()
+                                    ->placeholder('Pilih Vendor dari Master')
                                     ->required(fn ($get) => $get('shipping_borne_by') === 'third_party')
+                                    ->visible(fn ($get) => $get('shipping_borne_by') === 'third_party')
+                                    ->afterStateUpdated(function ($state, callable $set, $get) {
+                                        if (empty($state)) {
+                                            $set('shipping_carrier_name', null);
+                                            $set('shipping_payment_account_id', null);
+                                            return;
+                                        }
+
+                                        $vendor = \App\Models\Supplier::find($state);
+                                        if ($vendor) {
+                                            $branchId = $get('branch_id') ? (int) $get('branch_id') : BranchHelper::getActiveBranchId();
+                                            $accId = AccountHelper::resolveAccountId(
+                                                $vendor->resolvePayableAccountCode(),
+                                                $vendor->resolvePayableAccountName(),
+                                                'liability',
+                                                $branchId
+                                            );
+                                            $set('shipping_carrier_name', $vendor->name);
+                                            $set('shipping_payment_account_id', $accId);
+                                        }
+                                    }),
+
+                                Placeholder::make('shipping_vendor_coa_preview')
+                                    ->label('Akun COA Ongkir (Otomatis dari Vendor)')
+                                    ->content(function ($get): string {
+                                        $vendorId = $get('shipping_vendor_id');
+                                        if (empty($vendorId)) {
+                                            return 'Pilih vendor untuk menampilkan COA otomatis.';
+                                        }
+                                        $vendor = \App\Models\Supplier::find($vendorId);
+                                        if (! $vendor) {
+                                            return '-';
+                                        }
+
+                                        return "[{$vendor->resolvePayableAccountCode()}] {$vendor->resolvePayableAccountName()}";
+                                    })
                                     ->visible(fn ($get) => $get('shipping_borne_by') === 'third_party'),
+
+                                \Filament\Forms\Components\Hidden::make('shipping_carrier_name')
+                                    ->dehydrated(),
+
+                                \Filament\Forms\Components\Hidden::make('shipping_payment_account_id')
+                                    ->dehydrated(),
 
                                 TextInput::make('shipping_cost')
                                     ->label('Biaya Kirim (Ongkir)')

@@ -43,50 +43,18 @@ class EditSupplierPayment extends EditRecord
 
     protected function mutateFormDataBeforeFill(array $data): array
     {
+        /** @var \App\Models\SupplierPayment $payment */
         $payment = $this->record;
-        $data['items'] = [];
-        $linkedTransactionIds = [];
-
-        foreach ($payment->items as $item) {
-            $pt = $item->purchaseTransaction;
-            if (!$pt) continue;
-
-            $data['items'][] = [
-                'is_selected' => true,
-                'purchase_transaction_id' => $item->purchase_transaction_id,
-                'transaction_no' => $pt->transaction_no,
-                'invoice_number' => $pt->invoice_number,
-                'transaction_date' => $pt->transaction_date->format('Y-m-d'),
-                'due_date' => $pt->due_date?->format('Y-m-d'),
-                'grand_total' => $pt->grand_total,
-                'amount_due' => $pt->getRemainingUnpaidAmount(),
-                'amount_paid' => $item->amount_paid,
-            ];
-            $linkedTransactionIds[] = $item->purchase_transaction_id;
-        }
+        $existing = \App\Filament\Resources\SupplierPayments\Schemas\SupplierPaymentForm::formatExistingItems($payment);
+        $data['items'] = $existing['items'];
 
         if ($payment->status === 'draft') {
-            $otherUnpaidTransactions = \App\Models\PurchaseTransaction::query()
-                ->where('supplier_id', $payment->supplier_id)
-                ->whereIn('purchase_type', [\App\Models\PurchaseTransaction::TYPE_KREDIT, \App\Models\PurchaseTransaction::TYPE_KONSINYASI])
-                ->where('status', 'posted')
-                ->whereNotIn('id', $linkedTransactionIds)
-                ->get()
-                ->filter(fn ($pt) => $pt->getRemainingUnpaidAmount() > 0);
-
-            foreach ($otherUnpaidTransactions as $pt) {
-                $data['items'][] = [
-                    'is_selected' => false,
-                    'purchase_transaction_id' => $pt->id,
-                    'transaction_no' => $pt->transaction_no,
-                    'invoice_number' => $pt->invoice_number,
-                    'transaction_date' => $pt->transaction_date->format('Y-m-d'),
-                    'due_date' => $pt->due_date?->format('Y-m-d'),
-                    'grand_total' => $pt->grand_total,
-                    'amount_due' => $pt->getRemainingUnpaidAmount(),
-                    'amount_paid' => 0,
-                ];
-            }
+            $other = \App\Filament\Resources\SupplierPayments\Schemas\SupplierPaymentForm::buildUnpaidItems(
+                (int) $payment->supplier_id,
+                $payment->branch_id ? (int) $payment->branch_id : null,
+                $existing['keys']
+            );
+            $data['items'] = array_merge($data['items'], $other);
         }
 
         return $data;

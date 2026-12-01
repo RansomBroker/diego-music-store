@@ -102,7 +102,18 @@ class CreatePurchaseTransaction
             $otherCost = $enableTax ? intval($data['other_cost'] ?? 0) : 0;
             $pphAmount = $enableTax ? intval($data['pph_amount'] ?? 0) : 0; // PPh amount is passed or calculated
             $shippingBorneBy = $data['shipping_borne_by'] ?? 'self_direct';
-            $shippingCarrierName = $data['shipping_carrier_name'] ?? null;
+            $shippingVendorId = $shippingBorneBy === 'third_party' ? ($data['shipping_vendor_id'] ?? null) : null;
+            $shippingCarrierName = $shippingBorneBy === 'third_party' ? ($data['shipping_carrier_name'] ?? null) : null;
+            $shippingPaymentAccountId = $shippingBorneBy === 'third_party' ? ($data['shipping_payment_account_id'] ?? null) : null;
+            if ($shippingBorneBy === 'third_party' && $shippingVendorId && ($vendor = \App\Models\Supplier::find($shippingVendorId))) {
+                $shippingCarrierName = $vendor->name;
+                $shippingPaymentAccountId = \App\Helpers\AccountHelper::resolveAccountId(
+                    $vendor->resolvePayableAccountCode(),
+                    $vendor->resolvePayableAccountName(),
+                    'liability',
+                    $pt->branch_id ? (int) $pt->branch_id : null
+                );
+            }
 
             $shippingCostInGrandTotal = ($shippingBorneBy === 'self_direct') ? $shippingCost : 0;
             $grandTotal = $subtotal - $discount + $taxAmount + $shippingCostInGrandTotal + $otherCost - $pphAmount;
@@ -121,7 +132,9 @@ class CreatePurchaseTransaction
                 'shipping_cost' => $shippingCost,
                 'other_cost' => $otherCost,
                 'shipping_borne_by' => $shippingBorneBy,
+                'shipping_vendor_id' => $shippingVendorId,
                 'shipping_carrier_name' => $shippingCarrierName,
+                'shipping_payment_account_id' => $shippingPaymentAccountId,
                 'tax_amount' => $taxAmount,
                 'pph_amount' => $pphAmount,
                 'grand_total' => $grandTotal,

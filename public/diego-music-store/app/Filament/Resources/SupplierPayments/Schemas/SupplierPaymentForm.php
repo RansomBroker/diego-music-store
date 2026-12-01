@@ -54,7 +54,7 @@ class SupplierPaymentForm
                                     ->disabled(fn ($record) => $record !== null && $record->status !== 'draft'),
 
                                 Select::make('supplier_id')
-                                    ->label('Supplier')
+                                    ->label('Supplier / Vendor')
                                     ->relationship('supplier', 'name')
                                     ->required()
                                     ->searchable()
@@ -68,31 +68,7 @@ class SupplierPaymentForm
                                         }
 
                                         $branchId = $get('branch_id') ?: BranchHelper::getActiveBranchId();
-
-                                        $unpaidTransactions = PurchaseTransaction::query()
-                                            ->where('branch_id', $branchId)
-                                            ->where('supplier_id', $state)
-                                            ->whereIn('purchase_type', [PurchaseTransaction::TYPE_KREDIT, PurchaseTransaction::TYPE_KONSINYASI])
-                                            ->where('status', 'posted')
-                                            ->get()
-                                            ->filter(fn ($pt) => $pt->getRemainingUnpaidAmount() > 0);
-
-                                        $items = [];
-                                        foreach ($unpaidTransactions as $pt) {
-                                            $items[] = [
-                                                'is_selected' => false,
-                                                'purchase_transaction_id' => $pt->id,
-                                                'transaction_no' => $pt->transaction_no,
-                                                'invoice_number' => $pt->invoice_number,
-                                                'transaction_date' => $pt->transaction_date->format('Y-m-d'),
-                                                'due_date' => $pt->due_date?->format('Y-m-d'),
-                                                'grand_total' => $pt->grand_total,
-                                                'amount_due' => $pt->getRemainingUnpaidAmount(),
-                                                'amount_paid' => 0,
-                                            ];
-                                        }
-
-                                        $set('items', $items);
+                                        $set('items', self::buildUnpaidItems((int) $state, (int) $branchId));
                                     }),
 
                                 Select::make('account_id')
@@ -176,7 +152,11 @@ class SupplierPaymentForm
                                                             ->content(function ($get) {
                                                                 $no = $get('transaction_no') ?? '';
                                                                 $inv = $get('invoice_number');
-                                                                return $inv ? "{$no} (Inv: {$inv})" : $no;
+                                                                $label = $inv ? "{$no} (Inv: {$inv})" : $no;
+                                                                if (($get('item_type') ?? \App\Models\SupplierPaymentItem::TYPE_PURCHASE) === \App\Models\SupplierPaymentItem::TYPE_SHIPPING) {
+                                                                    return "[Ongkir Pihak Ke-3] {$label}";
+                                                                }
+                                                                return $label;
                                                             }),
 
                                                         Placeholder::make('transaction_date_formatted')
@@ -220,6 +200,7 @@ class SupplierPaymentForm
                                                             }),
 
                                                         Hidden::make('purchase_transaction_id'),
+                                                        Hidden::make('item_type')->default(\App\Models\SupplierPaymentItem::TYPE_PURCHASE),
                                                         Hidden::make('transaction_no'),
                                                         Hidden::make('invoice_number'),
                                                         Hidden::make('transaction_date'),
@@ -272,5 +253,126 @@ class SupplierPaymentForm
                     ])
                     ->columnSpanFull(),
             ]);
+    }
+
+    /**
+     * Build unpaid purchase + third-party shipping payable rows for a given supplier/vendor.
+     *
+     * @param  array<int, string>  $excludeKeys  Composite keys "{type}:{pt_id}" already included
+     * @return array<int, array<string, mixed>>
+     */
+    public static function buildUnpaidItems(int $supplierId, ?int $branchId = null, array $excludeKeys = []): array
+    {
+        $items = [];
+
+        // 1. Standard unpaid purchase invoices (Kredit / Konsinyasi) where supplier_id = $supplierId
+        $purchaseQuery = PurchaseTransaction::query()
+            ->where('supplier_id', $supplierId)
+            ->whereIn('purchase_type', [PurchaseTransaction::TYPE_KREDIT, PurchaseTransaction::TYPE_KONSINYASI])
+            ->where('status', 'posted');
+
+        if ($branchId) {
+            $purchaseQuery->where('branch_id', $branchId);
+        }
+
+        foreach ($purchaseQuery->get() as $pt) {
+            $key = \App\Models\SupplierPaymentItem::TYPE_PURCHASE . ':' . $pt->id;
+            if (in_array($key, $excludeKeys, true)) {
+                continue;
+            }
+
+            $remaining = $pt->getRemainingUnpaidAmount();
+            if ($remaining <= 0) {
+                continue;
+            }
+
+            $items[] = [
+                'is_selected' => false,
+                'purchase_transaction_id' => $pt->id,
+                'item_type' => \App\Models\SupplierPaymentItem::TYPE_PURCHASE,
+                'transaction_no' => $pt->transaction_no,
+                'invoice_number' => $pt->invoice_number,
+                'transaction_date' => $pt->transaction_date->format('Y-m-d'),
+                'due_date' => $pt->due_date?->format('Y-m-d'),
+                'grand_total' => $pt->grand_total,
+                'amount_due' => $remaining,
+                'amount_paid' => 0,
+            ];
+        }
+
+        // 2. Unpaid third-party shipping vendor payables where shipping_vendor_id = $supplierId
+        $shippingQuery = PurchaseTransaction::query()
+            ->where('shipping_borne_by', 'third_party')
+            ->where('shipping_vendor_id', $supplierId)
+            ->where('shipping_cost', '>', 0)
+            ->where('status', 'posted');
+
+        if ($branchId) {
+            $shippingQuery->where('branch_id', $branchId);
+        }
+
+        foreach ($shippingQuery->get() as $pt) {
+            $key = \App\Models\SupplierPaymentItem::TYPE_SHIPPING . ':' . $pt->id;
+            if (in_array($key, $excludeKeys, true)) {
+                continue;
+            }
+
+            $remainingShipping = $pt->getRemainingShippingUnpaidAmount();
+            if ($remainingShipping <= 0) {
+                continue;
+            }
+
+            $items[] = [
+                'is_selected' => false,
+                'purchase_transaction_id' => $pt->id,
+                'item_type' => \App\Models\SupplierPaymentItem::TYPE_SHIPPING,
+                'transaction_no' => $pt->transaction_no,
+                'invoice_number' => $pt->invoice_number,
+                'transaction_date' => $pt->transaction_date->format('Y-m-d'),
+                'due_date' => $pt->due_date?->format('Y-m-d'),
+                'grand_total' => (int) $pt->shipping_cost,
+                'amount_due' => $remainingShipping,
+                'amount_paid' => 0,
+            ];
+        }
+
+        return $items;
+    }
+
+    /**
+     * Format existing SupplierPaymentItem rows for Edit/View modals.
+     *
+     * @return array{items: array<int, array<string, mixed>>, keys: array<int, string>}
+     */
+    public static function formatExistingItems(\App\Models\SupplierPayment $payment): array
+    {
+        $items = [];
+        $keys = [];
+
+        foreach ($payment->items as $item) {
+            $pt = $item->purchaseTransaction;
+            if (! $pt) {
+                continue;
+            }
+
+            $type = $item->item_type ?: \App\Models\SupplierPaymentItem::TYPE_PURCHASE;
+            $isShipping = $type === \App\Models\SupplierPaymentItem::TYPE_SHIPPING;
+
+            $items[] = [
+                'is_selected' => true,
+                'purchase_transaction_id' => $item->purchase_transaction_id,
+                'item_type' => $type,
+                'transaction_no' => $pt->transaction_no,
+                'invoice_number' => $pt->invoice_number,
+                'transaction_date' => $pt->transaction_date->format('Y-m-d'),
+                'due_date' => $pt->due_date?->format('Y-m-d'),
+                'grand_total' => $isShipping ? (int) $pt->shipping_cost : (int) $pt->grand_total,
+                'amount_due' => $isShipping ? $pt->getRemainingShippingUnpaidAmount() : $pt->getRemainingUnpaidAmount(),
+                'amount_paid' => (int) $item->amount_paid,
+            ];
+            $keys[] = $type . ':' . $item->purchase_transaction_id;
+        }
+
+        return ['items' => $items, 'keys' => $keys];
     }
 }

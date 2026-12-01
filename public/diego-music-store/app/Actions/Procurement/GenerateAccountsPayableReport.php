@@ -83,12 +83,13 @@ class GenerateAccountsPayableReport
             $grand = (float) $pt->grand_total;
             $downPayment = (float) ($pt->down_payment_amount ?? 0);
 
-            // Sum payments made on or before $asOfDate
+            // Sum payments made on or before $asOfDate (purchase goods items only)
             $paidPayments = (float) $pt->supplierPaymentItems
                 ->filter(function ($item) use ($asOfDate) {
                     $pay = $item->supplierPayment;
 
-                    return $pay
+                    return ! $item->isShipping()
+                        && $pay
                         && $pay->status === 'posted'
                         && $pay->payment_date
                         && Carbon::parse($pay->payment_date)->format('Y-m-d') <= $asOfDate;
@@ -203,6 +204,137 @@ class GenerateAccountsPayableReport
             $supplierSummaries[$supId]['paid_amount']   += $paid;
             $supplierSummaries[$supId]['unpaid_amount'] += $unpaid;
             $supplierSummaries[$supId][$bucketKey]       += $unpaid;
+        }
+
+        // 2. Include unpaid third-party shipping vendor payables (Hutang Ongkir / Hutang Lain-Lain)
+        $shippingQuery = PurchaseTransaction::with(['shippingVendor', 'branch', 'supplierPaymentItems.supplierPayment'])
+            ->where('status', 'posted')
+            ->where('shipping_borne_by', 'third_party')
+            ->whereNotNull('shipping_vendor_id')
+            ->where('shipping_cost', '>', 0)
+            ->whereDate('transaction_date', '<=', $asOfDate);
+
+        if ($branchId) {
+            $shippingQuery->where('branch_id', $branchId);
+        }
+
+        if ($supplierId) {
+            $shippingQuery->where('shipping_vendor_id', $supplierId);
+        }
+
+        if ($search) {
+            $s = trim($search);
+            $shippingQuery->where(function ($q) use ($s) {
+                $q->where('transaction_no', 'LIKE', "%{$s}%")
+                  ->orWhere('invoice_number', 'LIKE', "%{$s}%")
+                  ->orWhereHas('shippingVendor', function ($sq) use ($s) {
+                      $sq->where('name', 'LIKE', "%{$s}%");
+                  });
+            });
+        }
+
+        foreach ($shippingQuery->orderBy('due_date', 'asc')->orderBy('transaction_date', 'asc')->get() as $pt) {
+            $grand = (float) $pt->shipping_cost;
+            $paidPayments = (float) $pt->supplierPaymentItems
+                ->filter(function ($item) use ($asOfDate) {
+                    $pay = $item->supplierPayment;
+
+                    return $item->isShipping()
+                        && $pay
+                        && $pay->status === 'posted'
+                        && $pay->payment_date
+                        && Carbon::parse($pay->payment_date)->format('Y-m-d') <= $asOfDate;
+                })
+                ->sum('amount_paid');
+
+            $paid = min($grand, $paidPayments);
+            $unpaid = max(0, $grand - $paid);
+
+            if ($unpaid <= 0.01) {
+                continue;
+            }
+
+            $dueDate = $pt->due_date ? Carbon::parse($pt->due_date)->startOfDay() : Carbon::parse($pt->transaction_date)->startOfDay();
+            $dueDateFormatted = $dueDate->format('Y-m-d');
+            $isOverdue = $asOfCarbon->greaterThan($dueDate);
+            $overdueDays = $isOverdue ? (int) $dueDate->diffInDays($asOfCarbon) : 0;
+
+            if ($overdueFilter === 'current' && $isOverdue) {
+                continue;
+            }
+            if ($overdueFilter === 'overdue' && !$isOverdue) {
+                continue;
+            }
+
+            $bucketKey = 'current';
+            if ($isOverdue) {
+                if ($overdueDays <= 30) {
+                    $bucketKey = 'aging_1_30';
+                } elseif ($overdueDays <= 60) {
+                    $bucketKey = 'aging_31_60';
+                } elseif ($overdueDays <= 90) {
+                    $bucketKey = 'aging_61_90';
+                } else {
+                    $bucketKey = 'aging_90_plus';
+                }
+            }
+
+            $agingBuckets[$bucketKey] += $unpaid;
+            if ($isOverdue) {
+                $totalOverdue += $unpaid;
+            } else {
+                $totalCurrent += $unpaid;
+            }
+
+            $totalInvoices++;
+            $totalGrandTotal += $grand;
+            $totalPaid += $paid;
+            $totalUnpaid += $unpaid;
+
+            $vendorId = (int) $pt->shipping_vendor_id;
+            $vendorName = $pt->shippingVendor?->name ?? ($pt->shipping_carrier_name ?: 'Vendor Ekspedisi');
+            $vendorPhone = $pt->shippingVendor?->phone ?? '-';
+
+            $invoices[] = [
+                'id'             => $pt->id,
+                'transaction_no' => $pt->transaction_no . ' (Ongkir)',
+                'invoice_number' => $pt->invoice_number ?: '-',
+                'purchase_type'  => 'Ongkir Pihak Ke-3',
+                'date'           => Carbon::parse($pt->transaction_date)->format('Y-m-d'),
+                'due_date'       => $dueDateFormatted,
+                'supplier_id'    => $vendorId,
+                'supplier_name'  => $vendorName,
+                'supplier_phone' => $vendorPhone,
+                'grand_total'    => $grand,
+                'paid_amount'    => $paid,
+                'unpaid_amount'  => $unpaid,
+                'is_overdue'     => $isOverdue,
+                'overdue_days'   => $overdueDays,
+                'bucket'         => $bucketKey,
+            ];
+
+            if (!isset($supplierSummaries[$vendorId])) {
+                $supplierSummaries[$vendorId] = [
+                    'supplier_id'    => $vendorId,
+                    'supplier_name'  => $vendorName,
+                    'supplier_phone' => $vendorPhone,
+                    'count_invoices' => 0,
+                    'grand_total'    => 0.0,
+                    'paid_amount'    => 0.0,
+                    'unpaid_amount'  => 0.0,
+                    'current'        => 0.0,
+                    'aging_1_30'     => 0.0,
+                    'aging_31_60'    => 0.0,
+                    'aging_61_90'    => 0.0,
+                    'aging_90_plus'  => 0.0,
+                ];
+            }
+
+            $supplierSummaries[$vendorId]['count_invoices']++;
+            $supplierSummaries[$vendorId]['grand_total']   += $grand;
+            $supplierSummaries[$vendorId]['paid_amount']   += $paid;
+            $supplierSummaries[$vendorId]['unpaid_amount'] += $unpaid;
+            $supplierSummaries[$vendorId][$bucketKey]       += $unpaid;
         }
 
         // Sort supplier summaries by name

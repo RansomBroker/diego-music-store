@@ -141,6 +141,11 @@ class PostPurchaseTransaction
                 }
             }
 
+            // 3b. Handle third-party shipping vendor debt (Hutang Ongkir / Hutang Lain-Lain)
+            if (($pt->shipping_borne_by ?? 'self_direct') === 'third_party' && $pt->shipping_vendor_id && (int) $pt->shipping_cost > 0) {
+                $pt->shippingVendor?->increment('outstanding_debt', (int) $pt->shipping_cost);
+            }
+
             // 4. Update parent Purchase Order status if linked
             if ($pt->po_id && ($po = $pt->purchaseOrder)) {
                 // Determine if PO is fully received.
@@ -231,15 +236,33 @@ class PostPurchaseTransaction
                 ]);
             }
 
-            // 3. Credit: Kas/Bank atau Hutang Biaya Kirim untuk Ongkir Pihak Ke-3
+            // 3. Credit: COA Vendor (Hutang Ongkir / Hutang Lain-Lain) atau akun pembayaran ongkir pihak ke-3
             if (($pt->shipping_borne_by ?? 'self_direct') === 'third_party' && $pt->shipping_cost > 0) {
-                $shippingAccId = $pt->shipping_payment_account_id ?? $resolveAccount('211601002', 'HUTANG ONGKIR');
+                $shippingVendor = $pt->shippingVendor;
+                if ($shippingVendor) {
+                    $shippingAccId = \App\Helpers\AccountHelper::resolveAccountId(
+                        $shippingVendor->resolvePayableAccountCode(),
+                        $shippingVendor->resolvePayableAccountName(),
+                        'liability',
+                        $pt->branch_id ? (int) $pt->branch_id : null
+                    );
+                    $shippingLabel = $shippingVendor->name . ' - ' . $shippingVendor->resolvePayableAccountName();
+                } else {
+                    $shippingAccId = $pt->shipping_payment_account_id ?? \App\Helpers\AccountHelper::resolveAccountId(
+                        '211601002',
+                        'HUTANG ONGKIR',
+                        'liability',
+                        $pt->branch_id ? (int) $pt->branch_id : null
+                    );
+                    $shippingLabel = $pt->shipping_carrier_name ?? 'Ekspedisi';
+                }
+
                 \App\Models\JournalItem::create([
                     'journal_entry_id' => $journalEntry->id,
                     'account_id' => $shippingAccId,
                     'debit' => 0,
                     'credit' => $pt->shipping_cost,
-                    'notes' => "Pembayaran Ongkir Pihak Ke-3: " . ($pt->shipping_carrier_name ?? 'Ekspedisi'),
+                    'notes' => "Ongkir Pihak Ke-3: {$shippingLabel}",
                 ]);
             }
 
@@ -285,8 +308,15 @@ class PostPurchaseTransaction
                     $payAccId = \App\Helpers\AccountHelper::resolveAccountId('211101002', 'HUTANG KONSINYASI', 'liability');
                     $payNotes = $dpAmount > 0 ? 'Sisa Hutang Konsinyasi Supplier (Setelah Potong DP)' : 'Hutang Konsinyasi Supplier';
                 } elseif ($pt->purchase_type === PurchaseTransaction::TYPE_KREDIT) {
-                    $payAccId = $resolveAccount('211101001', 'HUTANG DAGANG');
-                    $payNotes = 'Sisa Hutang Supplier (Setelah Potong DP)';
+                    $payableCode = $pt->supplier?->resolvePayableAccountCode() ?? \App\Models\Supplier::PAYABLE_CODE_TRADE;
+                    $payableName = $pt->supplier?->resolvePayableAccountName() ?? 'HUTANG DAGANG';
+                    $payAccId = \App\Helpers\AccountHelper::resolveAccountId(
+                        $payableCode,
+                        $payableName,
+                        'liability',
+                        $pt->branch_id ? (int) $pt->branch_id : null
+                    );
+                    $payNotes = $dpAmount > 0 ? "Sisa {$payableName} (Setelah Potong DP)" : $payableName;
                 } else {
                     $payAccId = $resolveAccount('111101001', 'KAS');
                     $payNotes = 'Kas/Bank Tunai';

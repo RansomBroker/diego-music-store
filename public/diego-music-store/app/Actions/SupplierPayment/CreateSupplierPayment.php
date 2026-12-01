@@ -50,6 +50,7 @@ class CreateSupplierPayment
                 SupplierPaymentItem::create([
                     'supplier_payment_id' => $payment->id,
                     'purchase_transaction_id' => $item['purchase_transaction_id'],
+                    'item_type' => $item['item_type'] ?? SupplierPaymentItem::TYPE_PURCHASE,
                     'amount_due' => intval($item['amount_due'] ?? 0),
                     'amount_paid' => $amountPaid,
                 ]);
