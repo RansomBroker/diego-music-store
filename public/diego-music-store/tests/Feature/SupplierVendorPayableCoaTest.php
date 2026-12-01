@@ -414,5 +414,42 @@ class SupplierVendorPayableCoaTest extends TestCase
         $this->assertSame(1995000, (int) $shippingCredit->credit);
         $this->assertSame(1995000, (int) $vendor->fresh()->outstanding_debt);
     }
+
+    public function test_multi_item_shipping_attribution_absorbs_rounding_remainder_for_exact_journal_balance(): void
+    {
+        $supplier = app(CreateSupplier::class)->execute([
+            'name' => 'PT Multi Item Supplier',
+            'status' => Supplier::STATUS_SUPPLIER,
+        ]);
+
+        $vendor = app(CreateSupplier::class)->execute([
+            'name' => 'Ekspedisi Rounding Test',
+            'status' => Supplier::STATUS_VENDOR,
+            'payable_account_code' => Supplier::PAYABLE_CODE_SHIPPING,
+        ]);
+
+        // Exact 4-item proportions that previously lost Rp 1 via per-line round()
+        $pt = app(CreatePurchaseTransaction::class)->execute([
+            'supplier_id' => $supplier->id,
+            'branch_id' => $this->branch->id,
+            'transaction_date' => '2026-12-01',
+            'purchase_type' => PurchaseTransaction::TYPE_KREDIT,
+            'shipping_borne_by' => 'third_party',
+            'shipping_vendor_id' => $vendor->id,
+            'shipping_cost' => 1995000,
+            'status' => 'posted',
+            'items' => [
+                ['product_variant_id' => $this->variant->id, 'unit_id' => $this->unit->id, 'qty_received' => 1, 'price' => 37758000],
+                ['product_variant_id' => $this->variant->id, 'unit_id' => $this->unit->id, 'qty_received' => 1, 'price' => 38430000],
+                ['product_variant_id' => $this->variant->id, 'unit_id' => $this->unit->id, 'qty_received' => 1, 'price' => 20052000],
+                ['product_variant_id' => $this->variant->id, 'unit_id' => $this->unit->id, 'qty_received' => 1, 'price' => 9100000],
+            ],
+        ]);
+
+        $journal = $pt->journalEntry()->with('items')->first();
+        $this->assertNotNull($journal);
+        $this->assertSame(107335000, (int) $journal->items->sum('debit'));
+        $this->assertSame(107335000, (int) $journal->items->sum('credit'));
+    }
 }
 

@@ -128,6 +128,19 @@ class GenerateBalanceSheetReport
         };
 
         foreach ($allAccounts as $acc) {
+            $class = strtolower($acc->classification);
+            $code = strtolower($acc->code);
+
+            // Always accumulate Revenue & Expense from non-header accounts regardless of display view/level filter
+            // so Current Net Income (Laba/Rugi Tahun Berjalan) is accurate in both Ringkas (summary) & Detail modes.
+            if (!$acc->is_header) {
+                if ($class === 'revenue' || str_starts_with($code, '4') || str_starts_with($code, '7')) {
+                    $revenueTotal += $rawBalances[$acc->id];
+                } elseif ($class === 'expense' || $class === 'cost' || str_starts_with($code, '5') || str_starts_with($code, '6') || str_starts_with($code, '8')) {
+                    $expenseTotal += $rawBalances[$acc->id];
+                }
+            }
+
             $level = $levelsById[$acc->id] ?? 1;
             $balance = $cumulativeBalances[$acc->id];
 
@@ -156,9 +169,6 @@ class GenerateBalanceSheetReport
                 }
             }
 
-            $class = strtolower($acc->classification);
-            $code = strtolower($acc->code);
-
             if ($class === 'asset' || str_starts_with($code, '1')) {
                 $allAssetItems[] = $itemData;
                 if ($isFixedAssetAccount($acc)) {
@@ -175,14 +185,6 @@ class GenerateBalanceSheetReport
                 }
             } elseif ($class === 'equity' || str_starts_with($code, '3')) {
                 $equityItems[] = $itemData;
-            } elseif ($class === 'revenue' || str_starts_with($code, '4') || str_starts_with($code, '7')) {
-                if (!$acc->is_header) {
-                    $revenueTotal += $rawBalances[$acc->id];
-                }
-            } elseif ($class === 'expense' || $class === 'cost' || str_starts_with($code, '5') || str_starts_with($code, '6') || str_starts_with($code, '8')) {
-                if (!$acc->is_header) {
-                    $expenseTotal += $rawBalances[$acc->id];
-                }
             }
         }
 

@@ -199,18 +199,28 @@ class PostPurchaseTransaction
                 return \App\Helpers\AccountHelper::resolveAccountId($code, $defaultName);
             };
 
-            // 1. Debits: Persediaan
-            foreach ($details as $detail) {
-                if ($detail->qty_received <= 0) continue;
-                
-                $inventoryAccId = $detail->productVariant->product->inventory_account_id 
+            // 1. Debits: Persediaan (last received item absorbs any rounding remainder so Debit === Credit)
+            $receivedDetailsForJournal = $details->filter(fn ($d) => $d->qty_received > 0)->values();
+            $receivedCount = $receivedDetailsForJournal->count();
+            $remainingHeaderCost = (int) $headerCostToAttribute;
+
+            foreach ($receivedDetailsForJournal as $idx => $detail) {
+                $inventoryAccId = $detail->productVariant->product->inventory_account_id
                     ?? $resolveAccount('111401001', 'PERSEDIAAN BARANG DAGANG');
 
                 $detailBaseCost = ($detail->qty_received * $detail->price) - $detail->discount;
-                $detailValue = ($detail->qty_received * $detail->price) - $detail->discount;
-                $attributedHeaderCost = ($totalGoodsSubtotal > 0)
-                    ? (int) round(($detailValue / $totalGoodsSubtotal) * $headerCostToAttribute)
-                    : 0;
+                $detailValue = $detailBaseCost;
+
+                if ($totalGoodsSubtotal > 0) {
+                    if ($idx === $receivedCount - 1) {
+                        $attributedHeaderCost = $remainingHeaderCost;
+                    } else {
+                        $attributedHeaderCost = (int) round(($detailValue / $totalGoodsSubtotal) * $headerCostToAttribute);
+                        $remainingHeaderCost -= $attributedHeaderCost;
+                    }
+                } else {
+                    $attributedHeaderCost = 0;
+                }
 
                 \App\Models\JournalItem::create([
                     'journal_entry_id' => $journalEntry->id,
