@@ -8,6 +8,7 @@ use App\Helpers\SpreadsheetImportHelper;
 use App\Models\Account;
 use App\Models\Branch;
 use App\Actions\Branch\EnsureBranchCoaAccounts;
+use App\Actions\Branch\RegenerateBranchProductSkus;
 use App\Models\JournalEntry;
 use App\Models\JournalItem;
 use App\Models\Product;
@@ -113,6 +114,13 @@ class ImportProducts
                 }
             }
         });
+
+        if ($importedCount > 0 && ! empty($branch->sku_prefix)) {
+            app(SyncSkuSequenceFromExisting::class)->execute(
+                prefix: (string) $branch->sku_prefix,
+                branchId: $branchId,
+            );
+        }
 
         return [
             'imported'    => $importedCount,
@@ -372,6 +380,10 @@ class ImportProducts
             }
         });
 
+        if ($importedCount > 0 || $updatedCount > 0) {
+            app(SyncSkuSequenceFromExisting::class)->execute($branch);
+        }
+
         $journal = null;
         if ($totalStockValue > 0) {
             $journal = $this->recordInitialStockJournal($totalStockValue, $branchId, null, $userId, $importedCount + $updatedCount);
@@ -416,6 +428,8 @@ class ImportProducts
 
         if ($sku === '') {
             $sku = ProductHelper::generateUniqueSku($branch->sku_prefix ?? null, $branchId);
+        } else {
+            $sku = $this->formatImportedSkuForBranch($sku, $branch);
         }
 
         if ($name === '') {
@@ -426,7 +440,8 @@ class ImportProducts
             ? trim((string) $row['kategori_barang'])
             : (! empty($row['category']) ? trim((string) $row['category']) : null);
 
-        $isOngkosCategory = $category !== null && stripos($category, 'ONGKOS') !== false;
+        $isOngkosCategory = ($category !== null && stripos($category, 'ONGKOS') !== false)
+            || stripos($name, 'ONGKOS') === 0;
         $productType = $isOngkosCategory ? 'service' : 'physical';
         if ($isOngkosCategory) {
             $category = 'Jasa/Service';
@@ -453,29 +468,56 @@ class ImportProducts
         $unitId = $parsedStock['unit_id'];
 
         $variant = ProductVariant::where('sku', $sku)->first();
+        $matchedExistingByName = false;
+
+        // If SKU does not exist yet, check if a product with the same name already exists in master/main branch.
+        // If found, adopt the existing master/main branch SKU & variant instead of creating a duplicate.
+        if (! $variant && $name !== '') {
+            $normalizedName = mb_strtolower(trim($name));
+            $existingProduct = Product::query()
+                ->whereRaw('LOWER(TRIM(name)) = ?', [$normalizedName])
+                ->whereHas('variants')
+                ->with(['variants' => fn ($q) => $q->orderBy('id')])
+                ->orderBy('id')
+                ->first();
+
+            if ($existingProduct && $existingProduct->variants->isNotEmpty()) {
+                $variant = $existingProduct->variants->first();
+                $sku = $variant->sku;
+                $matchedExistingByName = true;
+            }
+        }
+
         $stockValueDelta = 0;
 
         if ($variant) {
             $product = $variant->product;
-            $product->update([
-                'name' => $name,
-                'type' => $productType,
-                'category' => $category ?: $product->category,
-                'unit_id' => $unitId ?: $product->unit_id,
-            ]);
 
-            $barcode = $variant->barcode;
-            if (empty($barcode) || $barcode === $sku) {
-                $barcode = ProductHelper::generateUniqueBarcode();
+            // When matched by name to an existing master/main-branch product, preserve main branch master fields
+            // (only fill missing fields) while updating branch-specific stock & HPP for the target branch.
+            if (! $matchedExistingByName) {
+                $product->update([
+                    'name' => $name,
+                    'type' => $productType,
+                    'category' => $category ?: $product->category,
+                    'unit_id' => $unitId ?: $product->unit_id,
+                ]);
+
+                $barcode = $variant->barcode;
+                if (empty($barcode) || $barcode === $sku) {
+                    $barcode = ProductHelper::generateUniqueBarcode();
+                }
+
+                $variant->update([
+                    'price' => $price > 0 ? $price : $variant->price,
+                    'cost_price' => $costPrice > 0 ? $costPrice : $variant->cost_price,
+                    'hpp' => $hpp > 0 ? $hpp : $variant->hpp,
+                    'discount_value' => $discountValue,
+                    'barcode' => $barcode,
+                ]);
+            } elseif (empty($product->category) && $category) {
+                $product->update(['category' => $category]);
             }
-
-            $variant->update([
-                'price' => $price > 0 ? $price : $variant->price,
-                'cost_price' => $costPrice > 0 ? $costPrice : $variant->cost_price,
-                'hpp' => $hpp > 0 ? $hpp : $variant->hpp,
-                'discount_value' => $discountValue,
-                'barcode' => $barcode,
-            ]);
 
             if ($productType === 'service') {
                 ProductBranchStock::query()
@@ -492,12 +534,16 @@ class ImportProducts
             ], [
                 'stock' => 0,
                 'hpp' => $hpp,
+                'branch_sku' => $sku,
+                'branch_product_name' => $name,
             ]);
 
             $prevStock = $branchStock->stock;
             $branchStock->update([
                 'stock' => $qty,
                 'hpp' => $hpp > 0 ? $hpp : $branchStock->hpp,
+                'branch_sku' => $sku,
+                'branch_product_name' => $name,
             ]);
 
             $diff = $qty - $prevStock;
@@ -560,6 +606,8 @@ class ImportProducts
             'branch_id' => $branchId,
             'stock' => $qty,
             'hpp' => $hpp,
+            'branch_sku' => $sku,
+            'branch_product_name' => $name,
         ]);
 
         if ($qty > 0) {
@@ -580,6 +628,43 @@ class ImportProducts
         }
 
         return ['status' => 'imported', 'value' => $stockValueDelta];
+    }
+
+    /**
+     * Format raw imported SKU using the target branch's sku_prefix:
+     * - BRG1200 -> <PREFIX>-1200
+     * - DG1200  -> <PREFIX>-D1200
+     * - Already prefixed with any known branch prefix (e.g. SG-1200, DMS-P-1200) -> kept as-is.
+     */
+    protected function formatImportedSkuForBranch(string $rawSku, Branch $branch): string
+    {
+        $clean = strtoupper(trim($rawSku));
+        if ($clean === '') {
+            return '';
+        }
+
+        $branchPrefix = RegenerateBranchProductSkus::normalizePrefix((string) ($branch->sku_prefix ?? ''));
+        if ($branchPrefix === '') {
+            return $clean;
+        }
+
+        $knownPrefixes = Branch::query()
+            ->whereNotNull('sku_prefix')
+            ->where('sku_prefix', '!=', '')
+            ->pluck('sku_prefix')
+            ->map(fn ($p) => RegenerateBranchProductSkus::normalizePrefix((string) $p))
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+
+        foreach ($knownPrefixes as $known) {
+            if (str_starts_with($clean, $known . '-')) {
+                return $clean;
+            }
+        }
+
+        return RegenerateBranchProductSkus::buildPrefixedSkuFromRaw($branchPrefix, $clean);
     }
 
     /**

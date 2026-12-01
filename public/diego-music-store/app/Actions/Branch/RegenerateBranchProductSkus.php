@@ -160,6 +160,8 @@ class RegenerateBranchProductSkus
 
         if (preg_match('/^DG(\d+)$/', $clean, $matches) === 1) {
             $clean = 'D' . $matches[1];
+        } elseif (preg_match('/^SG(\d+)$/', $clean, $matches) === 1) {
+            $clean = 'S' . $matches[1];
         } elseif (preg_match('/^BRG(\d+)$/', $clean, $matches) === 1) {
             $clean = $matches[1];
         }
