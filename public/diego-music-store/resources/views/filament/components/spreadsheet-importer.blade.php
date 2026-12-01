@@ -106,13 +106,21 @@
                 </div>
 
                 <!-- 3. Inventory Account [DEBIT] -->
+                @php
+                    $selectedBranch = $branchId ? \App\Models\Branch::with('inventoryAccount')->find($branchId) : null;
+                    $branchInvAcc = $selectedBranch?->inventoryAccount;
+                    $branchInvLabel = $branchInvAcc
+                        ? ($branchInvAcc->code . ' - ' . $branchInvAcc->name)
+                        : 'Otomatis dibuat sesuai COA Persediaan cabang';
+                @endphp
                 <div>
                     <label class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1 flex items-center justify-between">
                         <span>Akun Persediaan [D]</span>
                         <span class="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 uppercase">Aset (+)</span>
                     </label>
                     <input type="text" 
-                           value="111401001 - PERSEDIAAN BARANG DAGANG" 
+                           value="{{ $branchInvLabel }}" 
+                           title="{{ $branchInvLabel }}"
                            readonly 
                            class="w-full text-xs font-semibold rounded-lg border-emerald-300 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/30 text-emerald-900 dark:text-emerald-300 cursor-not-allowed shadow-xs" />
                 </div>
@@ -127,7 +135,7 @@
                         @php
                             $modalAcc = \App\Helpers\AccountHelper::findByCode('311101003');
                             $retainedAcc = \App\Helpers\AccountHelper::findByCode('311201001');
-                            $invAcc = \App\Helpers\AccountHelper::findByCode('111401001');
+                            $invAcc = $branchInvAcc ?: \App\Helpers\AccountHelper::findByCode('111401001');
                         @endphp
                         @if($modalAcc)
                             <option value="{{ $modalAcc->id }}">311101003 - MODAL PEMILIK (Default Ekuitas)</option>
@@ -136,7 +144,7 @@
                             <option value="{{ $retainedAcc->id }}">311201001 - LABA DITAHAN</option>
                         @endif
                         @if($invAcc)
-                            <option value="{{ $invAcc->id }}">111401001 - PERSEDIAAN BARANG DAGANG</option>
+                            <option value="{{ $invAcc->id }}">{{ $invAcc->code }} - {{ $invAcc->name }}</option>
                         @endif
                     </select>
                 </div>
@@ -145,7 +153,10 @@
             <!-- Double-entry Journal Preview Box -->
             @php
                 $selectedContra = \App\Models\Account::find($contraAccountId);
-                $isSameAccount = $selectedContra && $selectedContra->code === '111401001';
+                $isSameAccount = $selectedContra && (
+                    ($branchInvAcc && $selectedContra->id === $branchInvAcc->id)
+                    || (!$branchInvAcc && $selectedContra->code === '111401001')
+                );
             @endphp
             <div class="p-3 rounded-lg border {{ $isSameAccount ? 'border-amber-300 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/30' : 'border-blue-100 dark:border-blue-900/40 bg-blue-50/60 dark:bg-blue-950/20' }} text-[11px] space-y-1">
                 <div class="font-bold text-gray-800 dark:text-gray-200 flex items-center justify-between">
@@ -158,7 +169,7 @@
                     <span class="font-mono text-[10px] text-gray-500">Status: POSTED</span>
                 </div>
                 <div class="font-mono space-y-0.5 text-gray-700 dark:text-gray-300 pl-5">
-                    <div>[D] <strong>111401001 - PERSEDIAAN BARANG DAGANG</strong> <span class="text-emerald-600 dark:text-emerald-400">(Aset Persediaan Bertambah)</span></div>
+                    <div>[D] <strong>{{ $branchInvLabel }}</strong> <span class="text-emerald-600 dark:text-emerald-400">(Aset Persediaan Bertambah)</span></div>
                     <div>[K] <strong>{{ $selectedContra ? ($selectedContra->code . ' - ' . $selectedContra->name) : '311101003 - MODAL PEMILIK' }}</strong> <span class="{{ $isSameAccount ? 'text-amber-600 dark:text-amber-400 font-semibold' : 'text-blue-600 dark:text-blue-400' }}">{{ $isSameAccount ? '(Perhatian: Debit dan Kredit di akun yang sama, saldo akhir di neraca menjadi Rp 0)' : '(Penyeimbang Modal/Ekuitas)' }}</span></div>
                 </div>
             </div>
