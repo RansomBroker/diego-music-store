@@ -55,7 +55,12 @@
                     </x-pos.table.td>
                     <!-- Account -->
                     <x-pos.table.td class="whitespace-nowrap text-sm text-slate-770 dark:text-slate-300 font-medium">
-                        @if ($row->account)
+                        @if ($row->children->count() > 0)
+                            <span class="inline-flex items-center gap-1.5 px-2 py-1 rounded bg-blue-50 dark:bg-blue-950/30 border border-blue-200/60 dark:border-blue-800/40 text-xs font-semibold text-blue-700 dark:text-blue-400">
+                                <i class="ph-bold ph-git-branch text-[11px]"></i>
+                                Diatur di sub-metode ({{ $row->children->count() }})
+                            </span>
+                        @elseif ($row->account)
                             <span class="inline-flex items-center gap-1.5 px-2 py-1 rounded bg-slate-100 dark:bg-slate-800 text-xs font-bold text-slate-600 dark:text-slate-300">
                                 <i class="ph ph-file-text"></i>
                                 {{ $row->account->code }} - {{ $row->account->name }}

@@ -37,31 +37,54 @@
             <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">Kategori / Parent Group (Opsional)</label>
             <select
                 wire:model.live="parent_id"
-                class="w-full px-3 py-2 bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-900 dark:text-white focus:border-primary dark:focus:border-blue-500 focus:ring-1 focus:ring-primary dark:focus:ring-blue-500 focus:outline-none transition-colors"
+                @disabled($editingHasChildren)
+                class="w-full px-3 py-2 bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-900 dark:text-white focus:border-primary dark:focus:border-blue-500 focus:ring-1 focus:ring-primary dark:focus:ring-blue-500 focus:outline-none transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
             >
                 <option value="">Tanpa Parent (Metode Utama / Standalone)</option>
                 @foreach ($parentOptions as $parent)
                     <option value="{{ $parent->id }}">{{ $parent->name }} ({{ $parent->code }})</option>
                 @endforeach
             </select>
-            <span class="text-[11px] text-slate-400 mt-1 block">Pilih jika metode ini adalah sub-metode (misal: BCA under Debit Card). Kosongkan jika ini adalah Metode Utama atau Standalone (misal: Cash, QRIS).</span>
+            @if ($editingHasChildren)
+                <span class="text-[11px] text-blue-600 dark:text-blue-400 mt-1 block">Metode ini sudah memiliki sub-metode sehingga dikunci sebagai Parent Group.</span>
+            @else
+                <span class="text-[11px] text-slate-400 mt-1 block">Pilih jika metode ini adalah sub-metode (misal: BCA di bawah Debit Card). Kosongkan jika ini adalah Metode Utama atau Standalone (misal: Cash, Shopee).</span>
+            @endif
             @error('parent_id') <span class="text-xs text-rose-500 mt-1 block">{{ $message }}</span> @enderror
         </div>
 
         <!-- Akun Hubungan (COA) -->
-        <div>
-            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">Akun Akuntansi (COA)</label>
-            <select
-                wire:model="account_id"
-                class="w-full px-3 py-2 bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-900 dark:text-white focus:border-primary dark:focus:border-blue-500 focus:ring-1 focus:ring-primary dark:focus:ring-blue-500 focus:outline-none transition-colors"
-            >
-                <option value="">Pilih Akun Perkiraan...</option>
-                @foreach ($accounts as $acc)
-                    <option value="{{ $acc->id }}">{{ $acc->code }} - {{ $acc->name }}</option>
-                @endforeach
-            </select>
-            @error('account_id') <span class="text-xs text-rose-500 mt-1 block">{{ $message }}</span> @enderror
-        </div>
+        @if ($editingHasChildren)
+            <div class="p-3 rounded-xl border border-blue-200 dark:border-blue-800/60 bg-blue-50/70 dark:bg-blue-950/30 flex items-start gap-2.5">
+                <i class="ph-bold ph-info text-blue-600 dark:text-blue-400 text-base mt-0.5 flex-shrink-0"></i>
+                <div class="text-xs text-blue-800 dark:text-blue-300 leading-relaxed">
+                    <span class="font-bold block">Akun Akuntansi (COA) Diatur di Sub-Metode</span>
+                    Metode ini adalah <strong>Parent Group</strong> yang memiliki sub-metode. Untuk mencegah anomali jurnal, COA hanya diatur pada masing-masing sub-metode (child), bukan pada parent.
+                </div>
+            </div>
+        @else
+            <div>
+                <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">
+                    Akun Akuntansi (COA)
+                    @if ($parent_id)
+                        <span class="text-rose-500">*</span>
+                    @endif
+                </label>
+                <select
+                    wire:model="account_id"
+                    class="w-full px-3 py-2 bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-900 dark:text-white focus:border-primary dark:focus:border-blue-500 focus:ring-1 focus:ring-primary dark:focus:ring-blue-500 focus:outline-none transition-colors"
+                >
+                    <option value="">Pilih Akun Perkiraan...</option>
+                    @foreach ($accounts as $acc)
+                        <option value="{{ $acc->id }}">{{ $acc->code }} - {{ $acc->name }}</option>
+                    @endforeach
+                </select>
+                @if ($parent_id)
+                    <span class="text-[11px] text-slate-400 mt-1 block">Wajib dipilih untuk sub-metode. Jika parent sebelumnya memiliki COA, COA parent akan otomatis dikosongkan.</span>
+                @endif
+                @error('account_id') <span class="text-xs text-rose-500 mt-1 block">{{ $message }}</span> @enderror
+            </div>
+        @endif
 
         <!-- Status Aktif -->
         <div class="flex items-center gap-2 pt-2">

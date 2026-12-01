@@ -94,12 +94,20 @@ class PosPaymentMethodsGroupingTest extends TestCase
             'is_active' => true,
         ]);
 
+        $ewalletAccount = Account::create([
+            'code' => '111202099',
+            'name' => 'GoPay Settlement',
+            'classification' => 'asset',
+            'is_active' => true,
+        ]);
+
         Livewire::actingAs($user)
             ->test(PosPaymentMethods::class)
             ->call('openCreate')
             ->set('name', 'GoPay')
             ->set('code', 'gopay')
             ->set('parent_id', $parent->id)
+            ->set('account_id', $ewalletAccount->id)
             ->call('save')
             ->assertHasNoErrors();
 
@@ -107,6 +115,7 @@ class PosPaymentMethodsGroupingTest extends TestCase
             'name' => 'GoPay',
             'code' => 'gopay',
             'parent_id' => $parent->id,
+            'account_id' => $ewalletAccount->id,
         ]);
     }
 

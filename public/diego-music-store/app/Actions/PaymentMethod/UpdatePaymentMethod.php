@@ -19,9 +19,13 @@ class UpdatePaymentMethod
     {
         return DB::transaction(function () use ($paymentMethod, $data) {
             $code = $data['code'] ?? $paymentMethod->code ?? Str::slug($data['name']);
-            $parentId = array_key_exists('parent_id', $data)
-                ? (!empty($data['parent_id']) ? (int) $data['parent_id'] : null)
-                : $paymentMethod->parent_id;
+            $hasChildren = $paymentMethod->children()->exists();
+
+            $parentId = $hasChildren
+                ? null
+                : (array_key_exists('parent_id', $data)
+                    ? (!empty($data['parent_id']) ? (int) $data['parent_id'] : null)
+                    : $paymentMethod->parent_id);
 
             $isDefault = array_key_exists('is_default', $data)
                 ? (bool) $data['is_default']
@@ -36,11 +40,24 @@ class UpdatePaymentMethod
                     ->update(['is_default' => false]);
             }
 
+            // Parent container that has children must never hold a direct COA
+            $accountId = $hasChildren
+                ? null
+                : (array_key_exists('account_id', $data) ? $data['account_id'] : $paymentMethod->account_id);
+
+            // Linking this method as a child turns the target parent into a container group -> clear parent's COA
+            if ($parentId !== null) {
+                PaymentMethod::query()
+                    ->whereKey($parentId)
+                    ->whereNotNull('account_id')
+                    ->update(['account_id' => null]);
+            }
+
             $paymentMethod->update([
                 'name' => $data['name'] ?? $paymentMethod->name,
                 'code' => $code,
                 'parent_id' => $parentId,
-                'account_id' => array_key_exists('account_id', $data) ? $data['account_id'] : $paymentMethod->account_id,
+                'account_id' => $accountId,
                 'is_active' => array_key_exists('is_active', $data) ? $data['is_active'] : $paymentMethod->is_active,
                 'is_default' => $isDefault,
             ]);

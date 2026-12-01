@@ -28,6 +28,14 @@ class CreatePaymentMethod
                     ->update(['is_default' => false]);
             }
 
+            // A parent that receives a child becomes a container group and must not hold a direct COA
+            if ($parentId !== null) {
+                PaymentMethod::query()
+                    ->whereKey($parentId)
+                    ->whereNotNull('account_id')
+                    ->update(['account_id' => null]);
+            }
+
             return PaymentMethod::create([
                 'name' => $data['name'],
                 'code' => $code,

@@ -102,7 +102,7 @@ class DatabaseSeeder extends Seeder
             [
                 'name' => 'Debit Card',
                 'code' => 'debit_card',
-                'account_id' => $bankBcaAcc?->id,
+                'account_id' => null,
                 'parent_id' => null,
                 'children' => [
                     ['name' => 'BCA', 'code' => 'debit-bca', 'account_id' => $bankBcaAcc?->id],
@@ -115,7 +115,7 @@ class DatabaseSeeder extends Seeder
             [
                 'name' => 'Credit Card',
                 'code' => 'credit_card',
-                'account_id' => $bankBcaAcc?->id,
+                'account_id' => null,
                 'parent_id' => null,
                 'children' => [
                     ['name' => 'BCA', 'code' => 'credit-bca', 'account_id' => $bankBcaAcc?->id],
@@ -147,7 +147,7 @@ class DatabaseSeeder extends Seeder
             [
                 'name' => 'QRIS',
                 'code' => 'qris',
-                'account_id' => $bankBcaAcc?->id,
+                'account_id' => null,
                 'parent_id' => null,
                 'children' => [
                     ['name' => 'BCA', 'code' => 'qris-bca', 'account_id' => $bankBcaAcc?->id, 'is_default' => true],
@@ -158,7 +158,7 @@ class DatabaseSeeder extends Seeder
             [
                 'name' => 'Transfer',
                 'code' => 'transfer',
-                'account_id' => $bankBcaAcc?->id,
+                'account_id' => null,
                 'parent_id' => null,
                 'children' => [
                     ['name' => 'Transfer BCA', 'code' => 'transfer-bca', 'account_id' => $bankBcaAcc?->id],
@@ -171,7 +171,7 @@ class DatabaseSeeder extends Seeder
             [
                 'name' => 'Marketplace',
                 'code' => 'marketplace',
-                'account_id' => $tokopediaAcc?->id ?? $shopeeAcc?->id,
+                'account_id' => null,
                 'parent_id' => null,
                 'children' => [
                     ['name' => 'Tokopedia', 'code' => 'marketplace-tokopedia', 'account_id' => $tokopediaAcc?->id],

@@ -32,6 +32,7 @@ class PosPaymentMethods extends Component
     public bool $showModal = false;
     public bool $isEditing  = false;
     public ?int $editingId  = null;
+    public bool $editingHasChildren = false;
 
     // ── State Form ───────────────────────────────────────────────────────
     public string $name = '';
@@ -77,7 +78,7 @@ class PosPaymentMethods extends Component
     public function openCreate(): void
     {
         abort_unless(PermissionHelper::can(Auth::user(), 'fo.payment_methods.create'), 403);
-        $this->reset(['name', 'code', 'parent_id', 'account_id', 'is_active', 'is_default', 'editingId', 'isEditing']);
+        $this->reset(['name', 'code', 'parent_id', 'account_id', 'is_active', 'is_default', 'editingId', 'isEditing', 'editingHasChildren']);
         $this->showModal = true;
     }
 
@@ -85,16 +86,17 @@ class PosPaymentMethods extends Component
     public function openEdit(int $id): void
     {
         abort_unless(PermissionHelper::can(Auth::user(), 'fo.payment_methods.edit'), 403);
-        $method = PaymentMethod::findOrFail($id);
+        $method = PaymentMethod::withCount('children')->findOrFail($id);
 
-        $this->editingId  = $id;
-        $this->isEditing  = true;
-        $this->name       = $method->name;
-        $this->code       = $method->code;
-        $this->parent_id  = $method->parent_id;
-        $this->account_id = $method->account_id;
-        $this->is_active  = (bool) $method->is_active;
-        $this->is_default = (bool) $method->is_default;
+        $this->editingId          = $id;
+        $this->isEditing          = true;
+        $this->editingHasChildren = $method->children_count > 0;
+        $this->name               = $method->name;
+        $this->code               = $method->code;
+        $this->parent_id          = $this->editingHasChildren ? null : $method->parent_id;
+        $this->account_id         = $this->editingHasChildren ? null : $method->account_id;
+        $this->is_active          = (bool) $method->is_active;
+        $this->is_default         = (bool) $method->is_default;
 
         $this->showModal = true;
     }
@@ -108,11 +110,16 @@ class PosPaymentMethods extends Component
             return;
         }
 
+        if ($this->isEditing && $this->editingHasChildren) {
+            $this->parent_id = null;
+            $this->account_id = null;
+        }
+
         $rules = [
             'name' => 'required|string|max:255',
             'code' => 'required|string|max:255|unique:payment_methods,code,' . ($this->editingId ?? 'NULL'),
             'parent_id' => 'nullable|exists:payment_methods,id',
-            'account_id' => 'nullable|exists:accounts,id',
+            'account_id' => ($this->parent_id ? 'required' : 'nullable') . '|exists:accounts,id',
             'is_active' => 'boolean',
             'is_default' => 'boolean',
         ];
@@ -121,6 +128,7 @@ class PosPaymentMethods extends Component
             'name.required' => 'Nama metode pembayaran wajib diisi.',
             'code.required' => 'Kode unik wajib diisi.',
             'code.unique'   => 'Kode unik sudah terdaftar.',
+            'account_id.required' => 'Akun Akuntansi (COA) wajib dipilih untuk sub-metode pembayaran.',
         ]);
 
         $data = [
