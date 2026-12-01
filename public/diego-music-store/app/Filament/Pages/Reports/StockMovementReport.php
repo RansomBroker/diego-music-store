@@ -49,7 +49,7 @@ class StockMovementReport extends Page implements HasForms
         $this->form->fill([
             'from_date'   => now()->startOfMonth()->format('Y-m-d'),
             'to_date'     => now()->format('Y-m-d'),
-            'branch_id'   => null,
+            'branch_id'   => \App\Helpers\BranchHelper::getActiveBranchId(),
             'category'    => null,
             'type_filter' => 'all',
             'mode'        => 'log',

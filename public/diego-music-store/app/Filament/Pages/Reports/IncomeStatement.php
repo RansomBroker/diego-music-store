@@ -53,8 +53,7 @@ class IncomeStatement extends Page implements HasForms
 
     public function mount(): void
     {
-        $canAccessAll = BranchHelper::canAccessAllBranches();
-        $defaultBranch = $canAccessAll ? null : BranchHelper::getActiveBranchId();
+        $defaultBranch = BranchHelper::getActiveBranchId();
 
         $this->form->fill([
             'from_date'     => now()->startOfMonth()->format('Y-m-d'),

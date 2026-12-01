@@ -50,7 +50,7 @@ class PurchaseReport extends Page implements HasForms
         $this->form->fill([
             'from_date'      => now()->startOfMonth()->format('Y-m-d'),
             'to_date'        => now()->format('Y-m-d'),
-            'branch_id'      => null,
+            'branch_id'      => \App\Helpers\BranchHelper::getActiveBranchId(),
             'supplier_id'    => null,
             'purchase_type'  => 'all',
             'payment_status' => 'all',

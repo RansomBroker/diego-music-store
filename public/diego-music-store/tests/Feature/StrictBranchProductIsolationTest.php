@@ -135,6 +135,40 @@ class StrictBranchProductIsolationTest extends TestCase
         $this->assertContains('SG-0001', $boSkus);
         $this->assertContains('DMS-P-SVC1', $boSkus);
         $this->assertNotContains('DMS-P-0001', $boSkus);
+
+        // 7. Owner switching navbar branch to Branch B ALSO sees only Branch B products & receipt settings
+        $ownerRole = Role::firstOrCreate(['name' => 'owner', 'guard_name' => 'web']);
+        $owner = User::create([
+            'name' => 'Owner Test',
+            'username' => 'owner_iso_' . uniqid(),
+            'email' => 'owner_iso_' . uniqid() . '@test.com',
+            'password' => bcrypt('password'),
+            'is_active' => true,
+        ]);
+        $owner->assignRole($ownerRole);
+        $this->actingAs($owner);
+
+        session(['pos_active_branch_id' => $branchB->id]);
+        $ownerBranchBSkus = ProductResource::getEloquentQuery()->pluck('sku')->all();
+        $this->assertContains('SG-0001', $ownerBranchBSkus);
+        $this->assertNotContains('DMS-P-0001', $ownerBranchBSkus);
+
+        $receiptBranchIds = \App\Filament\Resources\ReceiptSettings\ReceiptSettingResource::getEloquentQuery()
+            ->pluck('branch_id')
+            ->all();
+        $this->assertEquals([$branchB->id], $receiptBranchIds);
+
+        // 8. Switching branch from a Backoffice edit URL redirects safely to resource index (no 404)
+        $this->from('/backoffice/purchase-orders/99/edit')
+            ->get(route('pos.switch-branch', $branchA->id))
+            ->assertRedirect('/backoffice/purchase-orders');
+
+        $this->assertEquals($branchA->id, session('pos_active_branch_id'));
+
+        // Switching branch from a paginated Backoffice table resets query string to page 1
+        $this->from('/backoffice/products?page=5')
+            ->get(route('pos.switch-branch', $branchB->id))
+            ->assertRedirect('/backoffice/products');
     }
 }
 

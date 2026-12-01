@@ -56,7 +56,7 @@ class EndingInventoryReport extends Page implements HasForms
     {
         $this->form->fill([
             'as_of_date' => now()->format('Y-m-d'),
-            'branch_id'  => null,
+            'branch_id'  => \App\Helpers\BranchHelper::getActiveBranchId(),
             'category'   => null,
             'mode'       => 'detail_variant',
             'search'     => null,

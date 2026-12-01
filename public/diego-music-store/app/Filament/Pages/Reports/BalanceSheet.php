@@ -56,8 +56,7 @@ class BalanceSheet extends Page implements HasForms
 
     public function mount(): void
     {
-        $canAccessAll = BranchHelper::canAccessAllBranches();
-        $defaultBranch = $canAccessAll ? null : BranchHelper::getActiveBranchId();
+        $defaultBranch = BranchHelper::getActiveBranchId();
 
         $this->form->fill([
             'as_of_date'    => now()->format('Y-m-d'),

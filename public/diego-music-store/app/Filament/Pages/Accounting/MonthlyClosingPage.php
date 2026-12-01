@@ -55,7 +55,7 @@ class MonthlyClosingPage extends Page implements HasForms
         $this->form->fill([
             'year'      => (int) now()->format('Y'),
             'month'     => (int) now()->format('m'),
-            'branch_id' => null,
+            'branch_id' => \App\Helpers\BranchHelper::getActiveBranchId(),
         ]);
     }
 

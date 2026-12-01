@@ -25,6 +25,17 @@ class ReceiptSettingResource extends Resource
 
     protected static ?string $recordTitleAttribute = 'store_display_name';
 
+    public static function getEloquentQuery(): \Illuminate\Database\Eloquent\Builder
+    {
+        $query = parent::getEloquentQuery();
+
+        if (! auth()->check()) {
+            return $query;
+        }
+
+        return $query->where('branch_id', \App\Helpers\BranchHelper::getActiveBranchId());
+    }
+
     public static function getNavigationGroup(): ?string
     {
         return 'Master Data';

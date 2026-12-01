@@ -66,6 +66,19 @@ class PosWebController extends Controller
             }
         }
 
+        $previousUrl = url()->previous();
+        $parsedPath = parse_url($previousUrl, PHP_URL_PATH) ?: '';
+
+        // Prevent 404 when switching branches while viewing/editing a branch-scoped Backoffice record,
+        // and reset pagination/filter query parameters so the new branch starts cleanly on page 1.
+        if (str_starts_with($parsedPath, '/backoffice/')) {
+            if (preg_match('#^(/backoffice/[^/]+)/\d+(?:/(?:edit|view))?$#', $parsedPath, $matches)) {
+                return redirect($matches[1]);
+            }
+
+            return redirect($parsedPath);
+        }
+
         return redirect()->back();
     }
 

@@ -48,7 +48,7 @@ class AccountsPayableReport extends Page implements HasForms
     {
         $this->form->fill([
             'as_of_date'     => now()->format('Y-m-d'),
-            'branch_id'      => null,
+            'branch_id'      => \App\Helpers\BranchHelper::getActiveBranchId(),
             'supplier_id'    => null,
             'overdue_filter' => 'all',
             'mode'           => 'detail_invoice',

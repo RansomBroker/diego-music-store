@@ -52,19 +52,15 @@ class ProductResource extends Resource
     {
         $query = parent::getEloquentQuery();
 
-        if (! auth()->check() || BranchHelper::canAccessAllBranches()) {
+        if (! auth()->check()) {
             return $query;
         }
 
-        $allowedBranchIds = BranchHelper::getAllowedBranchesQuery()->pluck('branches.id')->all();
+        $activeBranchId = BranchHelper::getActiveBranchId();
 
-        if ($allowedBranchIds === []) {
-            return $query->whereRaw('1 = 0');
-        }
-
-        return $query->where(function (Builder $branchScope) use ($allowedBranchIds) {
+        return $query->where(function (Builder $branchScope) use ($activeBranchId) {
             $branchScope->whereHas('product', fn (Builder $pq) => $pq->where('type', 'service'))
-                ->orWhereHas('branchStocks', fn (Builder $bs) => $bs->whereIn('branch_id', $allowedBranchIds));
+                ->orWhereHas('branchStocks', fn (Builder $bs) => $bs->where('branch_id', $activeBranchId));
         });
     }
 

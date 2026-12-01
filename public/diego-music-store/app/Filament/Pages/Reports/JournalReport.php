@@ -50,7 +50,7 @@ class JournalReport extends Page implements HasForms
             'from_date'  => now()->startOfMonth()->format('Y-m-d'),
             'to_date'    => now()->format('Y-m-d'),
             'status'     => 'posted',
-            'branch_id'  => null,
+            'branch_id'  => \App\Helpers\BranchHelper::getActiveBranchId(),
             'account_id' => null,
             'search'     => null,
         ]);

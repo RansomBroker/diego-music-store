@@ -87,11 +87,11 @@ class EmployeeAttendances extends Page implements HasTable
                     Select::make('employee_id')
                         ->label('Pilih Karyawan')
                         ->options(function (): array {
-                            $allowedBranchIds = BranchHelper::getAllowedBranchesQuery()->pluck('branches.id');
+                            $activeBranchId = BranchHelper::getActiveBranchId();
 
                             return Employee::query()
                                 ->where('is_active', true)
-                                ->when($allowedBranchIds->isNotEmpty(), fn ($q) => $q->whereIn('branch_id', $allowedBranchIds))
+                                ->where('branch_id', $activeBranchId)
                                 ->orderBy('name')
                                 ->get()
                                 ->mapWithKeys(fn (Employee $e): array => [$e->id => "{$e->name} ({$e->nik})"])
@@ -150,15 +150,15 @@ class EmployeeAttendances extends Page implements HasTable
 
     public function table(Table $table): Table
     {
-        $allowedBranchIds = BranchHelper::getAllowedBranchesQuery()->pluck('branches.id');
+        $activeBranchId = BranchHelper::getActiveBranchId();
+        $allowedBranchIds = collect([$activeBranchId]);
         $branchOptions = BranchHelper::getAllowedBranchesQuery()
-            ->where('is_active', true)
-            ->orderBy('name')
+            ->where('branches.id', $activeBranchId)
             ->pluck('name', 'branches.id')
             ->all();
         $employeeOptions = Employee::query()
             ->where('is_active', true)
-            ->when($allowedBranchIds->isNotEmpty(), fn (Builder $q) => $q->whereIn('branch_id', $allowedBranchIds))
+            ->where('branch_id', $activeBranchId)
             ->orderBy('name')
             ->get()
             ->mapWithKeys(fn (Employee $e): array => [$e->id => "{$e->name} ({$e->nik})"])
@@ -447,11 +447,11 @@ class EmployeeAttendances extends Page implements HasTable
 
     protected function getViewData(): array
     {
-        $allowedBranchIds = BranchHelper::getAllowedBranchesQuery()->pluck('branches.id');
+        $activeBranchId = BranchHelper::getActiveBranchId();
 
         $pendingBackdateCount = AttendanceBackdateRequest::query()
             ->where('status', 'pending')
-            ->when($allowedBranchIds->isNotEmpty(), fn (Builder $q) => $q->whereIn('branch_id', $allowedBranchIds))
+            ->where('branch_id', $activeBranchId)
             ->count();
 
         return [

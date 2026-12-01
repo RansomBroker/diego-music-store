@@ -46,7 +46,7 @@ class StockListReport extends Page implements HasForms
     public function mount(): void
     {
         $this->form->fill([
-            'branch_id'    => null,
+            'branch_id'    => \App\Helpers\BranchHelper::getActiveBranchId(),
             'category'     => null,
             'stock_status' => 'all',
             'search'       => null,
