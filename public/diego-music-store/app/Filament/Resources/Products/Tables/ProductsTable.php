@@ -68,7 +68,14 @@ class ProductsTable
                     ->label('Kategori'),
 
                 TextColumn::make('total_stock')
-                    ->getStateUsing(fn ($record) => $record->totalStock())
+                    ->getStateUsing(function ($record, $livewire) {
+                        $selectedBranchId = $livewire->tableFilters['branch_id']['value'] ?? null;
+                        if (filled($selectedBranchId)) {
+                            return $record->stockForBranch((int) $selectedBranchId);
+                        }
+
+                        return $record->totalStock();
+                    })
                     ->alignCenter()
                     ->label('Stok'),
 
@@ -111,6 +118,19 @@ class ProductsTable
                     ->label('Dibuat Pada'),
             ])
             ->filters([
+                SelectFilter::make('branch_id')
+                    ->label('Cabang')
+                    ->placeholder('Semua Cabang')
+                    ->options(fn () => \App\Helpers\BranchHelper::getAllowedBranchesQuery()->pluck('name', 'id')->toArray())
+                    ->query(function (Builder $query, array $data): Builder {
+                        return $query->when($data['value'] ?? null, function (Builder $q, string $branchId) {
+                            $q->where(function (Builder $branchScope) use ($branchId) {
+                                $branchScope->whereHas('product', fn (Builder $pq) => $pq->where('type', 'service'))
+                                    ->orWhereHas('branchStocks', fn (Builder $bs) => $bs->where('branch_id', (int) $branchId));
+                            });
+                        });
+                    }),
+
                 SelectFilter::make('variant_display')
                     ->label('Tampilan Varian')
                     ->options([

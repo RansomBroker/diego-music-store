@@ -70,7 +70,12 @@ class PosBarcodePrint extends Component
 
     public function addAllProducts(): void
     {
-        $variants = ProductVariant::with('product')->get();
+        $branchId = auth()->check() ? \App\Helpers\BranchHelper::getActiveBranchId() : null;
+        $variants = ProductVariant::with('product')
+            ->when($branchId, function ($q) use ($branchId) {
+                $q->whereHas('branchStocks', fn ($bs) => $bs->where('branch_id', $branchId));
+            })
+            ->get();
         if ($variants->isEmpty()) {
             Notification::make()->title('Perhatian')->body('Tidak ada data produk ditemukan.')->warning()->send();
             $this->dispatch('toast', type: 'warning', title: 'Perhatian', body: 'Tidak ada data produk ditemukan.');
@@ -246,9 +251,13 @@ class PosBarcodePrint extends Component
 
     public function render()
     {
+        $branchId = auth()->check() ? \App\Helpers\BranchHelper::getActiveBranchId() : null;
         $modalProducts = collect([]);
         if ($this->showProductModal) {
-            $query = ProductVariant::with(['product']);
+            $query = ProductVariant::with(['product'])
+                ->when($branchId, function ($q) use ($branchId) {
+                    $q->whereHas('branchStocks', fn ($bs) => $bs->where('branch_id', $branchId));
+                });
 
             if (strlen(trim($this->modalSearch)) > 0) {
                 $search = trim($this->modalSearch);

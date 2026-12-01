@@ -68,17 +68,32 @@ class PosProductSearch extends Component
         $take = 15;
         $offset = ($this->productPage - 1) * $take;
 
+        $branchId = auth()->check() ? \App\Helpers\BranchHelper::getActiveBranchId() : null;
+
         $query = ProductVariant::query()
             ->select('product_variants.*')
             ->join('products', 'products.id', '=', 'product_variants.product_id')
             ->with([
                 'product:id,name,type,category,is_active',
-                'branchStocks' => fn($q) => $q->select('id', 'product_variant_id', 'branch_id', 'stock'),
+                'branchStocks' => fn($q) => $q->select('id', 'product_variant_id', 'branch_id', 'stock')
+                    ->when($branchId, fn($sq) => $sq->where('branch_id', $branchId)),
                 'tierPrices' => fn($q) => $q->select('id', 'product_variant_id', 'pricing_tier_id', 'price'),
-                'bundleItems.childVariant.branchStocks' => fn($q) => $q->select('id', 'product_variant_id', 'branch_id', 'stock'),
+                'bundleItems.childVariant.branchStocks' => fn($q) => $q->select('id', 'product_variant_id', 'branch_id', 'stock')
+                    ->when($branchId, fn($sq) => $sq->where('branch_id', $branchId)),
             ])
             ->where('product_variants.is_active', true)
-            ->where('products.is_active', true);
+            ->where('products.is_active', true)
+            ->when($branchId, function ($q) use ($branchId) {
+                $q->where(function ($scope) use ($branchId) {
+                    $scope->where('products.type', 'service')
+                        ->orWhereExists(function ($sub) use ($branchId) {
+                            $sub->selectRaw('1')
+                                ->from('product_branch_stocks')
+                                ->whereColumn('product_branch_stocks.product_variant_id', 'product_variants.id')
+                                ->where('product_branch_stocks.branch_id', $branchId);
+                        });
+                });
+            });
 
         if ($this->activeCategory !== 'Semua') {
             $query->where('products.category', $this->activeCategory);

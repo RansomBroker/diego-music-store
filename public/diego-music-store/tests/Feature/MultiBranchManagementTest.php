@@ -60,11 +60,10 @@ class MultiBranchManagementTest extends TestCase
             'branch_id' => $branch->id,
         ]);
 
-        // Check initial zero stock record creation
-        $this->assertDatabaseHas('product_branch_stocks', [
+        // Strict per-branch catalog isolation: creating a branch must NOT clone existing variants as zero-stock rows
+        $this->assertDatabaseMissing('product_branch_stocks', [
             'branch_id'          => $branch->id,
             'product_variant_id' => $variant->id,
-            'stock'              => 0,
         ]);
     }
 

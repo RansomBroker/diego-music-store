@@ -2,7 +2,9 @@
 
 namespace App\Actions\Product;
 
+use App\Helpers\BranchHelper;
 use App\Helpers\ProductHelper;
+use App\Models\Branch;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\ProductTierPrice;
@@ -40,6 +42,8 @@ class CreateProduct
             ]);
 
             $hasVariants = filter_var($data['has_variants'] ?? false, FILTER_VALIDATE_BOOLEAN);
+            $targetBranchId = $this->resolveTargetBranchId($data);
+            $createdVariants = [];
 
             // 2. If it's physical with variants, save each variant
             if ($product->isPhysical() && $hasVariants && !empty($data['variants'])) {
@@ -60,6 +64,7 @@ class CreateProduct
                         'hpp' => $variantData['hpp'] ?? ($variantData['cost_price'] ?? 0),
                         'is_active' => true,
                     ]);
+                    $createdVariants[] = $variant;
 
                     // Save tier prices
                     if (!empty($variantData['tier_prices'])) {
@@ -107,6 +112,7 @@ class CreateProduct
                     'hpp' => $data['hpp'] ?? ($data['cost_price'] ?? 0),
                     'is_active' => true,
                 ]);
+                $createdVariants[] = $variant;
 
                 // Save tier prices
                 if (!empty($data['tier_prices'])) {
@@ -150,11 +156,48 @@ class CreateProduct
                 }
             }
 
+            // Strict per-branch catalog isolation: register newly created non-service variants only in the target branch.
+            if ($targetBranchId !== null && !$product->isService()) {
+                foreach ($createdVariants as $createdVariant) {
+                    ProductBranchStock::firstOrCreate(
+                        [
+                            'product_variant_id' => $createdVariant->id,
+                            'branch_id' => $targetBranchId,
+                        ],
+                        [
+                            'stock' => 0,
+                            'hpp' => $product->isService() ? 0 : ($createdVariant->hpp ?: $createdVariant->cost_price ?: 0),
+                            'branch_sku' => $createdVariant->sku,
+                            'branch_product_name' => $product->name,
+                        ]
+                    );
+                }
+            }
+
             // Send notification to active users
             $users = User::where('is_active', true)->get();
             Notification::send($users, new NewProductNotification($product));
 
             return $product;
         });
+    }
+
+    protected function resolveTargetBranchId(array $data): ?int
+    {
+        if (!empty($data['branch_id'])) {
+            return (int) $data['branch_id'];
+        }
+
+        if (auth()->check()) {
+            try {
+                return BranchHelper::getActiveBranchId();
+            } catch (\Throwable) {
+                // Fallback below when user has no active branch context
+            }
+        }
+
+        $defaultBranchId = Branch::query()->where('is_active', true)->value('id');
+
+        return $defaultBranchId ? (int) $defaultBranchId : null;
     }
 }

@@ -108,8 +108,17 @@ class ProductSearchModal extends Component
 
     public function getAvailableCategoriesProperty()
     {
-        return cache()->remember('pos_available_categories', 300, function () {
+        $branchId = $this->branchId;
+        $cacheKey = 'pos_available_categories_branch_' . ($branchId ?: 'all');
+
+        return cache()->remember($cacheKey, 300, function () use ($branchId) {
             return Product::where('is_active', true)
+                ->when($branchId, function ($q) use ($branchId) {
+                    $q->where(function ($scope) use ($branchId) {
+                        $scope->where('type', 'service')
+                            ->orWhereHas('variants.branchStocks', fn ($bs) => $bs->where('branch_id', $branchId));
+                    });
+                })
                 ->whereNotNull('category')
                 ->where('category', '!=', '')
                 ->selectRaw('category, COUNT(*) as total')
@@ -141,7 +150,18 @@ class ProductSearchModal extends Component
                     ->when($branchId, fn ($sq) => $sq->where('branch_id', $branchId)),
             ])
             ->where('product_variants.is_active', true)
-            ->where('products.is_active', true);
+            ->where('products.is_active', true)
+            ->when($branchId, function ($q) use ($branchId) {
+                $q->where(function ($scope) use ($branchId) {
+                    $scope->where('products.type', 'service')
+                        ->orWhereExists(function ($sub) use ($branchId) {
+                            $sub->selectRaw('1')
+                                ->from('product_branch_stocks')
+                                ->whereColumn('product_branch_stocks.product_variant_id', 'product_variants.id')
+                                ->where('product_branch_stocks.branch_id', $branchId);
+                        });
+                });
+            });
 
         if ($this->activeCategory !== 'Semua') {
             $query->where('products.category', $this->activeCategory);

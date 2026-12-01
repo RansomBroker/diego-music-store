@@ -16,7 +16,7 @@ class CreateBranch
      * - Creates Branch model
      * - Attaches Owner / Admin users to pivot branch_user
      * - Creates default ReceiptSetting for the new branch
-     * - Initializes ProductBranchStock (stock = 0) for all active product variants
+     * - Does NOT clone existing products/variants from other branches (strict per-branch catalog)
      *
      * @param array $data
      * @return Branch
@@ -88,23 +88,8 @@ class CreateBranch
                 ]
             );
 
-            // 4. Initialize zero stock records (ProductBranchStock) for all active product variants
-            $activeVariants = ProductVariant::whereHas('product', function ($pq) {
-                $pq->where('is_active', true);
-            })->get();
-
-            foreach ($activeVariants as $variant) {
-                ProductBranchStock::firstOrCreate(
-                    [
-                        'product_variant_id' => $variant->id,
-                        'branch_id'          => $branch->id,
-                    ],
-                    [
-                        'stock' => 0,
-                        'hpp'   => $variant->hpp ?: $variant->cost_price ?: 0,
-                    ]
-                );
-            }
+            // 4. Strict per-branch catalog isolation: new branches start with 0 products
+            //    until items are imported, created, purchased, or transferred in.
 
             if (! empty($data['regenerate_skus_on_save'])) {
                 $skuRegenerationResult = app(RegenerateBranchProductSkus::class)->execute(
