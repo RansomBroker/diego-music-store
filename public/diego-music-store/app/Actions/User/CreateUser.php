@@ -28,6 +28,19 @@ class CreateUser
             $user->branches()->sync($branches);
             $user->syncRoles($roles);
 
+            // Sync auto-created Employee record with assigned branch & role
+            $autoEmployee = $user->employee()->first();
+            if ($autoEmployee) {
+                if ($user->hasRole(['owner', 'Owner', 'super_admin', 'Super Admin'])) {
+                    $autoEmployee->forceDelete();
+                } elseif (!empty($branches)) {
+                    $firstBranchId = (int) collect($branches)->first();
+                    if ($firstBranchId > 0) {
+                        $autoEmployee->update(['branch_id' => $firstBranchId]);
+                    }
+                }
+            }
+
             return $user;
         });
     }

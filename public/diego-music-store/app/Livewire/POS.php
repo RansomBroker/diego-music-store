@@ -473,37 +473,23 @@ class POS extends Component
 
     /**
      * Build the base query for eligible POS sales representatives:
-     * active Owner users globally (even without branch/employee mapping) plus active users
-     * holding any Sales role (including multi-role users) scoped to the active branch when available.
+     * active Owner users globally plus active users holding any Sales role
+     * strictly assigned to the active branch (never falling back to other branches).
      */
     protected function buildEligibleSalesRepsQuery(): \Illuminate\Database\Eloquent\Builder
     {
         $branchId = $this->selectedBranchId;
 
-        $salesRoleUsers = \App\Models\User::query()
-            ->where('users.is_active', true)
-            ->whereHas('roles', fn ($roleQuery) => $roleQuery->whereRaw('LOWER(name) LIKE ?', ['%sales%']));
-
-        $hasBranchScopedSales = false;
-        if ($branchId) {
-            $hasBranchScopedSales = (clone $salesRoleUsers)
-                ->where(function ($query) use ($branchId) {
-                    $query->whereHas('branches', fn ($b) => $b->where('branches.id', $branchId))
-                        ->orWhereHas('employee', fn ($e) => $e->where('employees.branch_id', $branchId));
-                })
-                ->exists();
-        }
-
         return \App\Models\User::query()
             ->with('roles:id,name')
             ->select(['users.id', 'users.name', 'users.email'])
             ->where('users.is_active', true)
-            ->where(function ($outer) use ($branchId, $hasBranchScopedSales) {
+            ->where(function ($outer) use ($branchId) {
                 $outer->whereHas('roles', fn ($roleQuery) => $roleQuery->whereRaw('LOWER(name) = ?', ['owner']))
-                    ->orWhere(function ($salesQuery) use ($branchId, $hasBranchScopedSales) {
+                    ->orWhere(function ($salesQuery) use ($branchId) {
                         $salesQuery->whereHas('roles', fn ($roleQuery) => $roleQuery->whereRaw('LOWER(name) LIKE ?', ['%sales%']));
 
-                        if ($hasBranchScopedSales && $branchId) {
+                        if ($branchId) {
                             $salesQuery->where(function ($branchQuery) use ($branchId) {
                                 $branchQuery->whereHas('branches', fn ($b) => $b->where('branches.id', $branchId))
                                     ->orWhereHas('employee', fn ($e) => $e->where('employees.branch_id', $branchId));

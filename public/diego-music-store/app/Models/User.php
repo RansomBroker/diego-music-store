@@ -160,9 +160,18 @@ class User extends Authenticatable implements FilamentUser, HasAvatar
             if (!$user->employee()->exists()) {
                 $lastId = Employee::withTrashed()->max('id') ?? 0;
                 $nik = 'EMP-' . str_pad((string) ($lastId + 1), 4, '0', STR_PAD_LEFT);
+                $defaultBranchId = null;
+                if (auth()->check()) {
+                    try {
+                        $defaultBranchId = \App\Helpers\BranchHelper::getActiveBranchId();
+                    } catch (\Throwable) {
+                        $defaultBranchId = null;
+                    }
+                }
 
                 Employee::create([
                     'user_id' => $user->id,
+                    'branch_id' => $defaultBranchId,
                     'name' => $user->name,
                     'email' => $user->email,
                     'nik' => $nik,

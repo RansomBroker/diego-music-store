@@ -33,7 +33,7 @@ class InitializeDailySalesQueue
 
             $salesRoleFilter = fn ($roleQuery) => $roleQuery->whereRaw('LOWER(name) LIKE ?', ['%sales%']);
 
-            // Find sales users assigned to this branch (case-insensitive & multi-role compatible)
+            // Find sales users strictly assigned to this branch (no cross-branch fallback)
             $branchSalesUsers = User::query()
                 ->whereHas('roles', $salesRoleFilter)
                 ->where('is_active', true)
@@ -47,13 +47,23 @@ class InitializeDailySalesQueue
                 ->orderBy('name', 'asc')
                 ->get();
 
-            // Fallback: If no users mapped specifically to branch, get all active sales users
-            if ($branchSalesUsers->isEmpty()) {
-                $branchSalesUsers = User::query()
-                    ->whereHas('roles', $salesRoleFilter)
-                    ->where('is_active', true)
-                    ->orderBy('name', 'asc')
+            $eligibleUserIds = $branchSalesUsers->pluck('id')->all();
+
+            // Prune any waiting queue rows belonging to users no longer assigned to this branch
+            $removedAny = SalesQueueMember::query()
+                ->where('branch_id', $branchId)
+                ->whereDate('date', $targetDate)
+                ->where('status', 'waiting')
+                ->when(!empty($eligibleUserIds), fn ($q) => $q->whereNotIn('user_id', $eligibleUserIds))
+                ->delete() > 0;
+
+            if ($removedAny) {
+                $existingMembers = SalesQueueMember::with('user')
+                    ->where('branch_id', $branchId)
+                    ->whereDate('date', $targetDate)
+                    ->orderBy('queue_order', 'asc')
                     ->get();
+                $existingUserIds = $existingMembers->pluck('user_id')->toArray();
             }
 
             $currentMaxOrder = $existingMembers->max('queue_order') ?? 0;
