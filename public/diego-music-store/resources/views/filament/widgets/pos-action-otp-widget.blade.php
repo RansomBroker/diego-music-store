@@ -2,6 +2,7 @@
     <x-filament::section>
         <div
             x-data="{
+                currentCode: @entangle('currentCode'),
                 expiresAt: @entangle('expiresAtTimestamp'),
                 nowTs: Math.floor(Date.now() / 1000),
                 copied: false,
@@ -18,11 +19,44 @@
                 destroy() {
                     if (this.timer) clearInterval(this.timer);
                 },
-                copyCode(code) {
+                async copyCode() {
+                    const code = String(this.currentCode || '').trim();
                     if (!code || this.remaining <= 0) return;
-                    navigator.clipboard?.writeText(code);
-                    this.copied = true;
-                    setTimeout(() => this.copied = false, 2000);
+
+                    let ok = false;
+                    if (navigator.clipboard && window.isSecureContext) {
+                        try {
+                            await navigator.clipboard.writeText(code);
+                            ok = true;
+                        } catch (e) {
+                            ok = false;
+                        }
+                    }
+
+                    if (!ok) {
+                        const textarea = document.createElement('textarea');
+                        textarea.value = code;
+                        textarea.setAttribute('readonly', '');
+                        textarea.style.position = 'fixed';
+                        textarea.style.top = '-9999px';
+                        textarea.style.left = '-9999px';
+                        textarea.style.opacity = '0';
+                        document.body.appendChild(textarea);
+                        textarea.focus();
+                        textarea.select();
+                        textarea.setSelectionRange(0, code.length);
+                        try {
+                            ok = document.execCommand('copy');
+                        } catch (e) {
+                            ok = false;
+                        }
+                        document.body.removeChild(textarea);
+                    }
+
+                    if (ok) {
+                        this.copied = true;
+                        setTimeout(() => this.copied = false, 2000);
+                    }
                 }
             }"
             class="space-y-4"
@@ -79,7 +113,7 @@
                                 size="sm"
                                 color="gray"
                                 x-bind:disabled="remaining <= 0"
-                                x-on:click="copyCode(@js($currentCode))"
+                                x-on:click="copyCode()"
                             >
                                 <span x-show="!copied">Salin</span>
                                 <span x-show="copied" x-cloak>Tersalin!</span>
