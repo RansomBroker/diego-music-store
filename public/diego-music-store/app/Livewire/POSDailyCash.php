@@ -81,6 +81,10 @@ class POSDailyCash extends Component
     {
         $this->checkActiveSession();
         $this->selectedSessionId = $this->activeSession ? 'active' : 'all';
+        $this->inSourceAccountId = '';
+        $this->outDestinationAccountId = '';
+        $this->selectedAccountId = '';
+        $this->loadAccounts();
         $this->resetPage();
     }
 
@@ -191,7 +195,7 @@ class POSDailyCash extends Component
 
     protected function loadAccounts()
     {
-        $branchId = $this->branchId ?: \App\Helpers\BranchHelper::getActiveBranchId();
+        $branchId = $this->resolveAuthorizedBranchId();
 
         // Load all active non-header Revenue & Equity accounts for Cash In (strictly scoped to active branch)
         $this->inflowSources = Account::query()
@@ -204,8 +208,11 @@ class POSDailyCash extends Component
                     ->orWhere('code', 'like', '4%')
                     ->orWhere('code', 'like', '7%');
             })
+            ->orderByRaw('branch_id IS NULL ASC')
             ->orderBy('code')
-            ->get();
+            ->get()
+            ->unique('code')
+            ->values();
 
         // Load all active non-header Expense/Cost accounts for Cash Out (strictly scoped to active branch)
         $this->outflowDestinations = Account::query()
@@ -219,8 +226,11 @@ class POSDailyCash extends Component
                     ->orWhere('code', 'like', '6%')
                     ->orWhere('code', 'like', '8%');
             })
+            ->orderByRaw('branch_id IS NULL ASC')
             ->orderBy('code')
-            ->get();
+            ->get()
+            ->unique('code')
+            ->values();
 
         $this->transferAccounts = \App\Helpers\AccountHelper::cashAndBankQuery($branchId)->get();
 
