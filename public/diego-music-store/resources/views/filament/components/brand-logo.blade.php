@@ -30,9 +30,11 @@
             <img src="{{ $logoUrl }}" alt="Diego Music Logo" class="w-full h-full object-contain">
         </div>
         <div class="flex flex-col text-left min-w-0">
-            <span class="font-extrabold text-slate-900 dark:text-white tracking-tight text-sm leading-tight">DIEGO MUSIC</span>
+            <span class="font-extrabold text-slate-900 dark:text-white tracking-tight text-sm leading-tight truncate max-w-[170px] uppercase">
+                {{ $branch?->store_name ?: ($branch?->name ?: 'DIEGO MUSIC') }}
+            </span>
             <span class="text-[11px] text-slate-400 dark:text-slate-500 font-medium leading-tight truncate max-w-[170px]">
-                {{ $storeName }}
+                {{ $branch?->name ?: $storeName }}
             </span>
         </div>
     </div>

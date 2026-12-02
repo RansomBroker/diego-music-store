@@ -77,6 +77,8 @@ class UpdateBranch
                 );
             }
 
+            cache()->forget('pos_branches');
+
             return $branch->fresh();
         });
     }

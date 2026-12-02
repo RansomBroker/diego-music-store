@@ -303,7 +303,7 @@
             <div class="sig-box">
                 <p>Manajer Operasional / HR,</p>
                 <div class="sig-line"></div>
-                <p><strong>Diego Music Store</strong></p>
+                <p><strong>{{ ($item->branch ?? $item->payroll?->branch)?->store_name ?: (($item->branch ?? $item->payroll?->branch)?->name ?: 'Diego Music Store') }}</strong></p>
             </div>
         </div>
     </div>

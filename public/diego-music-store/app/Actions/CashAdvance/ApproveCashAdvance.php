@@ -36,11 +36,13 @@ class ApproveCashAdvance
                 throw new \Exception('Hanya pengajuan kasbon berstatus Pending yang dapat disetujui.');
             }
 
-            // 1. Resolve disbursement account (Kas / Bank)
+            // 1. Resolve disbursement account (Kas / Bank) strictly for the cash advance's branch
+            $advanceBranchId = $advance->branch_id ? (int) $advance->branch_id : null;
             if ($disbursementAccountId) {
-                $disbursementAccount = Account::find($disbursementAccountId);
+                $mappedAccId = AccountHelper::resolveAccountForBranch($disbursementAccountId, $advanceBranchId);
+                $disbursementAccount = Account::find($mappedAccId ?: $disbursementAccountId);
             } else {
-                $defaultAccId = AccountHelper::resolveAccountId('111101001', 'KAS', 'asset');
+                $defaultAccId = AccountHelper::resolveAccountId('111101001', 'KAS', 'asset', $advanceBranchId);
                 $disbursementAccount = Account::find($defaultAccId);
             }
 
@@ -48,8 +50,8 @@ class ApproveCashAdvance
                 throw new \Exception('Rekening Kas/Bank pengeluaran dana kasbon tidak ditemukan.');
             }
 
-            // 2. Resolve Piutang Karyawan account (111301002)
-            $receivableAccId = AccountHelper::resolveAccountId('111301002', 'PIUTANG KARYAWAN', 'asset');
+            // 2. Resolve Piutang Karyawan account (111301002) strictly for the cash advance's branch
+            $receivableAccId = AccountHelper::resolveAccountId('111301002', 'PIUTANG KARYAWAN', 'asset', $advanceBranchId);
 
             $date = $disbursedAt ?: now()->format('Y-m-d');
             $journalNo = 'JV-CA-' . now()->format('Ymd') . '-' . str_pad((string) rand(1, 9999), 4, '0', STR_PAD_LEFT);

@@ -58,9 +58,9 @@ class ImportProducts
 
         // Product master is shared across branches; keep its generic inventory COA.
         // Branch-specific stock opening journals use Branch::inventory_account_id.
-        $inventoryAccId = AccountHelper::findByCode('111401001')?->id;
-        $salesAccId = AccountHelper::findByCode('411101001')?->id;
-        $cogsAccId = AccountHelper::findByCode('511501001')?->id;
+        $inventoryAccId = AccountHelper::findByCode('111401001', $branchId)?->id;
+        $salesAccId = AccountHelper::findByCode('411101001', $branchId)?->id;
+        $cogsAccId = AccountHelper::findByCode('511501001', $branchId)?->id;
 
         $defaultUnit = Unit::where('code', 'pcs')->first()
             ?: Unit::firstOrCreate(['code' => 'pcs'], ['name' => 'Pieces', 'is_active' => true]);
@@ -161,8 +161,8 @@ class ImportProducts
 
         $contraAcc = $contraAccountId ? Account::find($contraAccountId) : null;
         if (!$contraAcc) {
-            $contraAcc = AccountHelper::findByCode('311101003')
-                ?: Account::find(AccountHelper::resolveAccountId('311101003', 'MODAL PEMILIK', 'equity'));
+            $contraAcc = AccountHelper::findByCode('311101003', $branchId)
+                ?: Account::find(AccountHelper::resolveAccountId('311101003', 'MODAL PEMILIK', 'equity', $branchId));
         }
 
         if (!$inventoryAcc || !$contraAcc) {
@@ -262,9 +262,9 @@ class ImportProducts
 
         // 1. Resolve product-level default accounting accounts.
         // Product is shared across branches; opening-stock journals resolve the branch COA separately.
-        $inventoryAccId = AccountHelper::findByCode('111401001')?->id;
-        $salesAccId = AccountHelper::findByCode('411101001')?->id;
-        $cogsAccId = AccountHelper::findByCode('511501001')?->id;
+        $inventoryAccId = AccountHelper::findByCode('111401001', $branchId)?->id;
+        $salesAccId = AccountHelper::findByCode('411101001', $branchId)?->id;
+        $cogsAccId = AccountHelper::findByCode('511501001', $branchId)?->id;
 
         // 2. Resolve default unit
         $defaultUnit = Unit::where('code', 'pcs')->first()

@@ -73,10 +73,19 @@ class CashTransaction extends Model
         return $this->belongsTo(User::class, 'posted_by');
     }
 
-    public static function generateTransactionNo(): string
+    public static function generateTransactionNo(?int $branchId = null): string
     {
+        if ($branchId === null && auth()->check()) {
+            try {
+                $branchId = \App\Helpers\BranchHelper::getActiveBranchId();
+            } catch (\Throwable) {
+                $branchId = null;
+            }
+        }
+
         $date = now()->format('Ymd');
-        $prefix = 'CSH-' . $date . '-';
+        $branchTag = Sale::resolveBranchInvoiceTag($branchId);
+        $prefix = $branchTag !== '' ? 'CSH-' . $branchTag . '-' . $date . '-' : 'CSH-' . $date . '-';
 
         $lastTx = static::where('transaction_no', 'like', $prefix . '%')
             ->orderBy('transaction_no', 'desc')

@@ -76,8 +76,9 @@ class PostSalesReturn
                     'posted_by'      => Auth::id() ?? $salesReturn->created_by,
                 ]);
 
-                $resolveAccount = function($code, $defaultName, $classification) {
-                    return \App\Helpers\AccountHelper::resolveAccountId($code, $defaultName, $classification);
+                $returnBranchId = $salesReturn->branch_id ? (int) $salesReturn->branch_id : null;
+                $resolveAccount = function($code, $defaultName, $classification) use ($returnBranchId) {
+                    return \App\Helpers\AccountHelper::resolveAccountId($code, $defaultName, $classification, $returnBranchId);
                 };
 
                 if ($salesReturn->total_refund > 0) {
@@ -146,7 +147,7 @@ class PostSalesReturn
 
             if ($totalReturnedCOGS > 0) {
                 $cogsAccId = $resolveAccount('511501001', 'HARGA POKOK PENJUALAN', 'Expense');
-                $inventoryAccId = $resolveAccount('111401001', 'PERSEDIAAN BARANG DAGANG', 'Asset');
+                $inventoryAccId = \App\Helpers\AccountHelper::resolveBranchInventoryAccountId($returnBranchId);
 
                 JournalItem::create([
                     'journal_entry_id' => $journalEntry->id,

@@ -79,8 +79,11 @@ class PosKpiPerformance extends Component
     {
         abort_unless($this->isManagementUser(), 403);
 
+        $activeBranchId = \App\Helpers\BranchHelper::getActiveBranchId();
         $action = app(CalculateEmployeeKpi::class);
-        $employees = Employee::where('is_active', true)->get();
+        $employees = Employee::where('is_active', true)
+            ->when($activeBranchId, fn ($q) => $q->where('branch_id', $activeBranchId))
+            ->get();
 
         $count = 0;
         foreach ($employees as $emp) {

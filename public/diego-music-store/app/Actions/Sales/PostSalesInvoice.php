@@ -76,9 +76,10 @@ class PostSalesInvoice
                 ]);
             }
 
-            // 3. Helper resolve account
-            $resolveAccount = function($code, $defaultName = 'Default Account', $classification = 'Asset') {
-                return \App\Helpers\AccountHelper::resolveAccountId($code, $defaultName, $classification);
+            // 3. Helper resolve account strictly for the invoice's branch
+            $branchId = $invoice->branch_id ? (int) $invoice->branch_id : null;
+            $resolveAccount = function($code, $defaultName = 'Default Account', $classification = 'Asset') use ($branchId) {
+                return \App\Helpers\AccountHelper::resolveAccountId($code, $defaultName, $classification, $branchId);
             };
 
             // 4. Create automatic Journal Entry
@@ -146,7 +147,7 @@ class PostSalesInvoice
             // Debit: HPP & Credit: Persediaan (COGS)
             if ($totalCogs > 0) {
                 $cogsAccId = $resolveAccount('511501001', 'HARGA POKOK PENJUALAN', 'cost');
-                $invAccId = $resolveAccount('111401001', 'PERSEDIAAN BARANG DAGANG', 'Asset');
+                $invAccId = \App\Helpers\AccountHelper::resolveBranchInventoryAccountId($branchId);
 
                 JournalItem::create([
                     'journal_entry_id' => $journalEntry->id,

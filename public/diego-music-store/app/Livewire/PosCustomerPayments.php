@@ -117,7 +117,7 @@ class PosCustomerPayments extends Component
         if ($paymentMethodsData->isNotEmpty()) {
             $firstPm = $paymentMethodsData->first();
             $this->payment_method = $firstPm->name;
-            $effectiveAccount = $firstPm->getEffectiveAccountId();
+            $effectiveAccount = \App\Helpers\AccountHelper::resolveAccountForBranch($firstPm->getEffectiveAccountId(), $this->branch_id);
             if ($effectiveAccount) {
                 $this->account_id = $effectiveAccount;
             }
@@ -139,7 +139,8 @@ class PosCustomerPayments extends Component
             ->first();
 
         if ($pm) {
-            $effectiveAccountId = $pm->getEffectiveAccountId();
+            $branchId = $this->branch_id ?: \App\Helpers\BranchHelper::getActiveBranchId();
+            $effectiveAccountId = \App\Helpers\AccountHelper::resolveAccountForBranch($pm->getEffectiveAccountId(), $branchId);
             if ($effectiveAccountId) {
                 $this->account_id = $effectiveAccountId;
             }
@@ -235,7 +236,7 @@ class PosCustomerPayments extends Component
                 ->orWhere('code', $this->payment_method)
                 ->first();
             if ($pm) {
-                $effectiveAcc = $pm->getEffectiveAccountId();
+                $effectiveAcc = \App\Helpers\AccountHelper::resolveAccountForBranch($pm->getEffectiveAccountId(), $this->branch_id);
                 if ($effectiveAcc) {
                     $this->account_id = $effectiveAcc;
                 }
@@ -341,7 +342,7 @@ class PosCustomerPayments extends Component
             ->orderBy('id', 'desc')
             ->get();
 
-        $piutangAccount = \App\Helpers\AccountHelper::findByCode('111301001') ?? \App\Models\Account::where('code', '1-1200')->first();
+        $piutangAccount = \App\Helpers\AccountHelper::findByCode('111301001', $sale->branch_id) ?? \App\Models\Account::where('code', '1-1200')->first();
 
         $history = [];
         foreach ($journalEntries as $je) {

@@ -191,10 +191,13 @@ class POSDailyCash extends Component
 
     protected function loadAccounts()
     {
-        // Load all active non-header Revenue & Equity accounts for Cash In
+        $branchId = $this->branchId ?: \App\Helpers\BranchHelper::getActiveBranchId();
+
+        // Load all active non-header Revenue & Equity accounts for Cash In (strictly scoped to active branch)
         $this->inflowSources = Account::query()
             ->where('is_header', false)
             ->where('is_active', true)
+            ->when($branchId, fn ($q) => $q->where(fn ($sub) => $sub->where('branch_id', $branchId)->orWhereNull('branch_id')))
             ->where(function ($q) {
                 $q->whereIn(\Illuminate\Support\Facades\DB::raw('LOWER(classification)'), ['revenue', 'equity'])
                     ->orWhere('code', 'like', '3%')
@@ -204,10 +207,11 @@ class POSDailyCash extends Component
             ->orderBy('code')
             ->get();
 
-        // Load all active non-header Expense/Cost accounts for Cash Out (exclude revenue accounts like 621101002)
+        // Load all active non-header Expense/Cost accounts for Cash Out (strictly scoped to active branch)
         $this->outflowDestinations = Account::query()
             ->where('is_header', false)
             ->where('is_active', true)
+            ->when($branchId, fn ($q) => $q->where(fn ($sub) => $sub->where('branch_id', $branchId)->orWhereNull('branch_id')))
             ->whereRaw('LOWER(classification) != ?', ['revenue'])
             ->where(function ($q) {
                 $q->whereIn(\Illuminate\Support\Facades\DB::raw('LOWER(classification)'), ['expense', 'cost'])
@@ -218,7 +222,7 @@ class POSDailyCash extends Component
             ->orderBy('code')
             ->get();
 
-        $this->transferAccounts = \App\Helpers\AccountHelper::cashAndBankQuery()->get();
+        $this->transferAccounts = \App\Helpers\AccountHelper::cashAndBankQuery($branchId)->get();
 
         // Auto-select sensible default options
         if ($this->inflowSources->isNotEmpty() && empty($this->inSourceAccountId)) {

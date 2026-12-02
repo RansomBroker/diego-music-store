@@ -26,7 +26,7 @@ class JournalEntryForm
                             ->schema([
                                 TextInput::make('entry_no')
                                     ->label('No. Jurnal')
-                                    ->default(fn () => \App\Models\JournalEntry::generateEntryNo())
+                                    ->default(fn () => \App\Models\JournalEntry::generateEntryNo(auth()->check() ? \App\Helpers\BranchHelper::getActiveBranchId() : null))
                                     ->required()
                                     ->unique('journal_entries', 'entry_no', ignoreRecord: true)
                                     ->maxLength(100),

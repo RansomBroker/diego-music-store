@@ -119,13 +119,16 @@ class JournalReport extends Page implements HasForms
 
                             Select::make('account_id')
                                 ->label('Filter Akun')
-                                ->options(
-                                    Account::where('is_active', true)
+                                ->options(function ($get) {
+                                    $branchId = !empty($get('branch_id')) ? (int) $get('branch_id') : null;
+
+                                    return Account::where('is_active', true)
                                         ->where('is_header', false)
+                                        ->when($branchId, fn ($q) => $q->where(fn ($sub) => $sub->where('branch_id', $branchId)->orWhereNull('branch_id')))
                                         ->orderBy('code')
                                         ->get()
-                                        ->mapWithKeys(fn ($acc) => [$acc->id => "{$acc->code} - {$acc->name}"])
-                                )
+                                        ->mapWithKeys(fn ($acc) => [$acc->id => "{$acc->code} - {$acc->name}"]);
+                                })
                                 ->placeholder('Semua Akun')
                                 ->searchable()
                                 ->live(),

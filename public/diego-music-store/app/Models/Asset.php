@@ -42,9 +42,9 @@ class Asset extends Model
         });
     }
 
-    public static function generateAssetCode(): string
+    public static function generateAssetCode(?int $branchId = null): string
     {
-        $prefix = 'AST-' . now()->format('Ym') . '-';
+        $prefix = Sale::buildBranchDocumentPrefix('AST', now()->format('Ym'), $branchId);
         $last = static::where('asset_code', 'LIKE', $prefix . '%')
             ->orderBy('asset_code', 'desc')
             ->first();

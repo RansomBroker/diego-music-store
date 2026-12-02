@@ -80,10 +80,19 @@ class PurchaseTransaction extends Model
         return $this->belongsTo(JournalEntry::class, 'journal_entry_id');
     }
 
-    public static function generateTransactionNo(): string
+    public static function generateTransactionNo(?int $branchId = null): string
     {
+        if ($branchId === null && auth()->check()) {
+            try {
+                $branchId = \App\Helpers\BranchHelper::getActiveBranchId();
+            } catch (\Throwable) {
+                $branchId = null;
+            }
+        }
+
         $date = now()->format('Ymd');
-        $prefix = 'PT-' . $date . '-';
+        $branchTag = Sale::resolveBranchInvoiceTag($branchId);
+        $prefix = $branchTag !== '' ? 'PT-' . $branchTag . '-' . $date . '-' : 'PT-' . $date . '-';
 
         $lastPt = static::where('transaction_no', 'like', $prefix . '%')
             ->orderBy('transaction_no', 'desc')

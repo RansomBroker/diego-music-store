@@ -35,10 +35,9 @@ class DeliveryOrder extends Model
         });
     }
 
-    public static function generateDoNumber(): string
+    public static function generateDoNumber(?int $branchId = null): string
     {
-        $date = now()->format('Ymd');
-        $prefix = 'DO-' . $date . '-';
+        $prefix = Sale::buildBranchDocumentPrefix('DO', now()->format('Ymd'), $branchId);
 
         $lastDo = static::where('do_number', 'like', $prefix . '%')
             ->orderBy('do_number', 'desc')

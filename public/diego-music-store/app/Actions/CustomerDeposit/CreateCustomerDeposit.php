@@ -92,10 +92,10 @@ class CreateCustomerDeposit
 
             // Create Journal Entry if deposit amount > 0
             if ($depositAmount > 0) {
-                // Ensure Penitipan Dana account exists
-                $penitipanDanaAcc = \App\Helpers\AccountHelper::findByCode('211601004')
+                // Ensure Penitipan Dana account exists for the deposit's branch
+                $penitipanDanaAcc = \App\Helpers\AccountHelper::findByCode('211601004', $branchId)
                     ?: Account::firstOrCreate(
-                        ['code' => '211601004'],
+                        ['code' => '211601004', 'branch_id' => $branchId],
                         [
                             'name' => 'HUTANG PENITIPAN DANA PELANGGAN',
                             'classification' => 'liability',
@@ -106,14 +106,16 @@ class CreateCustomerDeposit
                         ]
                     );
 
-                // Default debit account (KAS) if not provided or if pointing to liability
+                // Default debit account (KAS) for this branch if not provided or if pointing to liability
                 $debitAccountId = $deposit->account_id;
                 if (!$debitAccountId || $debitAccountId == $penitipanDanaAcc->id) {
                     $defaultKas = Account::where('classification', 'asset')
                         ->where('is_header', false)
+                        ->when($branchId, fn ($q) => $q->where(fn ($sub) => $sub->where('branch_id', $branchId)->orWhereNull('branch_id')))
                         ->where(function ($q) {
                             $q->where('code', '111101001')->orWhere('code', '1-1000')->orWhere('name', 'like', '%kas%');
                         })
+                        ->orderByRaw('CASE WHEN branch_id = ? THEN 0 ELSE 1 END', [$branchId])
                         ->first();
                     $debitAccountId = $defaultKas?->id;
                 }

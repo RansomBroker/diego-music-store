@@ -39,9 +39,10 @@ class PostAssetDisposal
             $disposalAmount = $isSale ? (float) $disposal->disposal_amount : 0.0;
             $gainLoss = $disposalAmount - $bookValue;
 
-            // Find GL accounts using AccountHelper
-            $resolveAccount = function($code, $defaultName, $classification) {
-                return \App\Helpers\AccountHelper::resolveAccountId($code, $defaultName, $classification);
+            // Find GL accounts using AccountHelper strictly scoped to the disposal/asset branch
+            $disposalBranchId = $disposal->branch_id ?: $asset->branch_id;
+            $resolveAccount = function($code, $defaultName, $classification) use ($disposalBranchId) {
+                return \App\Helpers\AccountHelper::resolveAccountId($code, $defaultName, $classification, $disposalBranchId ? (int) $disposalBranchId : null);
             };
 
             $assetAccountId = $resolveAccount('121101001', 'ASET TETAP - PERALATAN', 'Asset');

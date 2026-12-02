@@ -55,10 +55,9 @@ class SalesReturn extends Model
         return $this->hasMany(SalesReturnItem::class);
     }
 
-    public static function generateReturnNumber(): string
+    public static function generateReturnNumber(?int $branchId = null): string
     {
-        $dateStr = now()->format('Ymd');
-        $prefix = 'SR-' . $dateStr . '-';
+        $prefix = Sale::buildBranchDocumentPrefix('SR', now()->format('Ymd'), $branchId);
 
         $lastReturn = self::where('return_number', 'like', $prefix . '%')
             ->orderBy('return_number', 'desc')

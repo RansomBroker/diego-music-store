@@ -20,7 +20,7 @@ class CreateSalesInvoice
         return DB::transaction(function () use ($data) {
             $invoiceNumber = $data['invoice_number'] ?? null;
             if (empty($invoiceNumber)) {
-                $invoiceNumber = SalesInvoice::generateInvoiceNumber();
+                $invoiceNumber = SalesInvoice::generateInvoiceNumber(!empty($data['branch_id']) ? (int) $data['branch_id'] : null);
             }
 
             $items = $data['items'] ?? [];

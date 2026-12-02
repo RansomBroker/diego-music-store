@@ -113,6 +113,8 @@ class CreateBranch
                 );
             }
 
+            cache()->forget('pos_branches');
+
             return $branch;
         });
     }

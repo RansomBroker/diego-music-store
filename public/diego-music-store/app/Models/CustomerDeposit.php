@@ -94,10 +94,9 @@ class CustomerDeposit extends Model
     /**
      * Generate sequential deposit number (e.g. DEP-20260914-0001).
      */
-    public static function generateDepositNumber(): string
+    public static function generateDepositNumber(?int $branchId = null): string
     {
-        $date = now()->format('Ymd');
-        $prefix = 'DEP-' . $date . '-';
+        $prefix = Sale::buildBranchDocumentPrefix('DEP', now()->format('Ymd'), $branchId);
 
         $last = static::where('deposit_number', 'like', $prefix . '%')
             ->orderBy('deposit_number', 'desc')

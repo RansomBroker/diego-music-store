@@ -77,10 +77,19 @@ class PurchaseOrder extends Model
         return $this->belongsTo(JournalEntry::class, 'dp_journal_entry_id');
     }
 
-    public static function generatePoNumber(): string
+    public static function generatePoNumber(?int $branchId = null): string
     {
+        if ($branchId === null && auth()->check()) {
+            try {
+                $branchId = \App\Helpers\BranchHelper::getActiveBranchId();
+            } catch (\Throwable) {
+                $branchId = null;
+            }
+        }
+
         $date = now()->format('Ymd');
-        $prefix = 'PO-' . $date . '-';
+        $branchTag = Sale::resolveBranchInvoiceTag($branchId);
+        $prefix = $branchTag !== '' ? 'PO-' . $branchTag . '-' . $date . '-' : 'PO-' . $date . '-';
 
         $lastPo = static::where('po_number', 'like', $prefix . '%')
             ->orderBy('po_number', 'desc')

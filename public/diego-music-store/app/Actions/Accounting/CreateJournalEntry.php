@@ -41,10 +41,10 @@ class CreateJournalEntry
                 ]);
             }
 
-            // 2. Generate Entry Number if not set
+            // 2. Generate Entry Number if not set using the branch's journal prefix
             $entryNo = $data['entry_no'] ?? null;
             if (empty($entryNo)) {
-                $entryNo = JournalEntry::generateEntryNo();
+                $entryNo = JournalEntry::generateEntryNo(!empty($data['branch_id']) ? (int) $data['branch_id'] : null);
             }
 
             // 3. Create entry

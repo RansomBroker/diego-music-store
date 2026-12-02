@@ -155,7 +155,13 @@ class PayrollResource extends Resource
                     ->label('Periode Bulan'),
 
                 Tables\Filters\SelectFilter::make('employee_id')
-                    ->relationship('employee', 'name')
+                    ->relationship(
+                        'employee',
+                        'name',
+                        modifyQueryUsing: fn ($query) => auth()->check()
+                            ? $query->where('branch_id', \App\Helpers\BranchHelper::getActiveBranchId())
+                            : $query
+                    )
                     ->searchable()
                     ->label('Karyawan'),
             ])

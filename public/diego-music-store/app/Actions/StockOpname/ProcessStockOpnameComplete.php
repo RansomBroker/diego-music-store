@@ -85,9 +85,11 @@ class ProcessStockOpnameComplete
                     'posted_by' => \Illuminate\Support\Facades\Auth::id(),
                 ]);
 
-                $resolveAccount = function($code, $defaultName = 'Default Account', $classification = 'Asset') {
-                    return \App\Helpers\AccountHelper::resolveAccountId($code, $defaultName, $classification);
+                $opnameBranchId = $opname->branch_id ? (int) $opname->branch_id : null;
+                $resolveAccount = function($code, $defaultName = 'Default Account', $classification = 'Asset') use ($opnameBranchId) {
+                    return \App\Helpers\AccountHelper::resolveAccountId($code, $defaultName, $classification, $opnameBranchId);
                 };
+                $branchInventoryAccId = \App\Helpers\AccountHelper::resolveBranchInventoryAccountId($opnameBranchId);
 
                 foreach ($opname->items as $item) {
                     $diff = $item->difference;
@@ -108,8 +110,7 @@ class ProcessStockOpnameComplete
                         continue;
                     }
 
-                    $inventoryAccId = $item->productVariant->product->inventory_account_id 
-                        ?? $resolveAccount('111401001', 'PERSEDIAAN BARANG DAGANG', 'Asset');
+                    $inventoryAccId = $branchInventoryAccId;
                     $adjustmentAccId = $resolveAccount('631101003', 'SELISIH PENYESUAIAN STOK', 'expense');
 
                     if ($diff > 0) {

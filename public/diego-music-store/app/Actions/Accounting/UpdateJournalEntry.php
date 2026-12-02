@@ -46,7 +46,8 @@ class UpdateJournalEntry
             }
 
             // 2. Update entry details
-            $entryNo = !empty($data['entry_no']) ? $data['entry_no'] : ($entry->entry_no ?: JournalEntry::generateEntryNo());
+            $targetBranchId = !empty($data['branch_id']) ? (int) $data['branch_id'] : ($entry->branch_id ? (int) $entry->branch_id : null);
+            $entryNo = !empty($data['entry_no']) ? $data['entry_no'] : ($entry->entry_no ?: JournalEntry::generateEntryNo($targetBranchId));
 
             $entry->update([
                 'branch_id' => $data['branch_id'],

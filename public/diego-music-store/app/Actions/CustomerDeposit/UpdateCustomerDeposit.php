@@ -85,10 +85,10 @@ class UpdateCustomerDeposit
                 'notes' => $data['notes'] ?? $deposit->notes,
             ]);
 
-            // Synchronize Journal Entry
-            $penitipanDanaAcc = \App\Helpers\AccountHelper::findByCode('211601004')
+            // Synchronize Journal Entry strictly for the deposit's branch
+            $penitipanDanaAcc = \App\Helpers\AccountHelper::findByCode('211601004', $deposit->branch_id)
                 ?: Account::firstOrCreate(
-                    ['code' => '211601004'],
+                    ['code' => '211601004', 'branch_id' => $deposit->branch_id],
                     [
                         'name' => 'HUTANG PENITIPAN DANA PELANGGAN',
                         'classification' => 'liability',
@@ -113,9 +113,11 @@ class UpdateCustomerDeposit
                         if (!$debitAccountId || $debitAccountId == $penitipanDanaAcc->id) {
                             $defaultKas = Account::where('classification', 'asset')
                                 ->where('is_header', false)
+                                ->when($deposit->branch_id, fn ($q) => $q->where(fn ($sub) => $sub->where('branch_id', $deposit->branch_id)->orWhereNull('branch_id')))
                                 ->where(function ($q) {
                                     $q->where('code', '111101001')->orWhere('code', '1-1000')->orWhere('name', 'like', '%kas%');
                                 })
+                                ->orderByRaw('CASE WHEN branch_id = ? THEN 0 ELSE 1 END', [$deposit->branch_id])
                                 ->first();
                             $debitAccountId = $defaultKas?->id;
                         }
@@ -164,9 +166,11 @@ class UpdateCustomerDeposit
                 if (!$debitAccountId || $debitAccountId == $penitipanDanaAcc->id) {
                     $defaultKas = Account::where('classification', 'asset')
                         ->where('is_header', false)
+                        ->when($deposit->branch_id, fn ($q) => $q->where(fn ($sub) => $sub->where('branch_id', $deposit->branch_id)->orWhereNull('branch_id')))
                         ->where(function ($q) {
                             $q->where('code', '111101001')->orWhere('code', '1-1000')->orWhere('name', 'like', '%kas%');
                         })
+                        ->orderByRaw('CASE WHEN branch_id = ? THEN 0 ELSE 1 END', [$deposit->branch_id])
                         ->first();
                     $debitAccountId = $defaultKas?->id;
                 }

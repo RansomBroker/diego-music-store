@@ -43,7 +43,8 @@ class PayrollItemExport implements FromArray, WithStyles, ShouldAutoSize, WithTi
         $data = [];
 
         // 1. Title
-        $data[] = ['DIEGO MUSIC STORE - SLIP GAJI KARYAWAN'];
+        $storeTitle = strtoupper($branch?->store_name ?: ($branch?->name ?: 'DIEGO MUSIC STORE'));
+        $data[] = ["{$storeTitle} - SLIP GAJI KARYAWAN"];
         $data[] = ['Kode Payroll:', $payroll?->payroll_code ?? '-', '', 'Periode:', $payroll?->period ?? '-'];
         $data[] = ['Cabang:', $branch?->name ?? 'Semua Cabang', '', 'Tanggal Cetak:', now()->format('d/m/Y H:i') . ' WIB'];
         $data[] = []; // Empty row (Row 4)

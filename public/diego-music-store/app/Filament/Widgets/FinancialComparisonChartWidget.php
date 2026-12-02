@@ -144,7 +144,9 @@ class FinancialComparisonChartWidget extends ChartWidget
 
     public function getCoaOptions(): array
     {
+        $activeBranchId = BranchHelper::getActiveBranchId();
         $accounts = Account::where('is_active', true)
+            ->when($activeBranchId, fn ($q) => $q->where(fn ($sub) => $sub->where('branch_id', $activeBranchId)->orWhereNull('branch_id')))
             ->orderBy('code')
             ->get();
 

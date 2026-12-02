@@ -48,7 +48,13 @@ class EmployeeCashAdvanceResource extends Resource
         return $schema
             ->components([
                 Forms\Components\Select::make('employee_id')
-                    ->relationship('employee', 'name')
+                    ->relationship(
+                        'employee',
+                        'name',
+                        modifyQueryUsing: fn ($query) => auth()->check()
+                            ? $query->where('branch_id', \App\Helpers\BranchHelper::getActiveBranchId())
+                            : $query
+                    )
                     ->required()
                     ->searchable()
                     ->label('Karyawan'),
@@ -159,7 +165,13 @@ class EmployeeCashAdvanceResource extends Resource
                     ->label('Status'),
 
                 Tables\Filters\SelectFilter::make('employee_id')
-                    ->relationship('employee', 'name')
+                    ->relationship(
+                        'employee',
+                        'name',
+                        modifyQueryUsing: fn ($query) => auth()->check()
+                            ? $query->where('branch_id', \App\Helpers\BranchHelper::getActiveBranchId())
+                            : $query
+                    )
                     ->searchable()
                     ->label('Karyawan'),
             ])

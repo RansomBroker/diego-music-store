@@ -34,7 +34,8 @@ class PayrollExport implements FromArray, WithStyles, ShouldAutoSize, WithTitle,
         $data = [];
 
         // Header Metadata
-        $data[] = ['DIEGO MUSIC STORE - LAPORAN PAYROLL & GAJI KARYAWAN'];
+        $storeTitle = strtoupper($this->payroll->branch?->store_name ?: ($this->payroll->branch?->name ?: 'DIEGO MUSIC STORE'));
+        $data[] = ["{$storeTitle} - LAPORAN PAYROLL & GAJI KARYAWAN"];
         $data[] = ['Kode Payroll:', $this->payroll->payroll_code, '', 'Periode:', $this->payroll->period];
         $data[] = ['Cabang:', $this->payroll->branch?->name ?? 'Semua Cabang', '', 'Status:', strtoupper($this->payroll->status)];
         $data[] = ['Total Karyawan:', $this->payroll->total_employees, '', 'Tanggal Cetak:', now()->format('d/m/Y H:i') . ' WIB'];

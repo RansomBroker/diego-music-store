@@ -40,10 +40,9 @@ class SalesQuotation extends Model
         'grand_total' => 'integer',
     ];
 
-    public static function generateQuotationNumber(): string
+    public static function generateQuotationNumber(?int $branchId = null): string
     {
-        $date = now()->format('Ymd');
-        $prefix = 'SQ-' . $date . '-';
+        $prefix = Sale::buildBranchDocumentPrefix('SQ', now()->format('Ymd'), $branchId);
 
         $lastRecord = static::where('quotation_number', 'like', $prefix . '%')
             ->orderBy('quotation_number', 'desc')

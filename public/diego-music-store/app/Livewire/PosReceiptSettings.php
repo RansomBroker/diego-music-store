@@ -38,8 +38,8 @@ class PosReceiptSettings extends Component
 
     public function mount(): void
     {
-        $userBranchId = Auth::user()->branches()->first()?->id;
-        $branch = $userBranchId ? Branch::find($userBranchId) : Branch::first();
+        $activeBranchId = \App\Helpers\BranchHelper::getActiveBranchId();
+        $branch = Branch::find($activeBranchId);
 
         if ($branch) {
             $this->branchId = $branch->id;
@@ -71,7 +71,7 @@ class PosReceiptSettings extends Component
             $this->show_customer        = true;
             $this->show_cashier         = true;
             $this->show_tax_details     = true;
-            $this->invoice_footer_notes = 'Pembayaran ditransfer ke BCA 123-456-7890 a.n Diego Music Store.';
+            $this->invoice_footer_notes = trim((string) ($branch?->bank_info ?? ''));
         }
     }
 

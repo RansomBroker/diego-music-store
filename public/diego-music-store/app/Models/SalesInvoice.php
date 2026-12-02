@@ -49,10 +49,13 @@ class SalesInvoice extends Model
         'grand_total' => 'integer',
     ];
 
-    public static function generateInvoiceNumber(): string
+    public static function generateInvoiceNumber(?int $branchId = null): string
     {
         $date = now()->format('Ymd');
-        $prefix = 'INV-' . $date . '-';
+        $branchTag = Sale::resolveBranchInvoiceTag($branchId);
+        $prefix = $branchTag !== ''
+            ? 'INV-' . $branchTag . '-' . $date . '-'
+            : 'INV-' . $date . '-';
 
         $lastRecord = static::where('invoice_number', 'like', $prefix . '%')
             ->orderBy('invoice_number', 'desc')

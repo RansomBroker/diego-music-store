@@ -80,13 +80,19 @@ class StockOpnameForm
                                             ->required()
                                             ->searchable()
                                             ->disabled(fn ($get) => empty($get('../../branch_id')))
-                                            ->getSearchResultsUsing(function (string $search): array {
+                                            ->getSearchResultsUsing(function (string $search, $get): array {
+                                                $branchId = $get('../../branch_id') ?: (auth()->check() ? \App\Helpers\BranchHelper::getActiveBranchId() : null);
+
                                                 return ProductVariant::query()
                                                     ->join('products', 'products.id', '=', 'product_variants.product_id')
-                                                    ->where('products.name', 'like', "%{$search}%")
-                                                    ->orWhere('product_variants.name', 'like', "%{$search}%")
-                                                    ->orWhere('product_variants.sku', 'like', "%{$search}%")
+                                                    ->when($branchId, fn ($q) => $q->whereHas('branchStocks', fn ($bs) => $bs->where('branch_id', $branchId)))
+                                                    ->where(function ($q) use ($search) {
+                                                        $q->where('products.name', 'like', "%{$search}%")
+                                                            ->orWhere('product_variants.name', 'like', "%{$search}%")
+                                                            ->orWhere('product_variants.sku', 'like', "%{$search}%");
+                                                    })
                                                     ->select('product_variants.id', 'products.name as product_name', 'product_variants.name as variant_name', 'product_variants.sku')
+                                                    ->limit(50)
                                                     ->get()
                                                     ->mapWithKeys(fn ($v) => [
                                                         $v->id => "[{$v->sku}] {$v->product_name}" . ($v->variant_name ? " - {$v->variant_name}" : "")

@@ -221,7 +221,7 @@
             <div style="margin-top: 2px;">Barang yang telah dibeli tidak dapat ditukar/dikembalikan tanpa bukti struk ini.</div>
         @endif
         <div style="margin-top: 6px; font-size: 7.5px; color: #94a3b8;">
-            Dicetak secara digital oleh Diego Music Store POS
+            Dicetak secara digital oleh {{ $storeName ?? ($branch?->store_name ?: ($branch?->name ?: 'Diego Music Store')) }} POS
         </div>
     </div>
 </body>

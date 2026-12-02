@@ -61,12 +61,16 @@ class ExecuteMonthlyClosing
                 ->get()
                 ->keyBy('account_id');
 
-            $allAccounts = Account::where('is_active', true)->where('is_header', false)->get();
+            $allAccounts = Account::where('is_active', true)
+                ->where('is_header', false)
+                ->when($branchId, fn ($q) => $q->where(fn ($sub) => $sub->where('branch_id', $branchId)->orWhereNull('branch_id')))
+                ->get();
 
             // Find Target Closing Account: Laba Tahun Berjalan (311301001), or fallback to Laba Ditahan (311201001 / 3-2000)
-            $closingAccount = \App\Helpers\AccountHelper::findByCode('311301001')
+            $closingAccount = \App\Helpers\AccountHelper::findByCode('311301001', $branchId)
                 ?: Account::where('is_active', true)
                     ->where('is_header', false)
+                    ->when($branchId, fn ($q) => $q->where(fn ($sub) => $sub->where('branch_id', $branchId)->orWhereNull('branch_id')))
                     ->where(function ($q) {
                         $q->where('code', '311301001')
                           ->orWhere('name', 'LIKE', '%laba tahun berjalan%')
@@ -75,9 +79,10 @@ class ExecuteMonthlyClosing
                     ->first();
 
             if (!$closingAccount) {
-                $closingAccount = \App\Helpers\AccountHelper::findByCode('311201001')
+                $closingAccount = \App\Helpers\AccountHelper::findByCode('311201001', $branchId)
                     ?: Account::where('is_active', true)
                         ->where('is_header', false)
+                        ->when($branchId, fn ($q) => $q->where(fn ($sub) => $sub->where('branch_id', $branchId)->orWhereNull('branch_id')))
                         ->where(function ($q) {
                             $q->where('code', '3-2000')
                               ->orWhere('name', 'LIKE', '%laba ditahan%')
@@ -89,6 +94,7 @@ class ExecuteMonthlyClosing
             if (!$closingAccount) {
                 $closingAccount = Account::where('is_active', true)
                     ->where('is_header', false)
+                    ->when($branchId, fn ($q) => $q->where(fn ($sub) => $sub->where('branch_id', $branchId)->orWhereNull('branch_id')))
                     ->where('classification', 'equity')
                     ->first();
             }

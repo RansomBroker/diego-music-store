@@ -51,7 +51,7 @@ class CreatePOSSale
             $taxAmount = intval($data['tax_amount'] ?? 0);
 
             // 1. Generate Invoice Number
-            $invoiceNumber = Sale::generateInvoiceNumber($data['sale_category'] ?? null);
+            $invoiceNumber = Sale::generateInvoiceNumber($data['sale_category'] ?? null, $branchId);
 
             // 2. Pre-calculate subtotal
             $processedItems = [];
@@ -195,9 +195,9 @@ class CreatePOSSale
                 'posted_by' => Auth::id(),
             ]);
 
-            // Resolve Account Helper
-            $resolveAccount = function($code, $defaultName, $classification) {
-                return \App\Helpers\AccountHelper::resolveAccountId($code, $defaultName, $classification);
+            // Resolve Account Helper strictly scoped to the sale's branch
+            $resolveAccount = function($code, $defaultName, $classification) use ($branchId) {
+                return \App\Helpers\AccountHelper::resolveAccountId($code, $defaultName, $classification, $branchId);
             };
 
             // 5a. Debit: Receivables or Bank or Cash (supporting Split Payment)
@@ -216,7 +216,8 @@ class CreatePOSSale
 
                 $dbMethod = \App\Models\PaymentMethod::resolveForCheckout($payMethod, $pay['sub_method'] ?? null);
                 if ($dbMethod) {
-                    $debitAccId = $dbMethod->getEffectiveAccountId() ?: $resolveAccount('111101001', 'KAS', 'Asset');
+                    $debitAccId = \App\Helpers\AccountHelper::resolveAccountForBranch($dbMethod->getEffectiveAccountId(), $branchId)
+                        ?: $resolveAccount('111101001', 'KAS', 'Asset');
                     $methodName = $dbMethod->formatCheckoutLabel($payRef);
                 } else {
                     if ($payMethod === 'credit') {
@@ -273,7 +274,7 @@ class CreatePOSSale
             // 5c. COGS Journal (if physical goods sold)
             if ($totalCOGS > 0) {
                 $cogsAccId = $resolveAccount('511501001', 'HARGA POKOK PENJUALAN', 'Expense');
-                $inventoryAccId = $resolveAccount('111401001', 'PERSEDIAAN BARANG DAGANG', 'Asset');
+                $inventoryAccId = \App\Helpers\AccountHelper::resolveBranchInventoryAccountId($branchId);
 
                 // Debit COGS
                 JournalItem::create([

@@ -30,6 +30,9 @@ class GenerateStockListReport
                 if ($category) {
                     $pq->where('category', $category);
                 }
+            })
+            ->when($branchId, function ($q) use ($branchId) {
+                $q->whereHas('branchStocks', fn ($bs) => $bs->where('branch_id', $branchId));
             });
 
         if ($search) {

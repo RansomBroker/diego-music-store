@@ -207,8 +207,9 @@ class BalanceSheetExport implements FromArray, WithStyles, WithColumnWidths, Wit
             ? 'STATUS: NERACA SEIMBANG (BALANCED) — Total Aset = Total Liabilitas + Ekuitas'
             : 'STATUS: Terdapat Selisih (' . FinancialReportHelper::formatRupiah(abs($difference)) . ')';
 
+        $storeTitle = strtoupper($this->reportData['branch']?->store_name ?: ($this->reportData['branch']?->name ?: 'DIEGO MUSIC STORE'));
         $rows = [
-            ['DIEGO MUSIC STORE', '', '', '', '', '', ''],
+            [$storeTitle, '', '', '', '', '', ''],
             ['LAPORAN BALANCE SHEET (NERACA - SKONTRO)', '', '', '', '', '', ''],
             ["Per Tanggal: {$asOfFormatted} • Cabang: {$branchName} • Dicetak Pada: " . now()->format('d/m/Y H:i'), '', '', '', '', '', ''],
             [$statusText, '', '', '', '', '', ''],

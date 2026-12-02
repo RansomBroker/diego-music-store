@@ -197,7 +197,7 @@ class PosUnits extends Component
         $baseUnitsList = $baseUnitsQuery->orderBy('name')->get();
 
         // Logo untuk sidebar
-        $userBranchId    = Auth::user()->branches()->first()?->id;
+        $userBranchId    = \App\Helpers\BranchHelper::getActiveBranchId();
         $branch          = $userBranchId ? Branch::find($userBranchId) : null;
         $selectedLogoUrl = ($branch && !empty($branch->logo_path))
             ? \Illuminate\Support\Facades\Storage::url($branch->logo_path)

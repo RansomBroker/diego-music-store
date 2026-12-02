@@ -23,8 +23,8 @@ class PostPurchaseTransaction
                 throw new InvalidArgumentException('Hanya transaksi draf yang dapat diposting.');
             }
 
-            // 1. Generate Journal Number from JournalEntry
-            $journalNo = \App\Models\JournalEntry::generateEntryNo();
+            // 1. Generate Journal Number from JournalEntry using the transaction's branch prefix
+            $journalNo = \App\Models\JournalEntry::generateEntryNo($pt->branch_id ? (int) $pt->branch_id : null);
 
             // Update Transaction Header status
             $pt->update([
@@ -194,10 +194,12 @@ class PostPurchaseTransaction
 
             $pt->update(['journal_entry_id' => $journalEntry->id]);
 
-            // Resolve Account IDs helper
-            $resolveAccount = function($code, $defaultName = 'Default Account') {
-                return \App\Helpers\AccountHelper::resolveAccountId($code, $defaultName);
+            // Resolve Account IDs helper strictly for the purchase transaction's branch
+            $ptBranchId = $pt->branch_id ? (int) $pt->branch_id : null;
+            $resolveAccount = function($code, $defaultName = 'Default Account', $classification = 'asset') use ($ptBranchId) {
+                return \App\Helpers\AccountHelper::resolveAccountId($code, $defaultName, $classification, $ptBranchId);
             };
+            $branchInventoryAccId = \App\Helpers\AccountHelper::resolveBranchInventoryAccountId($ptBranchId);
 
             // 1. Debits: Persediaan (last received item absorbs any rounding remainder so Debit === Credit)
             $receivedDetailsForJournal = $details->filter(fn ($d) => $d->qty_received > 0)->values();
@@ -205,8 +207,7 @@ class PostPurchaseTransaction
             $remainingHeaderCost = (int) $headerCostToAttribute;
 
             foreach ($receivedDetailsForJournal as $idx => $detail) {
-                $inventoryAccId = $detail->productVariant->product->inventory_account_id
-                    ?? $resolveAccount('111401001', 'PERSEDIAAN BARANG DAGANG');
+                $inventoryAccId = $branchInventoryAccId;
 
                 $detailBaseCost = ($detail->qty_received * $detail->price) - $detail->discount;
                 $detailValue = $detailBaseCost;
@@ -233,8 +234,10 @@ class PostPurchaseTransaction
 
             // 2. Debit: Tax (if tax_amount > 0)
             if ($pt->tax_amount > 0) {
-                $taxAccId = \App\Helpers\AccountHelper::findByCode('111901001')?->id
-                    ?? \App\Models\Account::where('name', 'like', '%PPN%')->first()?->id
+                $taxAccId = \App\Helpers\AccountHelper::findByCode('111901001', $pt->branch_id)?->id
+                    ?? \App\Models\Account::where('name', 'like', '%PPN%')
+                        ->when($pt->branch_id, fn ($q) => $q->where(fn ($sub) => $sub->where('branch_id', $pt->branch_id)->orWhereNull('branch_id')))
+                        ->first()?->id
                     ?? $resolveAccount('111901001', 'PPN DIBAYAR DIMUKA');
 
                 \App\Models\JournalItem::create([
@@ -278,8 +281,10 @@ class PostPurchaseTransaction
 
             // 4. Credit: PPh amount (if pph_amount > 0)
             if ($pt->pph_amount > 0) {
-                $pphAccId = \App\Helpers\AccountHelper::findByCode('211301001')?->id
-                    ?? \App\Models\Account::where('name', 'like', '%PPh%')->first()?->id
+                $pphAccId = \App\Helpers\AccountHelper::findByCode('211301001', $pt->branch_id)?->id
+                    ?? \App\Models\Account::where('name', 'like', '%PPh%')
+                        ->when($pt->branch_id, fn ($q) => $q->where(fn ($sub) => $sub->where('branch_id', $pt->branch_id)->orWhereNull('branch_id')))
+                        ->first()?->id
                     ?? $resolveAccount('211301001', 'HUTANG PPH PASAL 21');
 
                 \App\Models\JournalItem::create([
@@ -315,7 +320,7 @@ class PostPurchaseTransaction
             // The remaining amount goes to Hutang Konsinyasi, Hutang Dagang, or Kas/Bank
             if ($remainingCredit > 0 || $dpAmount === 0) {
                 if ($pt->isConsignment()) {
-                    $payAccId = \App\Helpers\AccountHelper::resolveAccountId('211101002', 'HUTANG KONSINYASI', 'liability');
+                    $payAccId = \App\Helpers\AccountHelper::resolveAccountId('211101002', 'HUTANG KONSINYASI', 'liability', $ptBranchId);
                     $payNotes = $dpAmount > 0 ? 'Sisa Hutang Konsinyasi Supplier (Setelah Potong DP)' : 'Hutang Konsinyasi Supplier';
                 } elseif ($pt->purchase_type === PurchaseTransaction::TYPE_KREDIT) {
                     $payableCode = $pt->supplier?->resolvePayableAccountCode() ?? \App\Models\Supplier::PAYABLE_CODE_TRADE;

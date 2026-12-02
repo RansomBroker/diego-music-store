@@ -151,8 +151,49 @@ class Sale extends Model
         return $display;
     }
 
-    public static function generateInvoiceNumber(string $categoryName = null): string
+    public static function resolveBranchInvoiceTag(?int $branchId): string
     {
+        if (!$branchId) {
+            return '';
+        }
+
+        $mainBranchId = Branch::query()->orderBy('id')->value('id');
+        if ($mainBranchId !== null && (int) $branchId === (int) $mainBranchId) {
+            return '';
+        }
+
+        $branch = Branch::find($branchId);
+        if (!$branch) {
+            return '';
+        }
+
+        $raw = strtoupper(trim((string) ($branch->sku_prefix ?? '')));
+        $clean = preg_replace('/[^A-Z0-9]+/', '', $raw) ?? '';
+
+        return $clean !== '' ? $clean : ('B' . $branch->id);
+    }
+
+    public static function buildBranchDocumentPrefix(string $docCode, string $datePart, ?int $branchId = null): string
+    {
+        if ($branchId === null && auth()->check()) {
+            try {
+                $branchId = \App\Helpers\BranchHelper::getActiveBranchId();
+            } catch (\Throwable) {
+                $branchId = null;
+            }
+        }
+
+        $branchTag = self::resolveBranchInvoiceTag($branchId);
+
+        return $branchTag !== ''
+            ? "{$docCode}-{$branchTag}-{$datePart}-"
+            : "{$docCode}-{$datePart}-";
+    }
+
+    public static function generateInvoiceNumber(?string $categoryName = null, ?int $branchId = null): string
+    {
+        $branchTag = self::resolveBranchInvoiceTag($branchId);
+
         if ($categoryName) {
             $cachedCategories = cache()->get('pos_sale_categories');
             $category = $cachedCategories
@@ -161,31 +202,45 @@ class Sale extends Model
             if ($category && !empty($category->prefix)) {
                 $prefix = $category->prefix;
                 $normalizedPrefix = rtrim(trim($prefix), '-');
+
+                if ($branchTag !== '') {
+                    if (preg_match('/^(INV)-(.+)$/i', $normalizedPrefix, $m)) {
+                        $effectivePrefix = $m[1] . '-' . $branchTag . '-' . $m[2];
+                    } else {
+                        $effectivePrefix = $branchTag . '-' . $normalizedPrefix;
+                    }
+                } else {
+                    $effectivePrefix = $normalizedPrefix;
+                }
+
                 $startAlphabet = strtoupper($category->start_alphabet ?? 'A');
                 $endAlphabet = strtoupper($category->end_alphabet ?? 'Z');
                 $digitLength = (int) ($category->digit_length ?? 4);
 
                 $existingInvoices = self::query()
-                    ->where('sale_category', $categoryName)
-                    ->when($normalizedPrefix !== '', function ($query) use ($normalizedPrefix) {
-                        $query->orWhere('invoice_number', 'like', $normalizedPrefix . '-%');
+                    ->when($branchId, fn ($q) => $q->where('branch_id', $branchId))
+                    ->where(function ($query) use ($categoryName, $effectivePrefix) {
+                        $query->where('invoice_number', 'like', $effectivePrefix . '-%');
+                        if ($effectivePrefix === '') {
+                            $query->orWhere('sale_category', $categoryName);
+                        }
                     })
                     ->pluck('invoice_number');
 
                 $maxSequence = 0;
                 foreach ($existingInvoices as $inv) {
-                    $parsed = \App\Helpers\InvoiceHelper::extractSequence((string) $inv, $prefix, $startAlphabet, $digitLength);
+                    $parsed = \App\Helpers\InvoiceHelper::extractSequence((string) $inv, $effectivePrefix, $startAlphabet, $digitLength);
                     if ($parsed !== null && $parsed > $maxSequence) {
                         $maxSequence = $parsed;
                     }
                 }
 
                 $nextSequence = $maxSequence + 1;
-                $candidate = \App\Helpers\InvoiceHelper::getInvoiceNumber($prefix, $startAlphabet, $endAlphabet, $digitLength, $nextSequence);
+                $candidate = \App\Helpers\InvoiceHelper::getInvoiceNumber($effectivePrefix, $startAlphabet, $endAlphabet, $digitLength, $nextSequence);
 
                 while (self::where('invoice_number', $candidate)->exists()) {
                     $nextSequence++;
-                    $candidate = \App\Helpers\InvoiceHelper::getInvoiceNumber($prefix, $startAlphabet, $endAlphabet, $digitLength, $nextSequence);
+                    $candidate = \App\Helpers\InvoiceHelper::getInvoiceNumber($effectivePrefix, $startAlphabet, $endAlphabet, $digitLength, $nextSequence);
                 }
 
                 return $candidate;
@@ -193,7 +248,9 @@ class Sale extends Model
         }
 
         $dateStr = now()->format('Ymd');
-        $prefix = 'INV-' . $dateStr . '-';
+        $prefix = $branchTag !== ''
+            ? 'INV-' . $branchTag . '-' . $dateStr . '-'
+            : 'INV-' . $dateStr . '-';
 
         $lastSale = self::where('invoice_number', 'like', $prefix . '%')
             ->orderBy('invoice_number', 'desc')

@@ -65,9 +65,9 @@ class EmployeeCashAdvance extends Model
         return $this->belongsTo(JournalEntry::class, 'journal_entry_id');
     }
 
-    public static function generateAdvanceNumber(): string
+    public static function generateAdvanceNumber(?int $branchId = null): string
     {
-        $prefix = 'ADV-' . now()->format('Ym') . '-';
+        $prefix = Sale::buildBranchDocumentPrefix('ADV', now()->format('Ym'), $branchId);
         $last = self::where('advance_number', 'like', $prefix . '%')
             ->orderBy('advance_number', 'desc')
             ->first();

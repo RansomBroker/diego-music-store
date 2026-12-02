@@ -56,9 +56,9 @@ class FocusProduct extends Model
         });
     }
 
-    public static function generateFocusNumber(): string
+    public static function generateFocusNumber(?int $branchId = null): string
     {
-        $prefix = 'FP-' . now()->format('Ym') . '-';
+        $prefix = Sale::buildBranchDocumentPrefix('FP', now()->format('Ym'), $branchId);
         $lastRecord = static::where('focus_number', 'like', $prefix . '%')
             ->orderBy('focus_number', 'desc')
             ->first();

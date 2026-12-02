@@ -68,9 +68,12 @@ class PosReportsStockPrices extends Component
 
         $selectedLogoUrl = !empty($currentBranch?->logo_path) ? Storage::url($currentBranch->logo_path) : null;
 
-        $categories = Product::whereNotNull('category')
+        $categories = Product::where('is_active', true)
+            ->whereHas('variants.branchStocks', fn ($bs) => $bs->where('branch_id', $activeBranchId))
+            ->whereNotNull('category')
             ->where('category', '!=', '')
             ->distinct()
+            ->orderBy('category')
             ->pluck('category');
 
         $reportData = (new GenerateStockListReport())->execute(

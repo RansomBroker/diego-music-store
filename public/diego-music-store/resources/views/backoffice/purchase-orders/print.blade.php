@@ -140,7 +140,7 @@
     <table class="header">
         <tr>
             <td class="header-title">Purchase Order</td>
-            <td class="header-subtitle">Diego Music Store</td>
+            <td class="header-subtitle">{{ $po->branch?->store_name ?: ($po->branch?->name ?: 'Diego Music Store') }}</td>
         </tr>
     </table>
 
@@ -287,7 +287,7 @@
                     <div>Hormat Kami,</div>
                     <div class="signature-space"></div>
                     <div class="signature-line"></div>
-                    <div>Diego Music Store</div>
+                    <div>{{ $po->branch?->store_name ?: ($po->branch?->name ?: 'Diego Music Store') }}</div>
                 </div>
                 <div class="clear"></div>
             </div>

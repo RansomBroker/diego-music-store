@@ -118,9 +118,12 @@ class StockTransferResource extends Resource
                             ->schema([
                                 Select::make('product_variant_id')
                                     ->label('Produk')
-                                    ->options(function () {
+                                    ->options(function (Get $get) {
+                                        $fromBranchId = $get('../../from_branch_id') ?: (auth()->check() ? \App\Helpers\BranchHelper::getActiveBranchId() : null);
+
                                         return ProductVariant::with('product')
                                             ->where('is_active', true)
+                                            ->when($fromBranchId, fn ($q) => $q->whereHas('branchStocks', fn ($bs) => $bs->where('branch_id', $fromBranchId)))
                                             ->get()
                                             ->mapWithKeys(function ($variant) {
                                                 $barcode = $variant->barcode ? " [{$variant->barcode}]" : "";

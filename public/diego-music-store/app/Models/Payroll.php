@@ -76,10 +76,10 @@ class Payroll extends Model
         return $this->hasMany(PayrollItem::class);
     }
 
-    public static function generatePayrollCode(string $period): string
+    public static function generatePayrollCode(string $period, ?int $branchId = null): string
     {
         $periodClean = str_replace('-', '', $period);
-        $prefix = 'PAY-' . $periodClean . '-';
+        $prefix = Sale::buildBranchDocumentPrefix('PAY', $periodClean, $branchId);
 
         $last = self::where('payroll_code', 'like', $prefix . '%')
             ->orderBy('payroll_code', 'desc')

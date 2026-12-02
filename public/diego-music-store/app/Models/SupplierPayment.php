@@ -63,10 +63,19 @@ class SupplierPayment extends Model
         });
     }
 
-    public static function generatePaymentNo(): string
+    public static function generatePaymentNo(?int $branchId = null): string
     {
+        if ($branchId === null && auth()->check()) {
+            try {
+                $branchId = \App\Helpers\BranchHelper::getActiveBranchId();
+            } catch (\Throwable) {
+                $branchId = null;
+            }
+        }
+
         $date = now()->format('Ymd');
-        $prefix = 'SP-' . $date . '-';
+        $branchTag = Sale::resolveBranchInvoiceTag($branchId);
+        $prefix = $branchTag !== '' ? 'SP-' . $branchTag . '-' . $date . '-' : 'SP-' . $date . '-';
 
         $lastPayment = static::where('payment_no', 'like', $prefix . '%')
             ->orderBy('payment_no', 'desc')

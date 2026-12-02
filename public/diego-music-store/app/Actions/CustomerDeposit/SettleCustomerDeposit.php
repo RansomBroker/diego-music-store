@@ -45,11 +45,11 @@ class SettleCustomerDeposit
             $remainingAmount = floatval($deposit->remaining_amount);
             $totalAmount = floatval($deposit->total_amount);
 
-            // 1. Resolve Accounts
+            // 1. Resolve Accounts strictly for the deposit's branch
             // Penitipan Dana (Liability)
-            $penitipanDanaAcc = \App\Helpers\AccountHelper::findByCode('211601004')
+            $penitipanDanaAcc = \App\Helpers\AccountHelper::findByCode('211601004', $deposit->branch_id)
                 ?: Account::firstOrCreate(
-                    ['code' => '211601004'],
+                    ['code' => '211601004', 'branch_id' => $deposit->branch_id],
                     [
                         'name' => 'HUTANG PENITIPAN DANA PELANGGAN',
                         'classification' => 'liability',
@@ -60,15 +60,16 @@ class SettleCustomerDeposit
                     ]
                 );
 
-            // Pendapatan Penjualan (Revenue / Pemasukan)
+            // Pendapatan Penjualan (Revenue / Pemasukan) mapped to deposit's branch
             $salesAcc = null;
             if ($deposit->product && $deposit->product->sales_account_id) {
-                $salesAcc = Account::find($deposit->product->sales_account_id);
+                $mappedSalesAccId = \App\Helpers\AccountHelper::resolveAccountForBranch($deposit->product->sales_account_id, $deposit->branch_id);
+                $salesAcc = $mappedSalesAccId ? Account::find($mappedSalesAccId) : null;
             }
             if (!$salesAcc) {
-                $salesAcc = \App\Helpers\AccountHelper::findByCode('411101001')
+                $salesAcc = \App\Helpers\AccountHelper::findByCode('411101001', $deposit->branch_id)
                     ?: Account::firstOrCreate(
-                        ['code' => '411101001'],
+                        ['code' => '411101001', 'branch_id' => $deposit->branch_id],
                         [
                             'name' => 'PENJUALAN',
                             'classification' => 'revenue',
@@ -89,9 +90,11 @@ class SettleCustomerDeposit
                 if (!$cashAcc) {
                     $cashAcc = Account::where('classification', 'asset')
                         ->where('is_header', false)
+                        ->when($deposit->branch_id, fn ($q) => $q->where(fn ($sub) => $sub->where('branch_id', $deposit->branch_id)->orWhereNull('branch_id')))
                         ->where(function ($q) {
                             $q->where('code', '111101001')->orWhere('code', '1-1000')->orWhere('name', 'like', '%kas%');
                         })
+                        ->orderByRaw('CASE WHEN branch_id = ? THEN 0 ELSE 1 END', [$deposit->branch_id])
                         ->first();
                 }
             }
@@ -179,10 +182,9 @@ class SettleCustomerDeposit
                 ]);
 
                 if ($totalHpp > 0) {
-                    $cogsAccId = $variant->product?->cogs_account_id
-                        ?: \App\Helpers\AccountHelper::resolveAccountId('511501001', 'HARGA POKOK PENJUALAN', 'Expense');
-                    $inventoryAccId = $variant->product?->inventory_account_id
-                        ?: \App\Helpers\AccountHelper::resolveAccountId('111401001', 'PERSEDIAAN BARANG DAGANG', 'Asset');
+                    $cogsAccId = \App\Helpers\AccountHelper::resolveAccountForBranch($variant->product?->cogs_account_id, $deposit->branch_id)
+                        ?: \App\Helpers\AccountHelper::resolveAccountId('511501001', 'HARGA POKOK PENJUALAN', 'Expense', $deposit->branch_id);
+                    $inventoryAccId = \App\Helpers\AccountHelper::resolveBranchInventoryAccountId($deposit->branch_id);
 
                     // Debit: COGS / HPP
                     JournalItem::create([

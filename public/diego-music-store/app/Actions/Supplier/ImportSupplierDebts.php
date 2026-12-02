@@ -227,13 +227,13 @@ class ImportSupplierDebts
             return null;
         }
 
-        $apAcc = AccountHelper::findByCode('211101001')
-            ?: Account::find(AccountHelper::resolveAccountId('211101001', 'HUTANG DAGANG', 'liability'));
+        $apAcc = AccountHelper::findByCode('211101001', $branchId)
+            ?: Account::find(AccountHelper::resolveAccountId('211101001', 'HUTANG DAGANG', 'liability', $branchId));
 
         $contraAcc = $contraAccountId ? Account::find($contraAccountId) : null;
         if (!$contraAcc) {
-            $contraAcc = AccountHelper::findByCode('311101003')
-                ?: Account::find(AccountHelper::resolveAccountId('311101003', 'MODAL PEMILIK', 'equity'));
+            $contraAcc = AccountHelper::findByCode('311101003', $branchId)
+                ?: Account::find(AccountHelper::resolveAccountId('311101003', 'MODAL PEMILIK', 'equity', $branchId));
         }
 
         if (!$apAcc || !$contraAcc) {

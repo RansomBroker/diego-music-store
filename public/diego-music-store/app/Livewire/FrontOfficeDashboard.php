@@ -21,8 +21,10 @@ class FrontOfficeDashboard extends Component
 
     public function render()
     {
+        // Resolve active branch strictly from BranchHelper (never overridden by another branch's open session).
+        $activeBranchId = BranchHelper::getActiveBranchId();
         $activeSession = CashSession::with('user')
-            ->where('user_id', Auth::id())
+            ->where('branch_id', $activeBranchId)
             ->where('status', 'open')
             ->first();
 
@@ -33,9 +35,7 @@ class FrontOfficeDashboard extends Component
             'opened_by'    => $activeSession->user?->name ?? (Auth::user()?->name ?? 'Kasir'),
         ] : null;
 
-        // Resolve only an active branch assigned to this user (owners may switch branches).
-        $activeBranchId = BranchHelper::getActiveBranchId();
-        $branchId       = $activeSession?->branch_id ?? $activeBranchId;
+        $branchId       = $activeBranchId;
         $branch         = Branch::findOrFail($branchId);
         $selectedLogoUrl = ($branch && !empty($branch->logo_path) && trim($branch->logo_path) !== '')
             ? Storage::url($branch->logo_path)

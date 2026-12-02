@@ -40,13 +40,21 @@ class ExecuteYearEndClosing
             }
 
             // 2. Resolve Accounts: Laba Tahun Berjalan (311301001) & Laba Ditahan (311201001)
-            $currentYearAcc = AccountHelper::findByCode('311301001')
-                ?: Account::where('is_active', true)->where('is_header', false)->where('name', 'LIKE', '%laba tahun berjalan%')->first();
+            $currentYearAcc = AccountHelper::findByCode('311301001', $branchId)
+                ?: Account::where('is_active', true)
+                    ->where('is_header', false)
+                    ->when($branchId, fn ($q) => $q->where(fn ($sub) => $sub->where('branch_id', $branchId)->orWhereNull('branch_id')))
+                    ->where('name', 'LIKE', '%laba tahun berjalan%')
+                    ->first();
 
-            $retainedAcc = AccountHelper::findByCode('311201001')
-                ?: Account::where('is_active', true)->where('is_header', false)->where(function ($q) {
-                    $q->where('code', '3-2000')->orWhere('name', 'LIKE', '%laba ditahan%');
-                })->first();
+            $retainedAcc = AccountHelper::findByCode('311201001', $branchId)
+                ?: Account::where('is_active', true)
+                    ->where('is_header', false)
+                    ->when($branchId, fn ($q) => $q->where(fn ($sub) => $sub->where('branch_id', $branchId)->orWhereNull('branch_id')))
+                    ->where(function ($q) {
+                        $q->where('code', '3-2000')->orWhere('name', 'LIKE', '%laba ditahan%');
+                    })
+                    ->first();
 
             if (!$currentYearAcc) {
                 throw new Exception("Akun Laba Tahun Berjalan (311301001) tidak ditemukan pada Bagan Akun.");

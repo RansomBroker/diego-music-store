@@ -88,8 +88,9 @@ class PostPurchaseReturn
                     'posted_by'      => Auth::id() ?? $purchaseReturn->created_by,
                 ]);
 
-                $resolveAccount = function($code, $defaultName, $classification) {
-                    return \App\Helpers\AccountHelper::resolveAccountId($code, $defaultName, $classification);
+                $returnBranchId = $purchaseReturn->branch_id ? (int) $purchaseReturn->branch_id : null;
+                $resolveAccount = function($code, $defaultName, $classification) use ($returnBranchId) {
+                    return \App\Helpers\AccountHelper::resolveAccountId($code, $defaultName, $classification, $returnBranchId);
                 };
 
                 if ($purchaseReturn->return_type === 'invoice_deduction') {
@@ -99,7 +100,8 @@ class PostPurchaseReturn
                     $debitAccId = $resolveAccount('211101002', 'HUTANG KONSINYASI', 'liability');
                     $notes = "Retur Konsinyasi: Pengurangan Hutang Konsinyasi Supplier (Retur {$purchaseReturn->return_no})";
                 } elseif ($purchaseReturn->return_type === 'refund') {
-                    $debitAccId = $purchaseReturn->refund_account_id ?: $resolveAccount('111101001', 'KAS', 'asset');
+                    $debitAccId = \App\Helpers\AccountHelper::resolveAccountForBranch($purchaseReturn->refund_account_id, $returnBranchId)
+                        ?: $resolveAccount('111101001', 'KAS', 'asset');
                     $refundAccName = Account::find($debitAccId)?->name ?? 'Kas/Bank';
                     $notes = "Penerimaan Refund Retur Pembelian ke {$refundAccName} (Retur {$purchaseReturn->return_no})";
                 } elseif ($purchaseReturn->return_type === 'supplier_credit') {
@@ -107,7 +109,7 @@ class PostPurchaseReturn
                         \App\Helpers\AccountHelper::PURCHASE_ADVANCE_CODE,
                         'UANG MUKA PEMBELIAN',
                         'asset',
-                        $purchaseReturn->branch_id ? (int) $purchaseReturn->branch_id : null
+                        $returnBranchId
                     );
                     $notes = "Pencatatan Saldo Deposit / Kredit Supplier dari Retur Pembelian (Retur {$purchaseReturn->return_no})";
                 } else {
@@ -123,7 +125,7 @@ class PostPurchaseReturn
                     'notes'            => $notes,
                 ]);
 
-                $inventoryAccId = $resolveAccount('111401001', 'PERSEDIAAN BARANG DAGANG', 'asset');
+                $inventoryAccId = \App\Helpers\AccountHelper::resolveBranchInventoryAccountId($returnBranchId);
                 JournalItem::create([
                     'journal_entry_id' => $journalEntry->id,
                     'account_id'       => $inventoryAccId,

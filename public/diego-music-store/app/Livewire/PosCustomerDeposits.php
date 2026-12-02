@@ -100,11 +100,14 @@ class PosCustomerDeposits extends Component
 
     private function loadDefaultAccount(): void
     {
+        $activeBranchId = \App\Helpers\BranchHelper::getActiveBranchId();
         $defaultAccount = Account::where('classification', 'asset')
             ->where('is_header', false)
+            ->where(fn ($q) => $q->where('branch_id', $activeBranchId)->orWhereNull('branch_id'))
             ->where(function ($q) {
                 $q->where('code', '111101001')->orWhere('code', '1-1000')->orWhere('name', 'like', '%kas%');
             })
+            ->orderByRaw('CASE WHEN branch_id = ? THEN 0 ELSE 1 END', [$activeBranchId])
             ->first();
 
         if ($defaultAccount) {
@@ -271,7 +274,8 @@ class PosCustomerDeposits extends Component
         if (!$value) return;
         $pm = PaymentMethod::where('name', $value)->orWhere('code', $value)->first();
         if ($pm && $pm->getEffectiveAccountId()) {
-            $this->account_id = $pm->getEffectiveAccountId();
+            $branchId = \App\Helpers\BranchHelper::getActiveBranchId();
+            $this->account_id = \App\Helpers\AccountHelper::resolveAccountForBranch($pm->getEffectiveAccountId(), $branchId);
         }
     }
 
@@ -280,7 +284,8 @@ class PosCustomerDeposits extends Component
         if (!$value) return;
         $pm = PaymentMethod::where('name', $value)->orWhere('code', $value)->first();
         if ($pm && $pm->getEffectiveAccountId()) {
-            $this->settlement_account_id = $pm->getEffectiveAccountId();
+            $branchId = \App\Helpers\BranchHelper::getActiveBranchId();
+            $this->settlement_account_id = \App\Helpers\AccountHelper::resolveAccountForBranch($pm->getEffectiveAccountId(), $branchId);
         }
     }
 
@@ -428,12 +433,14 @@ class PosCustomerDeposits extends Component
         try {
             $deposit = CustomerDeposit::query()->where('branch_id', \App\Helpers\BranchHelper::getActiveBranchId())->findOrFail($this->settlingDepositId);
 
-            // Automatically resolve default Kas account if not explicitly set
+            // Automatically resolve default Kas account for the deposit's branch if not explicitly set
             $defaultKas = Account::where('classification', 'asset')
                 ->where('is_header', false)
+                ->where(fn ($q) => $q->where('branch_id', $deposit->branch_id)->orWhereNull('branch_id'))
                 ->where(function ($q) {
                     $q->where('code', '111101001')->orWhere('code', '1-1000')->orWhere('name', 'like', '%kas%');
                 })
+                ->orderByRaw('CASE WHEN branch_id = ? THEN 0 ELSE 1 END', [$deposit->branch_id])
                 ->first();
             $settlementAccountId = $this->settlement_account_id ?? $defaultKas?->id;
 
@@ -495,10 +502,15 @@ class PosCustomerDeposits extends Component
 
         $deposits = $this->perPage > 0 ? $query->paginate($this->perPage) : $query->paginate(1000);
 
-        // Reference data
+        // Reference data scoped to active branch
+        $activeBranchId = \App\Helpers\BranchHelper::getActiveBranchId();
         $paymentMethods = PaymentMethod::where('is_active', true)->orderBy('name')->get();
         $cashAccounts = Account::where('classification', 'asset')
             ->where('is_header', false)
+            ->where(function ($q) use ($activeBranchId) {
+                $q->where('branch_id', $activeBranchId)
+                  ->orWhereNull('branch_id');
+            })
             ->where(function ($q) {
                 $q->where('code', 'like', '1111%')
                   ->orWhere('code', 'like', '1112%')
@@ -509,10 +521,14 @@ class PosCustomerDeposits extends Component
             ->orderBy('code')
             ->get();
 
-        // Catalog products for search dropdown: filtered if search term provided, otherwise initial 15 products
+        // Catalog products for search dropdown: strictly scoped to active branch
         $catalogProducts = [];
         if ($this->product_type === 'existing') {
-            $productQuery = Product::with('variants')->where('is_active', true);
+            $productQuery = Product::with([
+                'variants' => fn ($vq) => $vq->whereHas('branchStocks', fn ($bs) => $bs->where('branch_id', $activeBranchId)),
+            ])
+                ->where('is_active', true)
+                ->whereHas('variants.branchStocks', fn ($bs) => $bs->where('branch_id', $activeBranchId));
             if (strlen(trim($this->product_search)) >= 1) {
                 $term = '%' . trim($this->product_search) . '%';
                 $productQuery->where(function ($q) use ($term) {

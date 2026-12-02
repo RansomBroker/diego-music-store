@@ -115,8 +115,11 @@ class PosReportsSalesQueue extends Component
 
     public function getSalesUsersProperty()
     {
+        $branchId = $this->selectedBranchId ?: (int) BranchHelper::getActiveBranchId();
+
         return User::query()
             ->where('is_active', true)
+            ->when($branchId, fn ($q) => $q->whereHas('branches', fn ($bq) => $bq->where('branches.id', $branchId)))
             ->whereHas('roles', fn ($roleQuery) => $roleQuery->whereRaw('LOWER(name) LIKE ?', ['%sales%']))
             ->orderBy('name', 'asc')
             ->get();

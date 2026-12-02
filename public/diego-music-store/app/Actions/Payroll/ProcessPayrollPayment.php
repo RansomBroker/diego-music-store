@@ -58,14 +58,16 @@ class ProcessPayrollPayment
                 }
             }
 
-            // 2. Resolve Payment Account (Kas / Bank)
+            // 2. Resolve Payment Account (Kas / Bank) strictly for the payroll's branch
+            $payrollBranchId = $payroll->branch_id ? (int) $payroll->branch_id : null;
             if ($paymentAccountId) {
-                $paymentAccount = Account::find($paymentAccountId);
+                $mappedAccId = AccountHelper::resolveAccountForBranch($paymentAccountId, $payrollBranchId);
+                $paymentAccount = Account::find($mappedAccId ?: $paymentAccountId);
             } else {
-                $bankAccId = AccountHelper::resolveAccountId('111201001', 'BANK BCA', 'asset');
+                $bankAccId = AccountHelper::resolveAccountId('111201001', 'BANK BCA', 'asset', $payrollBranchId);
                 $paymentAccount = Account::find($bankAccId);
                 if (!$paymentAccount) {
-                    $cashAccId = AccountHelper::resolveAccountId('111101001', 'KAS', 'asset');
+                    $cashAccId = AccountHelper::resolveAccountId('111101001', 'KAS', 'asset', $payrollBranchId);
                     $paymentAccount = Account::find($cashAccId);
                 }
             }
@@ -74,9 +76,9 @@ class ProcessPayrollPayment
                 throw new \Exception('Rekening Kas/Bank pembayaran gaji tidak ditemukan.');
             }
 
-            // 3. Resolve Accounting Accounts
-            $salaryExpenseAccId = AccountHelper::resolveAccountId('611101001', 'BEBAN GAJI KARYAWAN', 'expense');
-            $receivableAccId = AccountHelper::resolveAccountId('111301002', 'PIUTANG KARYAWAN', 'asset');
+            // 3. Resolve Accounting Accounts strictly for the payroll's branch
+            $salaryExpenseAccId = AccountHelper::resolveAccountId('611101001', 'BEBAN GAJI KARYAWAN', 'expense', $payrollBranchId);
+            $receivableAccId = AccountHelper::resolveAccountId('111301002', 'PIUTANG KARYAWAN', 'asset', $payrollBranchId);
 
             $netDisbursement = (int) round((float) $payroll->total_net_salary);
             $kasbonOffset = (int) round($totalCashAdvanceDeducted);

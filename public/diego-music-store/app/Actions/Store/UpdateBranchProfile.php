@@ -26,6 +26,8 @@ class UpdateBranchProfile
                 'is_active' => $data['is_active'] ?? $branch->is_active,
             ]);
 
+            cache()->forget('pos_branches');
+
             return $branch;
         });
     }

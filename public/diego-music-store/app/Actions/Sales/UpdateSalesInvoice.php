@@ -51,7 +51,7 @@ class UpdateSalesInvoice
             $shippingCost = intval($data['shipping_cost'] ?? 0);
             $grandTotal = $afterDiscount + $taxAmount + $shippingCost;
 
-            $invNo = !empty($data['invoice_number']) ? $data['invoice_number'] : ($invoice->invoice_number ?: SalesInvoice::generateInvoiceNumber());
+            $invNo = !empty($data['invoice_number']) ? $data['invoice_number'] : ($invoice->invoice_number ?: SalesInvoice::generateInvoiceNumber(!empty($data['branch_id']) ? (int) $data['branch_id'] : ($invoice->branch_id ? (int) $invoice->branch_id : null)));
 
             $invoice->update([
                 'customer_id' => $data['customer_id'] ?? $invoice->customer_id,

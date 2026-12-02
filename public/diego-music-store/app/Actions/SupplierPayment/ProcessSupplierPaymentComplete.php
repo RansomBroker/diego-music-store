@@ -33,8 +33,9 @@ class ProcessSupplierPaymentComplete
                 throw new InvalidArgumentException('Total pelunasan harus lebih besar dari 0.');
             }
 
-            // 1. Generate Journal Number
-            $journalNo = JournalEntry::generateEntryNo();
+            // 1. Generate Journal Number using the payment's branch prefix
+            $paymentBranchId = $payment->branch_id ? (int) $payment->branch_id : null;
+            $journalNo = JournalEntry::generateEntryNo($paymentBranchId);
 
             // 2. Decrement supplier outstanding debt
             $supplier = $payment->supplier;
@@ -64,9 +65,9 @@ class ProcessSupplierPaymentComplete
 
             $payment->update(['journal_entry_id' => $journalEntry->id]);
 
-            // Resolve Account Helper
-            $resolveAccount = function($code, $defaultName = 'Default Account', $classification = 'liability') {
-                return \App\Helpers\AccountHelper::resolveAccountId($code, $defaultName, $classification);
+            // Resolve Account Helper strictly for the payment's branch
+            $resolveAccount = function($code, $defaultName = 'Default Account', $classification = 'liability') use ($paymentBranchId) {
+                return \App\Helpers\AccountHelper::resolveAccountId($code, $defaultName, $classification, $paymentBranchId);
             };
 
             $payment->loadMissing('items.purchaseTransaction');

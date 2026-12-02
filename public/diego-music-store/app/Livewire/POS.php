@@ -617,7 +617,7 @@ class POS extends Component
 
     public function updatePreviewInvoiceNumber(): void
     {
-        $this->previewInvoiceNumber = \App\Models\Sale::generateInvoiceNumber($this->saleCategory);
+        $this->previewInvoiceNumber = \App\Models\Sale::generateInvoiceNumber($this->saleCategory, $this->selectedBranchId ? (int) $this->selectedBranchId : null);
     }
 
     public function updatedSaleCategory(): void

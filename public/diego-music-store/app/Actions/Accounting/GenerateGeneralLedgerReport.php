@@ -24,12 +24,13 @@ class GenerateGeneralLedgerReport
         $toDate   = $toDate ?: now()->format('Y-m-d');
         $branch   = $branchId ? Branch::find($branchId) : null;
 
-        // Fetch target accounts (if accountId is set, fetch single account; else all active non-header accounts)
+        // Fetch target accounts (if accountId is set, fetch single account; else all active non-header accounts for branch)
         $accountQuery = Account::where('is_active', true)->orderBy('code');
         if ($accountId) {
             $accountQuery->where('id', $accountId);
         } else {
-            $accountQuery->where('is_header', false);
+            $accountQuery->where('is_header', false)
+                ->when($branchId, fn ($q) => $q->where(fn ($sub) => $sub->where('branch_id', $branchId)->orWhereNull('branch_id')));
         }
         $accounts = $accountQuery->get();
 

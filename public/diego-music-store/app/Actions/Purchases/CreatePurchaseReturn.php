@@ -49,8 +49,11 @@ class CreatePurchaseReturn
             $replacementStatus = ($returnType === 'replacement') ? ($data['replacement_status'] ?? 'received') : 'none';
 
             if ($returnType === 'refund' && empty($refundAccountId)) {
-                $refundAccountId = \App\Helpers\AccountHelper::findByCode('111101001')?->id 
-                    ?: Account::where('is_header', false)->where('classification', 'asset')->value('id');
+                $refundAccountId = \App\Helpers\AccountHelper::findByCode('111101001', $pt->branch_id)?->id
+                    ?: Account::where('is_header', false)
+                        ->where('classification', 'asset')
+                        ->when($pt->branch_id, fn ($q) => $q->where(fn ($sub) => $sub->where('branch_id', $pt->branch_id)->orWhereNull('branch_id')))
+                        ->value('id');
             }
 
             if ($returnType === 'invoice_deduction' && strtolower($pt->purchase_type) !== 'kredit') {

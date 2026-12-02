@@ -41,9 +41,9 @@ class AssetDisposal extends Model
         });
     }
 
-    public static function generateDisposalNumber(): string
+    public static function generateDisposalNumber(?int $branchId = null): string
     {
-        $prefix = 'DSP-' . now()->format('Ym') . '-';
+        $prefix = Sale::buildBranchDocumentPrefix('DSP', now()->format('Ym'), $branchId);
         $last = static::where('disposal_number', 'LIKE', $prefix . '%')
             ->orderBy('disposal_number', 'desc')
             ->first();

@@ -53,9 +53,8 @@ class PosReports extends Component
         $this->dateFrom = Carbon::now()->startOfMonth()->toDateString();
         $this->dateTo   = Carbon::now()->endOfMonth()->toDateString();
 
-        // Lock to current active branch if user belongs to one
-        $userBranchId = Auth::user()?->branches()->first()?->id;
-        $this->selectedBranchId = $userBranchId;
+        // Lock to current active branch from BranchHelper
+        $this->selectedBranchId = \App\Helpers\BranchHelper::getActiveBranchId();
     }
 
     public function setTab(string $tab): void

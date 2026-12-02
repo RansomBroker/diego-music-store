@@ -33,7 +33,8 @@ class OwnerDashboardWidgets extends Component
     {
         $this->dateFrom        = now()->startOfMonth()->format('Y-m-d');
         $this->dateTo          = now()->format('Y-m-d');
-        $this->branchId        = '';
+        $activeBranch          = \App\Helpers\BranchHelper::getActiveBranchId();
+        $this->branchId        = $activeBranch ? (string) $activeBranch : '';
         $this->productCategory = '';
         $this->saleCategory    = '';
     }
@@ -61,9 +62,11 @@ class OwnerDashboardWidgets extends Component
 
         $branches = \App\Helpers\BranchHelper::getAllowedBranchesQuery()->where('is_active', true)->orderBy('name')->get();
         $productCategories = Product::select('category')
+            ->when($this->branchId !== '', fn ($q) => $q->whereHas('variants.branchStocks', fn ($bs) => $bs->where('branch_id', (int) $this->branchId)))
             ->whereNotNull('category')
             ->where('category', '!=', '')
             ->distinct()
+            ->orderBy('category')
             ->pluck('category');
 
         $saleCategories = class_exists(SaleCategory::class)

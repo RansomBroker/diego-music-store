@@ -196,8 +196,15 @@ class PosReportsSales extends Component
 
         $paymentMethods = \App\Models\PaymentMethod::where('is_active', true)->orderBy('name')->pluck('name');
         $saleCategories = Sale::whereNotNull('sale_category')->where('sale_category', '!=', '')->distinct()->pluck('sale_category');
-        $productCategories = Product::whereNotNull('category')->where('category', '!=', '')->distinct()->pluck('category');
-        $products = Product::orderBy('name')->get();
+        $productCategories = Product::whereHas('variants.branchStocks', fn ($bs) => $bs->where('branch_id', $activeBranchId))
+            ->whereNotNull('category')
+            ->where('category', '!=', '')
+            ->distinct()
+            ->orderBy('category')
+            ->pluck('category');
+        $products = Product::whereHas('variants.branchStocks', fn ($bs) => $bs->where('branch_id', $activeBranchId))
+            ->orderBy('name')
+            ->get();
 
         return view('livewire.pos-reports-sales', [
             'branches'             => $branches,

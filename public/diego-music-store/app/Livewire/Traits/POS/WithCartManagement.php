@@ -189,6 +189,7 @@ trait WithCartManagement
                 ->when($branchId, fn($sq) => $sq->where('branch_id', $branchId)),
         ])
         ->where('is_active', true)
+        ->when($branchId, fn ($q) => $q->whereHas('branchStocks', fn ($bs) => $bs->where('branch_id', $branchId)))
         ->where(function ($q) use ($barcode) {
             $q->where('barcode', $barcode)
               ->orWhere('sku', $barcode);

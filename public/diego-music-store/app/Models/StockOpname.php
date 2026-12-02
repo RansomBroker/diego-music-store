@@ -32,10 +32,19 @@ class StockOpname extends Model
         });
     }
 
-    public static function generateOpnameNumber(): string
+    public static function generateOpnameNumber(?int $branchId = null): string
     {
+        if ($branchId === null && auth()->check()) {
+            try {
+                $branchId = \App\Helpers\BranchHelper::getActiveBranchId();
+            } catch (\Throwable) {
+                $branchId = null;
+            }
+        }
+
         $date = now()->format('Ymd');
-        $prefix = 'OPN-' . $date . '-';
+        $branchTag = Sale::resolveBranchInvoiceTag($branchId);
+        $prefix = $branchTag !== '' ? 'OPN-' . $branchTag . '-' . $date . '-' : 'OPN-' . $date . '-';
 
         $lastOpname = static::where('opname_number', 'like', $prefix . '%')
             ->orderBy('opname_number', 'desc')

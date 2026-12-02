@@ -206,9 +206,7 @@ class PosSupplierPayments extends Component
     public function save(string $status = 'posted'): void
     {
         if (!$this->branch_id) {
-            $this->branch_id = Auth::user()?->branches()->first()?->id
-                ?? Auth::user()?->branch_id
-                ?? Branch::first()?->id;
+            $this->branch_id = \App\Helpers\BranchHelper::getActiveBranchId();
         }
 
         $this->validate([

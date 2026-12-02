@@ -508,11 +508,8 @@ class PosCommissions extends Component
     {
         $isManagement = $this->isManagementUser();
         $currentEmployee = auth()->user()?->employee;
-        // Logo cabang harus berasal dari cabang yang diizinkan, tanpa fallback global.
-        $branchId = $isManagement
-            ? (session('pos_active_branch_id') ?: auth()->user()?->branches()->where('branches.is_active', true)->value('branches.id'))
-            : ($currentEmployee?->branch_id ?: auth()->user()?->branches()->where('branches.is_active', true)->value('branches.id'));
-        $branch = $branchId ? Branch::where('is_active', true)->find($branchId) : null;
+        $branchId = BranchHelper::getActiveBranchId();
+        $branch = Branch::where('is_active', true)->find($branchId);
         $selectedLogoUrl = ($branch && !empty($branch->logo_path) && trim($branch->logo_path) !== '')
             ? Storage::url($branch->logo_path)
             : null;
@@ -524,7 +521,11 @@ class PosCommissions extends Component
         $branches = $isManagement
             ? Branch::where('is_active', true)->get()
             : BranchHelper::getAllowedBranchesQuery()->get();
-        $products = Product::where('is_active', true)->orderBy('name', 'asc')->get();
+        $targetBranchId = $this->filterBranchId ?: $branchId;
+        $products = Product::where('is_active', true)
+            ->when($targetBranchId, fn ($q) => $q->whereHas('variants.branchStocks', fn ($bs) => $bs->where('branch_id', $targetBranchId)))
+            ->orderBy('name', 'asc')
+            ->get();
         $categories = SaleCategory::orderBy('name', 'asc')->get();
 
         // Management can review all staff; regular users only see their own recap.

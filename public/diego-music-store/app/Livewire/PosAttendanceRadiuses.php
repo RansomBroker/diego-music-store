@@ -100,7 +100,8 @@ class PosAttendanceRadiuses extends Component
 
     public function render()
     {
-        $query = Branch::query();
+        $activeBranchId = \App\Helpers\BranchHelper::getActiveBranchId();
+        $query = Branch::query()->whereKey($activeBranchId);
 
         if (!empty(trim($this->search))) {
             $searchTerm = '%' . trim($this->search) . '%';
@@ -114,8 +115,7 @@ class PosAttendanceRadiuses extends Component
 
         $branches = $query->orderBy('name', 'asc')->paginate($this->perPage > 0 ? $this->perPage : 1000);
 
-        $activeBranchId = session('pos_active_branch_id') ?: auth()->user()?->branches()->first()?->id;
-        $activeBranch = $activeBranchId ? Branch::find($activeBranchId) : Branch::first();
+        $activeBranch = Branch::find($activeBranchId);
         $selectedLogoUrl = ($activeBranch && !empty($activeBranch->logo_path))
             ? \Illuminate\Support\Facades\Storage::url($activeBranch->logo_path)
             : null;

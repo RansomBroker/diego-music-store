@@ -31,7 +31,11 @@
 
                     <div class="space-y-2">
                         @php
-                            $rootAccounts = \App\Models\Account::whereNull('parent_id')->orderBy('code')->get();
+                            $activeBranchId = auth()->check() ? \App\Helpers\BranchHelper::getActiveBranchId() : null;
+                            $rootAccounts = \App\Models\Account::whereNull('parent_id')
+                                ->when($activeBranchId, fn ($q) => $q->where('branch_id', $activeBranchId))
+                                ->orderBy('code')
+                                ->get();
                         @endphp
 
                         @forelse($rootAccounts as $rootAccount)

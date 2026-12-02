@@ -51,19 +51,21 @@ class SettleCashAdvanceEarly
             $newRemaining = max(0.0, (float) $advance->amount - $newPaid);
             $newStatus = $newRemaining <= 0 ? 'paid_off' : 'approved';
 
-            // 1. Resolve receipt account (Kas / Bank)
+            // 1. Resolve receipt account (Kas / Bank) strictly for the cash advance's branch
+            $advanceBranchId = $advance->branch_id ? (int) $advance->branch_id : null;
             if ($receiptAccountId) {
-                $receiptAccount = Account::find($receiptAccountId);
+                $mappedAccId = AccountHelper::resolveAccountForBranch($receiptAccountId, $advanceBranchId);
+                $receiptAccount = Account::find($mappedAccId ?: $receiptAccountId);
             } elseif ($paymentMethod === 'bank') {
-                $bankAccId = AccountHelper::resolveAccountId('111201001', 'BANK BCA', 'asset');
+                $bankAccId = AccountHelper::resolveAccountId('111201001', 'BANK BCA', 'asset', $advanceBranchId);
                 $receiptAccount = Account::find($bankAccId);
             } else {
-                $cashAccId = AccountHelper::resolveAccountId('111101001', 'KAS', 'asset');
+                $cashAccId = AccountHelper::resolveAccountId('111101001', 'KAS', 'asset', $advanceBranchId);
                 $receiptAccount = Account::find($cashAccId);
             }
 
-            // 2. Resolve Piutang Karyawan account (111301002)
-            $receivableAccId = AccountHelper::resolveAccountId('111301002', 'PIUTANG KARYAWAN', 'asset');
+            // 2. Resolve Piutang Karyawan account (111301002) strictly for the cash advance's branch
+            $receivableAccId = AccountHelper::resolveAccountId('111301002', 'PIUTANG KARYAWAN', 'asset', $advanceBranchId);
 
             $employeeName = $advance->employee?->name ?? 'Karyawan';
             $journalNo = 'JV-CAR-' . now()->format('Ymd') . '-' . str_pad((string) rand(1, 9999), 4, '0', STR_PAD_LEFT);

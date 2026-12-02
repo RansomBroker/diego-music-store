@@ -64,7 +64,8 @@ class SalesQueueExport implements FromArray, WithStyles, ShouldAutoSize, WithTit
         $data = [];
 
         // 1. Header Metadata
-        $data[] = ['DIEGO MUSIC STORE - LAPORAN ANTRIAN & GILIRAN SALES (ROUND-ROBIN DUTY)'];
+        $storeTitle = strtoupper($this->branch?->store_name ?: ($this->branch?->name ?: 'DIEGO MUSIC STORE'));
+        $data[] = ["{$storeTitle} - LAPORAN ANTRIAN & GILIRAN SALES (ROUND-ROBIN DUTY)"];
         $data[] = [
             'Tanggal Laporan:',
             \Carbon\Carbon::parse($this->date)->translatedFormat('d F Y'),

@@ -289,7 +289,7 @@ class PosBarcodePrint extends Component
             });
         }
 
-        $userBranchId = Auth::user()->branches()->first()?->id;
+        $userBranchId = \App\Helpers\BranchHelper::getActiveBranchId();
         $branch = $userBranchId ? Branch::find($userBranchId) : null;
         $selectedLogoUrl = ($branch && !empty($branch->logo_path))
             ? Storage::url($branch->logo_path)

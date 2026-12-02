@@ -228,16 +228,32 @@ class PosPaymentMethods extends Component
             ->orderBy($this->sortField, $this->sortDirection)
             ->paginate($this->perPage > 0 ? $this->perPage : 1000);
 
-        $accounts = Account::orderBy('code')->get();
+        $activeBranchId = null;
+        if (Auth::check()) {
+            try {
+                $activeBranchId = \App\Helpers\BranchHelper::getActiveBranchId();
+            } catch (\Throwable) {
+                $activeBranchId = Auth::user()->branches()->first()?->id;
+            }
+        }
+
+        $accounts = Account::query()
+            ->when($activeBranchId, function ($q) use ($activeBranchId) {
+                $q->where(function ($sub) use ($activeBranchId) {
+                    $sub->where('branch_id', $activeBranchId)
+                        ->orWhereNull('branch_id');
+                });
+            })
+            ->orderBy('code')
+            ->get();
 
         $parentOptions = PaymentMethod::whereNull('parent_id')
             ->when($this->editingId, fn ($q) => $q->where('id', '!=', $this->editingId))
             ->orderBy('name')
             ->get();
 
-        // Logo untuk sidebar
-        $userBranchId    = Auth::user()->branches()->first()?->id;
-        $branch          = $userBranchId ? Branch::find($userBranchId) : null;
+        // Logo untuk sidebar mengikuti cabang aktif
+        $branch          = $activeBranchId ? Branch::find($activeBranchId) : null;
         $selectedLogoUrl = ($branch && !empty($branch->logo_path))
             ? \Illuminate\Support\Facades\Storage::url($branch->logo_path)
             : null;

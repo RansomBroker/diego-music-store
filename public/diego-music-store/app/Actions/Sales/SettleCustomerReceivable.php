@@ -51,10 +51,12 @@ class SettleCustomerReceivable
                 throw new InvalidArgumentException('Rekening Kas/Bank tujuan penerimaan tidak ditemukan atau belum dipilih.');
             }
 
-            $piutangAccount = AccountHelper::findByCode('111301001')
-                ?? Account::where('code', '111301001')->orWhere('code', '1-1200')->first();
+            $piutangAccount = AccountHelper::findByCode('111301001', $sale->branch_id)
+                ?? Account::where(fn ($q) => $q->where('code', '111301001')->orWhere('code', '1-1200'))
+                    ->when($sale->branch_id, fn ($q) => $q->where(fn ($sub) => $sub->where('branch_id', $sale->branch_id)->orWhereNull('branch_id')))
+                    ->first();
             if (!$piutangAccount) {
-                $piutangAccId = AccountHelper::resolveAccountId('111301001', 'PIUTANG DAGANG', 'Asset');
+                $piutangAccId = AccountHelper::resolveAccountId('111301001', 'PIUTANG DAGANG', 'Asset', $sale->branch_id);
                 $piutangAccount = Account::find($piutangAccId);
             }
 

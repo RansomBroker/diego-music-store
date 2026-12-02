@@ -138,6 +138,52 @@ class AccountHelper
     }
 
     /**
+     * Map any global/other-branch Account ID (e.g. from global PaymentMethod or shared Product)
+     * to the matching COA account (same code) belonging to the target branch.
+     */
+    public static function resolveAccountForBranch(?int $accountId, ?int $branchId): ?int
+    {
+        if (!$accountId) {
+            return null;
+        }
+
+        $account = Account::find($accountId);
+        if (!$account) {
+            return null;
+        }
+
+        if ($branchId === null || (int) $account->branch_id === (int) $branchId) {
+            return $account->id;
+        }
+
+        if (!empty($account->code)) {
+            $branchAccount = self::findByCode($account->code, $branchId);
+            if ($branchAccount && (int) $branchAccount->branch_id === (int) $branchId) {
+                return $branchAccount->id;
+            }
+        }
+
+        return $account->id;
+    }
+
+    /**
+     * Resolve the Inventory Asset Account ID for a branch.
+     * Prioritizes the branch's dedicated inventory_account_id (e.g. 111800002 / 11410001),
+     * falling back to 111401001 scoped to that branch.
+     */
+    public static function resolveBranchInventoryAccountId(?int $branchId): int
+    {
+        if ($branchId) {
+            $branchInventoryAccId = \App\Models\Branch::whereKey($branchId)->value('inventory_account_id');
+            if ($branchInventoryAccId && Account::whereKey($branchInventoryAccId)->exists()) {
+                return (int) $branchInventoryAccId;
+            }
+        }
+
+        return self::resolveAccountId('111401001', 'PERSEDIAAN BARANG DAGANG', 'asset', $branchId);
+    }
+
+    /**
      * Query active non-header Cash & Bank asset accounts (both 9-digit 1111%/1112% and legacy 1-10%/1-11%),
      * excluding non-liquid advance codes such as 111201006 / 1-1400, scoped to the branch when branch-specific
      * accounts exist or falling back to global accounts.

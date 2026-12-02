@@ -578,21 +578,45 @@ class ProductForm
                                     ->schema([
                                         Select::make('inventory_account_id')
                                             ->label('Akun Persediaan')
-                                            ->options(fn () => \App\Models\Account::where('is_active', true)->where('is_header', false)->get()->mapWithKeys(fn($a) => [$a->id => "{$a->code} - {$a->name}"]))
-                                            ->placeholder('Pilih Akun Persediaan (Default: 111401001)')
+                                            ->options(function () {
+                                                $branchId = auth()->check() ? \App\Helpers\BranchHelper::getActiveBranchId() : null;
+                                                return \App\Models\Account::where('is_active', true)
+                                                    ->where('is_header', false)
+                                                    ->when($branchId, fn ($q) => $q->where(fn ($sub) => $sub->where('branch_id', $branchId)->orWhereNull('branch_id')))
+                                                    ->orderBy('code')
+                                                    ->get()
+                                                    ->mapWithKeys(fn($a) => [$a->id => "{$a->code} - {$a->name}"]);
+                                            })
+                                            ->placeholder('Pilih Akun Persediaan (Default: COA Cabang)')
                                             ->searchable()
                                             ->preload(),
 
                                         Select::make('sales_account_id')
                                             ->label('Akun Penjualan')
-                                            ->options(fn () => \App\Models\Account::where('is_active', true)->where('is_header', false)->get()->mapWithKeys(fn($a) => [$a->id => "{$a->code} - {$a->name}"]))
+                                            ->options(function () {
+                                                $branchId = auth()->check() ? \App\Helpers\BranchHelper::getActiveBranchId() : null;
+                                                return \App\Models\Account::where('is_active', true)
+                                                    ->where('is_header', false)
+                                                    ->when($branchId, fn ($q) => $q->where(fn ($sub) => $sub->where('branch_id', $branchId)->orWhereNull('branch_id')))
+                                                    ->orderBy('code')
+                                                    ->get()
+                                                    ->mapWithKeys(fn($a) => [$a->id => "{$a->code} - {$a->name}"]);
+                                            })
                                             ->placeholder('Pilih Akun Penjualan (Default: 411101001)')
                                             ->searchable()
                                             ->preload(),
 
                                         Select::make('cogs_account_id')
                                             ->label('Akun HPP')
-                                            ->options(fn () => \App\Models\Account::where('is_active', true)->where('is_header', false)->get()->mapWithKeys(fn($a) => [$a->id => "{$a->code} - {$a->name}"]))
+                                            ->options(function () {
+                                                $branchId = auth()->check() ? \App\Helpers\BranchHelper::getActiveBranchId() : null;
+                                                return \App\Models\Account::where('is_active', true)
+                                                    ->where('is_header', false)
+                                                    ->when($branchId, fn ($q) => $q->where(fn ($sub) => $sub->where('branch_id', $branchId)->orWhereNull('branch_id')))
+                                                    ->orderBy('code')
+                                                    ->get()
+                                                    ->mapWithKeys(fn($a) => [$a->id => "{$a->code} - {$a->name}"]);
+                                            })
                                             ->placeholder('Pilih Akun HPP (Default: 511501001)')
                                             ->searchable()
                                             ->preload(),

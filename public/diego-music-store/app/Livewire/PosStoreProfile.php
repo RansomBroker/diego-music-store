@@ -38,8 +38,8 @@ class PosStoreProfile extends Component
 
     public function mount(): void
     {
-        $userBranchId = Auth::user()->branches()->first()?->id;
-        $branch = $userBranchId ? Branch::find($userBranchId) : Branch::first();
+        $activeBranchId = \App\Helpers\BranchHelper::getActiveBranchId();
+        $branch = Branch::find($activeBranchId);
 
         if ($branch) {
             $this->loadBranchData($branch);
