@@ -3,6 +3,7 @@
 namespace App\Filament\Widgets;
 
 use App\Actions\PosOtp\GeneratePosActionOtp;
+use App\Helpers\BranchHelper;
 use App\Helpers\PermissionHelper;
 use App\Models\PosActionOtp;
 use App\Models\PosActionOtpLog;
@@ -56,8 +57,11 @@ class PosActionOtpWidget extends Widget
 
     public function getRecentLogsProperty(): Collection
     {
+        $activeBranchId = BranchHelper::getActiveBranchId();
+
         return PosActionOtpLog::query()
             ->with(['user', 'branch'])
+            ->where('branch_id', $activeBranchId)
             ->latest('used_at')
             ->limit(10)
             ->get();

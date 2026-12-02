@@ -4,7 +4,7 @@ namespace App\Filament\Widgets;
 
 use App\Actions\Accounting\CalculateCoaComparisonBalances;
 use App\Helpers\BranchHelper;
-use App\Models\Account;
+use App\Helpers\FinancialReportHelper;
 use Filament\Widgets\ChartWidget;
 
 class FinancialComparisonChartWidget extends ChartWidget
@@ -145,10 +145,8 @@ class FinancialComparisonChartWidget extends ChartWidget
     public function getCoaOptions(): array
     {
         $activeBranchId = BranchHelper::getActiveBranchId();
-        $accounts = Account::where('is_active', true)
-            ->when($activeBranchId, fn ($q) => $q->where(fn ($sub) => $sub->where('branch_id', $activeBranchId)->orWhereNull('branch_id')))
-            ->orderBy('code')
-            ->get();
+        $resolved = FinancialReportHelper::resolveConsolidatedAccounts($activeBranchId);
+        $accounts = $resolved['accounts'];
 
         $groups = [
             'Kategori Utama (Level 1)' => [],

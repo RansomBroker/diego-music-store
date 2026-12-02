@@ -47,11 +47,14 @@ class CalculateCoaComparisonBalances
 
         $asOfDate = $asOfDate ?: now()->format('Y-m-d');
 
-        // 1. Fetch all active accounts
-        $allAccounts = Account::where('is_active', true)->get()->keyBy('id');
+        // 1. Resolve canonical active accounts for this branch (prevents multi-branch code collisions)
+        $resolved = FinancialReportHelper::resolveConsolidatedAccounts($branchId);
+        $allAccounts = $resolved['accounts']->keyBy('id');
         $accountsByCode = $allAccounts->keyBy('code');
+        $idToCanonicalId = $resolved['id_to_canonical_id'];
+        $parentCodeMap = $resolved['parent_code_map'];
 
-        // 2. Fetch posted journal item sums
+        // 2. Fetch posted journal item sums and consolidate into canonical account IDs
         $journalQuery = DB::table('journal_items')
             ->join('journal_entries', 'journal_items.journal_entry_id', '=', 'journal_entries.id')
             ->where('journal_entries.status', 'posted')
@@ -61,15 +64,16 @@ class CalculateCoaComparisonBalances
             $journalQuery->where('journal_entries.branch_id', $branchId);
         }
 
-        $journalSums = $journalQuery
+        $rawJournalSums = $journalQuery
             ->select(
                 'journal_items.account_id',
                 DB::raw('SUM(journal_items.debit) as total_debit'),
                 DB::raw('SUM(journal_items.credit) as total_credit')
             )
             ->groupBy('journal_items.account_id')
-            ->get()
-            ->keyBy('account_id');
+            ->get();
+
+        $journalSums = FinancialReportHelper::consolidateAccountSums($rawJournalSums, $idToCanonicalId);
 
         // 3. Compute raw balances for detail accounts
         $rawBalances = [];
@@ -91,18 +95,8 @@ class CalculateCoaComparisonBalances
             if ($acc->is_header) {
                 $descendantSum = 0.0;
                 foreach ($allAccounts as $candidate) {
-                    if (!$candidate->is_header) {
-                        $curr = $candidate;
-                        while ($curr->parent_id) {
-                            if ($curr->parent_id == $acc->id) {
-                                $descendantSum += $rawBalances[$candidate->id];
-                                break;
-                            }
-                            if (!isset($allAccounts[$curr->parent_id])) {
-                                break;
-                            }
-                            $curr = $allAccounts[$curr->parent_id];
-                        }
+                    if (!$candidate->is_header && FinancialReportHelper::isDescendantOfCode((string) $candidate->code, (string) $acc->code, $parentCodeMap)) {
+                        $descendantSum += $rawBalances[$candidate->id];
                     }
                 }
                 $cumulativeBalances[$acc->id] = $descendantSum;
@@ -117,7 +111,11 @@ class CalculateCoaComparisonBalances
 
         foreach ($accountCodesOrIds as $target) {
             $targetStr = trim((string) $target);
-            $account = $accountsByCode->get($targetStr) ?? $allAccounts->get((int) $targetStr);
+            $account = $accountsByCode->get($targetStr);
+            if (!$account && ctype_digit($targetStr)) {
+                $canonicalId = $idToCanonicalId[(int) $targetStr] ?? (int) $targetStr;
+                $account = $allAccounts->get($canonicalId);
+            }
 
             if (!$account) {
                 continue;
@@ -133,8 +131,11 @@ class CalculateCoaComparisonBalances
             // Fallback for generic inventory account (111401001) to branch-specific inventory account if 0
             if (($account->code === '111401001' || $account->code === '1-1300') && $rawBalance == 0 && $branchId) {
                 $branch = \App\Models\Branch::find($branchId);
-                if ($branch && $branch->inventory_account_id && isset($cumulativeBalances[$branch->inventory_account_id])) {
-                    $rawBalance = $cumulativeBalances[$branch->inventory_account_id];
+                if ($branch && $branch->inventory_account_id) {
+                    $canonicalInvId = $idToCanonicalId[$branch->inventory_account_id] ?? $branch->inventory_account_id;
+                    if (isset($cumulativeBalances[$canonicalInvId])) {
+                        $rawBalance = $cumulativeBalances[$canonicalInvId];
+                    }
                 }
             }
             $chartVal = abs($rawBalance);

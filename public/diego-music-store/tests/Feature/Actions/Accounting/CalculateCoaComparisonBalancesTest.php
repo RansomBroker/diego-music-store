@@ -226,4 +226,83 @@ class CalculateCoaComparisonBalancesTest extends TestCase
         // 121201001 contra asset: Debit-normal (-250k)
         $this->assertEquals(-250000.0, $result['items'][2]['raw_balance']);
     }
+
+    public function test_resolves_replicated_multi_branch_coa_codes_without_overwriting_earlier_branches(): void
+    {
+        $user = User::factory()->create();
+
+        // Provision replicated COA accounts with the SAME codes for Branch A and Branch B
+        $assetHeaderA = Account::create([
+            'branch_id' => $this->branchA->id,
+            'code' => '100000000',
+            'name' => 'ASET',
+            'classification' => 'asset',
+            'is_header' => true,
+            'is_active' => true,
+        ]);
+        $cashA = Account::create([
+            'branch_id' => $this->branchA->id,
+            'code' => '111101001',
+            'name' => 'KAS UTAMA',
+            'classification' => 'asset',
+            'is_header' => false,
+            'parent_id' => $assetHeaderA->id,
+            'is_active' => true,
+        ]);
+
+        $assetHeaderB = Account::create([
+            'branch_id' => $this->branchB->id,
+            'code' => '100000000',
+            'name' => 'ASET',
+            'classification' => 'asset',
+            'is_header' => true,
+            'is_active' => true,
+        ]);
+        $cashB = Account::create([
+            'branch_id' => $this->branchB->id,
+            'code' => '111101001',
+            'name' => 'KAS UTAMA',
+            'classification' => 'asset',
+            'is_header' => false,
+            'parent_id' => $assetHeaderB->id,
+            'is_active' => true,
+        ]);
+
+        // Post journal in Branch A using Branch A's account AND a legacy null-branch account
+        $entryA = JournalEntry::create([
+            'branch_id' => $this->branchA->id,
+            'entry_no' => 'JV-MULTI-A',
+            'date' => now()->format('Y-m-d'),
+            'description' => 'Kas Cabang A',
+            'status' => 'posted',
+            'created_by' => $user->id,
+        ]);
+        JournalItem::create(['journal_entry_id' => $entryA->id, 'account_id' => $cashA->id, 'debit' => 7000000, 'credit' => 0]);
+        JournalItem::create(['journal_entry_id' => $entryA->id, 'account_id' => $this->cashAccount->id, 'debit' => 1500000, 'credit' => 0]);
+
+        // Post journal in Branch B using Branch B's account
+        $entryB = JournalEntry::create([
+            'branch_id' => $this->branchB->id,
+            'entry_no' => 'JV-MULTI-B',
+            'date' => now()->format('Y-m-d'),
+            'description' => 'Kas Cabang B',
+            'status' => 'posted',
+            'created_by' => $user->id,
+        ]);
+        JournalItem::create(['journal_entry_id' => $entryB->id, 'account_id' => $cashB->id, 'debit' => 3000000, 'credit' => 0]);
+
+        $action = new CalculateCoaComparisonBalances();
+
+        $resultA = $action->execute(['100000000', '111101001'], $this->branchA->id);
+        $this->assertEquals($assetHeaderA->id, $resultA['items'][0]['id']);
+        $this->assertEquals(8500000.0, $resultA['items'][0]['raw_balance']);
+        $this->assertEquals($cashA->id, $resultA['items'][1]['id']);
+        $this->assertEquals(8500000.0, $resultA['items'][1]['raw_balance']);
+
+        $resultB = $action->execute(['100000000', '111101001'], $this->branchB->id);
+        $this->assertEquals($assetHeaderB->id, $resultB['items'][0]['id']);
+        $this->assertEquals(3000000.0, $resultB['items'][0]['raw_balance']);
+        $this->assertEquals($cashB->id, $resultB['items'][1]['id']);
+        $this->assertEquals(3000000.0, $resultB['items'][1]['raw_balance']);
+    }
 }
