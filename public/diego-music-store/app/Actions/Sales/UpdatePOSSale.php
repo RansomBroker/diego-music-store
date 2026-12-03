@@ -207,7 +207,7 @@ class UpdatePOSSale
             }
 
             // 8. Automatic Journal Entry Creation
-            $journalNo = 'JV-POS-' . now()->format('Ymd') . '-' . str_pad(rand(1, 9999), 4, '0', STR_PAD_LEFT);
+            $journalNo = JournalEntry::resolveBranchPrefix($branchId ? (int) $branchId : null) . '-POS-' . now()->format('Ymd') . '-' . str_pad(rand(1, 9999), 4, '0', STR_PAD_LEFT);
             
             $journalEntry = JournalEntry::create([
                 'branch_id' => $branchId,

@@ -2,6 +2,8 @@
 
 namespace App\Actions\Accounting;
 
+use App\Helpers\AccountHelper;
+use App\Helpers\FinancialReportHelper;
 use App\Models\Account;
 use App\Models\JournalEntry;
 use App\Models\JournalItem;
@@ -13,7 +15,8 @@ use Illuminate\Support\Facades\DB;
 class ExecuteMonthlyClosing
 {
     /**
-     * Execute Monthly Closing and generate Closing Journal Entry.
+     * Execute Monthly Closing and generate Closing Journal Entry transferring
+     * period Net Profit/Loss into Laba Tahun Berjalan (311301001), strictly scoped per branch.
      *
      * @param  int  $year
      * @param  int  $month
@@ -27,80 +30,65 @@ class ExecuteMonthlyClosing
     {
         $periodKey = sprintf('%04d-%02d', $year, $month);
 
-        // Check if period is already closed
-        $existing = MonthlyClosing::where('period_key', $periodKey)
-            ->where('status', 'closed')
-            ->first();
+        // Check if period is already closed for this specific branch
+        $existingQuery = MonthlyClosing::where('period_key', $periodKey)
+            ->where('status', 'closed');
 
-        if ($existing) {
-            throw new Exception("Periode keuangan {$periodKey} sudah dalam status DITUTUP (Closed).");
+        if ($branchId !== null) {
+            $existingQuery->where('branch_id', $branchId);
+        } else {
+            $existingQuery->whereNull('branch_id');
+        }
+
+        if ($existingQuery->exists()) {
+            throw new Exception("Periode keuangan {$periodKey} untuk cabang ini sudah dalam status DITUTUP (Closed).");
         }
 
         return DB::transaction(function () use ($year, $month, $periodKey, $branchId, $userId, $notes) {
             $startDate = Carbon::createFromDate($year, $month, 1)->startOfMonth()->format('Y-m-d');
             $endDate   = Carbon::createFromDate($year, $month, 1)->endOfMonth()->format('Y-m-d');
 
-            // 1. Fetch posted journal sums for Revenue & Expense accounts
+            // 1. Fetch posted journal sums for Revenue & Expense accounts (branch-scoped)
             $journalQuery = DB::table('journal_items')
                 ->join('journal_entries', 'journal_items.journal_entry_id', '=', 'journal_entries.id')
                 ->where('journal_entries.status', 'posted')
                 ->whereDate('journal_entries.date', '>=', $startDate)
                 ->whereDate('journal_entries.date', '<=', $endDate);
 
-            if ($branchId) {
+            if ($branchId !== null) {
                 $journalQuery->where('journal_entries.branch_id', $branchId);
             }
 
-            $journalSums = $journalQuery
+            $rawJournalSums = $journalQuery
                 ->select(
                     'journal_items.account_id',
                     DB::raw('SUM(journal_items.debit) as total_debit'),
                     DB::raw('SUM(journal_items.credit) as total_credit')
                 )
                 ->groupBy('journal_items.account_id')
-                ->get()
-                ->keyBy('account_id');
-
-            $allAccounts = Account::where('is_active', true)
-                ->where('is_header', false)
-                ->when($branchId, fn ($q) => $q->where(fn ($sub) => $sub->where('branch_id', $branchId)->orWhereNull('branch_id')))
                 ->get();
 
-            // Find Target Closing Account: Laba Tahun Berjalan (311301001), or fallback to Laba Ditahan (311201001 / 3-2000)
-            $closingAccount = \App\Helpers\AccountHelper::findByCode('311301001', $branchId)
+            $resolved = FinancialReportHelper::resolveConsolidatedAccounts($branchId);
+            $allAccounts = $resolved['accounts']->where('is_header', false);
+            $journalSums = FinancialReportHelper::consolidateAccountSums($rawJournalSums, $resolved['id_to_canonical_id']);
+
+            // Target Closing Account for Monthly Closing MUST be Laba Tahun Berjalan (311301001),
+            // NEVER Laba Ditahan (311201001) which is strictly for Year-End Closing.
+            $closingAccount = AccountHelper::findByCode('311301001', $branchId)
                 ?: Account::where('is_active', true)
                     ->where('is_header', false)
-                    ->when($branchId, fn ($q) => $q->where(fn ($sub) => $sub->where('branch_id', $branchId)->orWhereNull('branch_id')))
+                    ->when($branchId !== null, fn ($q) => $q->where(fn ($sub) => $sub->where('branch_id', $branchId)->orWhereNull('branch_id')))
                     ->where(function ($q) {
                         $q->where('code', '311301001')
-                          ->orWhere('name', 'LIKE', '%laba tahun berjalan%')
-                          ->orWhere('name', 'LIKE', '%current year%');
+                            ->orWhere('account_subtype', 'current_year_earnings')
+                            ->orWhere('name', 'LIKE', '%laba tahun berjalan%')
+                            ->orWhere('name', 'LIKE', '%current year%');
                     })
+                    ->orderByRaw('branch_id IS NULL ASC')
                     ->first();
 
-            if (!$closingAccount) {
-                $closingAccount = \App\Helpers\AccountHelper::findByCode('311201001', $branchId)
-                    ?: Account::where('is_active', true)
-                        ->where('is_header', false)
-                        ->when($branchId, fn ($q) => $q->where(fn ($sub) => $sub->where('branch_id', $branchId)->orWhereNull('branch_id')))
-                        ->where(function ($q) {
-                            $q->where('code', '3-2000')
-                              ->orWhere('name', 'LIKE', '%laba ditahan%')
-                              ->orWhere('name', 'LIKE', '%retained%');
-                        })
-                        ->first();
-            }
-
-            if (!$closingAccount) {
-                $closingAccount = Account::where('is_active', true)
-                    ->where('is_header', false)
-                    ->when($branchId, fn ($q) => $q->where(fn ($sub) => $sub->where('branch_id', $branchId)->orWhereNull('branch_id')))
-                    ->where('classification', 'equity')
-                    ->first();
-            }
-
-            if (!$closingAccount) {
-                throw new Exception("Akun Ekuitas Penutupan (Laba Tahun Berjalan 311301001 / Laba Ditahan 311201001) tidak ditemukan pada Bagan Akun.");
+            if (! $closingAccount) {
+                throw new Exception('Akun Laba Tahun Berjalan (311301001) tidak ditemukan pada Bagan Akun cabang ini.');
             }
 
             $revenueBalances = [];
@@ -110,7 +98,9 @@ class ExecuteMonthlyClosing
 
             foreach ($allAccounts as $acc) {
                 $sums = $journalSums->get($acc->id);
-                if (!$sums) continue;
+                if (! $sums) {
+                    continue;
+                }
 
                 $debits = (float) $sums->total_debit;
                 $credits = (float) $sums->total_credit;
@@ -124,7 +114,7 @@ class ExecuteMonthlyClosing
                         $revenueBalances[] = ['account' => $acc, 'balance' => $bal];
                         $totalRevenue += $bal;
                     }
-                } elseif (str_starts_with($code, '5') || str_starts_with($code, '6') || str_starts_with($code, '8') || $class === 'expense') {
+                } elseif (str_starts_with($code, '5') || str_starts_with($code, '6') || str_starts_with($code, '8') || $class === 'expense' || $class === 'cost') {
                     $bal = $debits - $credits;
                     if (abs($bal) > 0.01) {
                         $expenseBalances[] = ['account' => $acc, 'balance' => $bal];
@@ -135,21 +125,22 @@ class ExecuteMonthlyClosing
 
             $netIncome = $totalRevenue - $totalExpense;
 
-            // 2. Create Closing Journal Entry
-            $entryNo = sprintf('JV-CLOSE-%04d%02d', $year, $month);
+            // 2. Create Closing Journal Entry (branch-scoped unique entry_no using branch journal_prefix)
+            $entryNo = sprintf('%s-CLOSE-%04d%02d%s', JournalEntry::resolveBranchPrefix($branchId), $year, $month, $branchId ? "-B{$branchId}" : '');
 
             $closingJournal = JournalEntry::create([
-                'branch_id'   => $branchId,
-                'entry_no'    => $entryNo,
-                'date'        => $endDate,
-                'description' => "Jurnal Penutup Otomatis Periode {$month}/{$year}",
-                'status'      => 'posted',
-                'posted_at'   => now(),
-                'posted_by'   => $userId,
-                'created_by'  => $userId,
+                'branch_id'      => $branchId,
+                'entry_no'       => $entryNo,
+                'date'           => $endDate,
+                'description'    => "Jurnal Penutup Bulanan Periode {$month}/{$year} ke Laba Tahun Berjalan",
+                'reference_type' => 'MonthlyClosing',
+                'status'         => 'posted',
+                'posted_at'      => now(),
+                'posted_by'      => $userId,
+                'created_by'     => $userId,
             ]);
 
-            // Zero out Revenue accounts (Debit Revenue, Credit Retained Earnings)
+            // Zero out Revenue accounts
             foreach ($revenueBalances as $revItem) {
                 $acc = $revItem['account'];
                 $bal = $revItem['balance'];
@@ -172,7 +163,7 @@ class ExecuteMonthlyClosing
                 }
             }
 
-            // Zero out Expense & COGS accounts (Credit Expense, Debit Retained Earnings)
+            // Zero out Expense & COGS accounts
             foreach ($expenseBalances as $expItem) {
                 $acc = $expItem['account'];
                 $bal = $expItem['balance'];
@@ -195,10 +186,9 @@ class ExecuteMonthlyClosing
                 }
             }
 
-            // Transfer Net Income / Net Loss to Target Closing Account (Laba Tahun Berjalan / Laba Ditahan)
+            // Transfer Net Income / Net Loss strictly to Laba Tahun Berjalan (311301001)
             $accName = $closingAccount->name;
             if ($netIncome > 0) {
-                // Net Profit => Credit Target Account
                 JournalItem::create([
                     'journal_entry_id' => $closingJournal->id,
                     'account_id'       => $closingAccount->id,
@@ -207,7 +197,6 @@ class ExecuteMonthlyClosing
                     'notes'            => "Alokasi Laba Bersih Periode ke {$accName}",
                 ]);
             } elseif ($netIncome < 0) {
-                // Net Loss => Debit Target Account
                 JournalItem::create([
                     'journal_entry_id' => $closingJournal->id,
                     'account_id'       => $closingAccount->id,
@@ -217,19 +206,21 @@ class ExecuteMonthlyClosing
                 ]);
             }
 
-            // 3. Create or update MonthlyClosing record
+            // 3. Create or update branch-scoped MonthlyClosing record
             $closing = MonthlyClosing::updateOrCreate(
-                ['period_key' => $periodKey],
+                [
+                    'period_key' => $periodKey,
+                    'branch_id'  => $branchId,
+                ],
                 [
                     'year'               => $year,
                     'month'              => $month,
-                    'branch_id'          => $branchId,
                     'closed_at'          => now(),
                     'closed_by'          => $userId,
                     'closing_journal_id' => $closingJournal->id,
-                    'total_revenue'      => $totalRevenue,
-                    'total_expense'      => $totalExpense,
-                    'net_income'         => $netIncome,
+                    'total_revenue'      => (int) round($totalRevenue),
+                    'total_expense'      => (int) round($totalExpense),
+                    'net_income'         => (int) round($netIncome),
                     'status'             => 'closed',
                     'reopened_at'        => null,
                     'reopened_by'        => null,

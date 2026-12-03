@@ -132,8 +132,9 @@ class MonthlyClosingPage extends Page implements HasForms
 
                             Select::make('branch_id')
                                 ->label('Cabang')
-                                ->options(Branch::orderBy('name')->pluck('name', 'id'))
-                                ->placeholder('Semua Cabang (Konsolidasi)')
+                                ->options(fn () => \App\Helpers\BranchHelper::getAllowedBranchesQuery()->pluck('name', 'id'))
+                                ->default(fn () => \App\Helpers\BranchHelper::getActiveBranchId())
+                                ->required()
                                 ->searchable()
                                 ->live(),
                         ]),
@@ -141,23 +142,40 @@ class MonthlyClosingPage extends Page implements HasForms
             ]);
     }
 
+    private function resolveAuthorizedBranchId(): int
+    {
+        $state = $this->form->getRawState();
+        $allowedBranchIds = \App\Helpers\BranchHelper::getAllowedBranchesQuery()
+            ->pluck('branches.id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        $requested = ! empty($state['branch_id']) ? (int) $state['branch_id'] : 0;
+        if ($requested && in_array($requested, $allowedBranchIds, true)) {
+            return $requested;
+        }
+
+        return \App\Helpers\BranchHelper::getActiveBranchId();
+    }
+
     public function getPeriodInfoProperty(): array
     {
         $state = $this->form->getRawState();
         $year  = (int) ($state['year'] ?? now()->format('Y'));
         $month = (int) ($state['month'] ?? now()->format('m'));
-        $branchId = !empty($state['branch_id']) ? (int) $state['branch_id'] : null;
+        $branchId = $this->resolveAuthorizedBranchId();
 
         $periodKey = sprintf('%04d-%02d', $year, $month);
         $fromDate  = Carbon::createFromDate($year, $month, 1)->startOfMonth()->format('Y-m-d');
         $toDate    = Carbon::createFromDate($year, $month, 1)->endOfMonth()->format('Y-m-d');
 
-        // Check closing status
+        // Check closing status strictly for this branch
         $closing = MonthlyClosing::with(['closedBy', 'reopenedBy', 'closingJournal'])
             ->where('period_key', $periodKey)
+            ->where('branch_id', $branchId)
             ->first();
 
-        // Calculate preview P&L data
+        // Calculate preview P&L data strictly for this branch
         $incomeReport = (new GenerateIncomeStatementReport())->execute($fromDate, $toDate, $branchId, 'summary', 'all');
 
         return [
@@ -167,6 +185,8 @@ class MonthlyClosingPage extends Page implements HasForms
             'from_date'     => $fromDate,
             'to_date'       => $toDate,
             'branch_id'     => $branchId,
+            'branch_name'   => Branch::find($branchId)?->name ?? '-',
+            'entry_no_preview' => sprintf('%s-CLOSE-%04d%02d-B%d', \App\Models\JournalEntry::resolveBranchPrefix($branchId), $year, $month, $branchId),
             'is_closed'     => $closing && $closing->status === 'closed',
             'closing'       => $closing,
             'total_revenue' => $incomeReport['revenue']['total'],
@@ -180,7 +200,10 @@ class MonthlyClosingPage extends Page implements HasForms
 
     public function getHistoryProperty()
     {
+        $branchId = $this->resolveAuthorizedBranchId();
+
         return MonthlyClosing::with(['closedBy', 'reopenedBy', 'branch', 'closingJournal'])
+            ->where('branch_id', $branchId)
             ->orderBy('period_key', 'desc')
             ->limit(12)
             ->get();
@@ -224,7 +247,7 @@ class MonthlyClosingPage extends Page implements HasForms
         $info = $this->period_info;
 
         $closing = $this->selectedClosingIdToReopen
-            ? MonthlyClosing::find($this->selectedClosingIdToReopen)
+            ? MonthlyClosing::where('branch_id', $info['branch_id'])->find($this->selectedClosingIdToReopen)
             : $info['closing'];
 
         if (!$closing) {
@@ -262,7 +285,7 @@ class MonthlyClosingPage extends Page implements HasForms
         $year = $info['year'];
         $branchId = $info['branch_id'];
 
-        $entryNo = sprintf('JV-YEAREND-%04d%s', $year, $branchId ? "-B{$branchId}" : '');
+        $entryNo = sprintf('%s-YEAREND-%04d%s', \App\Models\JournalEntry::resolveBranchPrefix($branchId), $year, $branchId ? "-B{$branchId}" : '');
 
         $journal = \App\Models\JournalEntry::with(['items.account', 'postedBy'])
             ->where('reference_type', 'YearEndClosing')
@@ -270,8 +293,8 @@ class MonthlyClosingPage extends Page implements HasForms
             ->where('status', 'posted')
             ->first();
 
-        $currentYearAcc = \App\Helpers\AccountHelper::findByCode('311301001');
-        $retainedAcc = \App\Helpers\AccountHelper::findByCode('311201001');
+        $currentYearAcc = \App\Helpers\AccountHelper::findByCode('311301001', $branchId);
+        $retainedAcc = \App\Helpers\AccountHelper::findByCode('311201001', $branchId);
 
         $currentBalance = 0.0;
         if ($currentYearAcc) {

@@ -27,9 +27,9 @@ class PostSalesInvoice
                 throw new InvalidArgumentException('Hanya Faktur Penjualan dengan status draf yang dapat diposting.');
             }
 
-            // 1. Generate Journal Number
+            // 1. Generate Journal Number (using branch journal_prefix)
             $date = now()->format('Ymd');
-            $prefix = 'JV-' . $date . '-';
+            $prefix = JournalEntry::resolveBranchPrefix($invoice->branch_id ? (int) $invoice->branch_id : null) . '-' . $date . '-';
             $lastJournal = SalesInvoice::where('journal_no', 'like', $prefix . '%')
                 ->orderBy('journal_no', 'desc')
                 ->first();

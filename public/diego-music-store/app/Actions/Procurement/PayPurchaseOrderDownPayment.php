@@ -60,7 +60,7 @@ class PayPurchaseOrderDownPayment
             );
 
             // 2. Generate journal number
-            $journalNo = 'JV-DP-PO-' . now()->format('Ymd') . '-' . str_pad((string) rand(1, 9999), 4, '0', STR_PAD_LEFT);
+            $journalNo = JournalEntry::resolveBranchPrefix($po->branch_id ? (int) $po->branch_id : null) . '-DP-PO-' . now()->format('Ymd') . '-' . str_pad((string) rand(1, 9999), 4, '0', STR_PAD_LEFT);
 
             // 3. Create posted journal entry
             $journal = JournalEntry::create([

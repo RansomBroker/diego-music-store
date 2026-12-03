@@ -56,8 +56,11 @@
             <div class="p-4 bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-gray-800 rounded-xl flex flex-col md:flex-row justify-between items-center gap-4">
                 @if(!$info['is_closed'])
                     <div class="text-xs text-gray-600 dark:text-gray-400">
-                        <strong class="text-gray-900 dark:text-white block text-sm">Siap Mengeksekusi Tutup Buku Bulanan?</strong>
-                        Sistem akan mengunci transaksi pada periode ini dan otomatis membuat <strong>Jurnal Penutup #JV-CLOSE-{{ str_replace('-', '', $info['period_key']) }}</strong> yang mentransfer Laba/Rugi Bersih sebesar <strong><x-financial-amount :amount="$info['net_income']" /></strong> ke Akun Laba Ditahan (3-2000).
+                        <strong class="text-gray-900 dark:text-white block text-sm">Siap Mengeksekusi Tutup Buku Bulanan ({{ $info['branch_name'] }})?</strong>
+                        Sistem akan mengunci transaksi cabang ini pada periode <strong>{{ $info['period_key'] }}</strong> dan otomatis membuat <strong>Jurnal Penutup #{{ $info['entry_no_preview'] }}</strong> yang mentransfer Laba/Rugi Bersih sebesar <strong><x-financial-amount :amount="$info['net_income']" /></strong> ke <strong>Akun Laba Tahun Berjalan (311301001)</strong>.
+                        <span class="block mt-1 text-[11px] text-blue-600 dark:text-blue-400 font-semibold">
+                            ⏱️ Tutup buku bulanan juga berjalan otomatis setiap tanggal 1 pukul 00:05 (untuk periode bulan sebelumnya) di setiap cabang aktif.
+                        </span>
                     </div>
 
                     @if($canExecuteClosing)
@@ -249,15 +252,19 @@
                     </p>
                     <div class="p-3 bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-gray-800 rounded-lg text-xs space-y-1.5">
                         <div class="flex justify-between">
+                            <span>Cabang:</span>
+                            <strong class="text-gray-900 dark:text-white">{{ $info['branch_name'] }}</strong>
+                        </div>
+                        <div class="flex justify-between">
                             <span>Status Penguncian:</span>
                             <strong class="text-gray-900 dark:text-white">Dikunci (Locked)</strong>
                         </div>
                         <div class="flex justify-between">
                             <span>Jurnal Penutup:</span>
-                            <strong class=" text-gray-900 dark:text-white">#JV-CLOSE-{{ str_replace('-', '', $info['period_key']) }}</strong>
+                            <strong class=" text-gray-900 dark:text-white">#{{ $info['entry_no_preview'] }}</strong>
                         </div>
                         <div class="flex justify-between">
-                            <span>Transfer Ke Laba Ditahan:</span>
+                            <span>Transfer Ke Laba Tahun Berjalan (311301001):</span>
                             <strong class=" text-gray-900 dark:text-white"><x-financial-amount :amount="$info['net_income']" /></strong>
                         </div>
                     </div>

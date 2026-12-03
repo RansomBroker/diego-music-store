@@ -148,7 +148,7 @@ class UpdateCustomerDeposit
                 }
             } elseif ($newDepositAmount > 0) {
                 // Previously 0, now has deposit amount -> create journal entry
-                $journalNo = 'JV-DEP-' . now()->format('Ymd') . '-' . str_pad(rand(1, 9999), 4, '0', STR_PAD_LEFT);
+                $journalNo = JournalEntry::resolveBranchPrefix($deposit->branch_id ? (int) $deposit->branch_id : null) . '-DEP-' . now()->format('Ymd') . '-' . str_pad(rand(1, 9999), 4, '0', STR_PAD_LEFT);
                 $journalEntry = JournalEntry::create([
                     'branch_id' => $deposit->branch_id,
                     'entry_no' => $journalNo,

@@ -68,7 +68,7 @@ class SettleCashAdvanceEarly
             $receivableAccId = AccountHelper::resolveAccountId('111301002', 'PIUTANG KARYAWAN', 'asset', $advanceBranchId);
 
             $employeeName = $advance->employee?->name ?? 'Karyawan';
-            $journalNo = 'JV-CAR-' . now()->format('Ymd') . '-' . str_pad((string) rand(1, 9999), 4, '0', STR_PAD_LEFT);
+            $journalNo = JournalEntry::resolveBranchPrefix($advance->branch_id ? (int) $advance->branch_id : null) . '-CAR-' . now()->format('Ymd') . '-' . str_pad((string) rand(1, 9999), 4, '0', STR_PAD_LEFT);
 
             // 3. Create posted journal entry
             $journal = JournalEntry::create([

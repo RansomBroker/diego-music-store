@@ -28,9 +28,9 @@ class PostCashTransaction
                 throw new InvalidArgumentException('Hanya transaksi draf yang dapat diposting.');
             }
 
-            // 1. Generate Journal Number
+            // 1. Generate Journal Number (using branch journal_prefix)
             $date = now()->format('Ymd');
-            $prefix = 'JV-' . $date . '-';
+            $prefix = JournalEntry::resolveBranchPrefix($cashTransaction->branch_id ? (int) $cashTransaction->branch_id : null) . '-' . $date . '-';
             $lastJournal = JournalEntry::where('entry_no', 'like', $prefix . '%')
                 ->orderBy('entry_no', 'desc')
                 ->first();

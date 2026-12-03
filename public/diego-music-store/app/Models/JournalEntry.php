@@ -39,19 +39,23 @@ class JournalEntry extends Model
         });
     }
 
-    public static function generateEntryNo(?int $branchId = null): string
+    public static function resolveBranchPrefix(?int $branchId = null): string
     {
-        $date = now()->format('Ymd');
-        $basePrefix = 'JV';
-
         if ($branchId) {
             $branch = Branch::find($branchId);
-            if ($branch && !empty($branch->journal_prefix)) {
-                $basePrefix = trim($branch->journal_prefix);
+            if ($branch && ! empty($branch->journal_prefix)) {
+                return rtrim(trim($branch->journal_prefix), '-');
             }
         }
 
-        $prefix = rtrim($basePrefix, '-') . '-' . $date . '-';
+        return 'JV';
+    }
+
+    public static function generateEntryNo(?int $branchId = null): string
+    {
+        $date = now()->format('Ymd');
+        $basePrefix = static::resolveBranchPrefix($branchId);
+        $prefix = $basePrefix . '-' . $date . '-';
 
         $lastEntry = static::where('entry_no', 'like', $prefix . '%')
             ->orderBy('entry_no', 'desc')

@@ -100,7 +100,7 @@ class SettleCustomerDeposit
             }
 
             // 2. Create Settlement Journal Entry
-            $journalNo = 'JV-DEP-SETTLE-' . now()->format('Ymd') . '-' . str_pad(rand(1, 9999), 4, '0', STR_PAD_LEFT);
+            $journalNo = JournalEntry::resolveBranchPrefix($deposit->branch_id ? (int) $deposit->branch_id : null) . '-DEP-SETTLE-' . now()->format('Ymd') . '-' . str_pad(rand(1, 9999), 4, '0', STR_PAD_LEFT);
 
             $journalEntry = JournalEntry::create([
                 'branch_id' => $deposit->branch_id,

@@ -27,7 +27,7 @@ class ExecuteYearEndClosing
     {
         return DB::transaction(function () use ($year, $branchId, $userId, $notes) {
             $closingDate = Carbon::createFromDate($year, 12, 31)->format('Y-m-d');
-            $entryNo = sprintf('JV-YEAREND-%04d%s', $year, $branchId ? "-B{$branchId}" : '');
+            $entryNo = sprintf('%s-YEAREND-%04d%s', JournalEntry::resolveBranchPrefix($branchId), $year, $branchId ? "-B{$branchId}" : '');
 
             // 1. Prevent duplicate year-end closing entry for same year and branch
             $existing = JournalEntry::where('reference_type', 'YearEndClosing')

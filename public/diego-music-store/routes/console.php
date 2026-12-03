@@ -11,6 +11,11 @@ use Illuminate\Support\Facades\Schedule;
 
 Schedule::command('app:process-scheduled-journals')->daily();
 
+// Tutup Buku Bulanan Otomatis: Menutup periode bulan sebelumnya ke Laba Tahun Berjalan (311301001) setiap tanggal 1 pukul 00:05
+Schedule::command('app:monthly-closing')
+    ->monthlyOn(1, '00:05')
+    ->name('monthly-closing-auto-first-of-month');
+
 // Tutup Buku Akhir Tahun: Pemindahan Laba Tahun Berjalan ke Laba Ditahan setiap 31 Desember 23:59
 Schedule::command('app:year-end-closing')
     ->yearlyOn(12, 31, '23:59')

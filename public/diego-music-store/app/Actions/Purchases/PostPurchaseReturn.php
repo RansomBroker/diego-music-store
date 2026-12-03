@@ -73,7 +73,7 @@ class PostPurchaseReturn
 
             // 2. Post Journal Entries (only for types with financial impact: invoice_deduction, refund, supplier_credit)
             if ($purchaseReturn->total_amount > 0 && $purchaseReturn->return_type !== 'replacement') {
-                $journalNo = 'JV-PR-' . now()->format('Ymd') . '-' . str_pad(rand(1, 9999), 4, '0', STR_PAD_LEFT);
+                $journalNo = JournalEntry::resolveBranchPrefix($purchaseReturn->branch_id ? (int) $purchaseReturn->branch_id : null) . '-PR-' . now()->format('Ymd') . '-' . str_pad(rand(1, 9999), 4, '0', STR_PAD_LEFT);
 
                 $journalEntry = JournalEntry::create([
                     'branch_id'      => $purchaseReturn->branch_id,

@@ -54,7 +54,7 @@ class ApproveCashAdvance
             $receivableAccId = AccountHelper::resolveAccountId('111301002', 'PIUTANG KARYAWAN', 'asset', $advanceBranchId);
 
             $date = $disbursedAt ?: now()->format('Y-m-d');
-            $journalNo = 'JV-CA-' . now()->format('Ymd') . '-' . str_pad((string) rand(1, 9999), 4, '0', STR_PAD_LEFT);
+            $journalNo = JournalEntry::resolveBranchPrefix($advance->branch_id ? (int) $advance->branch_id : null) . '-CA-' . now()->format('Ymd') . '-' . str_pad((string) rand(1, 9999), 4, '0', STR_PAD_LEFT);
             $employeeName = $advance->employee?->name ?? 'Karyawan';
 
             // 3. Create posted journal entry

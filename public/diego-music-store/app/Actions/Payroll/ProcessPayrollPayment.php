@@ -85,7 +85,7 @@ class ProcessPayrollPayment
             $grossExpense = $netDisbursement + $kasbonOffset;
 
             $date = $paidAt ?: now()->format('Y-m-d');
-            $journalNo = 'JV-PAY-' . str_replace('-', '', $payroll->period) . '-' . str_pad((string) rand(1, 9999), 4, '0', STR_PAD_LEFT);
+            $journalNo = JournalEntry::resolveBranchPrefix($payroll->branch_id ? (int) $payroll->branch_id : null) . '-PAY-' . str_replace('-', '', $payroll->period) . '-' . str_pad((string) rand(1, 9999), 4, '0', STR_PAD_LEFT);
 
             // 4. Create posted journal entry
             $journal = JournalEntry::create([
