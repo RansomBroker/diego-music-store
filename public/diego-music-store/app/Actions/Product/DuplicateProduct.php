@@ -2,37 +2,72 @@
 
 namespace App\Actions\Product;
 
-use App\Models\Product;
-use App\Models\ProductVariant;
-use App\Models\ProductTierPrice;
-use App\Models\ProductBranchPrice;
-use App\Models\ProductBundle;
+use App\Helpers\BranchHelper;
 use App\Helpers\ProductHelper;
+use App\Models\Product;
+use App\Models\ProductBranchPrice;
+use App\Models\ProductBranchStock;
+use App\Models\ProductBundle;
+use App\Models\ProductTierPrice;
+use App\Models\ProductVariant;
 use Illuminate\Support\Facades\DB;
 
 class DuplicateProduct
 {
     /**
-     * Duplicate a product, its variants, and all related pricing details.
+     * Duplicate a product, its variants, branch stock link, and all related pricing details.
      *
      * @param  Product  $product
+     * @param  int|null  $branchId
      * @return Product
      */
-    public function execute(Product $product): Product
+    public function execute(Product $product, ?int $branchId = null): Product
     {
-        return DB::transaction(function () use ($product) {
+        return DB::transaction(function () use ($product, $branchId) {
+            $targetBranchId = $branchId;
+            if (! $targetBranchId && auth()->check()) {
+                try {
+                    $targetBranchId = BranchHelper::getActiveBranchId();
+                } catch (\Throwable $e) {
+                    $targetBranchId = null;
+                }
+            }
+
             // 1. Replicate parent product
             $newProduct = $product->replicate();
             $newProduct->name = $product->name . ' - Copy';
             $newProduct->save();
 
             // 2. Replicate variants and their relations
+            $product->loadMissing(['variants.tierPrices', 'variants.branchPrices']);
+
             foreach ($product->variants as $variant) {
+                $variantBranchId = $targetBranchId
+                    ?? ProductBranchStock::where('product_variant_id', $variant->id)->value('branch_id');
+
+                $newSku = ProductHelper::generateUniqueSku(null, $variantBranchId ? (int) $variantBranchId : null);
+
                 $newVariant = $variant->replicate();
                 $newVariant->product_id = $newProduct->id;
-                $newVariant->sku = ProductHelper::generateUniqueSku();
+                $newVariant->sku = $newSku;
                 $newVariant->barcode = ProductHelper::generateUniqueBarcode();
                 $newVariant->save();
+
+                // Ensure strict per-branch catalog visibility by creating branch stock for the active branch
+                if ($variantBranchId) {
+                    $sourceBranchStock = ProductBranchStock::where('product_variant_id', $variant->id)
+                        ->where('branch_id', $variantBranchId)
+                        ->first();
+
+                    ProductBranchStock::create([
+                        'product_variant_id' => $newVariant->id,
+                        'branch_id' => (int) $variantBranchId,
+                        'branch_sku' => $newSku,
+                        'branch_product_name' => $newProduct->name,
+                        'stock' => 0,
+                        'hpp' => (int) ($sourceBranchStock?->hpp ?? $variant->hpp ?? $variant->cost_price ?? 0),
+                    ]);
+                }
 
                 // Replicate tier prices
                 foreach ($variant->tierPrices as $tierPrice) {
@@ -41,8 +76,12 @@ class DuplicateProduct
                     $newTierPrice->save();
                 }
 
-                // Replicate branch prices
-                foreach ($variant->branchPrices as $branchPrice) {
+                // Replicate branch prices (scoped to target branch if set)
+                $branchPrices = $variantBranchId
+                    ? $variant->branchPrices->where('branch_id', (int) $variantBranchId)
+                    : $variant->branchPrices;
+
+                foreach ($branchPrices as $branchPrice) {
                     $newBranchPrice = $branchPrice->replicate();
                     $newBranchPrice->product_variant_id = $newVariant->id;
                     $newBranchPrice->save();

@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Products\Tables;
 
 use App\Actions\Product\DuplicateProduct;
 use App\Actions\Product\UpdateProduct as UpdateProductAction;
+use App\Helpers\BranchHelper;
 use App\Helpers\FormatHelper;
 use App\Helpers\PermissionHelper;
 use App\Helpers\ProductHelper;
@@ -316,7 +317,7 @@ class ProductsTable
                         abort_unless(PermissionHelper::canAccessBackofficeFeature(auth()->user(), 'bo.products.create'), 403);
                         if ($record->product) {
                             $duplicateAction = app(DuplicateProduct::class);
-                            $newProduct = $duplicateAction->execute($record->product);
+                            $newProduct = $duplicateAction->execute($record->product, BranchHelper::getActiveBranchId());
 
                             Notification::make()
                                 ->title('Produk Berhasil Disalin')
