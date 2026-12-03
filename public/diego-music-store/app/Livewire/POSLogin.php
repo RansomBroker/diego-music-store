@@ -4,11 +4,13 @@ namespace App\Livewire;
 
 use App\Helpers\BranchHelper;
 use App\Helpers\PermissionHelper;
-use App\Models\Branch;
+use App\Models\User;
 use Filament\Notifications\Notification;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 class POSLogin extends Component
@@ -21,6 +23,9 @@ class POSLogin extends Component
     public bool $showBranchSelectStep = false;
     public $availableBranches = [];
     public ?int $selectedBranchId = null;
+
+    #[Locked]
+    public ?int $pendingUserId = null;
 
     protected $rules = [
         'email'    => 'required|string',
@@ -53,13 +58,12 @@ class POSLogin extends Component
         }
 
         $loginType = filter_var($this->email, FILTER_VALIDATE_EMAIL) ? 'email' : 'username';
+        $user = User::where($loginType, $this->email)->first();
 
-        if (Auth::attempt([$loginType => $this->email, 'password' => $this->password], $this->remember)) {
+        if ($user && Hash::check($this->password, $user->password)) {
             RateLimiter::clear($throttleKey);
 
-            $user = Auth::user();
             if (! $user->is_active || ! PermissionHelper::canAccessFrontoffice($user)) {
-                Auth::logout();
                 $message = ! $user->is_active
                     ? 'Akun Anda sedang nonaktif.'
                     : 'Akun Anda tidak memiliki hak akses ke Front Office.';
@@ -72,24 +76,27 @@ class POSLogin extends Component
 
             // Owner always sees branch select step (when active branches exist),
             // as do staff assigned to 2+ branches. Single-branch staff skip straight to dashboard.
+            // Defer Auth::login() until Step 2 so CSRF token is NOT rotated before the second Livewire request!
             if ($branches->count() > 1 || (PermissionHelper::isOwner($user) && $branches->isNotEmpty())) {
+                $this->pendingUserId = (int) $user->id;
                 $this->availableBranches = $branches;
                 $this->selectedBranchId = $branches->first()->id;
                 $this->showBranchSelectStep = true;
                 return;
             }
 
-            // Single branch or default branch fallback
+            // Single branch fallback
             $activeBranchId = $branches->first()?->id;
             if (! $activeBranchId) {
-                Auth::logout();
                 $message = 'Akun belum ditetapkan ke cabang aktif.';
                 $this->addError('email', $message);
                 $this->dispatch('toast', type: 'danger', title: 'Akses Ditolak', body: $message);
                 return;
             }
-            session(['pos_active_branch_id' => $activeBranchId]);
+
+            Auth::login($user, (bool) $this->remember);
             session()->regenerate();
+            session(['pos_active_branch_id' => $activeBranchId]);
 
             Notification::make()
                 ->title('Berhasil Masuk')
@@ -109,13 +116,10 @@ class POSLogin extends Component
 
     public function selectBranchAndCompleteLogin()
     {
-        if (! Auth::check()) {
-            return $this->redirect('/pos/login');
-        }
+        $user = $this->pendingUserId ? User::find($this->pendingUserId) : Auth::user();
 
-        $user = Auth::user();
-        if (! PermissionHelper::canAccessFrontoffice($user)) {
-            Auth::logout();
+        if (! $user || ! $user->is_active || ! PermissionHelper::canAccessFrontoffice($user)) {
+            $this->backToCredentials();
             return $this->redirect('/pos/login');
         }
 
@@ -129,15 +133,16 @@ class POSLogin extends Component
             return;
         }
 
-        session(['pos_active_branch_id' => $branch->id]);
+        Auth::login($user, (bool) $this->remember);
         session()->regenerate();
+        session(['pos_active_branch_id' => $branch->id]);
 
         Notification::make()
             ->title('Berhasil Masuk')
-            ->body('Cabang Aktif: ' . ($branch?->name ?: 'POS Store'))
+            ->body('Cabang Aktif: ' . $branch->name)
             ->success()
             ->send();
-        $this->dispatch('toast', type: 'success', title: 'Berhasil Masuk', body: 'Cabang Aktif: ' . ($branch?->name ?: 'POS Store'));
+        $this->dispatch('toast', type: 'success', title: 'Berhasil Masuk', body: 'Cabang Aktif: ' . $branch->name);
 
         return $this->redirect('/pos/front-office');
     }
@@ -146,7 +151,11 @@ class POSLogin extends Component
     {
         $this->showBranchSelectStep = false;
         $this->availableBranches = [];
-        Auth::logout();
+        $this->selectedBranchId = null;
+        $this->pendingUserId = null;
+        if (Auth::check()) {
+            Auth::logout();
+        }
     }
 
     public function render()
