@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Helpers\BranchHelper;
 use App\Helpers\PermissionHelper;
 use App\Models\Branch;
 use Filament\Notifications\Notification;
@@ -67,10 +68,11 @@ class POSLogin extends Component
                 return;
             }
 
-            $branches = $user->branches()->where('is_active', true)->get();
+            $branches = BranchHelper::getAllowedBranchesQuery($user)->get();
 
-            // If user has access to multiple branches, show branch select step
-            if ($branches->count() > 1) {
+            // Owner always sees branch select step (when active branches exist),
+            // as do staff assigned to 2+ branches. Single-branch staff skip straight to dashboard.
+            if ($branches->count() > 1 || (PermissionHelper::isOwner($user) && $branches->isNotEmpty())) {
                 $this->availableBranches = $branches;
                 $this->selectedBranchId = $branches->first()->id;
                 $this->showBranchSelectStep = true;
@@ -78,7 +80,14 @@ class POSLogin extends Component
             }
 
             // Single branch or default branch fallback
-            $activeBranchId = $branches->first()?->id ?: Branch::where('is_active', true)->first()?->id;
+            $activeBranchId = $branches->first()?->id;
+            if (! $activeBranchId) {
+                Auth::logout();
+                $message = 'Akun belum ditetapkan ke cabang aktif.';
+                $this->addError('email', $message);
+                $this->dispatch('toast', type: 'danger', title: 'Akses Ditolak', body: $message);
+                return;
+            }
             session(['pos_active_branch_id' => $activeBranchId]);
             session()->regenerate();
 
@@ -110,15 +119,18 @@ class POSLogin extends Component
             return $this->redirect('/pos/login');
         }
 
-        $branch = $user->branches()->where('branches.id', $this->selectedBranchId)->first();
+        $branch = BranchHelper::getAllowedBranchesQuery($user)
+            ->where('branches.id', $this->selectedBranchId)
+            ->first();
 
-        if (! $branch && ! \App\Helpers\BranchHelper::canAccessAllBranches($user)) {
+        if (! $branch) {
             $this->addError('selectedBranchId', 'Anda tidak memiliki hak akses ke lokasi cabang ini.');
             $this->dispatch('toast', type: 'danger', title: 'Akses Ditolak', body: 'Anda tidak memiliki hak akses ke lokasi cabang ini.');
             return;
         }
 
-        session(['pos_active_branch_id' => $this->selectedBranchId]);
+        session(['pos_active_branch_id' => $branch->id]);
+        session()->regenerate();
 
         Notification::make()
             ->title('Berhasil Masuk')

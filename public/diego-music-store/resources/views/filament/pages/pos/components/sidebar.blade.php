@@ -1,7 +1,30 @@
 @props(['selectedLogoUrl' => null])
 
 @php
-    $hasLogo = !empty($selectedLogoUrl) && $selectedLogoUrl !== '/storage' && $selectedLogoUrl !== '/storage/';
+    $navUser = auth()->user();
+
+    $sidebarActiveBranchId = null;
+    $sidebarCurrentBranch = null;
+    $sidebarBranches = collect();
+    if ($navUser) {
+        try {
+            $sidebarActiveBranchId = \App\Helpers\BranchHelper::getActiveBranchId();
+            $sidebarCurrentBranch = \App\Models\Branch::find($sidebarActiveBranchId);
+            $sidebarBranches = \App\Helpers\BranchHelper::getAllowedBranchesQuery($navUser)->get();
+        } catch (\Throwable $e) {
+            $sidebarActiveBranchId = null;
+            $sidebarCurrentBranch = null;
+            $sidebarBranches = collect();
+        }
+    }
+
+    $effectiveLogoUrl = $selectedLogoUrl;
+    if ((empty($effectiveLogoUrl) || $effectiveLogoUrl === '/storage' || $effectiveLogoUrl === '/storage/') && !empty($sidebarCurrentBranch?->logo_path)) {
+        $effectiveLogoUrl = \Illuminate\Support\Facades\Storage::url($sidebarCurrentBranch->logo_path);
+    }
+    $hasLogo = !empty($effectiveLogoUrl) && $effectiveLogoUrl !== '/storage' && $effectiveLogoUrl !== '/storage/';
+    $sidebarBranchTitle = $sidebarCurrentBranch?->name ?: ($sidebarCurrentBranch?->store_name ?: 'Diego Music Store');
+    $canSwitchBranchInSidebar = $sidebarBranches->count() > 1;
     
     // Route state checks
     $isDashboard       = request()->is('pos/front-office*');
@@ -27,8 +50,6 @@
     $isReports         = request()->is('pos/reports*');
     $isInputData       = request()->is('pos/customers*') || request()->is('pos/users*') || request()->is('pos/units*') || request()->is('pos/customer-labels*') || request()->is('pos/sale-categories*') || request()->is('pos/payment-methods*') || request()->is('pos/vouchers*');
     $isUtility         = request()->is('pos/privileges*') || request()->is('pos/store-profile*') || request()->is('pos/receipt-settings*') || request()->is('pos/barcode-print*') || request()->is('pos/branches*') || request()->is('pos/branch-performance*') || request()->is('pos/whatsapp-settings*');
-
-    $navUser = auth()->user();
 
     // Granular Front Office permissions (allow-list)
     $canMenuDashboard        = \App\Helpers\PermissionHelper::canAccessFrontofficeFeature($navUser, 'fo.dashboard.view');
@@ -131,37 +152,71 @@
 
     <!-- MAIN SIDEBAR NAVIGATION -->
     <aside
-        class="h-screen max-h-screen bg-white dark:bg-slate-900 border-r border-slate-200/80 dark:border-slate-800 flex flex-col shadow-2xl md:shadow-md transition-transform ease-in-out duration-300 overflow-hidden fixed inset-y-0 left-0 z-50 md:static md:z-auto w-72 md:w-full -translate-x-full md:translate-x-0"
+        class="h-screen max-h-screen bg-white dark:bg-slate-900 border-r border-slate-200/80 dark:border-slate-800 flex flex-col shadow-2xl md:shadow-md transition-transform ease-in-out duration-300 overflow-visible fixed inset-y-0 left-0 z-50 md:static md:z-auto w-72 md:w-full -translate-x-full md:translate-x-0"
         :class="isMobileOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'"
     >
-        <!-- BRAND / LOGO HEADER -->
-        <div class="px-4 py-3 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between flex-shrink-0 h-[72px]">
-            <div class="flex items-center gap-3 min-w-0" x-show="!isCompact" x-cloak>
-                @if ($hasLogo)
-                    <div class="w-20 h-20 flex items-center justify-center flex-shrink-0">
-                        <img src="{{ $selectedLogoUrl }}" alt="Store Logo" class="w-full h-full object-contain">
+        <!-- BRAND / LOGO HEADER + BRANCH SWITCHER -->
+        <div
+            class="relative px-3 py-3 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between flex-shrink-0 h-[72px]"
+            x-data="{ openSidebarBranchMenu: false }"
+        >
+            @if ($canSwitchBranchInSidebar)
+                <button
+                    type="button"
+                    @click="openSidebarBranchMenu = !openSidebarBranchMenu"
+                    x-show="!isCompact"
+                    x-cloak
+                    class="flex items-center gap-2.5 min-w-0 flex-1 px-1.5 py-1 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer text-left group"
+                    title="Klik untuk ganti cabang aktif"
+                >
+                    @if ($hasLogo)
+                        <div class="w-10 h-10 rounded-xl overflow-hidden flex items-center justify-center flex-shrink-0 bg-slate-50 dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700 p-1">
+                            <img src="{{ $effectiveLogoUrl }}" alt="Store Logo" class="w-full h-full object-contain">
+                        </div>
+                    @else
+                        <div class="w-10 h-10 rounded-xl overflow-hidden flex items-center justify-center shadow-sm bg-gradient-to-br from-blue-600 to-indigo-600 text-white shadow-blue-500/20 flex-shrink-0">
+                            <i class="ph-bold ph-storefront text-xl"></i>
+                        </div>
+                    @endif
+                    <div class="min-w-0 flex-1">
+                        <h2 class="text-xs md:text-sm font-black text-slate-900 dark:text-white tracking-tight truncate leading-tight">
+                            {{ $sidebarBranchTitle }}
+                        </h2>
+                        <div class="flex items-center gap-1.5 mt-0.5">
+                            <span class="inline-block w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse flex-shrink-0"></span>
+                            <span class="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider truncate">Ganti Cabang</span>
+                        </div>
                     </div>
-                @else
-                    <div class="w-12 h-12 rounded-xl overflow-hidden flex items-center justify-center shadow-md bg-gradient-to-br from-blue-600 to-indigo-600 text-white shadow-blue-500/20 flex-shrink-0">
-                        <i class="ph-bold ph-storefront text-2xl"></i>
-                    </div>
-                @endif
-                <div class="min-w-0">
-                    <h2 class="text-sm md:text-base font-black text-slate-900 dark:text-white tracking-tight truncate leading-tight">
-                        Diego Music Store
-                    </h2>
-                    <div class="flex items-center gap-1.5 mt-0.5">
-                        <span class="inline-block w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                        <span class="text-[10px] md:text-[11px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-wider">Front Office</span>
+                    <i class="ph-bold ph-caret-up-down text-xs text-slate-400 group-hover:text-primary dark:group-hover:text-blue-400 flex-shrink-0"></i>
+                </button>
+            @else
+                <div class="flex items-center gap-2.5 min-w-0 flex-1 px-1" x-show="!isCompact" x-cloak>
+                    @if ($hasLogo)
+                        <div class="w-10 h-10 rounded-xl overflow-hidden flex items-center justify-center flex-shrink-0 bg-slate-50 dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700 p-1">
+                            <img src="{{ $effectiveLogoUrl }}" alt="Store Logo" class="w-full h-full object-contain">
+                        </div>
+                    @else
+                        <div class="w-10 h-10 rounded-xl overflow-hidden flex items-center justify-center shadow-sm bg-gradient-to-br from-blue-600 to-indigo-600 text-white shadow-blue-500/20 flex-shrink-0">
+                            <i class="ph-bold ph-storefront text-xl"></i>
+                        </div>
+                    @endif
+                    <div class="min-w-0">
+                        <h2 class="text-xs md:text-sm font-black text-slate-900 dark:text-white tracking-tight truncate leading-tight">
+                            {{ $sidebarBranchTitle }}
+                        </h2>
+                        <div class="flex items-center gap-1.5 mt-0.5">
+                            <span class="inline-block w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                            <span class="text-[10px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-wider">Front Office</span>
+                        </div>
                     </div>
                 </div>
-            </div>
+            @endif
 
             <!-- Mobile Close Button ('X') -->
             <button
                 type="button"
                 @click="closeMobile()"
-                class="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-white flex items-center justify-center md:hidden transition-colors cursor-pointer flex-shrink-0"
+                class="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-white flex items-center justify-center md:hidden transition-colors cursor-pointer flex-shrink-0 ml-1"
                 title="Tutup Menu"
                 aria-label="Tutup Sidebar"
             >
@@ -170,16 +225,93 @@
 
             <!-- Collapsed Icon Only Mode Logo (Desktop) -->
             <div class="w-full flex justify-center" x-show="isCompact" x-cloak>
-                @if ($hasLogo)
-                    <div class="w-12 h-12 flex items-center justify-center flex-shrink-0">
-                        <img src="{{ $selectedLogoUrl }}" alt="Store Logo" class="w-full h-full object-contain">
-                    </div>
-                @else
-                    <div class="w-12 h-12 rounded-xl overflow-hidden flex items-center justify-center shadow-md bg-gradient-to-br from-blue-600 to-indigo-600 text-white shadow-blue-500/20 flex-shrink-0">
-                        <i class="ph-bold ph-storefront text-2xl"></i>
-                    </div>
-                @endif
+                <button
+                    type="button"
+                    @if ($canSwitchBranchInSidebar)
+                        @click="openSidebarBranchMenu = !openSidebarBranchMenu"
+                        title="{{ $sidebarBranchTitle }} — Klik untuk ganti cabang"
+                        class="cursor-pointer rounded-xl hover:ring-2 hover:ring-primary/30 transition-all"
+                    @else
+                        title="{{ $sidebarBranchTitle }}"
+                    @endif
+                >
+                    @if ($hasLogo)
+                        <div class="w-11 h-11 rounded-xl overflow-hidden flex items-center justify-center flex-shrink-0 bg-slate-50 dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700 p-1">
+                            <img src="{{ $effectiveLogoUrl }}" alt="Store Logo" class="w-full h-full object-contain">
+                        </div>
+                    @else
+                        <div class="w-11 h-11 rounded-xl overflow-hidden flex items-center justify-center shadow-md bg-gradient-to-br from-blue-600 to-indigo-600 text-white shadow-blue-500/20 flex-shrink-0">
+                            <i class="ph-bold ph-storefront text-xl"></i>
+                        </div>
+                    @endif
+                </button>
             </div>
+
+            @if ($canSwitchBranchInSidebar)
+                <!-- Sidebar Branch Switcher Dropdown -->
+                <div
+                    x-show="openSidebarBranchMenu"
+                    @click.away="openSidebarBranchMenu = false"
+                    x-cloak
+                    style="z-index: 60;"
+                    class="absolute left-3 right-3 top-full mt-1.5 min-w-[230px] bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-xl p-2 space-y-1"
+                >
+                    <div class="px-2.5 py-1.5 text-[10px] font-black text-slate-400 uppercase tracking-wider border-b border-slate-100 dark:border-slate-700/50">
+                        Ganti Cabang Aktif
+                    </div>
+                    @foreach ($sidebarBranches as $b)
+                        @php
+                            $bLogo = !empty($b->logo_path) ? \Illuminate\Support\Facades\Storage::url($b->logo_path) : null;
+                        @endphp
+                        @if ($b->id == $sidebarActiveBranchId)
+                            <button
+                                type="button"
+                                @click="openSidebarBranchMenu = false"
+                                class="w-full flex items-center justify-between gap-2 px-2.5 py-2 text-xs font-bold rounded-xl bg-primary text-white cursor-default text-left"
+                            >
+                                <div class="flex items-center gap-2 min-w-0">
+                                    @if ($bLogo)
+                                        <img src="{{ $bLogo }}" alt="{{ $b->name }}" class="w-6 h-6 rounded-md object-contain bg-white/90 p-0.5 flex-shrink-0">
+                                    @else
+                                        <span class="w-6 h-6 rounded-md bg-white/20 flex items-center justify-center flex-shrink-0">
+                                            <i class="ph-bold ph-storefront text-xs"></i>
+                                        </span>
+                                    @endif
+                                    <div class="truncate">
+                                        <div class="font-bold truncate">{{ $b->name }}</div>
+                                        @if ($b->city)
+                                            <div class="text-[10px] opacity-80 font-normal truncate">{{ $b->city }}</div>
+                                        @endif
+                                    </div>
+                                </div>
+                                <i class="ph-bold ph-check text-sm shrink-0"></i>
+                            </button>
+                        @else
+                            <button
+                                type="button"
+                                @click="openSidebarBranchMenu = false; closeMobile(); $dispatch('request-branch-switch', { name: @js($b->name), url: @js(route('pos.switch-branch', $b->id)) })"
+                                class="w-full flex items-center justify-between gap-2 px-2.5 py-2 text-xs font-semibold rounded-xl text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors cursor-pointer text-left"
+                            >
+                                <div class="flex items-center gap-2 min-w-0">
+                                    @if ($bLogo)
+                                        <img src="{{ $bLogo }}" alt="{{ $b->name }}" class="w-6 h-6 rounded-md object-contain bg-slate-100 dark:bg-slate-700 p-0.5 flex-shrink-0">
+                                    @else
+                                        <span class="w-6 h-6 rounded-md bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-300 flex items-center justify-center flex-shrink-0">
+                                            <i class="ph-bold ph-storefront text-xs"></i>
+                                        </span>
+                                    @endif
+                                    <div class="truncate">
+                                        <div class="font-bold truncate">{{ $b->name }}</div>
+                                        @if ($b->city)
+                                            <div class="text-[10px] opacity-75 font-normal truncate">{{ $b->city }}</div>
+                                        @endif
+                                    </div>
+                                </div>
+                            </button>
+                        @endif
+                    @endforeach
+                </div>
+            @endif
         </div>
 
         <!-- MAIN SCROLLABLE NAVIGATION LIST -->

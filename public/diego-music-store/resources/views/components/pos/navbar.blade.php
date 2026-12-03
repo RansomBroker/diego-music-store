@@ -59,8 +59,23 @@
     x-data="{
         mobileMenuOpen: false,
         unreadCount: {{ $initialUnreadNotificationsCount }},
-        todaySales: @js(number_format($todaySalesTotal ?? 0, 0, ',', '.'))
+        todaySales: @js(number_format($todaySalesTotal ?? 0, 0, ',', '.')),
+        confirmSwitchModal: false,
+        targetBranchName: '',
+        targetBranchUrl: '',
+        requestBranchSwitch(name, url) {
+            this.targetBranchName = name;
+            this.targetBranchUrl = url;
+            this.confirmSwitchModal = true;
+        },
+        confirmBranchSwitch() {
+            if (this.targetBranchUrl) {
+                window.location.href = this.targetBranchUrl;
+            }
+        }
     }"
+    @keydown.escape.window="confirmSwitchModal = false"
+    @request-branch-switch.window="requestBranchSwitch($event.detail.name, $event.detail.url)"
     @notifications-updated.window="unreadCount = $event.detail.count"
     @pos-today-sales-updated.window="todaySales = $event.detail.formatted"
     class="bg-white dark:bg-slate-800 px-3 sm:px-6 py-2.5 sm:py-3.5 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between sticky top-0 z-30 transition-colors flex-shrink-0 w-full min-w-0 shadow-xs"
@@ -92,7 +107,15 @@
 
         {{-- Judul & Identitas Halaman (Responsive) --}}
         <div class="min-w-0 flex-1">
-            <!-- Mobile View (< sm): Judul Halaman Prioritas Utama -->
+            @if ($showSidebarToggle)
+                {{-- Halaman FO dengan Sidebar: switcher cabang ada di Sidebar, navbar cukup tampilkan judul halaman --}}
+                <div class="min-w-0">
+                    <h1 class="text-sm sm:text-base lg:text-lg font-black text-slate-900 dark:text-slate-100 tracking-tight leading-tight truncate">
+                        {{ $pageTitle }}
+                    </h1>
+                </div>
+            @else
+            <!-- Mobile View (< sm): Judul Halaman Prioritas Utama (Halaman POS tanpa Sidebar) -->
             <div class="block sm:hidden">
                 <h1 class="text-xs sm:text-sm font-black text-slate-900 dark:text-white truncate leading-tight tracking-tight">
                     {{ $pageTitle }}
@@ -119,12 +142,16 @@
                                 Ganti Cabang Aktif
                             </div>
                             @foreach ($userBranchList as $b)
-                                <a href="{{ route('pos.switch-branch', $b->id) }}" class="flex items-center justify-between px-3 py-2 text-xs font-semibold rounded-xl transition-colors {{ $b->id == $currentActiveBranchId ? 'bg-primary text-white font-bold' : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700' }}">
-                                    <span>{{ $b->name }}</span>
-                                    @if ($b->id == $currentActiveBranchId)
+                                @if ($b->id == $currentActiveBranchId)
+                                    <button type="button" @click="openBranchDropdownMobile = false" class="w-full flex items-center justify-between px-3 py-2 text-xs font-bold rounded-xl transition-colors bg-primary text-white cursor-default text-left">
+                                        <span>{{ $b->name }}</span>
                                         <i class="ph-bold ph-check text-xs"></i>
-                                    @endif
-                                </a>
+                                    </button>
+                                @else
+                                    <button type="button" @click="openBranchDropdownMobile = false; requestBranchSwitch(@js($b->name), @js(route('pos.switch-branch', $b->id)))" class="w-full flex items-center justify-between px-3 py-2 text-xs font-semibold rounded-xl transition-colors text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer text-left">
+                                        <span>{{ $b->name }}</span>
+                                    </button>
+                                @endif
                             @endforeach
                         </div>
                     </div>
@@ -136,24 +163,24 @@
                 @endif
             </div>
 
-            <!-- Desktop View (>= sm): Nama Toko & Cabang di atas, Judul di bawah -->
+            <!-- Desktop View (>= sm): Nama Cabang/Toko & Switcher tergabung, Judul Halaman di bawah -->
             <div class="hidden sm:block">
                 <div class="flex items-center gap-2">
-                    <h1 class="text-base sm:text-lg lg:text-xl font-black text-slate-900 dark:text-slate-100 tracking-tight leading-none truncate">
-                        {{ $currentBranchModel?->store_name ?: ($currentBranchModel?->name ?: 'Diego Music Store') }}
-                    </h1>
-
                     @if ($userBranchList->count() > 1)
-                        <div class="relative flex-shrink-0" x-data="{ openBranchDropdown: false }">
+                        <div class="relative min-w-0" x-data="{ openBranchDropdown: false }">
                             <button 
                                 @click="openBranchDropdown = !openBranchDropdown" 
                                 type="button"
-                                class="flex items-center gap-1.5 px-3 py-1 bg-primary/10 hover:bg-primary/20 text-primary dark:text-blue-400 border border-primary/20 rounded-full text-xs font-bold transition-all cursor-pointer shadow-xs active:scale-95"
+                                class="group inline-flex items-center gap-2 -ml-1.5 px-2 py-1 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-700/70 transition-all cursor-pointer text-left max-w-full"
                                 title="Klik untuk berganti cabang operasional"
                             >
-                                <i class="ph-bold ph-storefront text-xs"></i>
-                                <span>{{ $currentBranchModel?->name ?: 'Pilih Cabang' }}</span>
-                                <i class="ph-bold ph-caret-down text-[10px]"></i>
+                                <span class="w-7 h-7 rounded-lg bg-primary/10 text-primary dark:text-blue-400 flex items-center justify-center flex-shrink-0">
+                                    <i class="ph-bold ph-storefront text-sm"></i>
+                                </span>
+                                <span class="text-base sm:text-lg lg:text-xl font-black text-slate-900 dark:text-slate-100 tracking-tight leading-none truncate">
+                                    {{ $currentBranchModel?->name ?: ($currentBranchModel?->store_name ?: 'Diego Music Store') }}
+                                </span>
+                                <i class="ph-bold ph-caret-down text-xs text-slate-400 group-hover:text-primary dark:group-hover:text-blue-400 transition-colors flex-shrink-0"></i>
                             </button>
 
                             <div 
@@ -166,26 +193,34 @@
                                     Ganti Cabang Aktif
                                 </div>
                                 @foreach ($userBranchList as $b)
-                                    <a href="{{ route('pos.switch-branch', $b->id) }}" class="flex items-center justify-between px-3 py-2 text-xs font-semibold rounded-xl transition-colors {{ $b->id == $currentActiveBranchId ? 'bg-primary text-white font-bold' : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700' }}">
-                                        <div class="truncate">
-                                            <div class="font-bold">{{ $b->name }}</div>
-                                            @if ($b->store_name || $b->city)
-                                                <div class="text-[10px] opacity-75 font-normal">{{ $b->store_name ?: $b->city }}</div>
-                                            @endif
-                                        </div>
-                                        @if ($b->id == $currentActiveBranchId)
+                                    @if ($b->id == $currentActiveBranchId)
+                                        <button type="button" @click="openBranchDropdown = false" class="w-full flex items-center justify-between px-3 py-2 text-xs font-bold rounded-xl transition-colors bg-primary text-white cursor-default text-left">
+                                            <div class="truncate">
+                                                <div class="font-bold">{{ $b->name }}</div>
+                                                @if ($b->store_name || $b->city)
+                                                    <div class="text-[10px] opacity-75 font-normal">{{ $b->store_name ?: $b->city }}</div>
+                                                @endif
+                                            </div>
                                             <i class="ph-bold ph-check text-sm shrink-0"></i>
-                                        @endif
-                                    </a>
+                                        </button>
+                                    @else
+                                        <button type="button" @click="openBranchDropdown = false; requestBranchSwitch(@js($b->name), @js(route('pos.switch-branch', $b->id)))" class="w-full flex items-center justify-between px-3 py-2 text-xs font-semibold rounded-xl transition-colors text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer text-left">
+                                            <div class="truncate">
+                                                <div class="font-bold">{{ $b->name }}</div>
+                                                @if ($b->store_name || $b->city)
+                                                    <div class="text-[10px] opacity-75 font-normal">{{ $b->store_name ?: $b->city }}</div>
+                                                @endif
+                                            </div>
+                                        </button>
+                                    @endif
                                 @endforeach
                             </div>
                         </div>
                     @else
-                        @if ($currentBranchModel)
-                            <span class="px-2.5 py-0.5 bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-full text-xs font-bold inline-block flex-shrink-0">
-                                {{ $currentBranchModel->name }}
-                            </span>
-                        @elseif (Auth::check())
+                        <h1 class="text-base sm:text-lg lg:text-xl font-black text-slate-900 dark:text-slate-100 tracking-tight leading-none truncate">
+                            {{ $currentBranchModel?->name ?: ($currentBranchModel?->store_name ?: 'Diego Music Store') }}
+                        </h1>
+                        @if (!$currentBranchModel && Auth::check())
                             <span class="px-2.5 py-0.5 bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-300 dark:border-amber-800 rounded-full text-xs font-bold inline-block flex-shrink-0">
                                 Belum Ditugaskan
                             </span>
@@ -196,6 +231,7 @@
                     {{ $pageTitle }}
                 </p>
             </div>
+            @endif
         </div>
     </div>
 
@@ -858,6 +894,66 @@
             </div>
         </div>
     </div>
+    </template>
+    @endif
+
+    @if ($userBranchList->count() > 1)
+    {{-- ====== MODAL KONFIRMASI PINDAH CABANG ====== --}}
+    <template x-teleport="body">
+        <div
+            x-show="confirmSwitchModal"
+            x-cloak
+            x-transition.opacity.duration.200ms
+            style="z-index: 9999;"
+            class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs"
+            @click.self="confirmSwitchModal = false"
+        >
+            <div
+                x-show="confirmSwitchModal"
+                x-transition:enter="transition ease-out duration-200"
+                x-transition:enter-start="opacity-0 scale-95"
+                x-transition:enter-end="opacity-100 scale-100"
+                x-transition:leave="transition ease-in duration-150"
+                x-transition:leave-start="opacity-100 scale-100"
+                x-transition:leave-end="opacity-0 scale-95"
+                class="w-full max-w-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-2xl overflow-hidden"
+            >
+                <div class="p-5">
+                    <div class="flex items-start gap-3.5">
+                        <div class="w-10 h-10 rounded-xl bg-primary/10 text-primary dark:text-blue-400 flex items-center justify-center flex-shrink-0">
+                            <i class="ph-bold ph-storefront text-xl"></i>
+                        </div>
+                        <div class="min-w-0 flex-1">
+                            <h3 class="text-base font-black text-slate-900 dark:text-white leading-tight">
+                                Konfirmasi Pindah Cabang
+                            </h3>
+                            <p class="text-xs text-slate-600 dark:text-slate-400 mt-1.5 leading-relaxed">
+                                Apakah Anda yakin ingin berpindah ke cabang
+                                <span class="font-bold text-slate-900 dark:text-white" x-text="targetBranchName"></span>?
+                                Data POS, stok, dan transaksi akan disesuaikan dengan cabang tersebut.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+                <div class="px-5 py-3.5 bg-slate-50 dark:bg-slate-800/60 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-2">
+                    <button
+                        type="button"
+                        @click="confirmSwitchModal = false"
+                        class="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 transition cursor-pointer"
+                    >
+                        Batal
+                    </button>
+                    <button
+                        type="button"
+                        @click="confirmBranchSwitch()"
+                        class="px-4 py-2 rounded-xl text-xs font-black text-white bg-primary hover:bg-primary/90 shadow-sm transition cursor-pointer flex items-center gap-1.5"
+                    >
+                        <i class="ph-bold ph-arrows-left-right text-sm"></i>
+                        <span>Ya, Pindah Cabang</span>
+                    </button>
+                </div>
+            </div>
+        </div>
     </template>
     @endif
 </header>
