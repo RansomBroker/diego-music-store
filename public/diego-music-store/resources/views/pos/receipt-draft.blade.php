@@ -1,34 +1,43 @@
 @php
     $setting = \App\Models\ReceiptSetting::where('branch_id', $draft->branch?->id)->first();
-    $paperWidth = $setting?->paper_width ?: '80mm';
+    $categoryKey = in_array($format, ['bill', 'invoice', 'penawaran'], true) ? $format : 'bill';
+    $catCfg = $setting ? $setting->getCategoryConfig($categoryKey) : \App\Models\ReceiptSetting::defaultCategorySettings('80mm')[$categoryKey];
+    $paperWidth = $catCfg['paper_width'] ?: ($categoryKey === 'bill' ? '80mm' : 'A4');
+    $logoSize = (int) ($catCfg['logo_size'] ?? ($categoryKey === 'bill' ? 44 : 56));
     $billMaxWidth = match ($paperWidth) {
         '58mm' => '54mm',
+        'A5' => '136mm',
         'A4' => '186mm',
+        'Letter' => '192mm',
         default => '74mm',
     };
     $billPageSize = match ($paperWidth) {
         '58mm' => '58mm auto',
+        'A5' => 'A5 portrait',
         'A4' => 'A4 portrait',
+        'Letter' => 'letter portrait',
         default => '80mm auto',
     };
     $billPageMargin = match ($paperWidth) {
         '58mm' => '2mm',
-        'A4' => '12mm',
+        'A5' => '8mm',
+        'A4', 'Letter' => '12mm',
         default => '3mm',
     };
     $billFontSize = match ($paperWidth) {
         '58mm' => '10.5px',
-        'A4' => '13px',
+        'A5' => '12px',
+        'A4', 'Letter' => '13px',
         default => '12px',
     };
-    $storeDisplayName = $setting?->store_display_name ?: ($draft->branch?->store_name ?: 'Diego Music Store');
-    $headerNote = filled($setting?->header_text) ? $setting->header_text : ($draft->branch?->receipt_header ?: null);
-    $footerNote = filled($setting?->footer_text) ? $setting->footer_text : ($draft->branch?->receipt_footer ?: 'Harap simpan lembar tagihan ini untuk kasir.');
-    $invoiceFooterNotes = filled($setting?->invoice_footer_notes) ? $setting->invoice_footer_notes : null;
-    $showLogo = ($setting->show_logo ?? true) && ! empty($draft->branch?->logo_path);
-    $showCashier = $setting->show_cashier ?? true;
-    $showCustomer = $setting->show_customer ?? true;
-    $showTaxDetails = $setting->show_tax_details ?? true;
+    $storeDisplayName = filled($catCfg['store_display_name'] ?? null) ? $catCfg['store_display_name'] : ($draft->branch?->store_name ?: 'Diego Music Store');
+    $headerNote = filled($catCfg['header_text'] ?? null) ? $catCfg['header_text'] : ($draft->branch?->receipt_header ?: null);
+    $footerNote = filled($catCfg['footer_text'] ?? null) ? $catCfg['footer_text'] : ($draft->branch?->receipt_footer ?: 'Harap simpan lembar tagihan ini untuk kasir.');
+    $invoiceFooterNotes = filled($catCfg['invoice_footer_notes'] ?? null) ? $catCfg['invoice_footer_notes'] : null;
+    $showLogo = (bool) ($catCfg['show_logo'] ?? true) && ! empty($draft->branch?->logo_path);
+    $showCashier = (bool) ($catCfg['show_cashier'] ?? true);
+    $showCustomer = (bool) ($catCfg['show_customer'] ?? true);
+    $showTaxDetails = (bool) ($catCfg['show_tax_details'] ?? true);
 @endphp
 <!DOCTYPE html>
 <html lang="id">
@@ -293,7 +302,7 @@
 
         <div class="header text-center">
             @if ($showLogo)
-                <img src="{{ \Illuminate\Support\Facades\Storage::url($draft->branch->logo_path) }}" alt="Logo" style="max-height: 50px; margin-bottom: 8px;"><br>
+                <img src="{{ \Illuminate\Support\Facades\Storage::url($draft->branch->logo_path) }}" alt="Logo" style="max-height: {{ $logoSize }}px; max-width: 100%; margin-bottom: 8px;"><br>
             @endif
             <span class="store-name">{{ $storeDisplayName }}</span><br>
             @if (! empty($headerNote))
@@ -393,7 +402,7 @@
         <div class="large-container">
             <div class="large-header">
                 @if ($showLogo)
-                    <img src="{{ \Illuminate\Support\Facades\Storage::url($draft->branch->logo_path) }}" alt="Logo" style="max-height: 55px; margin-bottom: 6px;"><br>
+                    <img src="{{ \Illuminate\Support\Facades\Storage::url($draft->branch->logo_path) }}" alt="Logo" style="max-height: {{ $logoSize }}px; max-width: 100%; margin-bottom: 6px;"><br>
                 @endif
                 <div class="bold" style="font-size:20px;">{{ $storeDisplayName }}</div>
                 @if (! empty($headerNote))
@@ -525,7 +534,7 @@
             <div class="header-container">
                 <div class="store-info">
                     @if ($showLogo)
-                        <img src="{{ \Illuminate\Support\Facades\Storage::url($draft->branch->logo_path) }}" alt="Logo" style="max-height: 52px; margin-bottom: 8px;">
+                        <img src="{{ \Illuminate\Support\Facades\Storage::url($draft->branch->logo_path) }}" alt="Logo" style="max-height: {{ $logoSize }}px; max-width: 100%; margin-bottom: 8px;">
                     @endif
                     <h1>{{ $storeDisplayName }}</h1>
                     @if (! empty($headerNote))

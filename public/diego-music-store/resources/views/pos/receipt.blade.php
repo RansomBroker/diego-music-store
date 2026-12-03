@@ -1,24 +1,39 @@
 @php
     $setting = \App\Models\ReceiptSetting::where('branch_id', $sale->branch_id)->first();
-    $paperWidth = $setting?->paper_width ?: '80mm';
+    $strukCfg = $setting ? $setting->getCategoryConfig('struk') : \App\Models\ReceiptSetting::defaultCategorySettings('80mm')['struk'];
+    $paperWidth = $strukCfg['paper_width'] ?: '80mm';
+    $logoSize = (int) ($strukCfg['logo_size'] ?? 44);
+    $strukDisplayName = filled($strukCfg['store_display_name'] ?? null) ? $strukCfg['store_display_name'] : ($sale->branch->store_name ?: 'Diego Music Store');
+    $strukHeaderText = filled($strukCfg['header_text'] ?? null) ? $strukCfg['header_text'] : null;
+    $strukFooterText = filled($strukCfg['footer_text'] ?? null) ? $strukCfg['footer_text'] : null;
+    $strukShowLogo = (bool) ($strukCfg['show_logo'] ?? true);
+    $strukShowCashier = (bool) ($strukCfg['show_cashier'] ?? true);
+    $strukShowCustomer = (bool) ($strukCfg['show_customer'] ?? true);
+    $strukShowTax = (bool) ($strukCfg['show_tax_details'] ?? true);
     $maxWidth = match ($paperWidth) {
         '58mm' => '54mm',
+        'A5' => '136mm',
         'A4' => '186mm',
+        'Letter' => '192mm',
         default => '74mm',
     };
     $pageSize = match ($paperWidth) {
         '58mm' => '58mm auto',
+        'A5' => 'A5 portrait',
         'A4' => 'A4 portrait',
+        'Letter' => 'letter portrait',
         default => '80mm auto',
     };
     $pageMargin = match ($paperWidth) {
         '58mm' => '2mm',
-        'A4' => '12mm',
+        'A5' => '8mm',
+        'A4', 'Letter' => '12mm',
         default => '3mm',
     };
     $fontSize = match ($paperWidth) {
         '58mm' => '10.5px',
-        'A4' => '13px',
+        'A5' => '12px',
+        'A4', 'Letter' => '13px',
         default => '12px',
     };
 @endphp
@@ -107,13 +122,13 @@
 
     <div class="header text-center">
         @php
-            $headerNote = $sale->resolveReceiptHeader($setting);
-            $footerNote = $sale->resolveReceiptFooter($setting) ?: 'Terima Kasih atas Kunjungan Anda';
+            $headerNote = $strukHeaderText ?? $sale->resolveReceiptHeader($setting);
+            $footerNote = $strukFooterText ?? ($sale->resolveReceiptFooter($setting) ?: 'Terima Kasih atas Kunjungan Anda');
         @endphp
-        @if (($setting->show_logo ?? true) && !empty($sale->branch->logo_path))
-            <img src="{{ \Illuminate\Support\Facades\Storage::url($sale->branch->logo_path) }}" alt="Logo" style="max-height: 50px; margin-bottom: 8px;"><br>
+        @if ($strukShowLogo && !empty($sale->branch->logo_path))
+            <img src="{{ \Illuminate\Support\Facades\Storage::url($sale->branch->logo_path) }}" alt="Logo" style="max-height: {{ $logoSize }}px; max-width: 100%; margin-bottom: 8px;"><br>
         @endif
-        <span class="store-name">{{ $setting?->store_display_name ?: ($sale->branch->store_name ?: 'Diego Music Store') }}</span><br>
+        <span class="store-name">{{ $strukDisplayName }}</span><br>
         @if (!empty($headerNote))
             <div style="font-size: 11px; font-style: italic; margin-bottom: 4px;">{!! nl2br(e($headerNote)) !!}</div>
         @endif
@@ -131,13 +146,13 @@
         <span>Tanggal:</span>
         <span>{{ $sale->created_at->format('d/m/Y H:i') }}</span>
     </div>
-    @if ($setting->show_cashier ?? true)
+    @if ($strukShowCashier)
         <div class="grid">
             <span>Kasir:</span>
             <span>{{ $sale->receipt_cashier_name }}</span>
         </div>
     @endif
-    @if ($setting->show_customer ?? true)
+    @if ($strukShowCustomer)
         <div class="grid">
             <span>Pelanggan:</span>
             <span>{{ $sale->customer ? $sale->customer->name : 'Umum / Walk-in' }}</span>
@@ -178,7 +193,7 @@
             <span>-Rp {{ number_format($sale->discount_amount, 0, ',', '.') }}</span>
         </div>
     @endif
-    @if (($setting->show_tax_details ?? true) && $sale->tax_amount > 0)
+    @if ($strukShowTax && $sale->tax_amount > 0)
         <div class="grid">
             <span>PPN (11%):</span>
             <span>Rp {{ number_format($sale->tax_amount, 0, ',', '.') }}</span>

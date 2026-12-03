@@ -24,6 +24,8 @@ class PosReceiptSettings extends Component
     public string $header_text = '';
     public string $footer_text = '';
     public string $paper_width = '80mm';
+    public string $selectedCategory = 'struk';
+    public array $category_settings = [];
     public bool $show_logo = true;
     public bool $show_customer = true;
     public bool $show_cashier = true;
@@ -34,6 +36,13 @@ class PosReceiptSettings extends Component
     public function setTab(string $tab): void
     {
         $this->activeTab = $tab;
+    }
+
+    public function selectCategory(string $category): void
+    {
+        if (array_key_exists($category, ReceiptSetting::CATEGORIES)) {
+            $this->selectedCategory = $category;
+        }
     }
 
     public function mount(): void
@@ -61,6 +70,11 @@ class PosReceiptSettings extends Component
             $this->show_cashier         = (bool) $setting->show_cashier;
             $this->show_tax_details     = (bool) $setting->show_tax_details;
             $this->invoice_footer_notes = $setting->invoice_footer_notes ?? '';
+            $this->category_settings    = ReceiptSetting::normalizeCategorySettings(
+                is_array($setting->category_settings) ? $setting->category_settings : null,
+                $this->paper_width,
+                $setting->legacyDefaultsArray()
+            );
         } else {
             $branch = Branch::find($this->branchId);
             $this->store_display_name   = $branch?->store_name ?? $branch?->name ?? 'Diego Music Store';
@@ -72,24 +86,52 @@ class PosReceiptSettings extends Component
             $this->show_cashier         = true;
             $this->show_tax_details     = true;
             $this->invoice_footer_notes = trim((string) ($branch?->bank_info ?? ''));
+            $this->category_settings    = ReceiptSetting::defaultCategorySettings('80mm', [
+                'store_display_name' => $this->store_display_name,
+                'header_text' => $this->header_text,
+                'footer_text' => $this->footer_text,
+                'invoice_footer_notes' => $this->invoice_footer_notes,
+                'show_logo' => true,
+                'show_customer' => true,
+                'show_cashier' => true,
+                'show_tax_details' => true,
+            ]);
         }
     }
 
     public function save(UpdateReceiptSettings $updateReceiptSettings): void
     {
         abort_unless(PermissionHelper::can(Auth::user(), 'fo.receipt_settings.edit'), 403);
-        $this->validate([
-            'paper_width' => 'required|in:58mm,80mm,A4',
-            'header_text' => 'nullable|string|max:500',
-            'footer_text' => 'nullable|string|max:500',
-            'invoice_footer_notes' => 'nullable|string|max:1000',
-        ]);
+        $validPaperWidths = implode(',', array_keys(ReceiptSetting::PAPER_WIDTH_OPTIONS));
+        $rules = [];
+        foreach (array_keys(ReceiptSetting::CATEGORIES) as $catKey) {
+            $rules["category_settings.{$catKey}.paper_width"] = "required|in:{$validPaperWidths}";
+            $rules["category_settings.{$catKey}.logo_size"] = 'required|integer|min:20|max:140';
+            $rules["category_settings.{$catKey}.store_display_name"] = 'nullable|string|max:255';
+            $rules["category_settings.{$catKey}.header_text"] = 'nullable|string|max:500';
+            $rules["category_settings.{$catKey}.footer_text"] = 'nullable|string|max:500';
+            $rules["category_settings.{$catKey}.invoice_footer_notes"] = 'nullable|string|max:1000';
+        }
+        $this->validate($rules);
+
+        $normalized = ReceiptSetting::normalizeCategorySettings($this->category_settings, $this->paper_width);
+        $this->category_settings = $normalized;
+        $this->paper_width = $normalized['struk']['paper_width'];
+        $this->store_display_name = $normalized['struk']['store_display_name'];
+        $this->header_text = $normalized['struk']['header_text'];
+        $this->footer_text = $normalized['struk']['footer_text'];
+        $this->show_logo = (bool) $normalized['struk']['show_logo'];
+        $this->show_customer = (bool) $normalized['struk']['show_customer'];
+        $this->show_cashier = (bool) $normalized['struk']['show_cashier'];
+        $this->show_tax_details = (bool) $normalized['struk']['show_tax_details'];
+        $this->invoice_footer_notes = $normalized['invoice']['invoice_footer_notes'];
 
         $updateReceiptSettings->execute($this->branchId, [
             'store_display_name'   => $this->store_display_name,
             'header_text'          => $this->header_text,
             'footer_text'          => $this->footer_text,
             'paper_width'          => $this->paper_width,
+            'category_settings'    => $normalized,
             'show_logo'            => $this->show_logo,
             'show_customer'        => $this->show_customer,
             'show_cashier'         => $this->show_cashier,

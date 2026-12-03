@@ -7,14 +7,56 @@
     $resolvedBranchName = $branch?->name ?: 'Cabang Utama';
     $resolvedPhone = $branch?->phone ?: '08123456789';
     $resolvedFooter = $footer_text ?: 'Terima Kasih atas Kunjungan Anda.';
-    $previewWidthStyle = match ($paper_width) {
+    $normalizedCats = \App\Models\ReceiptSetting::normalizeCategorySettings(
+        isset($category_settings) && is_array($category_settings) ? $category_settings : null,
+        $paper_width ?? '80mm',
+        [
+            'store_display_name' => $store_display_name ?? '',
+            'header_text' => $header_text ?? '',
+            'footer_text' => $footer_text ?? '',
+            'invoice_footer_notes' => $invoice_footer_notes ?? '',
+            'show_logo' => $show_logo ?? true,
+            'show_customer' => $show_customer ?? true,
+            'show_cashier' => $show_cashier ?? true,
+            'show_tax_details' => $show_tax_details ?? true,
+        ]
+    );
+    $initialPreviewMode = isset($activeCategory) && array_key_exists($activeCategory, \App\Models\ReceiptSetting::CATEGORIES)
+        ? $activeCategory
+        : 'struk';
+
+    $activeCfg = $normalizedCats[$initialPreviewMode] ?? $normalizedCats['struk'];
+    $resolvedStoreName = filled($activeCfg['store_display_name'] ?? null)
+        ? $activeCfg['store_display_name']
+        : ($store_display_name ?: ($branch?->store_name ?: ($branch?->name ?: 'Diego Music Store')));
+    $header_text = $activeCfg['header_text'] ?? ($header_text ?? '');
+    $resolvedFooter = filled($activeCfg['footer_text'] ?? null)
+        ? $activeCfg['footer_text']
+        : ($footer_text ?: 'Terima Kasih atas Kunjungan Anda.');
+    $invoice_footer_notes = $activeCfg['invoice_footer_notes'] ?? ($invoice_footer_notes ?? '');
+    $show_logo = (bool) ($activeCfg['show_logo'] ?? true);
+    $show_customer = (bool) ($activeCfg['show_customer'] ?? true);
+    $show_cashier = (bool) ($activeCfg['show_cashier'] ?? true);
+    $show_tax_details = (bool) ($activeCfg['show_tax_details'] ?? true);
+
+    $widthStyleFor = static fn (string $pw): string => match ($pw) {
         '58mm' => 'width: 240px;',
-        'A4' => 'width: 100%; max-width: 440px;',
-        default => 'width: 310px;',
+        '80mm' => 'width: 310px;',
+        'A5' => 'width: 100%; max-width: 360px;',
+        default => 'width: 100%; max-width: 440px;',
     };
+
+    $strukPaper = $normalizedCats['struk']['paper_width'];
+    $strukLogo = $normalizedCats['struk']['logo_size'];
+    $billPaper = $normalizedCats['bill']['paper_width'];
+    $billLogo = $normalizedCats['bill']['logo_size'];
+    $invoicePaper = $normalizedCats['invoice']['paper_width'];
+    $invoiceLogo = $normalizedCats['invoice']['logo_size'];
+    $penawaranPaper = $normalizedCats['penawaran']['paper_width'];
+    $penawaranLogo = $normalizedCats['penawaran']['logo_size'];
 @endphp
 
-<div x-data="{ previewMode: 'struk' }" class="space-y-3">
+<div wire:key="live-preview-{{ $initialPreviewMode }}" x-data="{ previewMode: '{{ $initialPreviewMode }}' }" class="space-y-3">
     <!-- Mode Switcher: Struk / Tagihan (Bill) / Invoice / Penawaran -->
     <div class="flex flex-wrap items-center justify-center gap-1.5 p-1 bg-gray-100 dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700">
         <button
@@ -25,7 +67,7 @@
                 : 'text-gray-600 dark:text-gray-300 hover:bg-white/70 dark:hover:bg-gray-700/60'"
             class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer"
         >
-            Struk ({{ $paper_width }})
+            Struk ({{ $strukPaper }})
         </button>
         <button
             type="button"
@@ -35,7 +77,7 @@
                 : 'text-gray-600 dark:text-gray-300 hover:bg-white/70 dark:hover:bg-gray-700/60'"
             class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer"
         >
-            Tagihan (Bill)
+            Tagihan ({{ $billPaper }})
         </button>
         <button
             type="button"
@@ -45,7 +87,7 @@
                 : 'text-gray-600 dark:text-gray-300 hover:bg-white/70 dark:hover:bg-gray-700/60'"
             class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer"
         >
-            Invoice
+            Invoice ({{ $invoicePaper }})
         </button>
         <button
             type="button"
@@ -55,17 +97,17 @@
                 : 'text-gray-600 dark:text-gray-300 hover:bg-white/70 dark:hover:bg-gray-700/60'"
             class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer"
         >
-            Penawaran (A4)
+            Penawaran ({{ $penawaranPaper }})
         </button>
     </div>
 
     <div class="overflow-x-auto pb-2">
         <!-- 1. PREVIEW STRUK THERMAL (Template dari pos/receipt-settings) -->
-        <div x-show="previewMode === 'struk'" style="{{ $previewWidthStyle }}" class="bg-white text-gray-900 font-mono text-xs p-4 shadow-md rounded-lg border border-gray-200 mx-auto space-y-2.5 select-none">
+        <div x-show="previewMode === 'struk'" style="{{ $widthStyleFor($strukPaper) }}" class="bg-white text-gray-900 font-mono text-xs p-4 shadow-md rounded-lg border border-gray-200 mx-auto space-y-2.5 select-none">
             <div class="w-full text-center border-b-2 border-dashed border-gray-800 pb-2.5 space-y-1">
                 @if ($show_logo && $selectedLogoUrl)
-                    <div class="w-10 h-10 mx-auto rounded overflow-hidden mb-1">
-                        <img src="{{ $selectedLogoUrl }}" alt="Logo" class="w-full h-full object-contain">
+                    <div class="mx-auto rounded overflow-hidden mb-1 flex items-center justify-center" style="height: {{ $strukLogo }}px;">
+                        <img src="{{ $selectedLogoUrl }}" alt="Logo" style="max-height: {{ $strukLogo }}px; max-width: 100%;" class="object-contain">
                     </div>
                 @endif
                 <div class="font-bold text-sm uppercase">{{ $resolvedStoreName }}</div>
@@ -161,15 +203,15 @@
         </div>
 
         <!-- 2. PREVIEW TAGIHAN / BILL (Base Template Bawaan POS Kasir) -->
-        <div x-show="previewMode === 'bill'" x-cloak style="{{ $previewWidthStyle }}" class="bg-white text-gray-900 font-mono text-xs p-4 shadow-md rounded-lg border border-gray-200 mx-auto space-y-2.5 select-none">
+        <div x-show="previewMode === 'bill'" x-cloak style="{{ $widthStyleFor($billPaper) }}" class="bg-white text-gray-900 font-mono text-xs p-4 shadow-md rounded-lg border border-gray-200 mx-auto space-y-2.5 select-none">
             <div class="bg-black text-white text-center font-bold py-1 text-[11px] tracking-wider">
                 DRAFT TAGIHAN
             </div>
 
             <div class="w-full text-center border-b-2 border-double border-gray-900 pb-2 space-y-0.5">
                 @if ($show_logo && $selectedLogoUrl)
-                    <div class="w-9 h-9 mx-auto rounded overflow-hidden mb-1">
-                        <img src="{{ $selectedLogoUrl }}" alt="Logo" class="w-full h-full object-contain">
+                    <div class="mx-auto rounded overflow-hidden mb-1 flex items-center justify-center" style="height: {{ $billLogo }}px;">
+                        <img src="{{ $selectedLogoUrl }}" alt="Logo" style="max-height: {{ $billLogo }}px; max-width: 100%;" class="object-contain">
                     </div>
                 @endif
                 <div class="font-bold text-sm uppercase">{{ $resolvedStoreName }}</div>
@@ -242,10 +284,10 @@
         </div>
 
         <!-- 3. PREVIEW INVOICE (Base Template Bawaan POS Kasir) -->
-        <div x-show="previewMode === 'invoice'" x-cloak class="bg-white text-gray-900 font-mono text-[10px] p-4 shadow-md rounded-lg border border-gray-200 w-full max-w-[440px] mx-auto space-y-2.5 select-none">
+        <div x-show="previewMode === 'invoice'" x-cloak style="{{ $widthStyleFor($invoicePaper) }}" class="bg-white text-gray-900 font-mono text-[10px] p-4 shadow-md rounded-lg border border-gray-200 mx-auto space-y-2.5 select-none">
             <div class="text-center space-y-0.5">
                 @if ($show_logo && $selectedLogoUrl)
-                    <img src="{{ $selectedLogoUrl }}" alt="Logo" class="h-8 mx-auto mb-1 object-contain">
+                    <img src="{{ $selectedLogoUrl }}" alt="Logo" style="max-height: {{ $invoiceLogo }}px; max-width: 100%;" class="mx-auto mb-1 object-contain">
                 @endif
                 <div class="font-bold text-sm uppercase">{{ $resolvedStoreName }}</div>
                 @if (! empty($header_text))
@@ -334,7 +376,7 @@
         </div>
 
         <!-- 4. PREVIEW PENAWARAN / DRAFT INVOICE A4 (Base Template Modern A4 POS Kasir) -->
-        <div x-show="previewMode === 'penawaran'" x-cloak class="bg-white text-slate-700 font-sans text-[10px] p-4 shadow-md rounded-xl border border-slate-200 w-full max-w-[440px] mx-auto space-y-3 select-none">
+        <div x-show="previewMode === 'penawaran'" x-cloak style="{{ $widthStyleFor($penawaranPaper) }}" class="bg-white text-slate-700 font-sans text-[10px] p-4 shadow-md rounded-xl border border-slate-200 mx-auto space-y-3 select-none">
             <div class="bg-red-50 border border-red-200 text-red-600 text-center font-extrabold py-1.5 rounded-lg text-[10px] tracking-wider">
                 DOKUMEN PENAWARAN HARGA
             </div>
@@ -342,7 +384,7 @@
             <div class="flex justify-between items-start border-b border-slate-200 pb-2.5 gap-2">
                 <div>
                     @if ($show_logo && $selectedLogoUrl)
-                        <img src="{{ $selectedLogoUrl }}" alt="Logo" class="h-7 mb-1 object-contain">
+                        <img src="{{ $selectedLogoUrl }}" alt="Logo" style="max-height: {{ $penawaranLogo }}px; max-width: 100%;" class="mb-1 object-contain">
                     @endif
                     <div class="text-sm font-extrabold text-slate-800">{{ $resolvedStoreName }}</div>
                     @if (! empty($header_text))

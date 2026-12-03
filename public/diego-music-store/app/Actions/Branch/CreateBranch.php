@@ -73,18 +73,79 @@ class CreateBranch
                 $branch->users()->syncWithoutDetaching($assignUserIds);
             }
 
-            // 3. Create default ReceiptSetting for the new branch
+            // 3. Auto-generate branch-isolated ReceiptSetting using primary branch as template
+            //    while customizing branch store name & bank info.
+            $primaryTemplate = ReceiptSetting::query()
+                ->with('branch')
+                ->where('branch_id', '!=', $branch->id)
+                ->orderBy('branch_id')
+                ->first();
+
+            $newDisplayName = $branch->store_name ?: $branch->name;
+            $replaceStoreNames = function (?string $text) use ($primaryTemplate, $newDisplayName): string {
+                $val = (string) ($text ?? '');
+                if (! $primaryTemplate || $val === '') {
+                    return $val;
+                }
+                $primaryNames = array_values(array_filter(array_unique([
+                    $primaryTemplate->store_display_name,
+                    $primaryTemplate->branch?->store_name,
+                    $primaryTemplate->branch?->name,
+                ])));
+                foreach ($primaryNames as $oldName) {
+                    if ($oldName && mb_strtolower($oldName) !== mb_strtolower($newDisplayName)) {
+                        $val = str_ireplace($oldName, $newDisplayName, $val);
+                    }
+                }
+                return $val;
+            };
+
+            $templateHeader = $replaceStoreNames($primaryTemplate?->header_text ?: 'Terima Kasih Atas Kunjungan Anda');
+            $templateFooter = $replaceStoreNames(
+                $primaryTemplate?->footer_text
+                    ?: "Barang yang sudah dibeli tidak dapat ditukar/dikembalikan.\nSimpan struk ini sebagai bukti pembayaran resmi."
+            );
+            $templateInvoiceNotes = ! empty($branch->bank_info)
+                ? trim((string) $branch->bank_info)
+                : $replaceStoreNames($primaryTemplate?->invoice_footer_notes);
+
+            $clonedCategorySettings = ReceiptSetting::normalizeCategorySettings(
+                is_array($primaryTemplate?->category_settings) ? $primaryTemplate->category_settings : null,
+                $primaryTemplate?->paper_width ?: '80mm',
+                [
+                    'store_display_name' => $newDisplayName,
+                    'header_text' => $templateHeader,
+                    'footer_text' => $templateFooter,
+                    'invoice_footer_notes' => $templateInvoiceNotes,
+                    'show_logo' => $primaryTemplate ? (bool) $primaryTemplate->show_logo : true,
+                    'show_cashier' => $primaryTemplate ? (bool) $primaryTemplate->show_cashier : true,
+                    'show_customer' => $primaryTemplate ? (bool) $primaryTemplate->show_customer : true,
+                    'show_tax_details' => $primaryTemplate ? (bool) $primaryTemplate->show_tax_details : true,
+                ]
+            );
+
+            foreach (array_keys(ReceiptSetting::CATEGORIES) as $catKey) {
+                $clonedCategorySettings[$catKey]['store_display_name'] = $newDisplayName;
+                $clonedCategorySettings[$catKey]['header_text'] = $replaceStoreNames($clonedCategorySettings[$catKey]['header_text'] ?? $templateHeader);
+                $clonedCategorySettings[$catKey]['footer_text'] = $replaceStoreNames($clonedCategorySettings[$catKey]['footer_text'] ?? $templateFooter);
+                $clonedCategorySettings[$catKey]['invoice_footer_notes'] = ! empty($branch->bank_info)
+                    ? trim((string) $branch->bank_info)
+                    : $replaceStoreNames($clonedCategorySettings[$catKey]['invoice_footer_notes'] ?? $templateInvoiceNotes);
+            }
+
             ReceiptSetting::firstOrCreate(
                 ['branch_id' => $branch->id],
                 [
-                    'store_display_name' => $branch->store_name ?: 'Diego Music Store',
-                    'paper_width'        => '80mm',
-                    'show_logo'          => true,
-                    'show_cashier'       => true,
-                    'show_customer'      => true,
-                    'show_tax_details'   => true,
-                    'header_text'        => 'Terima Kasih Atas Kunjungan Anda',
-                    'footer_text'        => "Barang yang sudah dibeli tidak dapat ditukar/dikembalikan.\nSimpan struk ini sebagai bukti pembayaran resmi.",
+                    'store_display_name'   => $newDisplayName,
+                    'paper_width'          => $clonedCategorySettings['struk']['paper_width'] ?? ($primaryTemplate?->paper_width ?: '80mm'),
+                    'category_settings'    => $clonedCategorySettings,
+                    'show_logo'            => $primaryTemplate ? (bool) $primaryTemplate->show_logo : true,
+                    'show_cashier'         => $primaryTemplate ? (bool) $primaryTemplate->show_cashier : true,
+                    'show_customer'        => $primaryTemplate ? (bool) $primaryTemplate->show_customer : true,
+                    'show_tax_details'     => $primaryTemplate ? (bool) $primaryTemplate->show_tax_details : true,
+                    'header_text'          => $templateHeader,
+                    'footer_text'          => $templateFooter,
+                    'invoice_footer_notes' => ! empty($branch->bank_info) ? trim((string) $branch->bank_info) : $templateInvoiceNotes,
                 ]
             );
 

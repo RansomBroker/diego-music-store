@@ -10,12 +10,28 @@ class ReceiptSetting extends Model
 {
     use HasFactory;
 
+    public const CATEGORIES = [
+        'struk' => 'Struk',
+        'bill' => 'Tagihan (Bill)',
+        'invoice' => 'Invoice',
+        'penawaran' => 'Penawaran',
+    ];
+
+    public const PAPER_WIDTH_OPTIONS = [
+        '80mm' => '80mm Standard Thermal',
+        '58mm' => '58mm Mini Thermal',
+        'A4' => 'A4 Full Page',
+        'A5' => 'A5 Half Page',
+        'Letter' => 'Letter / Continuous Form',
+    ];
+
     protected $fillable = [
         'branch_id',
         'store_display_name',
         'header_text',
         'footer_text',
         'paper_width',
+        'category_settings',
         'show_logo',
         'show_customer',
         'show_cashier',
@@ -24,11 +40,133 @@ class ReceiptSetting extends Model
     ];
 
     protected $casts = [
+        'category_settings' => 'array',
         'show_logo' => 'boolean',
         'show_customer' => 'boolean',
         'show_cashier' => 'boolean',
         'show_tax_details' => 'boolean',
     ];
+
+    public static function defaultCategorySettings(?string $legacyPaperWidth = '80mm', array $legacyDefaults = []): array
+    {
+        $thermalDefault = in_array($legacyPaperWidth, array_keys(self::PAPER_WIDTH_OPTIONS), true)
+            ? $legacyPaperWidth
+            : '80mm';
+
+        $common = [
+            'store_display_name' => (string) ($legacyDefaults['store_display_name'] ?? ''),
+            'header_text' => (string) ($legacyDefaults['header_text'] ?? ''),
+            'footer_text' => (string) ($legacyDefaults['footer_text'] ?? ''),
+            'invoice_footer_notes' => (string) ($legacyDefaults['invoice_footer_notes'] ?? ''),
+            'show_logo' => (bool) ($legacyDefaults['show_logo'] ?? true),
+            'show_customer' => (bool) ($legacyDefaults['show_customer'] ?? true),
+            'show_cashier' => (bool) ($legacyDefaults['show_cashier'] ?? true),
+            'show_tax_details' => (bool) ($legacyDefaults['show_tax_details'] ?? true),
+        ];
+
+        return [
+            'struk' => array_merge($common, [
+                'paper_width' => $thermalDefault,
+                'logo_size' => 44,
+            ]),
+            'bill' => array_merge($common, [
+                'paper_width' => $thermalDefault,
+                'logo_size' => 44,
+            ]),
+            'invoice' => array_merge($common, [
+                'paper_width' => 'A4',
+                'logo_size' => 56,
+            ]),
+            'penawaran' => array_merge($common, [
+                'paper_width' => 'A4',
+                'logo_size' => 56,
+            ]),
+        ];
+    }
+
+    public static function normalizeCategorySettings(?array $input, ?string $legacyPaperWidth = '80mm', array $legacyDefaults = []): array
+    {
+        $defaults = self::defaultCategorySettings($legacyPaperWidth, $legacyDefaults);
+        $result = [];
+
+        foreach (array_keys(self::CATEGORIES) as $key) {
+            $raw = is_array($input[$key] ?? null) ? $input[$key] : [];
+            $paper = $raw['paper_width'] ?? $defaults[$key]['paper_width'];
+            if (! array_key_exists($paper, self::PAPER_WIDTH_OPTIONS)) {
+                $paper = $defaults[$key]['paper_width'];
+            }
+
+            $logoSize = isset($raw['logo_size']) && is_numeric($raw['logo_size'])
+                ? max(20, min(140, (int) $raw['logo_size']))
+                : $defaults[$key]['logo_size'];
+
+            $result[$key] = [
+                'paper_width' => $paper,
+                'logo_size' => $logoSize,
+                'store_display_name' => array_key_exists('store_display_name', $raw)
+                    ? (string) ($raw['store_display_name'] ?? '')
+                    : $defaults[$key]['store_display_name'],
+                'header_text' => array_key_exists('header_text', $raw)
+                    ? (string) ($raw['header_text'] ?? '')
+                    : $defaults[$key]['header_text'],
+                'footer_text' => array_key_exists('footer_text', $raw)
+                    ? (string) ($raw['footer_text'] ?? '')
+                    : $defaults[$key]['footer_text'],
+                'invoice_footer_notes' => array_key_exists('invoice_footer_notes', $raw)
+                    ? (string) ($raw['invoice_footer_notes'] ?? '')
+                    : $defaults[$key]['invoice_footer_notes'],
+                'show_logo' => array_key_exists('show_logo', $raw)
+                    ? (bool) $raw['show_logo']
+                    : $defaults[$key]['show_logo'],
+                'show_customer' => array_key_exists('show_customer', $raw)
+                    ? (bool) $raw['show_customer']
+                    : $defaults[$key]['show_customer'],
+                'show_cashier' => array_key_exists('show_cashier', $raw)
+                    ? (bool) $raw['show_cashier']
+                    : $defaults[$key]['show_cashier'],
+                'show_tax_details' => array_key_exists('show_tax_details', $raw)
+                    ? (bool) $raw['show_tax_details']
+                    : $defaults[$key]['show_tax_details'],
+            ];
+        }
+
+        return $result;
+    }
+
+    public function legacyDefaultsArray(): array
+    {
+        return [
+            'store_display_name' => $this->store_display_name ?? '',
+            'header_text' => $this->header_text ?? '',
+            'footer_text' => $this->footer_text ?? '',
+            'invoice_footer_notes' => $this->invoice_footer_notes ?? '',
+            'show_logo' => $this->show_logo ?? true,
+            'show_customer' => $this->show_customer ?? true,
+            'show_cashier' => $this->show_cashier ?? true,
+            'show_tax_details' => $this->show_tax_details ?? true,
+        ];
+    }
+
+    public function getCategoryConfig(string $category): array
+    {
+        $normalized = self::normalizeCategorySettings(
+            is_array($this->category_settings) ? $this->category_settings : null,
+            $this->paper_width ?: '80mm',
+            $this->legacyDefaultsArray()
+        );
+
+        return $normalized[$category] ?? $normalized['struk'];
+    }
+
+    public function getPaperWidthFor(string $category): string
+    {
+        return (string) ($this->getCategoryConfig($category)['paper_width'] ?? ($this->paper_width ?: '80mm'));
+    }
+
+    public function getLogoSizeFor(string $category): int
+    {
+        return (int) ($this->getCategoryConfig($category)['logo_size'] ?? 44);
+    }
 
     /**
      * Relasi ke Branch
