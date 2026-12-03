@@ -38,12 +38,27 @@
     $canAccessAttendanceMenu = \App\Helpers\PermissionHelper::canAccessFrontofficeFeature(Auth::user(), 'fo.attendances.view');
     $canCloseCashSession = \App\Helpers\PermissionHelper::canAccessFrontofficeFeature(Auth::user(), 'fo.cash_session.close');
     $canShowBack = $showBack && ($resolvedBackUrl !== '/backoffice' || \App\Helpers\PermissionHelper::canAccessBackoffice(Auth::user()));
+    $initialUnreadNotificationsCount = 0;
+    if ($showNotifications && Auth::check()) {
+        $initialUnreadNotificationsCount = auth()->user()?->unreadNotifications()->count() ?? 0;
+        try {
+            $activeBranchForNotif = \App\Helpers\BranchHelper::getActiveBranchId();
+            if ($activeBranchForNotif) {
+                $initialUnreadNotificationsCount += \App\Models\StockTransfer::query()
+                    ->where('to_branch_id', $activeBranchForNotif)
+                    ->whereIn('status', ['IN_TRANSIT', 'APPROVED'])
+                    ->count();
+            }
+        } catch (\Throwable $e) {
+            // Ignore when user has no assigned branch yet
+        }
+    }
 @endphp
 
 <header 
     x-data="{
         mobileMenuOpen: false,
-        unreadCount: {{ $showNotifications && Auth::check() ? (auth()->user()?->unreadNotifications()->count() ?? 0) : 0 }},
+        unreadCount: {{ $initialUnreadNotificationsCount }},
         todaySales: @js(number_format($todaySalesTotal ?? 0, 0, ',', '.'))
     }"
     @notifications-updated.window="unreadCount = $event.detail.count"

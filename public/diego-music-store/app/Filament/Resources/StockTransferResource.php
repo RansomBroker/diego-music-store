@@ -6,6 +6,8 @@ use App\Actions\StockTransfer\AnalyzeStockTransferItemSkuConflict;
 use App\Actions\StockTransfer\ApproveStockTransfer;
 use App\Actions\StockTransfer\CancelStockTransfer;
 use App\Actions\StockTransfer\CompleteStockTransfer;
+use App\Actions\StockTransfer\DeleteStockTransfer;
+use App\Actions\StockTransfer\RevertStockTransferEffects;
 use App\Actions\StockTransfer\SubmitStockTransfer;
 use App\Filament\Resources\StockTransferResource\Pages;
 use App\Helpers\BranchHelper;
@@ -81,7 +83,8 @@ class StockTransferResource extends Resource
 
                         Select::make('from_branch_id')
                             ->label('Cabang Asal')
-                            ->options(Branch::where('is_active', true)->pluck('name', 'id'))
+                            ->options(fn () => BranchHelper::getAllowedBranchesQuery()->pluck('name', 'id'))
+                            ->default(fn () => auth()->check() ? BranchHelper::getActiveBranchId() : null)
                             ->searchable()
                             ->preload()
                             ->required()
@@ -118,19 +121,39 @@ class StockTransferResource extends Resource
                             ->schema([
                                 Select::make('product_variant_id')
                                     ->label('Produk')
-                                    ->options(function (Get $get) {
-                                        $fromBranchId = $get('../../from_branch_id') ?: (auth()->check() ? \App\Helpers\BranchHelper::getActiveBranchId() : null);
+                                    ->searchable()
+                                    ->placeholder('Ketik nama produk, SKU, atau barcode...')
+                                    ->getSearchResultsUsing(function (string $search, Get $get): array {
+                                        $fromBranchId = $get('../../from_branch_id') ?: (auth()->check() ? BranchHelper::getActiveBranchId() : null);
 
                                         return ProductVariant::with('product')
                                             ->where('is_active', true)
                                             ->when($fromBranchId, fn ($q) => $q->whereHas('branchStocks', fn ($bs) => $bs->where('branch_id', $fromBranchId)))
+                                            ->where(function ($q) use ($search, $fromBranchId) {
+                                                $q->where('sku', 'like', "%{$search}%")
+                                                    ->orWhere('barcode', 'like', "%{$search}%")
+                                                    ->orWhereHas('product', fn ($p) => $p->where('name', 'like', "%{$search}%"))
+                                                    ->when($fromBranchId, fn ($q2) => $q2->orWhereHas('branchStocks', fn ($bs) => $bs
+                                                        ->where('branch_id', $fromBranchId)
+                                                        ->where(fn ($sub) => $sub->where('branch_sku', 'like', "%{$search}%")
+                                                            ->orWhere('branch_product_name', 'like', "%{$search}%"))));
+                                            })
+                                            ->limit(50)
                                             ->get()
                                             ->mapWithKeys(function ($variant) {
-                                                $barcode = $variant->barcode ? " [{$variant->barcode}]" : "";
+                                                $barcode = $variant->barcode ? " [{$variant->barcode}]" : '';
                                                 return [$variant->id => "{$variant->product->name} ({$variant->sku}){$barcode}"];
-                                            });
+                                            })
+                                            ->all();
                                     })
-                                    ->searchable()
+                                    ->getOptionLabelUsing(function ($value): ?string {
+                                        $variant = ProductVariant::with('product')->find($value);
+                                        if (! $variant) {
+                                            return null;
+                                        }
+                                        $barcode = $variant->barcode ? " [{$variant->barcode}]" : '';
+                                        return "{$variant->product?->name} ({$variant->sku}){$barcode}";
+                                    })
                                     ->required()
                                     ->reactive()
                                     ->columnSpan(4)
@@ -332,263 +355,147 @@ class StockTransferResource extends Resource
                             ->when($data['until'], fn ($q, $date) => $q->whereDate('transfer_date', '<=', $date));
                     }),
             ])
+            ->actionsColumnLabel('Aksi')
             ->actions([
-                ActionGroup::make([
-                    ViewAction::make(),
+                Action::make('ajukan')
+                    ->label('Ajukan')
+                    ->icon('heroicon-o-paper-airplane')
+                    ->color('warning')
+                    ->button()
+                    ->size('xs')
+                    ->visible(fn (StockTransfer $record): bool => $record->status === 'DRAFT' && static::isOriginBranch($record) && static::canEdit($record))
+                    ->requiresConfirmation()
+                    ->modalHeading('Ajukan Transfer Barang')
+                    ->modalDescription('Apakah Anda yakin ingin mengajukan transfer ini ke status PENDING?')
+                    ->action(function (StockTransfer $record) {
+                        abort_unless(static::isOriginBranch($record) && static::canEdit($record), 403);
+                        try {
+                            app(SubmitStockTransfer::class)->execute($record);
+                            Notification::make()->title('Transfer Berhasil Diajukan')->success()->send();
+                        } catch (\Exception $e) {
+                            Notification::make()->title('Gagal Mengajukan')->body($e->getMessage())->danger()->send();
+                        }
+                    }),
 
-                    EditAction::make()
-                        ->visible(fn (StockTransfer $record): bool => in_array($record->status, ['DRAFT']) && static::canEdit($record)),
+                Action::make('approve')
+                    ->label('Approve & Kirim')
+                    ->icon('heroicon-o-check-circle')
+                    ->color('info')
+                    ->button()
+                    ->size('xs')
+                    ->visible(fn (StockTransfer $record): bool => $record->status === 'PENDING' && static::isOriginBranch($record) && static::canEdit($record))
+                    ->requiresConfirmation()
+                    ->modalHeading('Setujui & Kirim Transfer Barang')
+                    ->modalDescription('Transfer yang disetujui akan otomatis berstatus IN TRANSIT dan tampil di cabang penerima untuk dikonfirmasi saat barang tiba. Lanjutkan?')
+                    ->action(function (StockTransfer $record) {
+                        abort_unless(static::isOriginBranch($record) && static::canEdit($record), 403);
+                        try {
+                            app(ApproveStockTransfer::class)->execute($record);
+                            Notification::make()
+                                ->title('Transfer Disetujui (In Transit)')
+                                ->body('Status transfer kini IN TRANSIT dan siap diterima oleh cabang tujuan.')
+                                ->success()
+                                ->send();
+                        } catch (\Exception $e) {
+                            Notification::make()->title('Gagal Menyetujui')->body($e->getMessage())->danger()->send();
+                        }
+                    }),
 
-                    Action::make('ajukan')
-                        ->label('Ajukan')
-                        ->icon('heroicon-o-paper-airplane')
-                        ->color('warning')
-                        ->visible(fn (StockTransfer $record): bool => $record->status === 'DRAFT' && static::canEdit($record))
-                        ->requiresConfirmation()
-                        ->modalHeading('Ajukan Transfer Barang')
-                        ->modalDescription('Apakah Anda yakin ingin mengajukan transfer ini ke status PENDING?')
-                        ->action(function (StockTransfer $record) {
-                            abort_unless(static::canEdit($record), 403);
-                            try {
-                                app(SubmitStockTransfer::class)->execute($record);
-                                Notification::make()->title('Transfer Berhasil Diajukan')->success()->send();
-                            } catch (\Exception $e) {
-                                Notification::make()->title('Gagal Mengajukan')->body($e->getMessage())->danger()->send();
-                            }
-                        }),
+                static::makeReceiveAction()
+                    ->button()
+                    ->size('xs'),
 
-                    Action::make('approve')
-                        ->label('Approve & Kirim')
-                        ->icon('heroicon-o-check-circle')
-                        ->color('info')
-                        ->visible(fn (StockTransfer $record): bool => $record->status === 'PENDING' && static::canEdit($record))
-                        ->requiresConfirmation()
-                        ->modalHeading('Setujui & Kirim Transfer Barang')
-                        ->modalDescription('Transfer yang disetujui akan otomatis berstatus IN TRANSIT dan tampil di cabang penerima untuk dikonfirmasi saat barang tiba. Lanjutkan?')
-                        ->action(function (StockTransfer $record) {
-                            abort_unless(static::canEdit($record), 403);
-                            try {
-                                app(ApproveStockTransfer::class)->execute($record);
-                                Notification::make()
-                                    ->title('Transfer Disetujui (In Transit)')
-                                    ->body('Status transfer kini IN TRANSIT dan siap diterima oleh cabang tujuan.')
-                                    ->success()
-                                    ->send();
-                            } catch (\Exception $e) {
-                                Notification::make()->title('Gagal Menyetujui')->body($e->getMessage())->danger()->send();
-                            }
-                        }),
+                ViewAction::make()
+                    ->label('Lihat')
+                    ->size('xs')
+                    ->modalWidth('5xl')
+                    ->modalHeading(fn (StockTransfer $record): string => "Detail Transfer {$record->transfer_number}"),
 
-                    Action::make('terima_barang')
-                        ->label('Terima Barang')
-                        ->icon('heroicon-o-inbox-arrow-down')
-                        ->color('success')
-                        ->visible(function (StockTransfer $record): bool {
-                            if (! in_array($record->status, ['IN_TRANSIT', 'APPROVED'], true) || ! static::canEdit($record)) {
-                                return false;
-                            }
-                            $activeBranchId = (int) BranchHelper::getActiveBranchId();
+                EditAction::make()
+                    ->label('Edit')
+                    ->size('xs')
+                    ->modalWidth('5xl')
+                    ->modalHeading(fn (StockTransfer $record): string => "Edit Transfer {$record->transfer_number}")
+                    ->visible(fn (StockTransfer $record): bool => static::isOriginBranch($record) && static::canEdit($record))
+                    ->before(function (StockTransfer $record): void {
+                        abort_unless(static::isOriginBranch($record) && static::canEdit($record), 403);
+                        if ($record->status === 'COMPLETED') {
+                            app(RevertStockTransferEffects::class)->execute($record);
+                        }
+                    })
+                    ->after(function (StockTransfer $record): void {
+                        $record->refresh();
+                        $items = $record->items()->get();
+                        $record->update([
+                            'total_qty' => (int) $items->sum('qty'),
+                            'total_cost' => (float) $items->sum('total_cost'),
+                        ]);
 
-                            return PermissionHelper::isOwner(auth()->user())
-                                || (int) $record->to_branch_id === $activeBranchId;
-                        })
-                        ->modalWidth('5xl')
-                        ->modalHeading('Terima Barang Transfer Antar Cabang')
-                        ->modalSubmitActionLabel('Konfirmasi Terima Barang')
-                        ->modalCancelActionLabel('Batal')
-                        ->fillForm(function (StockTransfer $record): array {
-                            $record->loadMissing(['fromBranch', 'toBranch', 'items.productVariant.product']);
-                            $analyzer = app(AnalyzeStockTransferItemSkuConflict::class);
+                        if ($record->status === 'COMPLETED') {
+                            $record->update(['status' => 'IN_TRANSIT']);
+                            app(CompleteStockTransfer::class)->execute(
+                                $record->fresh(),
+                                [],
+                                $record->received_by ?? auth()->id()
+                            );
+                        }
+                    }),
 
-                            $items = [];
-                            foreach ($record->items as $item) {
-                                $analysis = $analyzer->execute($record, $item);
-                                $items[] = [
-                                    'item_id' => $item->id,
-                                    'product_name' => $analysis['source_name'],
-                                    'sku' => $analysis['source_sku'],
-                                    'qty_sent' => (int) $item->qty,
-                                    'qty_received' => null, // Wajib diisi manual oleh penerima
-                                    'sku_rule' => $analysis['rule'],
-                                    'rule_label' => $analysis['label'],
-                                    'rule_description' => $analysis['description'],
-                                    'branch_name' => $analysis['branch_name'],
-                                    'branch_sku' => $analysis['branch_sku'],
-                                    'allow_sync' => $analysis['allow_sync'],
-                                    'allow_separate' => $analysis['allow_separate'],
-                                    'requires_action' => $analysis['requires_action'],
-                                    'resolution' => null,
-                                ];
-                            }
+                Action::make('cancel')
+                    ->label('Batalkan')
+                    ->icon('heroicon-o-x-circle')
+                    ->color('danger')
+                    ->size('xs')
+                    ->visible(fn (StockTransfer $record): bool => in_array($record->status, ['DRAFT', 'PENDING']) && static::isOriginBranch($record) && static::canEdit($record))
+                    ->requiresConfirmation()
+                    ->modalHeading('Batalkan Transfer')
+                    ->modalDescription('Apakah Anda yakin ingin membatalkan transaksi transfer ini?')
+                    ->action(function (StockTransfer $record) {
+                        abort_unless(static::isOriginBranch($record) && static::canEdit($record), 403);
+                        try {
+                            app(CancelStockTransfer::class)->execute($record);
+                            Notification::make()->title('Transfer Dibatalkan')->success()->send();
+                        } catch (\Exception $e) {
+                            Notification::make()->title('Gagal Membatalkan')->body($e->getMessage())->danger()->send();
+                        }
+                    }),
 
-                            return ['items' => $items];
-                        })
-                        ->form(fn (StockTransfer $record): array => [
-                            Placeholder::make('receive_header')
-                                ->hiddenLabel()
-                                ->content(view('backoffice.stock-transfers.receive-header', [
-                                    'transfer' => $record->loadMissing(['fromBranch', 'toBranch']),
-                                ])),
+                Action::make('lihat_jurnal')
+                    ->label('Jurnal')
+                    ->icon('heroicon-o-book-open')
+                    ->size('xs')
+                    ->url(function (StockTransfer $record): string {
+                        $activeBranchId = (int) BranchHelper::getActiveBranchId();
+                        $branchJournal = \App\Models\JournalEntry::query()
+                            ->where('reference_type', StockTransfer::class)
+                            ->where('reference_id', $record->id)
+                            ->where('branch_id', $activeBranchId)
+                            ->first() ?? $record->journalEntry;
 
-                            Repeater::make('items')
-                                ->label('Daftar Produk yang Ditransfer')
-                                ->addable(false)
-                                ->deletable(false)
-                                ->reorderable(false)
-                                ->schema([
-                                    Hidden::make('item_id'),
-                                    Hidden::make('sku_rule'),
-                                    Hidden::make('rule_label'),
-                                    Hidden::make('rule_description'),
-                                    Hidden::make('branch_name'),
-                                    Hidden::make('branch_sku'),
-                                    Hidden::make('allow_sync'),
-                                    Hidden::make('allow_separate'),
-                                    Hidden::make('requires_action'),
+                        return \App\Filament\Resources\JournalEntries\JournalEntryResource::getUrl('index') . '?tableSearch=' . urlencode($branchJournal?->entry_no ?? '');
+                    })
+                    ->openUrlInNewTab()
+                    ->visible(fn (StockTransfer $record): bool => $record->status === 'COMPLETED' && $record->journal_entry_id !== null),
 
-                                    TextInput::make('product_name')
-                                        ->label('Nama Barang')
-                                        ->disabled()
-                                        ->dehydrated(false)
-                                        ->columnSpan(4),
+                Action::make('lihat_pergerakan_stok')
+                    ->label('Stok')
+                    ->icon('heroicon-o-arrows-right-left')
+                    ->size('xs')
+                    ->url(fn (StockTransfer $record): string => \App\Filament\Resources\StockMovements\StockMovementResource::getUrl('index') . "?reference_type=" . urlencode(StockTransfer::class) . "&reference_id={$record->id}")
+                    ->openUrlInNewTab()
+                    ->visible(fn (StockTransfer $record): bool => $record->status === 'COMPLETED'),
 
-                                    TextInput::make('sku')
-                                        ->label('SKU')
-                                        ->disabled()
-                                        ->dehydrated(false)
-                                        ->columnSpan(2),
-
-                                    TextInput::make('qty_sent')
-                                        ->label('Qty Dikirim')
-                                        ->numeric()
-                                        ->disabled()
-                                        ->dehydrated(false)
-                                        ->columnSpan(2),
-
-                                    TextInput::make('qty_received')
-                                        ->label('Qty Diterima')
-                                        ->numeric()
-                                        ->minValue(0)
-                                        ->required()
-                                        ->placeholder('Isi manual')
-                                        ->live()
-                                        ->columnSpan(2),
-
-                                    Placeholder::make('discrepancy_preview')
-                                        ->label('Status Qty')
-                                        ->content(fn (Get $get) => view('backoffice.stock-transfers.receive-discrepancy-badge', [
-                                            'qtySent' => $get('qty_sent'),
-                                            'qtyReceived' => $get('qty_received'),
-                                        ]))
-                                        ->columnSpan(2),
-
-                                    Placeholder::make('sku_rule_info')
-                                        ->hiddenLabel()
-                                        ->content(fn (Get $get) => view('backoffice.stock-transfers.receive-sku-rule-banner', [
-                                            'rule' => $get('sku_rule'),
-                                            'label' => $get('rule_label'),
-                                            'description' => $get('rule_description'),
-                                            'branchName' => $get('branch_name'),
-                                            'branchSku' => $get('branch_sku'),
-                                        ]))
-                                        ->columnSpanFull(),
-
-                                    ToggleButtons::make('resolution')
-                                        ->label('Tindakan Aturan SKU')
-                                        ->inline()
-                                        ->options(function (Get $get): array {
-                                            $opts = [];
-                                            if ($get('allow_sync')) {
-                                                $opts['sync'] = 'Sinkronisasi (Samakan dengan Pusat)';
-                                            }
-                                            if ($get('allow_separate')) {
-                                                $opts['separate'] = 'Pisahkan (Pusat Ambil Alih SKU & Generate SKU Baru Cabang)';
-                                            }
-
-                                            return $opts;
-                                        })
-                                        ->colors([
-                                            'sync' => 'success',
-                                            'separate' => 'danger',
-                                        ])
-                                        ->icons([
-                                            'sync' => 'heroicon-o-arrow-path',
-                                            'separate' => 'heroicon-o-arrows-pointing-out',
-                                        ])
-                                        ->visible(fn (Get $get): bool => (bool) $get('requires_action'))
-                                        ->required(fn (Get $get): bool => (bool) $get('requires_action'))
-                                        ->columnSpanFull(),
-                                ])
-                                ->columns(12),
-                        ])
-                        ->action(function (StockTransfer $record, array $data) {
-                            abort_unless(static::canEdit($record), 403);
-                            try {
-                                $receivedItems = [];
-                                foreach ($data['items'] ?? [] as $row) {
-                                    $itemId = (int) ($row['item_id'] ?? 0);
-                                    if ($itemId > 0) {
-                                        $receivedItems[$itemId] = [
-                                            'qty_received' => $row['qty_received'] ?? null,
-                                            'resolution' => $row['resolution'] ?? null,
-                                        ];
-                                    }
-                                }
-
-                                $completed = app(CompleteStockTransfer::class)->execute($record, $receivedItems, auth()->id());
-                                $findingsCount = $completed->items()->where('discrepancy_status', '!=', 'match')->count();
-
-                                Notification::make()
-                                    ->title('Barang Berhasil Diterima')
-                                    ->body($findingsCount > 0
-                                        ? "Stok & jurnal telah diposting dengan {$findingsCount} item tercatat memiliki temuan selisih qty."
-                                        : 'Stok telah dipindahkan dan Jurnal Akuntansi berhasil diposting.')
-                                    ->success()
-                                    ->send();
-                            } catch (\Exception $e) {
-                                Notification::make()
-                                    ->title('Gagal Menerima Barang')
-                                    ->body($e->getMessage())
-                                    ->danger()
-                                    ->send();
-                            }
-                        }),
-
-                    Action::make('cancel')
-                        ->label('Batalkan')
-                        ->icon('heroicon-o-x-circle')
-                        ->color('danger')
-                        ->visible(fn (StockTransfer $record): bool => in_array($record->status, ['DRAFT', 'PENDING']) && static::canEdit($record))
-                        ->requiresConfirmation()
-                        ->modalHeading('Batalkan Transfer')
-                        ->modalDescription('Apakah Anda yakin ingin membatalkan transaksi transfer ini?')
-                        ->action(function (StockTransfer $record) {
-                            abort_unless(static::canEdit($record), 403);
-                            try {
-                                app(CancelStockTransfer::class)->execute($record);
-                                Notification::make()->title('Transfer Dibatalkan')->success()->send();
-                            } catch (\Exception $e) {
-                                Notification::make()->title('Gagal Membatalkan')->body($e->getMessage())->danger()->send();
-                            }
-                        }),
-
-                    Action::make('lihat_jurnal')
-                        ->label('Lihat Jurnal')
-                        ->icon('heroicon-o-book-open')
-                        ->url(fn (StockTransfer $record): string => \App\Filament\Resources\JournalEntries\JournalEntryResource::getUrl('index') . "?tableSearch=" . urlencode($record->journalEntry?->entry_no ?? ''))
-                        ->openUrlInNewTab()
-                        ->visible(fn (StockTransfer $record): bool => $record->status === 'COMPLETED' && $record->journal_entry_id !== null),
-
-                    Action::make('lihat_pergerakan_stok')
-                        ->label('Lihat Pergerakan Stok')
-                        ->icon('heroicon-o-arrows-right-left')
-                        ->url(fn (StockTransfer $record): string => \App\Filament\Resources\StockMovements\StockMovementResource::getUrl('index') . "?reference_type=" . urlencode(StockTransfer::class) . "&reference_id={$record->id}")
-                        ->openUrlInNewTab()
-                        ->visible(fn (StockTransfer $record): bool => $record->status === 'COMPLETED'),
-
-                    DeleteAction::make()
-                        ->visible(fn (StockTransfer $record): bool => in_array($record->status, ['DRAFT']) && static::canDelete($record)),
-                ])
+                DeleteAction::make()
+                    ->label('Hapus')
+                    ->size('xs')
+                    ->visible(fn (StockTransfer $record): bool => static::isOriginBranch($record) && static::canDelete($record))
+                    ->modalDescription(fn (StockTransfer $record): string => $record->status === 'COMPLETED'
+                        ? 'Transfer ini sudah COMPLETED. Menghapusnya akan otomatis mengembalikan stok kedua cabang dan menghapus jurnal akuntansi terkait. Lanjutkan?'
+                        : 'Apakah Anda yakin ingin menghapus data transfer ini?')
+                    ->using(function (StockTransfer $record): void {
+                        abort_unless(static::isOriginBranch($record) && static::canDelete($record), 403);
+                        app(DeleteStockTransfer::class)->execute($record);
+                    }),
             ])
             ->bulkActions([]);
     }
@@ -685,13 +592,14 @@ class StockTransferResource extends Resource
                                         RepeatableEntry::make('journalEntry.items')
                                             ->label('Jurnal Cabang Asal')
                                             ->getStateUsing(function ($record) {
-                                                if (!$record?->journalEntry) return [];
-                                                $originAccountIds = array_filter([
-                                                    $record->fromBranch?->interbranch_receivable_account_id,
-                                                    $record->fromBranch?->inventory_account_id,
-                                                ]);
-                                                return $record->journalEntry->items()
-                                                    ->whereIn('account_id', $originAccountIds)
+                                                if (!$record) return [];
+                                                $originJournal = \App\Models\JournalEntry::query()
+                                                    ->where('reference_type', StockTransfer::class)
+                                                    ->where('reference_id', $record->id)
+                                                    ->where('branch_id', $record->from_branch_id)
+                                                    ->first() ?? $record->journalEntry;
+                                                if (!$originJournal) return [];
+                                                return $originJournal->items()
                                                     ->with('account')
                                                     ->get();
                                             })
@@ -711,13 +619,14 @@ class StockTransferResource extends Resource
                                         RepeatableEntry::make('journalEntry.items')
                                             ->label('Jurnal Cabang Tujuan')
                                             ->getStateUsing(function ($record) {
-                                                if (!$record?->journalEntry) return [];
-                                                $destAccountIds = array_filter([
-                                                    $record->toBranch?->inventory_account_id,
-                                                    $record->toBranch?->interbranch_payable_account_id,
-                                                ]);
-                                                return $record->journalEntry->items()
-                                                    ->whereIn('account_id', $destAccountIds)
+                                                if (!$record) return [];
+                                                $destJournal = \App\Models\JournalEntry::query()
+                                                    ->where('reference_type', StockTransfer::class)
+                                                    ->where('reference_id', $record->id)
+                                                    ->where('branch_id', $record->to_branch_id)
+                                                    ->first();
+                                                if (!$destJournal) return [];
+                                                return $destJournal->items()
                                                     ->with('account')
                                                     ->get();
                                             })
@@ -750,13 +659,207 @@ class StockTransferResource extends Resource
             ]);
     }
 
+    public static function makeReceiveAction(?callable $afterComplete = null): Action
+    {
+        return Action::make('terima_barang')
+            ->label('Terima Barang')
+            ->icon('heroicon-o-inbox-arrow-down')
+            ->color('success')
+            ->visible(function (StockTransfer $record): bool {
+                if (! in_array($record->status, ['IN_TRANSIT', 'APPROVED'], true) || ! static::canEdit($record)) {
+                    return false;
+                }
+
+                return static::isDestinationBranch($record);
+            })
+            ->modalWidth('5xl')
+            ->modalHeading('Terima Barang Transfer Antar Cabang')
+            ->modalSubmitActionLabel('Konfirmasi Terima Barang')
+            ->modalCancelActionLabel('Batal')
+            ->fillForm(function (StockTransfer $record): array {
+                $record->loadMissing(['fromBranch', 'toBranch', 'items.productVariant.product']);
+                $analyzer = app(AnalyzeStockTransferItemSkuConflict::class);
+
+                $items = [];
+                foreach ($record->items as $item) {
+                    $analysis = $analyzer->execute($record, $item);
+                    $items[] = [
+                        'item_id' => $item->id,
+                        'product_name' => $analysis['source_name'],
+                        'sku' => $analysis['source_sku'],
+                        'qty_sent' => (int) $item->qty,
+                        'qty_received' => null, // Wajib diisi manual oleh penerima
+                        'sku_rule' => $analysis['rule'],
+                        'rule_label' => $analysis['label'],
+                        'rule_description' => $analysis['description'],
+                        'branch_name' => $analysis['branch_name'],
+                        'branch_sku' => $analysis['branch_sku'],
+                        'allow_sync' => $analysis['allow_sync'],
+                        'allow_separate' => $analysis['allow_separate'],
+                        'requires_action' => $analysis['requires_action'],
+                        'resolution' => null,
+                    ];
+                }
+
+                return ['items' => $items];
+            })
+            ->form(fn (StockTransfer $record): array => [
+                Placeholder::make('receive_header')
+                    ->hiddenLabel()
+                    ->content(view('backoffice.stock-transfers.receive-header', [
+                        'transfer' => $record->loadMissing(['fromBranch', 'toBranch']),
+                    ])),
+
+                Repeater::make('items')
+                    ->label('Daftar Produk yang Ditransfer')
+                    ->addable(false)
+                    ->deletable(false)
+                    ->reorderable(false)
+                    ->schema([
+                        Hidden::make('item_id'),
+                        Hidden::make('sku_rule'),
+                        Hidden::make('rule_label'),
+                        Hidden::make('rule_description'),
+                        Hidden::make('branch_name'),
+                        Hidden::make('branch_sku'),
+                        Hidden::make('allow_sync'),
+                        Hidden::make('allow_separate'),
+                        Hidden::make('requires_action'),
+
+                        TextInput::make('product_name')
+                            ->label('Nama Barang')
+                            ->disabled()
+                            ->dehydrated(false)
+                            ->columnSpan(4),
+
+                        TextInput::make('sku')
+                            ->label('SKU')
+                            ->disabled()
+                            ->dehydrated(false)
+                            ->columnSpan(2),
+
+                        TextInput::make('qty_sent')
+                            ->label('Qty Dikirim')
+                            ->numeric()
+                            ->disabled()
+                            ->dehydrated(false)
+                            ->columnSpan(2),
+
+                        TextInput::make('qty_received')
+                            ->label('Qty Diterima')
+                            ->numeric()
+                            ->minValue(0)
+                            ->required()
+                            ->placeholder('Isi manual')
+                            ->live()
+                            ->columnSpan(2),
+
+                        Placeholder::make('discrepancy_preview')
+                            ->label('Status Qty')
+                            ->content(fn (Get $get) => view('backoffice.stock-transfers.receive-discrepancy-badge', [
+                                'qtySent' => $get('qty_sent'),
+                                'qtyReceived' => $get('qty_received'),
+                            ]))
+                            ->columnSpan(2),
+
+                        Placeholder::make('sku_rule_info')
+                            ->hiddenLabel()
+                            ->content(fn (Get $get) => view('backoffice.stock-transfers.receive-sku-rule-banner', [
+                                'rule' => $get('sku_rule'),
+                                'label' => $get('rule_label'),
+                                'description' => $get('rule_description'),
+                                'branchName' => $get('branch_name'),
+                                'branchSku' => $get('branch_sku'),
+                            ]))
+                            ->columnSpanFull(),
+
+                        ToggleButtons::make('resolution')
+                            ->label('Tindakan Aturan SKU')
+                            ->inline()
+                            ->options(function (Get $get): array {
+                                $opts = [];
+                                if ($get('allow_sync')) {
+                                    $opts['sync'] = 'Sinkronisasi (Samakan dengan Pusat)';
+                                }
+                                if ($get('allow_separate')) {
+                                    $opts['separate'] = 'Pisahkan (Pusat Ambil Alih SKU & Generate SKU Baru Cabang)';
+                                }
+
+                                return $opts;
+                            })
+                            ->colors([
+                                'sync' => 'success',
+                                'separate' => 'danger',
+                            ])
+                            ->icons([
+                                'sync' => 'heroicon-o-arrow-path',
+                                'separate' => 'heroicon-o-arrows-pointing-out',
+                            ])
+                            ->visible(fn (Get $get): bool => (bool) $get('requires_action'))
+                            ->required(fn (Get $get): bool => (bool) $get('requires_action'))
+                            ->columnSpanFull(),
+                    ])
+                    ->columns(12),
+            ])
+            ->action(function (StockTransfer $record, array $data) use ($afterComplete) {
+                abort_unless(static::isDestinationBranch($record) && static::canEdit($record), 403);
+                try {
+                    $receivedItems = [];
+                    foreach ($data['items'] ?? [] as $row) {
+                        $itemId = (int) ($row['item_id'] ?? 0);
+                        if ($itemId > 0) {
+                            $receivedItems[$itemId] = [
+                                'qty_received' => $row['qty_received'] ?? null,
+                                'resolution' => $row['resolution'] ?? null,
+                            ];
+                        }
+                    }
+
+                    $completed = app(CompleteStockTransfer::class)->execute($record, $receivedItems, auth()->id());
+                    $findingsCount = $completed->items()->where('discrepancy_status', '!=', 'match')->count();
+
+                    Notification::make()
+                        ->title('Barang Berhasil Diterima')
+                        ->body($findingsCount > 0
+                            ? "Stok & jurnal telah diposting dengan {$findingsCount} item tercatat memiliki temuan selisih qty."
+                            : 'Stok telah dipindahkan dan Jurnal Akuntansi berhasil diposting.')
+                        ->success()
+                        ->send();
+
+                    if ($afterComplete) {
+                        $afterComplete($completed);
+                    }
+                } catch (\Exception $e) {
+                    Notification::make()
+                        ->title('Gagal Menerima Barang')
+                        ->body($e->getMessage())
+                        ->danger()
+                        ->send();
+                }
+            });
+    }
+
+    protected static function isOriginBranch(StockTransfer $record): bool
+    {
+        return (int) $record->from_branch_id === (int) BranchHelper::getActiveBranchId();
+    }
+
+    protected static function isDestinationBranch(StockTransfer $record): bool
+    {
+        return (int) $record->to_branch_id === (int) BranchHelper::getActiveBranchId();
+    }
+
     public static function getEloquentQuery(): \Illuminate\Database\Eloquent\Builder
     {
         $activeBranchId = \App\Helpers\BranchHelper::getActiveBranchId();
+
         return parent::getEloquentQuery()
             ->where(function (\Illuminate\Database\Eloquent\Builder $query) use ($activeBranchId) {
                 $query->where('from_branch_id', $activeBranchId)
-                      ->orWhere('to_branch_id', $activeBranchId);
+                    ->orWhere(function (\Illuminate\Database\Eloquent\Builder $incoming) use ($activeBranchId) {
+                        $incoming->where('to_branch_id', $activeBranchId)
+                            ->where('status', '!=', 'DRAFT');
+                    });
             });
     }
 
@@ -764,9 +867,6 @@ class StockTransferResource extends Resource
     {
         return [
             'index' => Pages\ListStockTransfers::route('/'),
-            'create' => Pages\CreateStockTransfer::route('/create'),
-            'view' => Pages\ViewStockTransfer::route('/{record}'),
-            'edit' => Pages\EditStockTransfer::route('/{record}/edit'),
         ];
     }
 }

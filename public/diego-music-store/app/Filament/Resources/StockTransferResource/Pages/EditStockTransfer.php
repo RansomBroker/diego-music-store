@@ -18,24 +18,13 @@ class EditStockTransfer extends EditRecord
         ];
     }
 
-    protected function mutateFormDataBeforeSave(array $data): array
+    protected function afterSave(): void
     {
-        $totalQty = 0;
-        $totalCost = 0;
-        
-        if (isset($data['items']) && is_array($data['items'])) {
-            foreach ($data['items'] as $item) {
-                $qty = (int) ($item['qty'] ?? 0);
-                $cost = (float) ($item['unit_cost'] ?? 0);
-                $totalQty += $qty;
-                $totalCost += ($qty * $cost);
-            }
-        }
-        
-        $data['total_qty'] = $totalQty;
-        $data['total_cost'] = $totalCost;
-
-        return $data;
+        $items = $this->record->items()->get();
+        $this->record->update([
+            'total_qty' => (int) $items->sum('qty'),
+            'total_cost' => (float) $items->sum('total_cost'),
+        ]);
     }
 
     protected function getRedirectUrl(): string

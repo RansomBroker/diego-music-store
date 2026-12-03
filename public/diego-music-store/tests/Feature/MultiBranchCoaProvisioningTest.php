@@ -34,11 +34,12 @@ class MultiBranchCoaProvisioningTest extends TestCase
             'name' => 'Cabang Pontianak Kota',
         ]);
 
-        // Branch must have 96 detail accounts from CSV + 3 generated branch-scoped accounts (99 details, 144 total)
+        // Branch must have 97 detail accounts from CSV + 1 generated inventory account (98 details)
+        // plus 2 inter-branch headers (112400000 & 211800000) -> 146 total when only 1 branch exists
         $detailCount = Account::where('branch_id', $branch->id)->where('is_header', false)->count();
-        $this->assertEquals(99, $detailCount);
+        $this->assertEquals(98, $detailCount);
         $totalCount = Account::where('branch_id', $branch->id)->count();
-        $this->assertEquals(144, $totalCount);
+        $this->assertEquals(146, $totalCount);
 
         $hutangKonsinyasi = Account::where('branch_id', $branch->id)->where('code', '211101002')->first();
         $this->assertNotNull($hutangKonsinyasi);
@@ -99,15 +100,15 @@ class MultiBranchCoaProvisioningTest extends TestCase
 
         $this->assertNotNull($branch->interbranchReceivableAccount);
         $this->assertSame($branch->id, $branch->interbranchReceivableAccount->branch_id);
-        $this->assertNotEquals('111601001', $branch->interbranchReceivableAccount->code);
-        $this->assertStringStartsWith('11160', $branch->interbranchReceivableAccount->code);
-        $this->assertSame('Piutang Antar Cabang - Cabang Pontianak Kota', $branch->interbranchReceivableAccount->name);
+        $this->assertTrue($branch->interbranchReceivableAccount->is_header);
+        $this->assertSame(EnsureBranchCoaAccounts::INTERBRANCH_RECEIVABLE_HEADER_CODE, $branch->interbranchReceivableAccount->code);
+        $this->assertSame('PIUTANG MUTASI ANTAR CABANG', $branch->interbranchReceivableAccount->name);
 
         $this->assertNotNull($branch->interbranchPayableAccount);
         $this->assertSame($branch->id, $branch->interbranchPayableAccount->branch_id);
-        $this->assertNotEquals('211601001', $branch->interbranchPayableAccount->code);
-        $this->assertStringStartsWith('21130', $branch->interbranchPayableAccount->code);
-        $this->assertSame('Hutang Antar Cabang - Cabang Pontianak Kota', $branch->interbranchPayableAccount->name);
+        $this->assertTrue($branch->interbranchPayableAccount->is_header);
+        $this->assertSame(EnsureBranchCoaAccounts::INTERBRANCH_PAYABLE_HEADER_CODE, $branch->interbranchPayableAccount->code);
+        $this->assertSame('HUTANG MUTASI ANTAR CABANG', $branch->interbranchPayableAccount->name);
     }
 
     public function test_multiple_branches_can_have_identical_account_codes_without_collision(): void
@@ -170,10 +171,10 @@ class MultiBranchCoaProvisioningTest extends TestCase
 
         app(ProvisionBranchCoaAccounts::class)->executeAll();
 
-        $this->assertEquals(99, Account::where('branch_id', $branch1->id)->where('is_header', false)->count());
-        $this->assertEquals(99, Account::where('branch_id', $branch2->id)->where('is_header', false)->count());
-        $this->assertEquals(144, Account::where('branch_id', $branch1->id)->count());
-        $this->assertEquals(144, Account::where('branch_id', $branch2->id)->count());
+        $this->assertEquals(100, Account::where('branch_id', $branch1->id)->where('is_header', false)->count());
+        $this->assertEquals(100, Account::where('branch_id', $branch2->id)->where('is_header', false)->count());
+        $this->assertEquals(148, Account::where('branch_id', $branch1->id)->count());
+        $this->assertEquals(148, Account::where('branch_id', $branch2->id)->count());
 
         // Branch-scoped report account resolution must NOT leak branch2's generated accounts into branch1
         $branch1->refresh()->load('inventoryAccount');
@@ -243,5 +244,63 @@ class MultiBranchCoaProvisioningTest extends TestCase
         $this->assertSame('11410001', $legacyInv->code);
         $this->assertNotNull($legacyInv->parent_id);
         $this->assertSame('111800000', Account::find($legacyInv->parent_id)?->code);
+    }
+
+    public function test_creating_multiple_branches_auto_generates_counterparty_interbranch_coa_and_rolls_up_header_balance(): void
+    {
+        $pusat = CreateBranch::execute(['name' => 'Cabang Pusat', 'store_name' => 'Diego Pusat']);
+        $softGuitar = CreateBranch::execute(['name' => 'Soft Guitar Store', 'store_name' => 'Soft Guitar']);
+        $singkawang = CreateBranch::execute(['name' => 'Diego Music Singkawang', 'store_name' => 'Diego Singkawang']);
+
+        // Every branch must have PIUTANG MUTASI ANTAR CABANG (112400000) & HUTANG MUTASI ANTAR CABANG (211800000)
+        // with counterparty children for the other 2 branches (not itself).
+        foreach ([$pusat, $softGuitar, $singkawang] as $owner) {
+            $recHeader = Account::where('branch_id', $owner->id)
+                ->where('code', EnsureBranchCoaAccounts::INTERBRANCH_RECEIVABLE_HEADER_CODE)
+                ->first();
+            $payHeader = Account::where('branch_id', $owner->id)
+                ->where('code', EnsureBranchCoaAccounts::INTERBRANCH_PAYABLE_HEADER_CODE)
+                ->first();
+
+            $this->assertNotNull($recHeader);
+            $this->assertTrue($recHeader->is_header);
+            $this->assertNotNull($payHeader);
+            $this->assertTrue($payHeader->is_header);
+
+            $recChildren = Account::where('branch_id', $owner->id)->where('parent_id', $recHeader->id)->get();
+            $payChildren = Account::where('branch_id', $owner->id)->where('parent_id', $payHeader->id)->get();
+
+            $this->assertCount(2, $recChildren, "Branch {$owner->name} should have 2 counterparty receivable accounts");
+            $this->assertCount(2, $payChildren, "Branch {$owner->name} should have 2 counterparty payable accounts");
+        }
+
+        // Post Rp 500.000 to Soft Guitar Store and Rp 700.000 to Diego Music Singkawang on Cabang Pusat
+        $recSoft = EnsureBranchCoaAccounts::resolveInterbranchReceivableAccount($pusat, $softGuitar);
+        $recSkw = EnsureBranchCoaAccounts::resolveInterbranchReceivableAccount($pusat, $singkawang);
+        $invPusat = Account::findOrFail($pusat->inventory_account_id);
+
+        $entry = JournalEntry::create([
+            'branch_id' => $pusat->id,
+            'entry_no' => 'JV-MUTASI-ROLLUP',
+            'date' => now()->format('Y-m-d'),
+            'description' => 'Mutasi ke Soft Guitar & Singkawang',
+            'status' => 'posted',
+            'posted_at' => now(),
+        ]);
+        JournalItem::create(['journal_entry_id' => $entry->id, 'account_id' => $recSoft->id, 'debit' => 500000, 'credit' => 0]);
+        JournalItem::create(['journal_entry_id' => $entry->id, 'account_id' => $recSkw->id, 'debit' => 700000, 'credit' => 0]);
+        JournalItem::create(['journal_entry_id' => $entry->id, 'account_id' => $invPusat->id, 'debit' => 0, 'credit' => 1200000]);
+
+        $report = (new GenerateBalanceSheetReport())->execute(now()->format('Y-m-d'), $pusat->id);
+        $assetsByCode = collect($report['assets']['items'])->keyBy('code');
+
+        $this->assertEquals(1200000.0, $assetsByCode[EnsureBranchCoaAccounts::INTERBRANCH_RECEIVABLE_HEADER_CODE]['balance']);
+        $this->assertEquals(500000.0, $assetsByCode[$recSoft->code]['balance']);
+        $this->assertEquals(700000.0, $assetsByCode[$recSkw->code]['balance']);
+
+        // Renaming Soft Guitar Store must automatically update its counterparty COA name on Cabang Pusat & Singkawang
+        \App\Actions\Branch\UpdateBranch::execute($softGuitar, ['name' => 'Soft Guitar Pontianak']);
+        $recSoft->refresh();
+        $this->assertSame('Piutang Mutasi Antar Cabang - Soft Guitar Pontianak', $recSoft->name);
     }
 }

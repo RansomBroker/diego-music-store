@@ -2,7 +2,11 @@
 
 namespace App\Livewire;
 
+use App\Filament\Resources\StockTransferResource;
+use App\Helpers\BranchHelper;
+use App\Helpers\PermissionHelper;
 use App\Models\EmployeeTask;
+use App\Models\StockTransfer;
 use Livewire\Component;
 
 class PosNotificationDrawer extends Component
@@ -40,18 +44,43 @@ HTML;
         }
 
         $unreadNotifications = $user->unreadNotifications;
-        $unreadCount = $unreadNotifications->count();
+
+        try {
+            $activeBranchId = BranchHelper::getActiveBranchId();
+        } catch (\Throwable $e) {
+            $activeBranchId = null;
+        }
+
+        // Incoming inter-branch stock transfers strictly for the active receiving branch
+        $incomingTransfers = $activeBranchId
+            ? StockTransfer::query()
+                ->with(['fromBranch', 'toBranch'])
+                ->withCount('items')
+                ->where('to_branch_id', $activeBranchId)
+                ->whereIn('status', ['IN_TRANSIT', 'APPROVED'])
+                ->latest('in_transit_at')
+                ->latest('id')
+                ->get()
+            : collect();
+
+        $unreadCount = $unreadNotifications->count() + $incomingTransfers->count();
 
         // Separate notifications by type logic
         $productNotifications = $unreadNotifications->where('data.type', 'produk');
         $taskNotifications = $unreadNotifications->where('data.type', '!=', 'produk');
 
+        $canOpenTransfer = PermissionHelper::canAccessBackofficeFeature($user, 'bo.stock_transfers.view');
+
         $this->dispatch('notifications-updated', count: $unreadCount);
 
         return view('livewire.pos-notification-drawer', [
             'unreadCount' => $unreadCount,
+            'dbUnreadCount' => $unreadNotifications->count(),
             'productNotifications' => $productNotifications,
             'taskNotifications' => $taskNotifications,
+            'incomingTransfers' => $incomingTransfers,
+            'canOpenTransfer' => $canOpenTransfer,
+            'transferUrlResolver' => fn (StockTransfer $transfer): string => StockTransferResource::getUrl('index') . '?tableSearch=' . urlencode($transfer->transfer_number),
         ]);
     }
 }

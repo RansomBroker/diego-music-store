@@ -1,4 +1,8 @@
-<div x-data="{ open: {{ $unreadCount > 0 ? 'true' : 'false' }}, activeTab: 'produk' }"
+@php
+    $defaultTab = ($incomingTransfers->isNotEmpty() && $productNotifications->isEmpty()) ? 'transfer' : 'produk';
+@endphp
+
+<div x-data="{ open: {{ $unreadCount > 0 ? 'true' : 'false' }}, activeTab: '{{ $defaultTab }}' }"
      @open-notifications.window="open = true"
      @keydown.escape.window="open = false"
      class="relative z-[100]"
@@ -48,23 +52,28 @@
                     </div>
 
                     <!-- Tabs Header -->
-                    <div class="px-5 pt-3 border-b border-slate-200 dark:border-slate-800 flex justify-between items-center">
-                        <div class="flex gap-4">
+                    <div class="px-5 pt-3 border-b border-slate-200 dark:border-slate-800 flex justify-between items-center gap-2">
+                        <div class="flex gap-3 sm:gap-4 overflow-x-auto no-scrollbar">
                             <button @click="activeTab = 'produk'" 
                                     :class="activeTab === 'produk' ? 'border-primary text-primary dark:border-blue-400 dark:text-blue-400' : 'border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'"
-                                    class="pb-3 border-b-2 font-bold text-sm flex items-center gap-2 transition-colors cursor-pointer">
+                                    class="pb-3 border-b-2 font-bold text-xs sm:text-sm flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap">
                                 <i class="ph-bold ph-package text-base"></i> Produk ({{ $productNotifications->count() }})
+                            </button>
+                            <button @click="activeTab = 'transfer'" 
+                                    :class="activeTab === 'transfer' ? 'border-primary text-primary dark:border-blue-400 dark:text-blue-400' : 'border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'"
+                                    class="pb-3 border-b-2 font-bold text-xs sm:text-sm flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap">
+                                <i class="ph-bold ph-truck text-base"></i> Transfer ({{ $incomingTransfers->count() }})
                             </button>
                             <button @click="activeTab = 'tugas'" 
                                     :class="activeTab === 'tugas' ? 'border-primary text-primary dark:border-blue-400 dark:text-blue-400' : 'border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'"
-                                    class="pb-3 border-b-2 font-bold text-sm flex items-center gap-2 transition-colors cursor-pointer">
+                                    class="pb-3 border-b-2 font-bold text-xs sm:text-sm flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap">
                                 <i class="ph-bold ph-clipboard-text text-base"></i> Tugas ({{ $taskNotifications->count() }})
                             </button>
                         </div>
                         
-                        @if($unreadCount > 0)
-                            <button wire:click="markAllAsRead" class="pb-3 text-xs font-bold text-primary dark:text-blue-400 hover:underline">
-                                Tandai Semua Dibaca
+                        @if(($dbUnreadCount ?? 0) > 0)
+                            <button wire:click="markAllAsRead" class="pb-3 text-[11px] font-bold text-primary dark:text-blue-400 hover:underline whitespace-nowrap shrink-0">
+                                Tandai Dibaca
                             </button>
                         @endif
                     </div>
@@ -95,6 +104,47 @@
                                 <div class="text-center py-10 opacity-60">
                                     <i class="ph-duotone ph-check-circle text-4xl text-slate-400 mb-2"></i>
                                     <p class="text-xs font-bold text-slate-500">Tidak ada notifikasi produk baru.</p>
+                                </div>
+                            @endforelse
+                        </div>
+
+                        <!-- TAB: TRANSFER MASUK -->
+                        <div x-show="activeTab === 'transfer'" class="space-y-3" x-transition.opacity style="display: none;">
+                            @forelse($incomingTransfers as $transfer)
+                                <div class="p-3.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-sm hover:shadow-md transition-shadow relative overflow-hidden group">
+                                    <div class="absolute left-0 top-0 bottom-0 w-1.5 bg-blue-500"></div>
+                                    <div class="pl-2">
+                                        <div class="flex items-start justify-between gap-2 mb-1">
+                                            <h4 class="text-sm font-bold text-slate-900 dark:text-white leading-tight">
+                                                Transfer Masuk {{ $transfer->transfer_number }}
+                                            </h4>
+                                            <span class="text-[9px] font-extrabold text-blue-600 bg-blue-50 dark:bg-blue-900/40 dark:text-blue-300 px-2 py-0.5 rounded-full flex-shrink-0">
+                                                In Transit
+                                            </span>
+                                        </div>
+                                        <p class="text-xs text-slate-600 dark:text-slate-400 leading-snug mb-1">
+                                            Dari <span class="font-bold text-slate-800 dark:text-slate-200">{{ $transfer->fromBranch?->name ?? '-' }}</span>
+                                            • {{ $transfer->items_count }} produk ({{ number_format((int) $transfer->total_qty) }} unit)
+                                        </p>
+                                        <p class="text-[11px] text-slate-400 dark:text-slate-500">
+                                            Dikirim {{ ($transfer->in_transit_at ?? $transfer->updated_at ?? $transfer->created_at)?->diffForHumans() }}
+                                        </p>
+                                        <div class="flex items-center justify-between mt-3 pt-3 border-t border-slate-100 dark:border-slate-700/50">
+                                            <span class="text-[11px] font-semibold text-amber-600 dark:text-amber-400">
+                                                Menunggu konfirmasi terima barang
+                                            </span>
+                                            @if($canOpenTransfer)
+                                                <a href="{{ $transferUrlResolver($transfer) }}" class="text-[11px] font-black text-primary dark:text-blue-400 hover:underline flex items-center gap-1">
+                                                    <i class="ph-bold ph-inbox"></i> Terima Barang
+                                                </a>
+                                            @endif
+                                        </div>
+                                    </div>
+                                </div>
+                            @empty
+                                <div class="text-center py-10 opacity-60">
+                                    <i class="ph-duotone ph-truck text-4xl text-slate-400 mb-2"></i>
+                                    <p class="text-xs font-bold text-slate-500">Tidak ada barang transfer masuk untuk cabang ini.</p>
                                 </div>
                             @endforelse
                         </div>

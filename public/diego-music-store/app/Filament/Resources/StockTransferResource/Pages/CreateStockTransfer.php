@@ -14,24 +14,20 @@ class CreateStockTransfer extends CreateRecord
     protected function mutateFormDataBeforeCreate(array $data): array
     {
         $data['transfer_number'] = StockTransfer::generateTransferNumber();
-        
-        $totalQty = 0;
-        $totalCost = 0;
-        
-        if (isset($data['items']) && is_array($data['items'])) {
-            foreach ($data['items'] as $item) {
-                $qty = (int) ($item['qty'] ?? 0);
-                $cost = (float) ($item['unit_cost'] ?? 0);
-                $totalQty += $qty;
-                $totalCost += ($qty * $cost);
-            }
-        }
-        
-        $data['total_qty'] = $totalQty;
-        $data['total_cost'] = $totalCost;
+        $data['total_qty'] = 0;
+        $data['total_cost'] = 0;
         $data['status'] = 'DRAFT';
 
         return $data;
+    }
+
+    protected function afterCreate(): void
+    {
+        $items = $this->record->items()->get();
+        $this->record->update([
+            'total_qty' => (int) $items->sum('qty'),
+            'total_cost' => (float) $items->sum('total_cost'),
+        ]);
     }
 
     protected function getCreateFormAction(): Action

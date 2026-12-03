@@ -38,42 +38,31 @@ class ViewStockTransfer extends ViewRecord
                 }),
 
             Actions\Action::make('approve')
-                ->label('Approve')
+                ->label('Approve & Kirim')
                 ->icon('heroicon-o-check-circle')
                 ->color('info')
                 ->visible(fn ($record) => $record->status === 'PENDING' && StockTransferResource::canEdit($record))
                 ->requiresConfirmation()
-                ->modalHeading('Setujui Transfer Barang')
-                ->modalDescription('Apakah Anda yakin ingin menyetujui transfer ini?')
+                ->modalHeading('Setujui & Kirim Transfer Barang')
+                ->modalDescription('Transfer yang disetujui akan otomatis berstatus IN TRANSIT dan tampil di cabang penerima untuk dikonfirmasi saat barang tiba. Lanjutkan?')
                 ->action(function ($record) {
                     abort_unless(StockTransferResource::canEdit($record), 403);
                     try {
                         app(ApproveStockTransfer::class)->execute($record);
-                        Notification::make()->title('Transfer Berhasil Disetujui')->success()->send();
-                        $this->refreshFormData(['status', 'approved_at']);
+                        Notification::make()
+                            ->title('Transfer Disetujui (In Transit)')
+                            ->body('Status transfer kini IN TRANSIT dan siap diterima oleh cabang tujuan.')
+                            ->success()
+                            ->send();
+                        $this->refreshFormData(['status', 'approved_at', 'in_transit_at']);
                     } catch (\Exception $e) {
                         Notification::make()->title('Gagal Menyetujui')->body($e->getMessage())->danger()->send();
                     }
                 }),
 
-            Actions\Action::make('proses_transfer')
-                ->label('Proses Transfer')
-                ->icon('heroicon-o-truck')
-                ->color('success')
-                ->visible(fn ($record) => $record->status === 'APPROVED' && StockTransferResource::canEdit($record))
-                ->requiresConfirmation()
-                ->modalHeading('Proses Transfer Barang')
-                ->modalDescription('Stok fisik akan dipindahkan dan jurnal akuntansi 4 sisi akan otomatis diposting. Lanjutkan?')
-                ->action(function ($record) {
-                    abort_unless(StockTransferResource::canEdit($record), 403);
-                    try {
-                        app(CompleteStockTransfer::class)->execute($record);
-                        Notification::make()->title('Transfer Selesai')->body('Stok telah dipindahkan dan Jurnal Akuntansi berhasil diposting.')->success()->send();
-                        $this->refreshFormData(['status', 'completed_at', 'journal_entry_id']);
-                    } catch (\Exception $e) {
-                        Notification::make()->title('Gagal Memproses')->body($e->getMessage())->danger()->send();
-                    }
-                }),
+            StockTransferResource::makeReceiveAction(function (): void {
+                $this->refreshFormData(['status', 'completed_at', 'received_by', 'journal_entry_id', 'total_qty', 'total_cost']);
+            }),
 
             Actions\Action::make('cancel')
                 ->label('Batalkan')

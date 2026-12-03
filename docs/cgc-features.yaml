@@ -315,6 +315,8 @@ features:
       - app/Actions/StockTransfer/AnalyzeStockTransferItemSkuConflict.php
       - app/Actions/StockTransfer/ResolveStockTransferSkuConflict.php
       - app/Actions/StockTransfer/CompleteStockTransfer.php
+      - app/Actions/StockTransfer/RevertStockTransferEffects.php
+      - app/Actions/StockTransfer/DeleteStockTransfer.php
       - app/Actions/FocusProduct/EvaluateFocusRules.php
       - app/Filament/Resources/InventoryMutations/
       - app/Filament/Resources/StockTransferResource.php

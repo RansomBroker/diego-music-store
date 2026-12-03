@@ -2,6 +2,8 @@
 
 namespace App\Actions\StockTransfer;
 
+use App\Actions\Branch\EnsureBranchCoaAccounts;
+use App\Models\Account;
 use App\Models\StockTransfer;
 use App\Models\StockMovement;
 use App\Models\JournalEntry;
@@ -203,11 +205,22 @@ class CompleteStockTransfer
             }
 
             // 4. Proses Jurnal Items (Pola Simetris 2 Buku Besar)
+            // Resolve counterparty detail accounts when branch uses the inter-branch header hierarchy
+            $linkedReceivable = Account::find($fromBranch->interbranch_receivable_account_id);
+            $originReceivableAccountId = ($linkedReceivable && ($linkedReceivable->is_header || $linkedReceivable->code === EnsureBranchCoaAccounts::INTERBRANCH_RECEIVABLE_HEADER_CODE))
+                ? EnsureBranchCoaAccounts::resolveInterbranchReceivableAccount($fromBranch, $toBranch)->id
+                : $fromBranch->interbranch_receivable_account_id;
+
+            $linkedPayable = Account::find($toBranch->interbranch_payable_account_id);
+            $destPayableAccountId = ($linkedPayable && ($linkedPayable->is_header || $linkedPayable->code === EnsureBranchCoaAccounts::INTERBRANCH_PAYABLE_HEADER_CODE))
+                ? EnsureBranchCoaAccounts::resolveInterbranchPayableAccount($toBranch, $fromBranch)->id
+                : $toBranch->interbranch_payable_account_id;
+
             // --- Sisi Buku Besar Cabang Asal ($fromBranch) ---
             JournalItem::create([
                 'journal_entry_id' => $originJournal->id,
-                'account_id' => $fromBranch->interbranch_receivable_account_id,
-                'notes' => "Piutang Antar Cabang - Transfer ke {$toBranch->name}",
+                'account_id' => $originReceivableAccountId,
+                'notes' => "Piutang Mutasi Antar Cabang - {$toBranch->name} ({$transfer->transfer_number})",
                 'debit' => $totalValue,
                 'credit' => 0,
             ]);
@@ -229,8 +242,8 @@ class CompleteStockTransfer
             ]);
             JournalItem::create([
                 'journal_entry_id' => $destJournal->id,
-                'account_id' => $toBranch->interbranch_payable_account_id,
-                'notes' => "Hutang Antar Cabang - Diterima dari {$fromBranch->name}",
+                'account_id' => $destPayableAccountId,
+                'notes' => "Hutang Mutasi Antar Cabang - {$fromBranch->name} ({$transfer->transfer_number})",
                 'debit' => 0,
                 'credit' => $totalValue,
             ]);
@@ -241,6 +254,7 @@ class CompleteStockTransfer
                 'completed_at' => now(),
                 'received_by' => $receivedBy ?? Auth::id(),
                 'journal_entry_id' => $originJournal->id,
+                'total_qty' => (int) $transfer->items->sum('qty'),
                 'total_cost' => $totalValue,
             ]);
 

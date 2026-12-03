@@ -55,6 +55,9 @@ class UpdateBranch
                 $branch->users()->sync($staffIds);
             }
 
+            // Keep inter-branch counterparty COA names synchronized across all branches
+            EnsureBranchCoaAccounts::syncInterbranchCounterpartyAccounts($branch);
+
             if (! empty($data['regenerate_skus_on_save'])) {
                 $skuRegenerationResult = app(RegenerateBranchProductSkus::class)->execute(
                     branch: $branch,
