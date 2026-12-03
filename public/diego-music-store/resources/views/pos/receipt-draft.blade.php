@@ -558,19 +558,25 @@
                 </div>
             </div>
 
-            <div class="details-container">
-                <div class="details-box">
-                    <h3>Disiapkan Oleh</h3>
-                    <p class="val">{{ $draft->salesRep->name }}</p>
-                    <p>Staff Penjualan / Kasir</p>
-                    <p>Cabang: {{ $draft->branch->name }}</p>
+            @if ($showCashier || $showCustomer)
+                <div class="details-container">
+                    @if ($showCashier)
+                        <div class="details-box">
+                            <h3>Disiapkan Oleh</h3>
+                            <p class="val">{{ $draft->salesRep->name }}</p>
+                            <p>Staff Penjualan / Kasir</p>
+                            <p>Cabang: {{ $draft->branch->name }}</p>
+                        </div>
+                    @endif
+                    @if ($showCustomer)
+                        <div class="details-box">
+                            <h3>Ditujukan Kepada</h3>
+                            <p class="val">{{ $draft->customer_name }}</p>
+                            <p>Pelanggan</p>
+                        </div>
+                    @endif
                 </div>
-                <div class="details-box">
-                    <h3>Ditujukan Kepada</h3>
-                    <p class="val">{{ $draft->customer_name }}</p>
-                    <p>Pelanggan</p>
-                </div>
-            </div>
+            @endif
 
             <table>
                 <thead>

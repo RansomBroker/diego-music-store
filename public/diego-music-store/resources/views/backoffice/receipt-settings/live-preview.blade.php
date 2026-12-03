@@ -29,11 +29,12 @@
     $resolvedStoreName = filled($activeCfg['store_display_name'] ?? null)
         ? $activeCfg['store_display_name']
         : ($store_display_name ?: ($branch?->store_name ?: ($branch?->name ?: 'Diego Music Store')));
-    $header_text = $activeCfg['header_text'] ?? ($header_text ?? '');
-    $resolvedFooter = filled($activeCfg['footer_text'] ?? null)
-        ? $activeCfg['footer_text']
-        : ($footer_text ?: 'Terima Kasih atas Kunjungan Anda.');
-    $invoice_footer_notes = $activeCfg['invoice_footer_notes'] ?? ($invoice_footer_notes ?? '');
+    $header_text = $activeCfg['header_text'] ?? '';
+    $footer_text = $activeCfg['footer_text'] ?? '';
+    $resolvedFooter = filled($footer_text)
+        ? $footer_text
+        : 'Terima Kasih atas Kunjungan Anda.';
+    $invoice_footer_notes = $activeCfg['invoice_footer_notes'] ?? '';
     $show_logo = (bool) ($activeCfg['show_logo'] ?? true);
     $show_customer = (bool) ($activeCfg['show_customer'] ?? true);
     $show_cashier = (bool) ($activeCfg['show_cashier'] ?? true);
@@ -102,8 +103,8 @@
     </div>
 
     <div class="overflow-x-auto pb-2">
-        <!-- 1. PREVIEW STRUK THERMAL (Template dari pos/receipt-settings) -->
-        <div x-show="previewMode === 'struk'" style="{{ $widthStyleFor($strukPaper) }}" class="bg-white text-gray-900 font-mono text-xs p-4 shadow-md rounded-lg border border-gray-200 mx-auto space-y-2.5 select-none">
+        <!-- 1. PREVIEW STRUK THERMAL (Template dari settingan print commit 37b1d7b) -->
+        <div x-show="previewMode === 'struk'" style="{{ $widthStyleFor($strukPaper) }}" class="bg-white text-slate-900 font-sans text-xs p-5 shadow-md rounded-lg border border-slate-200 mx-auto space-y-2.5 select-none">
             <div class="w-full text-center border-b-2 border-dashed border-gray-800 pb-2.5 space-y-1">
                 @if ($show_logo && $selectedLogoUrl)
                     <div class="mx-auto rounded overflow-hidden mb-1 flex items-center justify-center" style="height: {{ $strukLogo }}px;">
@@ -400,16 +401,22 @@
                 </div>
             </div>
 
-            <div class="grid grid-cols-2 gap-2">
-                <div class="bg-slate-50 p-2 rounded-lg border border-slate-100">
-                    <div class="text-[9px] font-bold uppercase text-slate-400">Disiapkan Oleh</div>
-                    <div class="font-semibold text-slate-800">{{ auth()->user()?->name ?: 'Kasir' }}</div>
+            @if ($show_cashier || $show_customer)
+                <div class="grid {{ ($show_cashier && $show_customer) ? 'grid-cols-2' : 'grid-cols-1' }} gap-2">
+                    @if ($show_cashier)
+                        <div class="bg-slate-50 p-2 rounded-lg border border-slate-100">
+                            <div class="text-[9px] font-bold uppercase text-slate-400">Disiapkan Oleh</div>
+                            <div class="font-semibold text-slate-800">{{ auth()->user()?->name ?: 'Kasir' }}</div>
+                        </div>
+                    @endif
+                    @if ($show_customer)
+                        <div class="bg-slate-50 p-2 rounded-lg border border-slate-100">
+                            <div class="text-[9px] font-bold uppercase text-slate-400">Ditujukan Kepada</div>
+                            <div class="font-semibold text-slate-800">Budi Santoso</div>
+                        </div>
+                    @endif
                 </div>
-                <div class="bg-slate-50 p-2 rounded-lg border border-slate-100">
-                    <div class="text-[9px] font-bold uppercase text-slate-400">Ditujukan Kepada</div>
-                    <div class="font-semibold text-slate-800">Budi Santoso</div>
-                </div>
-            </div>
+            @endif
 
             <table class="w-full text-[9.5px]">
                 <thead>

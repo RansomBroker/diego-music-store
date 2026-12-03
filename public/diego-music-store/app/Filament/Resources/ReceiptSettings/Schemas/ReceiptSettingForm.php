@@ -71,13 +71,13 @@ class ReceiptSettingForm
                 ->visible($isCat);
 
             $categoryFields[] = Toggle::make("category_settings.{$catKey}.show_customer")
-                ->label('Tampilkan Nama Pelanggan')
+                ->label($catKey === 'penawaran' ? 'Tampilkan Ditujukan Kepada (Pelanggan)' : 'Tampilkan Nama Pelanggan')
                 ->default(true)
                 ->live()
                 ->visible($isCat);
 
             $categoryFields[] = Toggle::make("category_settings.{$catKey}.show_cashier")
-                ->label('Tampilkan Nama Kasir')
+                ->label($catKey === 'penawaran' ? 'Tampilkan Disiapkan Oleh (Kasir/Sales)' : 'Tampilkan Nama Kasir')
                 ->default(true)
                 ->live()
                 ->visible($isCat);
@@ -96,13 +96,22 @@ class ReceiptSettingForm
                 ->columnSpanFull()
                 ->visible($isCat);
 
-            $categoryFields[] = Textarea::make("category_settings.{$catKey}.invoice_footer_notes")
-                ->label("Catatan Tambahan / Rekening — {$catLabel}")
-                ->rows(2)
-                ->maxLength(1000)
-                ->live(onBlur: true)
-                ->columnSpanFull()
-                ->visible($isCat);
+            if ($catKey !== 'struk') {
+                $extraNotesLabel = match ($catKey) {
+                    'bill' => 'Info Rekening / Catatan Pembayaran Tagihan',
+                    'invoice' => 'Catatan Pembayaran / Info Rekening Invoice',
+                    'penawaran' => 'Catatan Pembayaran / Syarat Penawaran',
+                    default => "Catatan Tambahan — {$catLabel}",
+                };
+
+                $categoryFields[] = Textarea::make("category_settings.{$catKey}.invoice_footer_notes")
+                    ->label($extraNotesLabel)
+                    ->rows(2)
+                    ->maxLength(1000)
+                    ->live(onBlur: true)
+                    ->columnSpanFull()
+                    ->visible($isCat);
+            }
         }
 
         return $schema
