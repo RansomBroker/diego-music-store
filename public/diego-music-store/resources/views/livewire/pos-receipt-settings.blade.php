@@ -68,6 +68,7 @@
                                 'paper_width' => $category_settings['struk']['paper_width'] ?? $paper_width,
                                 'category_settings' => $category_settings,
                                 'activeCategory' => $selectedCategory,
+                                'syncCategoryMethod' => 'selectCategory',
                                 'show_logo' => $show_logo,
                                 'show_customer' => $show_customer,
                                 'show_cashier' => $show_cashier,

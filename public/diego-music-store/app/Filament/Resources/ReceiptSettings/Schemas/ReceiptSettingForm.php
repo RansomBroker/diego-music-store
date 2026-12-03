@@ -173,6 +173,7 @@ class ReceiptSettingForm
                                         'paper_width' => $get('category_settings.struk.paper_width') ?: ($get('paper_width') ?: '80mm'),
                                         'category_settings' => $get('category_settings') ?: ReceiptSetting::defaultCategorySettings($get('paper_width') ?: '80mm'),
                                         'activeCategory' => $get('active_category') ?: 'struk',
+                                        'syncCategoryState' => 'data.active_category',
                                         'show_logo' => (bool) ($get('show_logo') ?? true),
                                         'show_customer' => (bool) ($get('show_customer') ?? true),
                                         'show_cashier' => (bool) ($get('show_cashier') ?? true),

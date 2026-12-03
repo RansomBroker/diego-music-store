@@ -3,10 +3,9 @@
     $selectedLogoUrl = ($branch && ! empty($branch->logo_path))
         ? \Illuminate\Support\Facades\Storage::url($branch->logo_path)
         : null;
-    $resolvedStoreName = $store_display_name ?: ($branch?->store_name ?: ($branch?->name ?: 'Diego Music Store'));
+    $fallbackStoreName = $store_display_name ?: ($branch?->store_name ?: ($branch?->name ?: 'Diego Music Store'));
     $resolvedBranchName = $branch?->name ?: 'Cabang Utama';
     $resolvedPhone = $branch?->phone ?: '08123456789';
-    $resolvedFooter = $footer_text ?: 'Terima Kasih atas Kunjungan Anda.';
     $normalizedCats = \App\Models\ReceiptSetting::normalizeCategorySettings(
         isset($category_settings) && is_array($category_settings) ? $category_settings : null,
         $paper_width ?? '80mm',
@@ -25,20 +24,29 @@
         ? $activeCategory
         : 'struk';
 
-    $activeCfg = $normalizedCats[$initialPreviewMode] ?? $normalizedCats['struk'];
-    $resolvedStoreName = filled($activeCfg['store_display_name'] ?? null)
-        ? $activeCfg['store_display_name']
-        : ($store_display_name ?: ($branch?->store_name ?: ($branch?->name ?: 'Diego Music Store')));
-    $header_text = $activeCfg['header_text'] ?? '';
-    $footer_text = $activeCfg['footer_text'] ?? '';
-    $resolvedFooter = filled($footer_text)
-        ? $footer_text
-        : 'Terima Kasih atas Kunjungan Anda.';
-    $invoice_footer_notes = $activeCfg['invoice_footer_notes'] ?? '';
-    $show_logo = (bool) ($activeCfg['show_logo'] ?? true);
-    $show_customer = (bool) ($activeCfg['show_customer'] ?? true);
-    $show_cashier = (bool) ($activeCfg['show_cashier'] ?? true);
-    $show_tax_details = (bool) ($activeCfg['show_tax_details'] ?? true);
+    $resolveCat = static function (string $key) use ($normalizedCats, $fallbackStoreName): array {
+        $cfg = $normalizedCats[$key] ?? $normalizedCats['struk'];
+        $footerText = (string) ($cfg['footer_text'] ?? '');
+
+        return [
+            'paper_width' => $cfg['paper_width'] ?? '80mm',
+            'logo_size' => (int) ($cfg['logo_size'] ?? 44),
+            'store_name' => filled($cfg['store_display_name'] ?? null) ? $cfg['store_display_name'] : $fallbackStoreName,
+            'header_text' => (string) ($cfg['header_text'] ?? ''),
+            'footer_text' => $footerText,
+            'resolved_footer' => filled($footerText) ? $footerText : 'Terima Kasih atas Kunjungan Anda.',
+            'invoice_footer_notes' => (string) ($cfg['invoice_footer_notes'] ?? ''),
+            'show_logo' => (bool) ($cfg['show_logo'] ?? true),
+            'show_customer' => (bool) ($cfg['show_customer'] ?? true),
+            'show_cashier' => (bool) ($cfg['show_cashier'] ?? true),
+            'show_tax_details' => (bool) ($cfg['show_tax_details'] ?? true),
+        ];
+    };
+
+    $struk = $resolveCat('struk');
+    $bill = $resolveCat('bill');
+    $invoice = $resolveCat('invoice');
+    $penawaran = $resolveCat('penawaran');
 
     $widthStyleFor = static fn (string $pw): string => match ($pw) {
         '58mm' => 'width: 240px;',
@@ -47,73 +55,77 @@
         default => 'width: 100%; max-width: 440px;',
     };
 
-    $strukPaper = $normalizedCats['struk']['paper_width'];
-    $strukLogo = $normalizedCats['struk']['logo_size'];
-    $billPaper = $normalizedCats['bill']['paper_width'];
-    $billLogo = $normalizedCats['bill']['logo_size'];
-    $invoicePaper = $normalizedCats['invoice']['paper_width'];
-    $invoiceLogo = $normalizedCats['invoice']['logo_size'];
-    $penawaranPaper = $normalizedCats['penawaran']['paper_width'];
-    $penawaranLogo = $normalizedCats['penawaran']['logo_size'];
+    $syncMethod = $syncCategoryMethod ?? null;
+    $syncState = $syncCategoryState ?? null;
+    $clickHandlerFor = static function (string $mode) use ($syncMethod, $syncState): string {
+        $js = "previewMode = '{$mode}';";
+        if (! empty($syncMethod)) {
+            $js .= " if (typeof \$wire !== 'undefined') { \$wire.{$syncMethod}('{$mode}'); }";
+        } elseif (! empty($syncState)) {
+            $js .= " if (typeof \$wire !== 'undefined') { \$wire.set('{$syncState}', '{$mode}'); }";
+        }
+
+        return $js;
+    };
 @endphp
 
 <div wire:key="live-preview-{{ $initialPreviewMode }}" x-data="{ previewMode: '{{ $initialPreviewMode }}' }" class="space-y-3">
-    <!-- Mode Switcher: Struk / Tagihan (Bill) / Invoice / Penawaran -->
-    <div class="flex flex-wrap items-center justify-center gap-1.5 p-1 bg-gray-100 dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700">
+    <!-- Mode Switcher: Struk / Tagihan (Bill) / Invoice / Penawaran (synced with Left Form) -->
+    <div class="flex flex-wrap items-center justify-center gap-1.5 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">
         <button
             type="button"
-            x-on:click="previewMode = 'struk'"
+            x-on:click="{{ $clickHandlerFor('struk') }}"
             :class="previewMode === 'struk'
-                ? 'bg-primary-600 text-white shadow-sm'
-                : 'text-gray-600 dark:text-gray-300 hover:bg-white/70 dark:hover:bg-gray-700/60'"
+                ? 'bg-blue-600 text-white shadow-sm'
+                : 'text-slate-600 dark:text-slate-300 hover:bg-white/80 dark:hover:bg-slate-700/60'"
             class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer"
         >
-            Struk ({{ $strukPaper }})
+            Struk ({{ $struk['paper_width'] }})
         </button>
         <button
             type="button"
-            x-on:click="previewMode = 'bill'"
+            x-on:click="{{ $clickHandlerFor('bill') }}"
             :class="previewMode === 'bill'
-                ? 'bg-primary-600 text-white shadow-sm'
-                : 'text-gray-600 dark:text-gray-300 hover:bg-white/70 dark:hover:bg-gray-700/60'"
+                ? 'bg-blue-600 text-white shadow-sm'
+                : 'text-slate-600 dark:text-slate-300 hover:bg-white/80 dark:hover:bg-slate-700/60'"
             class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer"
         >
-            Tagihan ({{ $billPaper }})
+            Tagihan ({{ $bill['paper_width'] }})
         </button>
         <button
             type="button"
-            x-on:click="previewMode = 'invoice'"
+            x-on:click="{{ $clickHandlerFor('invoice') }}"
             :class="previewMode === 'invoice'
-                ? 'bg-primary-600 text-white shadow-sm'
-                : 'text-gray-600 dark:text-gray-300 hover:bg-white/70 dark:hover:bg-gray-700/60'"
+                ? 'bg-blue-600 text-white shadow-sm'
+                : 'text-slate-600 dark:text-slate-300 hover:bg-white/80 dark:hover:bg-slate-700/60'"
             class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer"
         >
-            Invoice ({{ $invoicePaper }})
+            Invoice ({{ $invoice['paper_width'] }})
         </button>
         <button
             type="button"
-            x-on:click="previewMode = 'penawaran'"
+            x-on:click="{{ $clickHandlerFor('penawaran') }}"
             :class="previewMode === 'penawaran'
-                ? 'bg-primary-600 text-white shadow-sm'
-                : 'text-gray-600 dark:text-gray-300 hover:bg-white/70 dark:hover:bg-gray-700/60'"
+                ? 'bg-blue-600 text-white shadow-sm'
+                : 'text-slate-600 dark:text-slate-300 hover:bg-white/80 dark:hover:bg-slate-700/60'"
             class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer"
         >
-            Penawaran ({{ $penawaranPaper }})
+            Penawaran ({{ $penawaran['paper_width'] }})
         </button>
     </div>
 
     <div class="overflow-x-auto pb-2">
         <!-- 1. PREVIEW STRUK THERMAL (Template dari settingan print commit 37b1d7b) -->
-        <div x-show="previewMode === 'struk'" style="{{ $widthStyleFor($strukPaper) }}" class="bg-white text-slate-900 font-sans text-xs p-5 shadow-md rounded-lg border border-slate-200 mx-auto space-y-2.5 select-none">
+        <div x-show="previewMode === 'struk'" style="{{ $widthStyleFor($struk['paper_width']) }}" class="bg-white text-slate-900 font-sans text-xs p-5 shadow-md rounded-lg border border-slate-200 mx-auto space-y-2.5 select-none">
             <div class="w-full text-center border-b-2 border-dashed border-gray-800 pb-2.5 space-y-1">
-                @if ($show_logo && $selectedLogoUrl)
-                    <div class="mx-auto rounded overflow-hidden mb-1 flex items-center justify-center" style="height: {{ $strukLogo }}px;">
-                        <img src="{{ $selectedLogoUrl }}" alt="Logo" style="max-height: {{ $strukLogo }}px; max-width: 100%;" class="object-contain">
+                @if ($struk['show_logo'] && $selectedLogoUrl)
+                    <div class="mx-auto rounded overflow-hidden mb-1 flex items-center justify-center" style="height: {{ $struk['logo_size'] }}px;">
+                        <img src="{{ $selectedLogoUrl }}" alt="Logo" style="max-height: {{ $struk['logo_size'] }}px; max-width: 100%;" class="object-contain">
                     </div>
                 @endif
-                <div class="font-bold text-sm uppercase">{{ $resolvedStoreName }}</div>
-                @if (! empty($header_text))
-                    <div class="text-[10px] text-gray-600 italic">{!! nl2br(e($header_text)) !!}</div>
+                <div class="font-bold text-sm uppercase">{{ $struk['store_name'] }}</div>
+                @if (! empty($struk['header_text']))
+                    <div class="text-[10px] text-gray-600 italic">{!! nl2br(e($struk['header_text'])) !!}</div>
                 @endif
                 <div class="text-[10px]">{{ $resolvedBranchName }}</div>
                 @if ($branch?->address)
@@ -131,13 +143,13 @@
                     <span class="shrink-0">Tgl:</span>
                     <span class="text-right whitespace-nowrap">{{ now()->format('d/m/Y H:i') }}</span>
                 </div>
-                @if ($show_cashier)
+                @if ($struk['show_cashier'])
                     <div class="flex justify-between gap-2">
                         <span class="shrink-0">Kasir:</span>
                         <span class="text-right">{{ auth()->user()?->name ?: 'Kasir' }}</span>
                     </div>
                 @endif
-                @if ($show_customer)
+                @if ($struk['show_customer'])
                     <div class="flex justify-between gap-2">
                         <span class="shrink-0">Pelanggan:</span>
                         <span class="text-right">Budi Santoso</span>
@@ -163,7 +175,7 @@
                     <span>Subtotal:</span>
                     <span class="whitespace-nowrap">Rp 1.940.000</span>
                 </div>
-                @if ($show_tax_details)
+                @if ($struk['show_tax_details'])
                     <div class="flex justify-between gap-2">
                         <span>PPN (11%):</span>
                         <span class="whitespace-nowrap">Rp 213.400</span>
@@ -199,25 +211,25 @@
             </div>
 
             <div class="text-center text-[10px] pt-1 leading-tight text-gray-700">
-                {!! nl2br(e($resolvedFooter)) !!}
+                {!! nl2br(e($struk['resolved_footer'])) !!}
             </div>
         </div>
 
         <!-- 2. PREVIEW TAGIHAN / BILL (Base Template Bawaan POS Kasir) -->
-        <div x-show="previewMode === 'bill'" x-cloak style="{{ $widthStyleFor($billPaper) }}" class="bg-white text-gray-900 font-mono text-xs p-4 shadow-md rounded-lg border border-gray-200 mx-auto space-y-2.5 select-none">
+        <div x-show="previewMode === 'bill'" x-cloak style="{{ $widthStyleFor($bill['paper_width']) }}" class="bg-white text-gray-900 font-mono text-xs p-4 shadow-md rounded-lg border border-gray-200 mx-auto space-y-2.5 select-none">
             <div class="bg-black text-white text-center font-bold py-1 text-[11px] tracking-wider">
                 DRAFT TAGIHAN
             </div>
 
             <div class="w-full text-center border-b-2 border-double border-gray-900 pb-2 space-y-0.5">
-                @if ($show_logo && $selectedLogoUrl)
-                    <div class="mx-auto rounded overflow-hidden mb-1 flex items-center justify-center" style="height: {{ $billLogo }}px;">
-                        <img src="{{ $selectedLogoUrl }}" alt="Logo" style="max-height: {{ $billLogo }}px; max-width: 100%;" class="object-contain">
+                @if ($bill['show_logo'] && $selectedLogoUrl)
+                    <div class="mx-auto rounded overflow-hidden mb-1 flex items-center justify-center" style="height: {{ $bill['logo_size'] }}px;">
+                        <img src="{{ $selectedLogoUrl }}" alt="Logo" style="max-height: {{ $bill['logo_size'] }}px; max-width: 100%;" class="object-contain">
                     </div>
                 @endif
-                <div class="font-bold text-sm uppercase">{{ $resolvedStoreName }}</div>
-                @if (! empty($header_text))
-                    <div class="text-[10px] text-gray-600 italic">{!! nl2br(e($header_text)) !!}</div>
+                <div class="font-bold text-sm uppercase">{{ $bill['store_name'] }}</div>
+                @if (! empty($bill['header_text']))
+                    <div class="text-[10px] text-gray-600 italic">{!! nl2br(e($bill['header_text'])) !!}</div>
                 @endif
                 <div class="text-[10px]">{{ $resolvedBranchName }}</div>
                 <div class="text-[10px]">Telp: {{ $resolvedPhone }}</div>
@@ -232,13 +244,13 @@
                     <span>Tanggal:</span>
                     <span class="whitespace-nowrap">{{ now()->format('d/m/Y H:i') }}</span>
                 </div>
-                @if ($show_cashier)
+                @if ($bill['show_cashier'])
                     <div class="flex justify-between gap-2">
                         <span>Kasir:</span>
                         <span>{{ auth()->user()?->name ?: 'Kasir' }}</span>
                     </div>
                 @endif
-                @if ($show_customer)
+                @if ($bill['show_customer'])
                     <div class="flex justify-between gap-2">
                         <span>Pelanggan:</span>
                         <span>Budi Santoso</span>
@@ -260,7 +272,7 @@
                     <span>Subtotal:</span>
                     <span class="whitespace-nowrap">Rp 1.750.000</span>
                 </div>
-                @if ($show_tax_details)
+                @if ($bill['show_tax_details'])
                     <div class="flex justify-between gap-2">
                         <span>PPN (11%):</span>
                         <span class="whitespace-nowrap">Rp 192.500</span>
@@ -277,22 +289,22 @@
             </div>
 
             <div class="text-center text-[10px] text-gray-700 space-y-1">
-                <div>{!! nl2br(e($resolvedFooter)) !!}</div>
-                @if (! empty($invoice_footer_notes))
-                    <div class="border-t border-dashed border-gray-500 pt-1 text-gray-600">{!! nl2br(e($invoice_footer_notes)) !!}</div>
+                <div>{!! nl2br(e($bill['resolved_footer'])) !!}</div>
+                @if (! empty($bill['invoice_footer_notes']))
+                    <div class="border-t border-dashed border-gray-500 pt-1 text-gray-600">{!! nl2br(e($bill['invoice_footer_notes'])) !!}</div>
                 @endif
             </div>
         </div>
 
         <!-- 3. PREVIEW INVOICE (Base Template Bawaan POS Kasir) -->
-        <div x-show="previewMode === 'invoice'" x-cloak style="{{ $widthStyleFor($invoicePaper) }}" class="bg-white text-gray-900 font-mono text-[10px] p-4 shadow-md rounded-lg border border-gray-200 mx-auto space-y-2.5 select-none">
+        <div x-show="previewMode === 'invoice'" x-cloak style="{{ $widthStyleFor($invoice['paper_width']) }}" class="bg-white text-gray-900 font-mono text-[10px] p-4 shadow-md rounded-lg border border-gray-200 mx-auto space-y-2.5 select-none">
             <div class="text-center space-y-0.5">
-                @if ($show_logo && $selectedLogoUrl)
-                    <img src="{{ $selectedLogoUrl }}" alt="Logo" style="max-height: {{ $invoiceLogo }}px; max-width: 100%;" class="mx-auto mb-1 object-contain">
+                @if ($invoice['show_logo'] && $selectedLogoUrl)
+                    <img src="{{ $selectedLogoUrl }}" alt="Logo" style="max-height: {{ $invoice['logo_size'] }}px; max-width: 100%;" class="mx-auto mb-1 object-contain">
                 @endif
-                <div class="font-bold text-sm uppercase">{{ $resolvedStoreName }}</div>
-                @if (! empty($header_text))
-                    <div class="italic text-gray-600">{!! nl2br(e($header_text)) !!}</div>
+                <div class="font-bold text-sm uppercase">{{ $invoice['store_name'] }}</div>
+                @if (! empty($invoice['header_text']))
+                    <div class="italic text-gray-600">{!! nl2br(e($invoice['header_text'])) !!}</div>
                 @endif
                 <div>{{ $resolvedBranchName }} | Telp: {{ $resolvedPhone }}</div>
                 <div class="font-bold text-xs tracking-wider pt-1">INVOICE</div>
@@ -307,10 +319,10 @@
                     <div><span class="font-bold">Tanggal:</span> {{ now()->format('d/m/Y H:i') }}</div>
                 </div>
                 <div class="text-right">
-                    @if ($show_cashier)
+                    @if ($invoice['show_cashier'])
                         <div><span class="font-bold">Kasir:</span> {{ auth()->user()?->name ?: 'Kasir' }}</div>
                     @endif
-                    @if ($show_customer)
+                    @if ($invoice['show_customer'])
                         <div><span class="font-bold">Pelanggan:</span> Budi Santoso</div>
                     @endif
                 </div>
@@ -339,7 +351,7 @@
                         <span>Subtotal</span>
                         <span class="font-bold">Rp 1.750.000</span>
                     </div>
-                    @if ($show_tax_details)
+                    @if ($invoice['show_tax_details'])
                         <div class="flex justify-between">
                             <span>PPN (11%)</span>
                             <span class="font-bold">Rp 192.500</span>
@@ -352,14 +364,14 @@
                 </div>
             </div>
 
-            @if (! empty($invoice_footer_notes) || ! empty($footer_text))
+            @if (! empty($invoice['invoice_footer_notes']) || ! empty($invoice['footer_text']))
                 <div class="border border-dashed border-gray-800 p-2 text-[9.5px] space-y-1">
-                    @if (! empty($invoice_footer_notes))
+                    @if (! empty($invoice['invoice_footer_notes']))
                         <div class="font-bold">Catatan Pembayaran / Invoice:</div>
-                        <div>{!! nl2br(e($invoice_footer_notes)) !!}</div>
+                        <div>{!! nl2br(e($invoice['invoice_footer_notes'])) !!}</div>
                     @endif
-                    @if (! empty($footer_text))
-                        <div class="italic text-gray-600">{!! nl2br(e($footer_text)) !!}</div>
+                    @if (! empty($invoice['footer_text']))
+                        <div class="italic text-gray-600">{!! nl2br(e($invoice['footer_text'])) !!}</div>
                     @endif
                 </div>
             @endif
@@ -377,19 +389,19 @@
         </div>
 
         <!-- 4. PREVIEW PENAWARAN / DRAFT INVOICE A4 (Base Template Modern A4 POS Kasir) -->
-        <div x-show="previewMode === 'penawaran'" x-cloak style="{{ $widthStyleFor($penawaranPaper) }}" class="bg-white text-slate-700 font-sans text-[10px] p-4 shadow-md rounded-xl border border-slate-200 mx-auto space-y-3 select-none">
+        <div x-show="previewMode === 'penawaran'" x-cloak style="{{ $widthStyleFor($penawaran['paper_width']) }}" class="bg-white text-slate-700 font-sans text-[10px] p-4 shadow-md rounded-xl border border-slate-200 mx-auto space-y-3 select-none">
             <div class="bg-red-50 border border-red-200 text-red-600 text-center font-extrabold py-1.5 rounded-lg text-[10px] tracking-wider">
                 DOKUMEN PENAWARAN HARGA
             </div>
 
             <div class="flex justify-between items-start border-b border-slate-200 pb-2.5 gap-2">
                 <div>
-                    @if ($show_logo && $selectedLogoUrl)
-                        <img src="{{ $selectedLogoUrl }}" alt="Logo" style="max-height: {{ $penawaranLogo }}px; max-width: 100%;" class="mb-1 object-contain">
+                    @if ($penawaran['show_logo'] && $selectedLogoUrl)
+                        <img src="{{ $selectedLogoUrl }}" alt="Logo" style="max-height: {{ $penawaran['logo_size'] }}px; max-width: 100%;" class="mb-1 object-contain">
                     @endif
-                    <div class="text-sm font-extrabold text-slate-800">{{ $resolvedStoreName }}</div>
-                    @if (! empty($header_text))
-                        <div class="text-[9.5px] italic text-slate-500">{!! nl2br(e($header_text)) !!}</div>
+                    <div class="text-sm font-extrabold text-slate-800">{{ $penawaran['store_name'] }}</div>
+                    @if (! empty($penawaran['header_text']))
+                        <div class="text-[9.5px] italic text-slate-500">{!! nl2br(e($penawaran['header_text'])) !!}</div>
                     @endif
                     <div class="font-semibold text-slate-600">{{ $resolvedBranchName }}</div>
                     <div class="text-slate-500">Telp: {{ $resolvedPhone }}</div>
@@ -401,15 +413,15 @@
                 </div>
             </div>
 
-            @if ($show_cashier || $show_customer)
-                <div class="grid {{ ($show_cashier && $show_customer) ? 'grid-cols-2' : 'grid-cols-1' }} gap-2">
-                    @if ($show_cashier)
+            @if ($penawaran['show_cashier'] || $penawaran['show_customer'])
+                <div class="grid {{ ($penawaran['show_cashier'] && $penawaran['show_customer']) ? 'grid-cols-2' : 'grid-cols-1' }} gap-2">
+                    @if ($penawaran['show_cashier'])
                         <div class="bg-slate-50 p-2 rounded-lg border border-slate-100">
                             <div class="text-[9px] font-bold uppercase text-slate-400">Disiapkan Oleh</div>
                             <div class="font-semibold text-slate-800">{{ auth()->user()?->name ?: 'Kasir' }}</div>
                         </div>
                     @endif
-                    @if ($show_customer)
+                    @if ($penawaran['show_customer'])
                         <div class="bg-slate-50 p-2 rounded-lg border border-slate-100">
                             <div class="text-[9px] font-bold uppercase text-slate-400">Ditujukan Kepada</div>
                             <div class="font-semibold text-slate-800">Budi Santoso</div>
@@ -441,7 +453,7 @@
                         <span class="text-slate-500">Subtotal</span>
                         <span class="font-semibold">Rp 1.750.000</span>
                     </div>
-                    @if ($show_tax_details)
+                    @if ($penawaran['show_tax_details'])
                         <div class="flex justify-between">
                             <span class="text-slate-500">PPN (11%)</span>
                             <span class="font-semibold">Rp 192.500</span>
@@ -454,14 +466,14 @@
                 </div>
             </div>
 
-            @if (! empty($invoice_footer_notes) || ! empty($footer_text))
+            @if (! empty($penawaran['invoice_footer_notes']) || ! empty($penawaran['footer_text']))
                 <div class="bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-[9.5px] space-y-1">
-                    @if (! empty($invoice_footer_notes))
+                    @if (! empty($penawaran['invoice_footer_notes']))
                         <div class="font-bold text-slate-800">Catatan Pembayaran / Tagihan</div>
-                        <div class="text-slate-600">{!! nl2br(e($invoice_footer_notes)) !!}</div>
+                        <div class="text-slate-600">{!! nl2br(e($penawaran['invoice_footer_notes'])) !!}</div>
                     @endif
-                    @if (! empty($footer_text))
-                        <div class="italic text-slate-500">{!! nl2br(e($footer_text)) !!}</div>
+                    @if (! empty($penawaran['footer_text']))
+                        <div class="italic text-slate-500">{!! nl2br(e($penawaran['footer_text'])) !!}</div>
                     @endif
                 </div>
             @endif
