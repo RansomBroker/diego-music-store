@@ -223,7 +223,7 @@ class POS extends Component
                             'variant_id' => $v->id,
                             'name' => $name,
                             'price' => $item->unit_price,
-                            'base_price' => (int) $v->price,
+                            'base_price' => $v->priceForBranch($this->selectedBranchId),
                             'tier_prices' => $tierPricesMap,
                             'qty' => $item->quantity,
                             'type' => $v->product->type,
@@ -272,12 +272,15 @@ class POS extends Component
             return;
         }
 
-        $variants = ProductVariant::with('tierPrices')->whereIn('id', array_keys($this->cart))->get()->keyBy('id');
+        $variants = ProductVariant::with([
+            'tierPrices',
+            'branchPrices' => fn ($q) => $q->where('branch_id', $this->selectedBranchId),
+        ])->whereIn('id', array_keys($this->cart))->get()->keyBy('id');
         foreach ($this->cart as $variantId => $item) {
             $variant = $variants->get($variantId);
             if ($variant) {
                 $this->cart[$variantId]['pricing_tier_id'] = $value;
-                $this->cart[$variantId]['price'] = $variant->priceForTier($value);
+                $this->cart[$variantId]['price'] = $variant->priceForTier($value, $this->selectedBranchId);
                 $this->recalculateItemDiscountAmount($variantId);
             }
         }

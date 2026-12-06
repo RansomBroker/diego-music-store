@@ -82,6 +82,7 @@ class PosBarcodePrint extends Component
             return;
         }
 
+        $activeBranchId = auth()->check() ? \App\Helpers\BranchHelper::getActiveBranchId() : null;
         $addedCount = 0;
         foreach ($variants as $variant) {
             if (isset($this->printQueue[$variant->id])) {
@@ -92,7 +93,7 @@ class PosBarcodePrint extends Component
                     'name'       => $variant->product->name . ($variant->name ? ' (' . $variant->name . ')' : ''),
                     'sku'        => $variant->sku ?: '',
                     'barcode'    => $variant->barcode ?: '',
-                    'price'      => $variant->price ?: 0,
+                    'price'      => $variant->priceForBranch($activeBranchId) ?: 0,
                     'qty'        => 1,
                 ];
             }
@@ -150,7 +151,11 @@ class PosBarcodePrint extends Component
 
     public function addVariant(int $variantId): void
     {
-        $variant = ProductVariant::with('product')->find($variantId);
+        $activeBranchId = auth()->check() ? \App\Helpers\BranchHelper::getActiveBranchId() : null;
+        $variant = ProductVariant::with([
+            'product',
+            'branchPrices' => fn ($q) => $activeBranchId ? $q->where('branch_id', $activeBranchId) : $q,
+        ])->find($variantId);
         if (!$variant) return;
 
         if (isset($this->printQueue[$variantId])) {
@@ -161,7 +166,7 @@ class PosBarcodePrint extends Component
                 'name'       => $variant->product->name . ($variant->name ? ' (' . $variant->name . ')' : ''),
                 'sku'        => $variant->sku ?: '',
                 'barcode'    => $variant->barcode ?: '',
-                'price'      => $variant->price ?: 0,
+                'price'      => $variant->priceForBranch($activeBranchId) ?: 0,
                 'qty'        => 1,
             ];
         }

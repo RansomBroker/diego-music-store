@@ -20,7 +20,9 @@ trait WithCartManagement
         $branchId = $this->selectedBranchId;
         $variant = ProductVariant::with([
             'product:id,name,type,category',
-            'branchStocks' => fn($q) => $q->select('id', 'product_variant_id', 'branch_id', 'stock')
+            'branchStocks' => fn($q) => $q->select('id', 'product_variant_id', 'branch_id', 'stock', 'hpp')
+                ->when($branchId, fn($sq) => $sq->where('branch_id', $branchId)),
+            'branchPrices' => fn($q) => $q->select('id', 'product_variant_id', 'branch_id', 'price', 'cost_price', 'hpp', 'discount_value', 'discount_type', 'tax_value', 'tax_type')
                 ->when($branchId, fn($sq) => $sq->where('branch_id', $branchId)),
             'tierPrices:id,product_variant_id,pricing_tier_id,price',
             'bundleItems.childVariant.product:id,name,type',
@@ -74,22 +76,24 @@ trait WithCartManagement
                 }
             }
 
+            $branchPricing = $variant->getBranchPricing($this->selectedBranchId);
+
             $this->cart[$variantId] = [
                 'variant_id' => $variant->id,
                 'name' => $name,
-                'price' => $variant->priceForTier($tierId),
-                'base_price' => (int) $variant->price,
+                'price' => $variant->priceForTier($tierId, $this->selectedBranchId),
+                'base_price' => (int) $branchPricing['price'],
                 'tier_prices' => $tierPricesMap,
                 'qty' => 1,
                 'type' => $variant->product->type,
                 'category' => $variant->product->category ?? null,
                 'emoji' => $variant->product->isService() ? '🛠️' : ($variant->product->isBundle() ? '📦' : '🎸'),
                 'notes' => '',
-                'discount_value' => $variant->discount_value ?? 0,
-                'discount_type' => (!empty($variant->discount_value) && $variant->discount_value > 0) ? ($variant->discount_type ?? 'percent') : 'percent',
+                'discount_value' => $branchPricing['discount_value'] ?? 0,
+                'discount_type' => (!empty($branchPricing['discount_value']) && $branchPricing['discount_value'] > 0) ? ($branchPricing['discount_type'] ?? 'percent') : 'percent',
                 'discount_amount' => 0,
-                'tax_value' => $variant->tax_value ?? 0,
-                'tax_type' => $variant->tax_type ?? 'percent',
+                'tax_value' => $branchPricing['tax_value'] ?? 0,
+                'tax_type' => $branchPricing['tax_type'] ?? 'percent',
                 'tax_amount' => 0,
                 'pricing_tier_id' => $tierId,
                 'sales_rep_id' => null, // Optional item-level sales rep
@@ -181,7 +185,9 @@ trait WithCartManagement
         $branchId = $this->selectedBranchId;
         $variant = ProductVariant::with([
             'product:id,name,type,category,is_active',
-            'branchStocks' => fn($q) => $q->select('id', 'product_variant_id', 'branch_id', 'stock')
+            'branchStocks' => fn($q) => $q->select('id', 'product_variant_id', 'branch_id', 'stock', 'hpp')
+                ->when($branchId, fn($sq) => $sq->where('branch_id', $branchId)),
+            'branchPrices' => fn($q) => $q->select('id', 'product_variant_id', 'branch_id', 'price', 'cost_price', 'hpp', 'discount_value', 'discount_type', 'tax_value', 'tax_type')
                 ->when($branchId, fn($sq) => $sq->where('branch_id', $branchId)),
             'tierPrices:id,product_variant_id,pricing_tier_id,price',
             'bundleItems.childVariant.product:id,name,type',
@@ -221,9 +227,12 @@ trait WithCartManagement
             $price = $item['tier_prices'][$tierId] ?? null;
 
             if ($price === null) {
-                $variant = ProductVariant::with('tierPrices')->find($variantId);
+                $variant = ProductVariant::with([
+                    'tierPrices',
+                    'branchPrices' => fn ($q) => $q->where('branch_id', $this->selectedBranchId),
+                ])->find($variantId);
                 if ($variant) {
-                    $price = $variant->priceForTier($tierId);
+                    $price = $variant->priceForTier($tierId, $this->selectedBranchId);
                     if (!isset($item['tier_prices'])) {
                         $item['tier_prices'] = [];
                     }

@@ -1,6 +1,13 @@
 @php
-    $variant = $variantId ? \App\Models\ProductVariant::with('product')->find($variantId) : null;
+    $resolvedBranchId = isset($branchId) && (int) $branchId > 0
+        ? (int) $branchId
+        : (auth()->check() ? \App\Helpers\BranchHelper::getActiveBranchId() : null);
+    $variant = $variantId ? \App\Models\ProductVariant::with([
+        'product',
+        'branchPrices' => fn ($q) => $resolvedBranchId ? $q->where('branch_id', $resolvedBranchId) : $q,
+    ])->find($variantId) : null;
     $newPrice = intval($newPrice ?? 0);
+    $currentCostPrice = $variant ? $variant->costPriceForBranch($resolvedBranchId) : 0;
 @endphp
 
 @if ($variant)
@@ -11,9 +18,9 @@
         </p>
         <div class="grid grid-cols-2 gap-4 mt-3 pt-3 border-t border-gray-200/60 dark:border-gray-700/60">
             <div>
-                <span class="text-xs text-gray-500 dark:text-gray-400 block">Harga Beli Saat Ini (Master)</span>
+                <span class="text-xs text-gray-500 dark:text-gray-400 block">Harga Beli Saat Ini (Cabang)</span>
                 <span class="text-sm font-semibold text-gray-800 dark:text-gray-200">
-                    {{ \App\Helpers\FormatHelper::rupiah($variant->cost_price ?? 0) }}
+                    {{ \App\Helpers\FormatHelper::rupiah($currentCostPrice) }}
                 </span>
             </div>
             <div>

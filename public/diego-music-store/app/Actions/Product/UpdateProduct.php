@@ -2,14 +2,17 @@
 
 namespace App\Actions\Product;
 
+use App\Helpers\BranchHelper;
 use App\Helpers\ProductHelper;
+use App\Models\PricingTier;
 use App\Models\Product;
-use App\Models\ProductVariant;
-use App\Models\ProductTierPrice;
 use App\Models\ProductBranchPrice;
 use App\Models\ProductBranchStock;
 use App\Models\ProductBundle;
+use App\Models\ProductTierPrice;
+use App\Models\ProductVariant;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class UpdateProduct
 {
@@ -18,11 +21,14 @@ class UpdateProduct
      *
      * @param  Product  $product
      * @param  array<string, mixed>  $data
+     * @param  int|null  $branchId  Active branch context for isolated branch pricing.
      * @return Product
      */
-    public function execute(Product $product, array $data): Product
+    public function execute(Product $product, array $data, ?int $branchId = null): Product
     {
-        return DB::transaction(function () use ($product, $data) {
+        $targetBranchId = $this->resolveTargetBranchId($data, $branchId);
+
+        return DB::transaction(function () use ($product, $data, $targetBranchId) {
             $product->update([
                 'name' => $data['name'],
                 'type' => $data['type'],
@@ -59,24 +65,30 @@ class UpdateProduct
                 foreach ($data['variants'] as $variantData) {
                     if (!empty($variantData['id'])) {
                         $variant = ProductVariant::find($variantData['id']);
+                        $isShared = $targetBranchId !== null && $this->isVariantSharedWithOtherBranch($variant->id, $targetBranchId);
+
                         $variantUpdateData = [
                             'sku' => filled($variantData['sku'] ?? null)
                                 ? trim((string) $variantData['sku'])
                                 : ($variant?->sku ?: ProductHelper::generateUniqueSku()),
                             'barcode' => $variantData['barcode'] ?? null,
                             'name' => $variantData['name'],
-                            'price' => $variantData['price'] ?? 0,
-                            'discount_value' => $variantData['discount_value'] ?? 0,
-                            'discount_type' => $variantData['discount_type'] ?? 'fixed',
-                            'tax_value' => $variantData['tax_value'] ?? 0,
-                            'tax_type' => $variantData['tax_type'] ?? 'percent',
                             'is_active' => true,
                         ];
-                        if (array_key_exists('cost_price', $variantData)) {
-                            $variantUpdateData['cost_price'] = $variantData['cost_price'] ?? 0;
-                        }
-                        if (array_key_exists('hpp', $variantData)) {
-                            $variantUpdateData['hpp'] = $variantData['hpp'] ?? ($variantData['cost_price'] ?? 0);
+
+                        // Only update global variant price columns when not shared with another branch.
+                        if (! $isShared) {
+                            $variantUpdateData['price'] = $variantData['price'] ?? 0;
+                            $variantUpdateData['discount_value'] = $variantData['discount_value'] ?? 0;
+                            $variantUpdateData['discount_type'] = $variantData['discount_type'] ?? 'fixed';
+                            $variantUpdateData['tax_value'] = $variantData['tax_value'] ?? 0;
+                            $variantUpdateData['tax_type'] = $variantData['tax_type'] ?? 'percent';
+                            if (array_key_exists('cost_price', $variantData)) {
+                                $variantUpdateData['cost_price'] = $variantData['cost_price'] ?? 0;
+                            }
+                            if (array_key_exists('hpp', $variantData)) {
+                                $variantUpdateData['hpp'] = $variantData['hpp'] ?? ($variantData['cost_price'] ?? 0);
+                            }
                         }
                         $variant->update($variantUpdateData);
                     } else {
@@ -98,39 +110,31 @@ class UpdateProduct
                         ]);
                     }
 
-                    // Sync Tier Prices
-                    ProductTierPrice::where('product_variant_id', $variant->id)->delete();
-                    if (!empty($variantData['tier_prices'])) {
-                        foreach ($variantData['tier_prices'] as $tierId => $price) {
-                            if ($price !== null && $price !== '') {
-                                ProductTierPrice::create([
-                                    'product_variant_id' => $variant->id,
-                                    'pricing_tier_id' => $tierId,
-                                    'price' => $price,
-                                ]);
-                            }
-                        }
+                    // Persist isolated branch pricing for the active branch
+                    if ($targetBranchId !== null) {
+                        $this->upsertBranchPricing($variant, $targetBranchId, $variantData, $product->isService());
                     }
 
-                    // Sync Branch Prices
-                    ProductBranchPrice::where('product_variant_id', $variant->id)->delete();
+                    // Sync Tier Prices (scoped to active branch when pricing_tiers has branch_id)
+                    $this->syncTierPrices($variant->id, $variantData['tier_prices'] ?? [], $targetBranchId);
+
+                    // Upsert explicit Branch Prices without deleting other branches' prices
                     if (!empty($variantData['branch_prices'])) {
-                        foreach ($variantData['branch_prices'] as $branchId => $price) {
+                        foreach ($variantData['branch_prices'] as $bpBranchId => $price) {
                             if ($price !== null && $price !== '') {
-                                ProductBranchPrice::create([
-                                    'product_variant_id' => $variant->id,
-                                    'branch_id' => $branchId,
-                                    'price' => $price,
-                                ]);
+                                ProductBranchPrice::updateOrCreate(
+                                    [
+                                        'product_variant_id' => $variant->id,
+                                        'branch_id' => (int) $bpBranchId,
+                                    ],
+                                    ['price' => (int) $price]
+                                );
                             }
                         }
                     }
-
-
                 }
             } else {
                 // Single default variant or bundle/service
-                // Delete all variants except the first one
                 $variants = $product->variants;
                 $variant = $variants->first();
 
@@ -168,57 +172,55 @@ class UpdateProduct
                         'is_active' => true,
                     ]);
                 } else {
+                    $isShared = $targetBranchId !== null && $this->isVariantSharedWithOtherBranch($variant->id, $targetBranchId);
+
                     $singleUpdateData = [
                         'sku' => filled($data['sku'] ?? null)
                             ? trim((string) $data['sku'])
                             : ($variant->sku ?: ProductHelper::generateUniqueSku()),
                         'barcode' => $data['barcode'] ?? null,
                         'name' => null, // ensure it's default
-                        'price' => $data['price'] ?? 0,
-                        'discount_value' => $data['discount_value'] ?? 0,
-                        'discount_type' => $data['discount_type'] ?? 'fixed',
-                        'tax_value' => $data['tax_value'] ?? 0,
-                        'tax_type' => $data['tax_type'] ?? 'percent',
                         'is_active' => true,
                     ];
-                    if (array_key_exists('cost_price', $data)) {
-                        $singleUpdateData['cost_price'] = $data['cost_price'] ?? 0;
-                    }
-                    if (array_key_exists('hpp', $data)) {
-                        $singleUpdateData['hpp'] = $data['hpp'] ?? ($data['cost_price'] ?? 0);
+
+                    if (! $isShared) {
+                        $singleUpdateData['price'] = $data['price'] ?? 0;
+                        $singleUpdateData['discount_value'] = $data['discount_value'] ?? 0;
+                        $singleUpdateData['discount_type'] = $data['discount_type'] ?? 'fixed';
+                        $singleUpdateData['tax_value'] = $data['tax_value'] ?? 0;
+                        $singleUpdateData['tax_type'] = $data['tax_type'] ?? 'percent';
+                        if (array_key_exists('cost_price', $data)) {
+                            $singleUpdateData['cost_price'] = $data['cost_price'] ?? 0;
+                        }
+                        if (array_key_exists('hpp', $data)) {
+                            $singleUpdateData['hpp'] = $data['hpp'] ?? ($data['cost_price'] ?? 0);
+                        }
                     }
                     $variant->update($singleUpdateData);
                 }
 
-                // Sync Tier Prices
-                ProductTierPrice::where('product_variant_id', $variant->id)->delete();
-                if (!empty($data['tier_prices'])) {
-                    foreach ($data['tier_prices'] as $tierId => $price) {
-                        if ($price !== null && $price !== '') {
-                            ProductTierPrice::create([
-                                'product_variant_id' => $variant->id,
-                                'pricing_tier_id' => $tierId,
-                                'price' => $price,
-                            ]);
-                        }
-                    }
+                // Persist isolated branch pricing for the active branch
+                if ($targetBranchId !== null) {
+                    $this->upsertBranchPricing($variant, $targetBranchId, $data, $product->isService());
                 }
 
-                // Sync Branch Prices
-                ProductBranchPrice::where('product_variant_id', $variant->id)->delete();
+                // Sync Tier Prices (scoped to active branch when pricing_tiers has branch_id)
+                $this->syncTierPrices($variant->id, $data['tier_prices'] ?? [], $targetBranchId);
+
+                // Upsert explicit Branch Prices without deleting other branches' prices
                 if (!empty($data['branch_prices'])) {
-                    foreach ($data['branch_prices'] as $branchId => $price) {
+                    foreach ($data['branch_prices'] as $bpBranchId => $price) {
                         if ($price !== null && $price !== '') {
-                            ProductBranchPrice::create([
-                                'product_variant_id' => $variant->id,
-                                'branch_id' => $branchId,
-                                'price' => $price,
-                            ]);
+                            ProductBranchPrice::updateOrCreate(
+                                [
+                                    'product_variant_id' => $variant->id,
+                                    'branch_id' => (int) $bpBranchId,
+                                ],
+                                ['price' => (int) $price]
+                            );
                         }
                     }
                 }
-
-
 
                 // Sync Bundle Components (only if bundle)
                 ProductBundle::where('parent_variant_id', $variant->id)->delete();
@@ -237,5 +239,100 @@ class UpdateProduct
 
             return $product;
         });
+    }
+
+    protected function resolveTargetBranchId(array $data, ?int $branchId = null): ?int
+    {
+        if ($branchId !== null && $branchId > 0) {
+            return $branchId;
+        }
+
+        if (! empty($data['branch_id'])) {
+            return (int) $data['branch_id'];
+        }
+
+        if (auth()->check()) {
+            try {
+                return BranchHelper::getActiveBranchId();
+            } catch (\Throwable) {
+                return null;
+            }
+        }
+
+        return null;
+    }
+
+    protected function isVariantSharedWithOtherBranch(int $variantId, int $branchId): bool
+    {
+        if (ProductBranchStock::where('product_variant_id', $variantId)->where('branch_id', '!=', $branchId)->exists()) {
+            return true;
+        }
+
+        return ProductBranchPrice::where('product_variant_id', $variantId)->where('branch_id', '!=', $branchId)->exists();
+    }
+
+    protected function upsertBranchPricing(ProductVariant $variant, int $branchId, array $payload, bool $isService): void
+    {
+        $existing = ProductBranchPrice::where('product_variant_id', $variant->id)
+            ->where('branch_id', $branchId)
+            ->first();
+
+        $updateData = [
+            'price' => (int) ($payload['price'] ?? ($existing?->price ?? $variant->price ?? 0)),
+            'discount_value' => (float) ($payload['discount_value'] ?? ($existing?->discount_value ?? $variant->discount_value ?? 0)),
+            'discount_type' => $payload['discount_type'] ?? ($existing?->discount_type ?? $variant->discount_type ?: 'fixed'),
+            'tax_value' => (float) ($payload['tax_value'] ?? ($existing?->tax_value ?? $variant->tax_value ?? 0)),
+            'tax_type' => $payload['tax_type'] ?? ($existing?->tax_type ?? $variant->tax_type ?: 'percent'),
+        ];
+
+        if (array_key_exists('cost_price', $payload)) {
+            $updateData['cost_price'] = (int) ($payload['cost_price'] ?? 0);
+        } elseif ($existing) {
+            $updateData['cost_price'] = (int) $existing->cost_price;
+        } else {
+            $updateData['cost_price'] = (int) ($variant->cost_price ?? 0);
+        }
+
+        if (array_key_exists('hpp', $payload)) {
+            $updateData['hpp'] = $isService ? 0 : (int) ($payload['hpp'] ?? $updateData['cost_price']);
+        } elseif ($existing) {
+            $updateData['hpp'] = (int) $existing->hpp;
+        } else {
+            $updateData['hpp'] = $isService ? 0 : (int) ($variant->hpp ?: $updateData['cost_price']);
+        }
+
+        ProductBranchPrice::updateOrCreate(
+            [
+                'product_variant_id' => $variant->id,
+                'branch_id' => $branchId,
+            ],
+            $updateData
+        );
+
+        if (! $isService && array_key_exists('hpp', $payload)) {
+            ProductBranchStock::where('product_variant_id', $variant->id)
+                ->where('branch_id', $branchId)
+                ->update(['hpp' => $updateData['hpp']]);
+        }
+    }
+
+    protected function syncTierPrices(int $variantId, array $tierPrices, ?int $branchId): void
+    {
+        $query = ProductTierPrice::where('product_variant_id', $variantId);
+        if ($branchId !== null && Schema::hasColumn('pricing_tiers', 'branch_id')) {
+            $branchTierIds = PricingTier::where('branch_id', $branchId)->pluck('id')->all();
+            $query->whereIn('pricing_tier_id', $branchTierIds);
+        }
+        $query->delete();
+
+        foreach ($tierPrices as $tierId => $price) {
+            if ($price !== null && $price !== '') {
+                ProductTierPrice::create([
+                    'product_variant_id' => $variantId,
+                    'pricing_tier_id' => (int) $tierId,
+                    'price' => (int) $price,
+                ]);
+            }
+        }
     }
 }

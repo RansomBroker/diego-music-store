@@ -1,0 +1,2772 @@
+project: diego-music-store-project
+columns:
+- id: draft_prd
+  label: Draft PRD
+  description: Menyusun requirement & impact map
+- id: ready_for_ai
+  label: Ready for AI
+  description: Siap dikerjakan AI Agent via MCP
+- id: in_progress
+  label: In Progress
+  description: Sedang dikerjakan AI Agent
+- id: review
+  label: Review / Revision
+  description: Menunggu review atau ada revisi user
+- id: testing
+  label: Testing
+  description: Verifikasi test & halaman terdampak
+- id: done
+  label: Done
+  description: Selesai & terverifikasi
+next_task_number: 11
+tasks:
+- id: TASK-001
+  prd_id: PRD-001-sensor-harga-menyeluruh-front-office-sesuai-pric
+  epic_id: ''
+  title: Sensor Harga Menyeluruh Front Office Sesuai Pricing Tier Customer
+  summary: Isolasi PricingTier & settingnya per cabang (branch_id) + perluasan sensor
+    harga (censor_prices) dari POS Kasir ke Daftar Transaksi FO, Laporan Penjualan
+    FO, dan detail transaksi halaman Front Office lainnya.
+  status: draft_prd
+  priority: high
+  entities:
+  - PricingTier
+  - Branch
+  - Sale
+  - SaleItem
+  - Customer
+  - ProductTierPrice
+  affected_pages:
+  - surface: 'Filament Page: PurchaseReport'
+    surface_type: filament_page
+    path: app/Filament/Pages/Reports/PurchaseReport.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - PurchaseTransaction
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - grand_total
+    - subtotal
+    lines:
+    - 64
+  - surface: 'Filament Resource: CustomerForm'
+    surface_type: filament_resource
+    path: app/Filament/Resources/Customers/Schemas/CustomerForm.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - CustomerLabel
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - pricing_tier_id
+    lines:
+    - 45
+  - surface: 'Filament Resource: PurchaseTransactionForm'
+    surface_type: filament_resource
+    path: app/Filament/Resources/PurchaseTransactions/Schemas/PurchaseTransactionForm.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - PricingTier
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - censor_prices
+    lines:
+    - 646
+  - surface: 'Filament Resource: SupplierPaymentForm'
+    surface_type: filament_resource
+    path: app/Filament/Resources/SupplierPayments/Schemas/SupplierPaymentForm.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - PurchaseTransaction
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - grand_total
+    lines:
+    - 269
+    - 271
+    - 304
+  - surface: 'Livewire: POS'
+    surface_type: livewire_component
+    path: app/Livewire/POS.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Customer
+    - PricingTier
+    - Sale
+    - SaleCategory
+    access_types:
+    - READS
+    matched_fields:
+    - censor_prices
+    - discount_amount
+    - grand_total
+    - name
+    - pricing_tier_id
+    lines:
+    - 38
+    - 49
+    - 171
+    - 456
+    - 464
+  - surface: 'Livewire: POSCashSession'
+    surface_type: livewire_component
+    path: app/Livewire/POSCashSession.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Sale
+    access_types:
+    - READS
+    matched_fields:
+    - grand_total
+    lines:
+    - 478
+  - surface: 'Livewire: PosBranchPerformance'
+    surface_type: livewire_component
+    path: app/Livewire/PosBranchPerformance.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Customer
+    - Sale
+    - SaleItem
+    access_types:
+    - READS
+    matched_fields:
+    - grand_total
+    - name
+    lines:
+    - 75
+    - 85
+    - 119
+    - 120
+    - 137
+  - surface: 'Livewire: PosCustomerPayments'
+    surface_type: livewire_component
+    path: app/Livewire/PosCustomerPayments.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Customer
+    - Sale
+    access_types:
+    - READS
+    matched_fields:
+    - grand_total
+    - name
+    lines:
+    - 164
+    - 289
+    - 328
+    - 383
+    - 420
+  - surface: 'Livewire: PosCustomers'
+    surface_type: livewire_component
+    path: app/Livewire/PosCustomers.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Customer
+    - CustomerLabel
+    - PricingTier
+    - SaleCategory
+    access_types:
+    - READS
+    - WRITES
+    matched_fields:
+    - name
+    - pricing_tier_id
+    lines:
+    - 68
+    - 74
+    - 119
+    - 170
+    - 200
+  - surface: 'Livewire: PosSupplierPayments'
+    surface_type: livewire_component
+    path: app/Livewire/PosSupplierPayments.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Customer
+    - Sale
+    access_types:
+    - READS
+    matched_fields:
+    - grand_total
+    - name
+    lines:
+    - 147
+    - 243
+    - 346
+    - 377
+  - surface: 'Livewire: WithCustomerManagement'
+    surface_type: livewire_component
+    path: app/Livewire/Traits/POS/WithCustomerManagement.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Customer
+    access_types:
+    - READS
+    matched_fields:
+    - pricing_tier_id
+    lines:
+    - 24
+  - surface: 'Livewire: WithDraftTransactions'
+    surface_type: livewire_component
+    path: app/Livewire/Traits/POS/WithDraftTransactions.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Customer
+    - PosHeldTransaction
+    access_types:
+    - READS
+    matched_fields:
+    - discount_amount
+    - pricing_tier_id
+    lines:
+    - 40
+    - 42
+    - 55
+    - 94
+    - 111
+  - surface: 'Livewire: WithPaymentHandling'
+    surface_type: livewire_component
+    path: app/Livewire/Traits/POS/WithPaymentHandling.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Customer
+    - PosHeldTransaction
+    - Sale
+    - SalesDutyLog
+    - SalesQueueMember
+    access_types:
+    - READS
+    - WRITES
+    matched_fields:
+    - branch_id
+    - cash_session_id
+    - closing_amount
+    - discount_amount
+    - grand_total
+    - notes
+    - sale_id
+    - status
+    lines:
+    - 173
+    - 209
+    - 226
+    - 243
+    - 265
+  - surface: 'Blade View: backoffice.purchase-orders.print'
+    surface_type: blade_view
+    path: resources/views/backoffice/purchase-orders/print.blade.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - PurchaseOrder
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - discount_amount
+    - grand_total
+    - subtotal
+    lines:
+    - 5
+    - 155
+    - 160
+    - 165
+    - 170
+    via: app/Http/Controllers/BackOffice/PurchaseOrderPrintController.php
+  - surface: 'Blade View: backoffice.sales-invoices.print'
+    surface_type: blade_view
+    path: resources/views/backoffice/sales-invoices/print.blade.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - SalesInvoice
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - discount_amount
+    - grand_total
+    - subtotal
+    via: app/Http/Controllers/BackOffice/SalesInvoicePrintController.php
+  - surface: 'Blade View: filament.components.purchase-return-partial-form'
+    surface_type: blade_view
+    path: resources/views/filament/components/purchase-return-partial-form.blade.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Account
+    - PurchaseReturn
+    - PurchaseTransaction
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - grand_total
+    lines:
+    - 3
+    via: app/Filament/Resources/PurchaseReturns/Pages/ListPurchaseReturns.php
+  - surface: 'Blade View: filament.components.sales-return-partial-form'
+    surface_type: blade_view
+    path: resources/views/filament/components/sales-return-partial-form.blade.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Sale
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - grand_total
+    lines:
+    - 13
+    - 14
+    - 18
+    - 28
+    via: app/Filament/Resources/SalesReturns/Pages/ListSalesReturns.php
+  - surface: 'Blade View: filament.focus-products.sales-tab'
+    surface_type: blade_view
+    path: resources/views/filament/focus-products/sales-tab.blade.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - FocusProduct
+    - ProductBranchStock
+    - Sale
+    - SaleItem
+    - StockMovement
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - discount_amount
+    - total_price
+    - unit_price
+    lines:
+    - 46
+    - 49
+    - 52
+    - 55
+    via: app/Filament/Resources/FocusProductResource.php
+  - surface: 'Blade View: filament.pages.reports.accounts-payable-report'
+    surface_type: blade_view
+    path: resources/views/filament/pages/reports/accounts-payable-report.blade.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Branch
+    - Supplier
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - grand_total
+    via: app/Filament/Pages/Reports/AccountsPayableReport.php
+  - surface: 'Blade View: filament.pages.reports.purchase-report'
+    surface_type: blade_view
+    path: resources/views/filament/pages/reports/purchase-report.blade.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Branch
+    - PurchaseTransaction
+    - Supplier
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - grand_total
+    - subtotal
+    via: app/Filament/Pages/Reports/PurchaseReport.php
+  checklist:
+  - text: '`pricing_tiers` terisolasi per cabang (`branch_id` FK ke `branches`, unique
+      `(branch_id, name)`, cache `pos_pricing_tiers_branch_{branch_id}`), dengan backfill
+      aman untuk data cabang eksisting (`product_tier_prices`, `customers.pricing_tier_id`)
+      sehingga tiap cabang memiliki Pricing Tier & setting (`censor_prices`, `price_follows_hpp`)
+      independen.'
+    done: false
+  - text: Form/Table manajemen Pricing Tier (Backoffice & FO) memfilter dan menyimpan
+      `PricingTier` sesuai cabang aktif/terpilih.
+    done: false
+  - text: Helper terpusat (`PriceCensorHelper`) menentukan status sensor harga pada
+      `Sale` / `SaleItem` berdasarkan `PricingTier.censor_prices` (scoped per cabang)
+      dan permission `fo.pos.view_censored_prices`.
+    done: false
+  - text: Transaksi POS baru menyimpan `pricing_tier_id` pada `sales` (dan `sale_items`
+      bila per-item berbeda), sementara transaksi lama tetap terlacak lewat fallback
+      `customer.pricing_tier_id`.
+    done: false
+  - text: 'Di **Daftar Transaksi FO** (`POSTransactions`): semua nominal harga (harga
+      satuan, diskon, subtotal, pajak, grand total, dibayar, kembalian) pada baris
+      tabel dan modal detail transaksi tersensor tampil `****` untuk user tanpa `fo.pos.view_censored_prices`;
+      user berizin melihat angka normal.'
+    done: false
+  - text: 'Di **Laporan Penjualan FO** (Laporan ERP > Laporan Penjualan: `PosReportsSales`
+      & `PosReports`): baris/detail transaksi bertier tersensor tampil `****`, sedangkan
+      card rangkuman/KPI total tidak disensor menjadi `****` melainkan hanya menjumlahkan
+      transaksi non-tersensor disertai badge/catatan pengecualian.'
+    done: false
+  - text: 'Halaman Front Office lain yang menampilkan daftar/detail transaksi per
+      invoice (`FrontOfficeDashboard`, `POSCashSession`, `POSDailyCash`, `PosReportsDailyCash`,
+      `PosReportsArAging`, `PosReportsArSettlement`, `PosCustomerPayments`, `PosCustomers`,
+      `PosReportsSalesQueue`) telah diaudit: card rangkuman tetap normal, tetapi baris/detail
+      nominal invoice milik customer bertier tersensor tampil `****`.'
+    done: false
+  - text: Label & helper text toggle `censor_prices` di `PricingTierForm` diperbarui
+      agar mencerminkan cakupan menyeluruh di Front Office (bukan hanya POS Kasir).
+    done: false
+  - text: Unit & Feature test lulus untuk isolasi `PricingTier` per cabang, transaksi
+      tersensor vs non-tersensor, user dengan vs tanpa permission `fo.pos.view_censored_prices`,
+      serta fallback transaksi lama.
+    done: false
+  revisions:
+  - author: ai
+    type: revision
+    message: Tambahkan isolasi antar cabang wajib pada PricingTier (branch_id per
+      cabang, setting censor_prices/price_follows_hpp independen tiap cabang, cache
+      per cabang).
+    created_at: '2026-12-05T10:54:37.449718+00:00'
+  - author: ai
+    type: revision
+    message: Saat buat cabang baru, master PricingTier (termasuk setting censor_prices
+      & price_follows_hpp) wajib diduplikasi sebagai data awal cabang baru yang terisolasi
+      penuh (kecuali produk).
+    created_at: '2026-12-05T10:57:52.694043+00:00'
+  test_evidence: []
+  created_at: '2026-12-05T10:48:41.618057+00:00'
+  updated_at: '2026-12-05T10:57:52.694077+00:00'
+- id: TASK-002
+  prd_id: PRD-002-dropdown-multi-select-default-kategori-penjualan
+  epic_id: ''
+  title: Dropdown Multi-Select & Default Kategori Penjualan per Cabang di Laporan
+    Penjualan
+  summary: Kategori Penjualan dipisah per cabang (branch_id), tambah switch default
+    laporan penjualan, dan ubah filter Laporan ERP > Laporan Penjualan menjadi multiple-select
+    dropdown dengan auto-select kategori default.
+  status: draft_prd
+  priority: high
+  entities:
+  - SaleCategory
+  - Sale
+  - Branch
+  - Customer
+  - CommissionScheme
+  affected_pages:
+  - surface: 'Filament Page: MonthlyClosingPage'
+    surface_type: filament_page
+    path: app/Filament/Pages/Accounting/MonthlyClosingPage.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Branch
+    - JournalEntry
+    - MonthlyClosing
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    - name
+    lines:
+    - 173
+    - 188
+    - 189
+    - 205
+    - 250
+  - surface: 'Filament Page: EmployeeAttendances'
+    surface_type: filament_page
+    path: app/Filament/Pages/EmployeeAttendances.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - AttendanceBackdateRequest
+    - Employee
+    - EmployeeAttendance
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    lines:
+    - 92
+    - 97
+    - 127
+    - 159
+    - 164
+  - surface: 'Filament Page: BalanceSheet'
+    surface_type: filament_page
+    path: app/Filament/Pages/Reports/BalanceSheet.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Account
+    - JournalEntry
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    lines:
+    - 165
+    - 174
+    - 181
+  - surface: 'Filament Page: GeneralLedger'
+    surface_type: filament_page
+    path: app/Filament/Pages/Reports/GeneralLedger.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Account
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    lines:
+    - 115
+  - surface: 'Filament Page: IncomeStatement'
+    surface_type: filament_page
+    path: app/Filament/Pages/Reports/IncomeStatement.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Account
+    - JournalEntry
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    lines:
+    - 169
+    - 179
+    - 186
+  - surface: 'Filament Page: JournalReport'
+    surface_type: filament_page
+    path: app/Filament/Pages/Reports/JournalReport.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Account
+    - Branch
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    - name
+    lines:
+    - 105
+    - 125
+  - surface: 'Filament Page: PurchaseReport'
+    surface_type: filament_page
+    path: app/Filament/Pages/Reports/PurchaseReport.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Branch
+    - PurchaseTransaction
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    - name
+    lines:
+    - 64
+    - 147
+  - surface: 'Filament Page: PurchaseReturnReport'
+    surface_type: filament_page
+    path: app/Filament/Pages/Reports/PurchaseReturnReport.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Branch
+    - PurchaseReturn
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    - name
+    lines:
+    - 64
+    - 164
+  - surface: 'Filament Page: StockOpnameReport'
+    surface_type: filament_page
+    path: app/Filament/Pages/Reports/StockOpnameReport.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Branch
+    - StockOpname
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    - name
+    lines:
+    - 62
+    - 158
+  - surface: 'Filament Page: SupplierPaymentReport'
+    surface_type: filament_page
+    path: app/Filament/Pages/Reports/SupplierPaymentReport.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Branch
+    - SupplierPayment
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    - name
+    lines:
+    - 64
+    - 144
+  - surface: 'Filament Page: StockOpnameReview'
+    surface_type: filament_page
+    path: app/Filament/Pages/StockOpnameReview.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - StockOpnamePeriod
+    access_types:
+    - READS
+    matched_fields:
+    - branch_id
+    lines:
+    - 49
+    - 51
+    - 52
+    - 53
+    - 172
+  - surface: 'Filament Resource: AccountResource'
+    surface_type: filament_resource
+    path: app/Filament/Resources/Accounts/AccountResource.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Account
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    lines:
+    - 22
+  - surface: 'Filament Resource: AccountForm'
+    surface_type: filament_resource
+    path: app/Filament/Resources/Accounts/Schemas/AccountForm.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Account
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    lines:
+    - 67
+  - surface: 'Filament Resource: AccountsTable'
+    surface_type: filament_resource
+    path: app/Filament/Resources/Accounts/Tables/AccountsTable.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Account
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    lines:
+    - 37
+    - 71
+    - 106
+  - surface: 'Filament Resource: AssetDisposalResource'
+    surface_type: filament_resource
+    path: app/Filament/Resources/AssetDisposals/AssetDisposalResource.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Account
+    - Asset
+    - AssetDisposal
+    - Branch
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    - name
+    lines:
+    - 33
+    - 49
+    - 84
+    - 95
+    - 105
+  - surface: 'Filament Resource: AssetResource'
+    surface_type: filament_resource
+    path: app/Filament/Resources/Assets/AssetResource.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Asset
+    - Branch
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    - name
+    lines:
+    - 28
+    - 78
+  - surface: 'Filament Resource: AttendanceViolationLogResource'
+    surface_type: filament_resource
+    path: app/Filament/Resources/AttendanceViolationLogs/AttendanceViolationLogResource.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - AttendanceViolationLog
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    lines:
+    - 27
+  - surface: 'Filament Resource: CashTransactionResource'
+    surface_type: filament_resource
+    path: app/Filament/Resources/CashTransactions/CashTransactionResource.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - CashTransaction
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    lines:
+    - 24
+  - surface: 'Filament Resource: CashTransactionForm'
+    surface_type: filament_resource
+    path: app/Filament/Resources/CashTransactions/Schemas/CashTransactionForm.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Account
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    lines:
+    - 137
+  - surface: 'Filament Resource: CommissionSchemeResource'
+    surface_type: filament_resource
+    path: app/Filament/Resources/CommissionSchemes/CommissionSchemeResource.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - CommissionScheme
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    lines:
+    - 22
+  checklist:
+  - text: Migrasi menambahkan `branch_id` (FK ke `branches`) dan `show_in_sales_report_default`
+      (boolean, default `false`) pada tabel `sale_categories`, mengubah constraint
+      unique dari `name` menjadi `(branch_id, name)`, serta melakukan backfill aman
+      untuk cabang eksisting tanpa memutus relasi `sales`, `customers`, dan `commission_schemes`.
+    done: false
+  - text: Halaman **Kategori Penjualan FO** (`PosSaleCategories`) hanya menampilkan
+      dan mengelola kategori milik cabang aktif, menyediakan switch/toggle **Tampilkan
+      sebagai Default di Laporan Penjualan** (`show_in_sales_report_default`) di tabel
+      & form create/edit, serta tidak membatasi hanya 1 kategori (bisa banyak kategori
+      aktif sekaligus).
+    done: false
+  - text: Cache kategori penjualan (`pos_sale_categories`) dipisah per cabang (`pos_sale_categories_branch_{branch_id}`)
+      dan otomatis di-invalidate saat create/update/delete.
+    done: false
+  - text: Seluruh konsumen `SaleCategory` di FO (`POS`, `WithCustomerManagement`,
+      `WithCartManagement`, `WithPaymentHandling`, `PosCustomers`, `PosCommissions`,
+      `OwnerDashboardWidgets`, `Sale::booted`) sudah memfilter berdasarkan `branch_id`
+      terkait.
+    done: false
+  - text: Halaman **Laporan ERP > Laporan Penjualan** (`PosReportsSales`) mengubah
+      filter kategori penjualan menjadi **multiple-select dropdown** (mendukung pilih
+      banyak, hapus chip/centang, dan opsi "Semua" / reset).
+    done: false
+  - text: Saat membuka Laporan Penjualan (atau saat ganti cabang), kategori dengan
+      `show_in_sales_report_default = true` pada cabang tersebut otomatis terpilih
+      di multiple-select dropdown dan langsung memfilter KPI + tabel transaksi; jika
+      tidak ada yang aktif default, laporan menampilkan semua kategori.
+    done: false
+  - text: Export / Print Laporan Penjualan mengikuti filter multi-kategori yang sedang
+      terpilih.
+    done: false
+  - text: Unit & Feature test lulus untuk isolasi `SaleCategory` per cabang, toggle
+      `show_in_sales_report_default`, pre-selection default di `PosReportsSales`,
+      dan filter multi-kategori.
+    done: false
+  revisions:
+  - author: ai
+    type: revision
+    message: Saat buat cabang baru, master SaleCategory (termasuk setting show_in_sales_report_default
+      & is_default) wajib diduplikasi sebagai data awal cabang baru yang terisolasi
+      penuh (kecuali produk).
+    created_at: '2026-12-05T10:57:53.926202+00:00'
+  - author: ai
+    type: revision
+    message: 'Tambahkan pemetaan Data-to-Page lengkap dari Sky CGC: inline toggle
+      default dropdown di PosSaleCategories + dampak ke tab-sales.blade.php, ReportHelper.php
+      (multi-category), CustomerForm.php, dan OwnerDashboardWidgets.php.'
+    created_at: '2026-12-05T10:59:40.432104+00:00'
+  test_evidence: []
+  created_at: '2026-12-05T10:52:32.839343+00:00'
+  updated_at: '2026-12-05T10:59:40.432124+00:00'
+- id: TASK-003
+  prd_id: PRD-003-mode-harga-pricing-tier-hpp-harga-jual-dasar-per
+  epic_id: ''
+  title: Mode Harga Pricing Tier (HPP, Harga Jual Dasar, Persentase +%), Fix Tampilan
+    Nominal & Reset Harga Produk
+  summary: Perbaikan tampilan nominal harga tier di Produk, pilihan mode harga di
+    modal CRUD Pricing Tier (Manual/HPP/Harga Jual Dasar/Persentase +%), ganti toggle
+    HPP di tabel menjadi label keterangan, serta override per produk + tombol Reset
+    Harga.
+  status: draft_prd
+  priority: high
+  entities:
+  - PricingTier
+  - ProductTierPrice
+  - Product
+  - ProductVariant
+  - Branch
+  affected_pages:
+  - surface: 'Filament Page: MonthlyClosingPage'
+    surface_type: filament_page
+    path: app/Filament/Pages/Accounting/MonthlyClosingPage.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Branch
+    - JournalEntry
+    - MonthlyClosing
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    - name
+    lines:
+    - 173
+    - 188
+    - 189
+    - 205
+    - 250
+  - surface: 'Filament Page: EmployeeAttendances'
+    surface_type: filament_page
+    path: app/Filament/Pages/EmployeeAttendances.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - AttendanceBackdateRequest
+    - Employee
+    - EmployeeAttendance
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    lines:
+    - 92
+    - 97
+    - 127
+    - 159
+    - 164
+  - surface: 'Filament Page: BalanceSheet'
+    surface_type: filament_page
+    path: app/Filament/Pages/Reports/BalanceSheet.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Account
+    - JournalEntry
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    lines:
+    - 165
+    - 174
+    - 181
+  - surface: 'Filament Page: GeneralLedger'
+    surface_type: filament_page
+    path: app/Filament/Pages/Reports/GeneralLedger.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Account
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    lines:
+    - 115
+  - surface: 'Filament Page: IncomeStatement'
+    surface_type: filament_page
+    path: app/Filament/Pages/Reports/IncomeStatement.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Account
+    - JournalEntry
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    lines:
+    - 169
+    - 179
+    - 186
+  - surface: 'Filament Page: JournalReport'
+    surface_type: filament_page
+    path: app/Filament/Pages/Reports/JournalReport.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Account
+    - Branch
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    - name
+    lines:
+    - 105
+    - 125
+  - surface: 'Filament Page: PurchaseReport'
+    surface_type: filament_page
+    path: app/Filament/Pages/Reports/PurchaseReport.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Branch
+    - PurchaseTransaction
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    - name
+    lines:
+    - 64
+    - 147
+  - surface: 'Filament Page: PurchaseReturnReport'
+    surface_type: filament_page
+    path: app/Filament/Pages/Reports/PurchaseReturnReport.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Branch
+    - PurchaseReturn
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    - name
+    lines:
+    - 64
+    - 164
+  - surface: 'Filament Page: StockOpnameReport'
+    surface_type: filament_page
+    path: app/Filament/Pages/Reports/StockOpnameReport.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Branch
+    - StockOpname
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    - name
+    lines:
+    - 62
+    - 158
+  - surface: 'Filament Page: SupplierPaymentReport'
+    surface_type: filament_page
+    path: app/Filament/Pages/Reports/SupplierPaymentReport.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Branch
+    - SupplierPayment
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    - name
+    lines:
+    - 64
+    - 144
+  - surface: 'Filament Page: StockOpnameReview'
+    surface_type: filament_page
+    path: app/Filament/Pages/StockOpnameReview.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - StockOpnamePeriod
+    access_types:
+    - READS
+    matched_fields:
+    - branch_id
+    lines:
+    - 49
+    - 51
+    - 52
+    - 53
+    - 172
+  - surface: 'Filament Resource: AccountResource'
+    surface_type: filament_resource
+    path: app/Filament/Resources/Accounts/AccountResource.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Account
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    lines:
+    - 22
+  - surface: 'Filament Resource: AccountForm'
+    surface_type: filament_resource
+    path: app/Filament/Resources/Accounts/Schemas/AccountForm.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Account
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    lines:
+    - 67
+  - surface: 'Filament Resource: AccountsTable'
+    surface_type: filament_resource
+    path: app/Filament/Resources/Accounts/Tables/AccountsTable.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Account
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    lines:
+    - 37
+    - 71
+    - 106
+  - surface: 'Filament Resource: AssetDisposalResource'
+    surface_type: filament_resource
+    path: app/Filament/Resources/AssetDisposals/AssetDisposalResource.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Account
+    - Asset
+    - AssetDisposal
+    - Branch
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    - name
+    lines:
+    - 33
+    - 49
+    - 84
+    - 95
+    - 105
+  - surface: 'Filament Resource: AssetResource'
+    surface_type: filament_resource
+    path: app/Filament/Resources/Assets/AssetResource.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Asset
+    - Branch
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    - name
+    lines:
+    - 28
+    - 78
+  - surface: 'Filament Resource: AttendanceViolationLogResource'
+    surface_type: filament_resource
+    path: app/Filament/Resources/AttendanceViolationLogs/AttendanceViolationLogResource.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - AttendanceViolationLog
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    lines:
+    - 27
+  - surface: 'Filament Resource: CashTransactionResource'
+    surface_type: filament_resource
+    path: app/Filament/Resources/CashTransactions/CashTransactionResource.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - CashTransaction
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    lines:
+    - 24
+  - surface: 'Filament Resource: CashTransactionForm'
+    surface_type: filament_resource
+    path: app/Filament/Resources/CashTransactions/Schemas/CashTransactionForm.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Account
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    lines:
+    - 137
+  - surface: 'Filament Resource: CommissionSchemeResource'
+    surface_type: filament_resource
+    path: app/Filament/Resources/CommissionSchemes/CommissionSchemeResource.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - CommissionScheme
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    lines:
+    - 22
+  checklist:
+  - text: Nominal/angka harga tiap Pricing Tier yang sudah di-set maupun yang mengikuti
+      rumus otomatis muncul dengan benar di halaman Produk (`ProductForm` untuk produk
+      tunggal, produk bervarian, & jasa, serta `ProductsTable` / `PosCatalog`).
+    done: false
+  - text: Modal CRUD `PricingTierForm` menyediakan pilihan **Mode Harga** (`manual`,
+      `follow_hpp` / Mengikuti Harga HPP, `follow_base_price` / Mengikuti Harga Jual
+      Dasar, `base_price_percentage` / Berdasarkan Persentase Harga Jual Dasar) beserta
+      input persentase markup (+%) saat mode `base_price_percentage` dipilih.
+    done: false
+  - text: Di `PricingTiersTable`, switch/toggle `Mengikuti HPP` (`ToggleColumn`) **dihapus**
+      dan diganti kolom **Label/Badge Keterangan Mode Harga** (mis. `Manual`, `Ikuti
+      HPP`, `Ikuti Harga Jual Dasar`, `Harga Jual Dasar + 1%`).
+    done: false
+  - text: Pada mode `base_price_percentage`, rumus otomatis menghitung `round(harga_jual_dasar
+      * (1 + percentage_markup / 100))` (markup +% di atas Harga Jual Dasar; diskon
+      tetap terpisah).
+    done: false
+  - text: Di halaman Produk, user tetap dapat mengetik/override nominal harga pada
+      tier `base_price_percentage`, dan perubahan tersebut **hanya berlaku untuk produk/varian
+      itu saja** (ditandai `is_manual_override = true` di `product_tier_prices`).
+    done: false
+  - text: Di bawah setiap field Pricing Tier yang bermode `base_price_percentage`
+      di halaman Produk, tersedia tombol **Reset Harga** yang langsung mengembalikan
+      nominal ke hasil rumus `Harga Jual Dasar + X%` dan menghapus status override.
+    done: false
+  - text: Setting mode & persentase `PricingTier` terisolasi penuh per cabang (`branch_id`)
+      dan ikut terkloning secara terisolasi saat pembuatan cabang baru (sesuai aturan
+      `branch-isolation.md`).
+    done: false
+  - text: Unit & Feature test lulus untuk semua 4 mode harga, kalkulasi markup +%,
+      override per produk, tombol reset harga, tampilan nominal di halaman produk,
+      dan isolasi 2 cabang.
+    done: false
+  revisions: []
+  test_evidence: []
+  created_at: '2026-12-05T11:08:49.116762+00:00'
+  updated_at: '2026-12-05T11:08:50.480582+00:00'
+- id: TASK-004
+  prd_id: PRD-004-isolasi-harga-utama-produk-per-cabang-shared-sku
+  epic_id: ''
+  title: Isolasi Harga Utama Produk per Cabang (Shared SKU) & Pemulihan Harga Soft
+    Guitar
+  summary: Isolasi penuh harga utama produk per cabang (product_branch_prices) meski
+    SKU/varian sama, fix UpdateProduct & ImportProducts agar tidak menimpa harga cabang
+    lain, + command pemulihan harga Soft Guitar dari DATA_BARANG_SOFT_GUITAR_CLEAN.xlsx.
+  status: testing
+  priority: urgent
+  entities:
+  - ProductBranchPrice
+  - ProductBranchStock
+  - ProductVariant
+  - ProductTierPrice
+  - Product
+  - Branch
+  affected_pages:
+  - surface: 'Filament Page: MonthlyClosingPage'
+    surface_type: filament_page
+    path: app/Filament/Pages/Accounting/MonthlyClosingPage.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Branch
+    - JournalEntry
+    - MonthlyClosing
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    - name
+    lines:
+    - 173
+    - 188
+    - 189
+    - 205
+    - 250
+  - surface: 'Filament Page: EmployeeAttendances'
+    surface_type: filament_page
+    path: app/Filament/Pages/EmployeeAttendances.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - AttendanceBackdateRequest
+    - Employee
+    - EmployeeAttendance
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    lines:
+    - 92
+    - 97
+    - 127
+    - 159
+    - 164
+  - surface: 'Filament Page: BalanceSheet'
+    surface_type: filament_page
+    path: app/Filament/Pages/Reports/BalanceSheet.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Account
+    - JournalEntry
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    lines:
+    - 165
+    - 174
+    - 181
+  - surface: 'Filament Page: GeneralLedger'
+    surface_type: filament_page
+    path: app/Filament/Pages/Reports/GeneralLedger.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Account
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    lines:
+    - 115
+  - surface: 'Filament Page: IncomeStatement'
+    surface_type: filament_page
+    path: app/Filament/Pages/Reports/IncomeStatement.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Account
+    - JournalEntry
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    lines:
+    - 169
+    - 179
+    - 186
+  - surface: 'Filament Page: JournalReport'
+    surface_type: filament_page
+    path: app/Filament/Pages/Reports/JournalReport.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Account
+    - Branch
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    - name
+    lines:
+    - 105
+    - 125
+  - surface: 'Filament Page: PurchaseReport'
+    surface_type: filament_page
+    path: app/Filament/Pages/Reports/PurchaseReport.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Branch
+    - PurchaseTransaction
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    - name
+    lines:
+    - 64
+    - 147
+  - surface: 'Filament Page: PurchaseReturnReport'
+    surface_type: filament_page
+    path: app/Filament/Pages/Reports/PurchaseReturnReport.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Branch
+    - PurchaseReturn
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    - name
+    lines:
+    - 64
+    - 164
+  - surface: 'Filament Page: StockOpnameReport'
+    surface_type: filament_page
+    path: app/Filament/Pages/Reports/StockOpnameReport.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Branch
+    - StockOpname
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    - name
+    lines:
+    - 62
+    - 158
+  - surface: 'Filament Page: SupplierPaymentReport'
+    surface_type: filament_page
+    path: app/Filament/Pages/Reports/SupplierPaymentReport.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Branch
+    - SupplierPayment
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    - name
+    lines:
+    - 64
+    - 144
+  - surface: 'Filament Page: StockOpnameReview'
+    surface_type: filament_page
+    path: app/Filament/Pages/StockOpnameReview.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - StockOpnamePeriod
+    access_types:
+    - READS
+    matched_fields:
+    - branch_id
+    lines:
+    - 49
+    - 51
+    - 52
+    - 53
+    - 172
+  - surface: 'Filament Resource: AccountResource'
+    surface_type: filament_resource
+    path: app/Filament/Resources/Accounts/AccountResource.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Account
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    lines:
+    - 22
+  - surface: 'Filament Resource: AccountForm'
+    surface_type: filament_resource
+    path: app/Filament/Resources/Accounts/Schemas/AccountForm.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Account
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    lines:
+    - 67
+  - surface: 'Filament Resource: AccountsTable'
+    surface_type: filament_resource
+    path: app/Filament/Resources/Accounts/Tables/AccountsTable.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Account
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    lines:
+    - 37
+    - 71
+    - 106
+  - surface: 'Filament Resource: AssetDisposalResource'
+    surface_type: filament_resource
+    path: app/Filament/Resources/AssetDisposals/AssetDisposalResource.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Account
+    - Asset
+    - AssetDisposal
+    - Branch
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    - name
+    lines:
+    - 33
+    - 49
+    - 84
+    - 95
+    - 105
+  - surface: 'Filament Resource: AssetResource'
+    surface_type: filament_resource
+    path: app/Filament/Resources/Assets/AssetResource.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Asset
+    - Branch
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    - name
+    lines:
+    - 28
+    - 78
+  - surface: 'Filament Resource: AttendanceViolationLogResource'
+    surface_type: filament_resource
+    path: app/Filament/Resources/AttendanceViolationLogs/AttendanceViolationLogResource.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - AttendanceViolationLog
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    lines:
+    - 27
+  - surface: 'Filament Resource: CashTransactionResource'
+    surface_type: filament_resource
+    path: app/Filament/Resources/CashTransactions/CashTransactionResource.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - CashTransaction
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    lines:
+    - 24
+  - surface: 'Filament Resource: CashTransactionForm'
+    surface_type: filament_resource
+    path: app/Filament/Resources/CashTransactions/Schemas/CashTransactionForm.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Account
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    lines:
+    - 137
+  - surface: 'Filament Resource: CommissionSchemeResource'
+    surface_type: filament_resource
+    path: app/Filament/Resources/CommissionSchemes/CommissionSchemeResource.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - CommissionScheme
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    lines:
+    - 22
+  checklist:
+  - text: 'Tabel `product_branch_prices` diperluas (bila belum ada kolomnya) agar
+      dapat menyimpan harga utama per cabang secara lengkap: `price`, `cost_price`,
+      `hpp`, `discount_value`, `discount_type`, `tax_value`, `tax_type` dengan unique
+      `(product_variant_id, branch_id)`.'
+    done: true
+  - text: Migrasi backfill aman mengisi `product_branch_prices` untuk seluruh pasangan
+      `(product_variant_id, branch_id)` eksisting dari `product_branch_stocks` & `product_variants`
+      (zero data loss; 0 baris berubah pada `sale_items` / transaksi historis).
+    done: true
+  - text: '`UpdateProduct` & `ProductForm` (Create/Edit Produk untuk produk tunggal,
+      bervarian, & jasa) membaca dan menyimpan harga jual dasar, harga beli/HPP, diskon,
+      pajak, dan `ProductTierPrice` **hanya untuk cabang aktif** — mengubah harga
+      di Cabang A **tidak pernah** mengubah harga di Cabang B meskipun `SKU` / `product_variant_id`
+      sama.'
+    done: true
+  - text: '`ImportProducts` saat mencocokkan SKU/nama ke `ProductVariant` eksisting
+      **tidak lagi menimpa** `product_variants.price / cost_price / hpp` secara global,
+      melainkan menulis harga jual & modal cabang ke `product_branch_prices` dan `product_branch_stocks`
+      milik `$branchId` target saja.'
+    done: true
+  - text: Helper/method terpusat (mis. `ProductVariant::getBranchPriceData($branchId)`
+      / `getPriceForBranch($branchId)`) dipakai konsisten di `ProductForm`, `ProductsTable`,
+      `PosCatalog`, `POS`, `WithCartManagement`, `PosBarcodePrint`, `PurchaseTransactionForm`,
+      dan laporan stok/harga.
+    done: true
+  - text: 'Tersedia Artisan command/tool pemulihan harga cabang Soft Guitar (`Branch
+      #2`) dari file `DATA_BARANG_SOFT_GUITAR_CLEAN.xlsx` (mendukung mode `--dry-run`
+      untuk audit selisih sebelum eksekusi) yang hanya mengupdate `product_branch_prices`
+      & `product_branch_stocks` milik Soft Guitar tanpa menyentuh harga DMS-P (`Branch
+      #1`).'
+    done: true
+  - text: 'Unit & Feature test 2 cabang (DMS-P vs Soft Guitar dengan SKU sama) lulus:
+      edit harga & import di Cabang B tidak memengaruhi harga/tier Cabang A dan sebaliknya,
+      serta transaksi lama tetap utuh.'
+    done: true
+  revisions:
+  - author: ai
+    type: revision
+    message: 'Kesimpulan audit client Soft Guitar: (1) SG-1862 sudah tidak dipakai
+      di kedua cabang (yang terpakai DMS-P-1862) -> WAJIB skip SG-1862 saat restore;
+      (2) DMS-P-D0708 harga terkini sudah benar karena transfer stock -> WAJIB skip
+      DMS-P-D0708 saat restore. Command restore wajib mendukung --exclude-skus & --dry-run.'
+    created_at: '2026-12-06T00:29:27.404556+00:00'
+  - author: ai
+    type: status_note
+    message: Mulai implementasi TASK-004 dengan pengecualian client (SG-1862 & DMS-P-D0708).
+    created_at: '2026-12-06T00:29:28.114492+00:00'
+  test_evidence:
+  - changed_files:
+    - public/diego-music-store/database/migrations/2026_12_06_000001_expand_product_branch_prices_and_backfill.php
+    - public/diego-music-store/app/Models/ProductBranchPrice.php
+    - public/diego-music-store/app/Models/ProductVariant.php
+    - public/diego-music-store/app/Actions/Product/CreateProduct.php
+    - public/diego-music-store/app/Actions/Product/UpdateProduct.php
+    - public/diego-music-store/app/Actions/Product/ImportProducts.php
+    - public/diego-music-store/app/Actions/Product/RestoreBranchPricesFromExcel.php
+    - public/diego-music-store/app/Console/Commands/RestoreBranchPricesFromExcelCommand.php
+    - public/diego-music-store/app/Actions/Inventory/GenerateStockListReport.php
+    - public/diego-music-store/app/Filament/Resources/Products/ProductResource.php
+    - public/diego-music-store/app/Filament/Resources/Products/Tables/ProductsTable.php
+    - public/diego-music-store/app/Livewire/POS.php
+    - public/diego-music-store/app/Livewire/Traits/POS/WithCartManagement.php
+    - public/diego-music-store/app/Livewire/Pos/ProductSearchModal.php
+    - public/diego-music-store/resources/views/livewire/pos/product-search-modal.blade.php
+    - public/diego-music-store/tests/Feature/ProductBranchPriceIsolationTest.php
+    test_summary: 'ProductBranchPriceIsolationTest: 3 passed (30 assertions) — memverifikasi
+      isolasi UpdateProduct, ImportProducts, GenerateStockListReport, dan RestoreBranchPricesFromExcel
+      (dry-run + pengecualian SG-1862 & DMS-P-D0708) pada skenario 2 cabang (DMS-P
+      vs Soft Guitar).'
+    impact_verified:
+    - path: app/Filament/Resources/Products/Tables/ProductsTable.php
+      surface: 'Filament Resource: ProductsTable'
+      verified: true
+    - path: app/Livewire/POS.php
+      surface: 'Livewire: POS'
+      verified: true
+    - path: app/Livewire/Traits/POS/WithCartManagement.php
+      surface: 'Livewire: WithCartManagement'
+      verified: true
+    - path: app/Livewire/Pos/ProductSearchModal.php
+      surface: 'Livewire: ProductSearchModal'
+      verified: true
+    - path: app/Actions/Inventory/GenerateStockListReport.php
+      surface: 'Export/Report: GenerateStockListReport'
+      verified: true
+    submitted_at: '2026-12-06T00:38:11.156825+00:00'
+  created_at: '2026-12-05T11:15:54.841212+00:00'
+  updated_at: '2026-12-06T00:38:11.158674+00:00'
+- id: TASK-005
+  prd_id: PRD-005-autoformat-input-harga-rupiah-di-seluruh-form-ba
+  epic_id: ''
+  title: Autoformat Input Harga Rupiah di Seluruh Form Backoffice Filament
+  summary: Menyeragamkan seluruh input harga/nominal di Backoffice Filament (21+ form/resource)
+    agar autoformat Rupiah (pemisah ribuan titik) saat diketik seperti di POS, aman
+    untuk kalkulasi reaktif & repeater dinamis.
+  status: draft_prd
+  priority: medium
+  entities:
+  - AppServiceProvider
+  - FormatHelper
+  - ProductForm
+  - PurchaseTransactionForm
+  - PurchaseOrderForm
+  - SalesInvoiceForm
+  - SalesQuotationForm
+  affected_pages: []
+  checklist:
+  - text: Seluruh input nominal/harga/uang di Backoffice Filament (21+ Form/Resource
+      termasuk Produk, Pembelian, PO, Sales Invoice, Sales Quotation, Pembayaran Supplier,
+      Kas/Jurnal, Gaji/Kasbon, Aset, Delivery Order, Stock Transfer, & Settings) menerapkan
+      autoformat Rupiah pemisah ribuan titik (`1.500.000`) saat diketik menggunakan
+      macro `TextInput::rupiah()` (konsisten dengan POS).
+    done: false
+  - text: Seluruh `->numeric()` yang berkonflik dengan `currencyMask` pada field Rupiah
+      diganti dengan `->rupiah()` (tanpa merusak validasi min/max & input negatif
+      bila diperlukan).
+    done: false
+  - text: Semua callback reaktif (`afterStateUpdated`, `live`, kalkulasi subtotal/HPP/tier/grand
+      total) di seluruh form Backoffice menggunakan `FormatHelper::parseRupiah(...)`
+      — **tidak ada** `(int) $get(...)` atau `(float) $get(...)` mentah pada field
+      bertitik yang dapat menyebabkan salah hitung (`(int) "1.500.000" === 1`).
+    done: false
+  - text: Saat form **Edit** dibuka, nilai dari database (integer/decimal) langsung
+      tampil terformat dengan pemisah ribuan titik (`1.500.000`) dan saat disimpan
+      kembali ke database ter-dehydrate sebagai angka integer murni.
+    done: false
+  - text: Input dinamis `Rp` vs `%` (seperti Diskon / Pajak di `ProductForm`) hanya
+      menerapkan autoformat Rupiah saat mode `fixed` (`Rp`) dan tetap mendukung angka
+      biasa/desimal saat mode `percent` (`%`).
+    done: false
+  - text: Unit & Feature test lulus untuk `FormatHelper::parseRupiah`, dehydrate state
+      `TextInput::rupiah()`, serta kalkulasi reaktif pada `ProductForm`, `PurchaseTransactionForm`,
+      `PurchaseOrderForm`, dan `SalesInvoiceForm` dengan input terformat titik (`"1.500.000"`).
+    done: false
+  revisions: []
+  test_evidence: []
+  created_at: '2026-12-05T12:06:39.282454+00:00'
+  updated_at: '2026-12-05T12:06:41.265829+00:00'
+- id: TASK-006
+  prd_id: PRD-006-sales-quotation-sq-pdf-template-penawaran-menu-u
+  epic_id: ''
+  title: 'Sales Quotation (SQ): PDF Template Penawaran, Menu Utama FO, Customer Bebas
+    & Konversi ke POS'
+  summary: 'Lengkapi Sales Quotation (SQ): cetak/kirim PDF dari template penawaran,
+    hapus tombol Penawaran di POS, tambah menu utama SQ di FO dengan input customer
+    bebas (''Gunakan nama ini''), & aksi Terbitkan Faktur (SQ approved -> prefill
+    POS + referensi SQ).'
+  status: draft_prd
+  priority: high
+  entities:
+  - SalesQuotation
+  - SalesQuotationItem
+  - Sale
+  - ReceiptSetting
+  - Customer
+  - Branch
+  affected_pages:
+  - surface: 'Filament Page: MonthlyClosingPage'
+    surface_type: filament_page
+    path: app/Filament/Pages/Accounting/MonthlyClosingPage.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Branch
+    - JournalEntry
+    - MonthlyClosing
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    - name
+    - status
+    lines:
+    - 173
+    - 188
+    - 189
+    - 205
+    - 250
+  - surface: 'Filament Page: EmployeeAttendances'
+    surface_type: filament_page
+    path: app/Filament/Pages/EmployeeAttendances.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - AttendanceBackdateRequest
+    - Employee
+    - EmployeeAttendance
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    - status
+    lines:
+    - 92
+    - 97
+    - 127
+    - 159
+    - 164
+  - surface: 'Filament Page: BalanceSheet'
+    surface_type: filament_page
+    path: app/Filament/Pages/Reports/BalanceSheet.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Account
+    - JournalEntry
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    lines:
+    - 165
+    - 174
+    - 181
+  - surface: 'Filament Page: GeneralLedger'
+    surface_type: filament_page
+    path: app/Filament/Pages/Reports/GeneralLedger.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Account
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    lines:
+    - 115
+  - surface: 'Filament Page: IncomeStatement'
+    surface_type: filament_page
+    path: app/Filament/Pages/Reports/IncomeStatement.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Account
+    - JournalEntry
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    lines:
+    - 169
+    - 179
+    - 186
+  - surface: 'Filament Page: JournalReport'
+    surface_type: filament_page
+    path: app/Filament/Pages/Reports/JournalReport.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Account
+    - Branch
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    - name
+    lines:
+    - 105
+    - 125
+  - surface: 'Filament Page: PurchaseReport'
+    surface_type: filament_page
+    path: app/Filament/Pages/Reports/PurchaseReport.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Branch
+    - PurchaseTransaction
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    - name
+    lines:
+    - 64
+    - 147
+  - surface: 'Filament Page: PurchaseReturnReport'
+    surface_type: filament_page
+    path: app/Filament/Pages/Reports/PurchaseReturnReport.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Branch
+    - PurchaseReturn
+    - Supplier
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    - name
+    - status
+    lines:
+    - 31
+    - 64
+    - 93
+    - 164
+    - 170
+  - surface: 'Filament Page: StockOpnameReport'
+    surface_type: filament_page
+    path: app/Filament/Pages/Reports/StockOpnameReport.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Branch
+    - StockOpname
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    - name
+    - status
+    lines:
+    - 62
+    - 158
+  - surface: 'Filament Page: SupplierPaymentReport'
+    surface_type: filament_page
+    path: app/Filament/Pages/Reports/SupplierPaymentReport.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Branch
+    - SupplierPayment
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    - name
+    lines:
+    - 64
+    - 144
+  - surface: 'Filament Page: StockOpnameReview'
+    surface_type: filament_page
+    path: app/Filament/Pages/StockOpnameReview.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - StockOpnameAssignment
+    - StockOpnamePeriod
+    access_types:
+    - READS
+    matched_fields:
+    - branch_id
+    - status
+    lines:
+    - 49
+    - 51
+    - 52
+    - 53
+    - 172
+  - surface: 'Filament Resource: AccountResource'
+    surface_type: filament_resource
+    path: app/Filament/Resources/Accounts/AccountResource.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Account
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    lines:
+    - 22
+  - surface: 'Filament Resource: AccountForm'
+    surface_type: filament_resource
+    path: app/Filament/Resources/Accounts/Schemas/AccountForm.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Account
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    lines:
+    - 67
+  - surface: 'Filament Resource: AccountsTable'
+    surface_type: filament_resource
+    path: app/Filament/Resources/Accounts/Tables/AccountsTable.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Account
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    lines:
+    - 37
+    - 71
+    - 106
+  - surface: 'Filament Resource: AssetDisposalResource'
+    surface_type: filament_resource
+    path: app/Filament/Resources/AssetDisposals/AssetDisposalResource.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Account
+    - Asset
+    - AssetDisposal
+    - Branch
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    - name
+    - status
+    lines:
+    - 33
+    - 49
+    - 84
+    - 95
+    - 105
+  - surface: 'Filament Resource: AssetResource'
+    surface_type: filament_resource
+    path: app/Filament/Resources/Assets/AssetResource.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Asset
+    - Branch
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    - name
+    - status
+    lines:
+    - 28
+    - 78
+  - surface: 'Filament Resource: AttendanceViolationLogResource'
+    surface_type: filament_resource
+    path: app/Filament/Resources/AttendanceViolationLogs/AttendanceViolationLogResource.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - AttendanceViolationLog
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    - status
+    lines:
+    - 27
+  - surface: 'Filament Resource: CashTransactionResource'
+    surface_type: filament_resource
+    path: app/Filament/Resources/CashTransactions/CashTransactionResource.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - CashTransaction
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    lines:
+    - 24
+  - surface: 'Filament Resource: CashTransactionForm'
+    surface_type: filament_resource
+    path: app/Filament/Resources/CashTransactions/Schemas/CashTransactionForm.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Account
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    - status
+    lines:
+    - 137
+  - surface: 'Filament Resource: CommissionSchemeResource'
+    surface_type: filament_resource
+    path: app/Filament/Resources/CommissionSchemes/CommissionSchemeResource.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - CommissionScheme
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    lines:
+    - 22
+  checklist:
+  - text: '**PDF Penawaran (Backoffice & FO):** Controller/endpoint cetak & download
+      PDF `SalesQuotation` (dan aksi kirim/bagikan PDF) mengambil layout, kop, lebar
+      kertas, catatan syarat, dan toggle dari **Template Penawaran** (`ReceiptSetting`
+      kategori `penawaran` cabang terkait).'
+    done: false
+  - text: '**Hapus Tombol Penawaran di POS:** Tombol `Penawaran` (`wire:click="printDraft(''penawaran'')"`)
+      dihapus dari `resources/views/filament/pages/pos/components/cart-sidebar.blade.php`
+      dan grid baris cetak dokumen dirapikan menjadi 3 kolom (Bill, Large Bill, Invoice).'
+    done: false
+  - text: '**Menu Utama SQ di Front Office:** Komponen Livewire baru `PosSalesQuotations`
+      + route + entri di **Menu Utama Front Office** (lengkap dengan RBAC permission
+      FO & isolasi `branch_id` cabang aktif) menyediakan CRUD Penawaran Harga (SQ),
+      ubah status (`draft`, `sent`, `approved`, `rejected`, `closed`), cetak/kirim
+      PDF, dan tombol **Terbitkan Faktur**.'
+    done: false
+  - text: '**Customer Fleksibel ("Gunakan nama ini"):** `sales_quotations.customer_id`
+      diubah menjadi nullable dan ditambah kolom `customer_name` (nullable string);
+      dropdown customer di SQ FO (`x-pos.form.dropdown-searchable` dengan opsi tombol
+      **"Gunakan nama ini"**) dan Backoffice (`SalesQuotationForm`) mengizinkan pilih
+      customer eksisting **atau** pakai nama bebas tanpa membuat record baru di tabel
+      `customers`.'
+    done: false
+  - text: '**Konversi SQ `approved` → Terbitkan Faktur ke POS:** Pada SQ berstatus
+      `approved`, muncul tombol aksi **Terbitkan Faktur**:'
+    done: false
+  - text: '**Isolasi Antar Cabang (`branch-isolation.md`):** Daftar SQ, penomoran
+      SQ, pilihan customer, harga produk cabang, dan template `ReceiptSetting(''penawaran'')`
+      terisolasi penuh per `branch_id`.'
+    done: false
+  - text: Unit & Feature test lulus untuk cetak PDF template penawaran, customer free-text
+      tanpa insert ke `customers`, prefill & konversi SQ `approved` → POS (`sales.sales_quotation_id`
+      + SQ jadi `closed`), dan isolasi 2 cabang.
+    done: false
+  revisions: []
+  test_evidence: []
+  created_at: '2026-12-05T12:16:10.341826+00:00'
+  updated_at: '2026-12-05T12:16:11.816712+00:00'
+- id: TASK-007
+  prd_id: PRD-007-tampilkan-catatan-per-item-pos-pada-struk-dokume
+  epic_id: ''
+  title: Tampilkan Catatan per Item POS pada Struk & Dokumen Cetak
+  summary: Menampilkan catatan per item (sale_items.notes) dari keranjang POS secara
+    rapi di seluruh template struk/dokumen POS (thermal/browser, PDF, dan draft bill/invoice).
+  status: draft_prd
+  priority: medium
+  entities:
+  - SaleItem
+  - Sale
+  - POSReceiptController
+  affected_pages: []
+  checklist:
+  - text: Verifikasi `CreatePOSSale`, `UpdatePOSSale`, dan `WithDraftTransactions`
+      meneruskan & menyimpan catatan per item (`sale_items.notes`) dari keranjang
+      POS tanpa terpotong atau hilang.
+    done: false
+  - text: 'Catatan per item (`$item->notes`) ditampilkan rapi di bawah baris item
+      terkait pada **seluruh template struk/dokumen POS**:'
+    done: false
+  - text: Jika suatu item **tidak memiliki catatan** (`notes` null atau kosong/spasi),
+      tidak ada baris kosong/label kosong yang tercetak (layout struk tetap rapat
+      & rapi).
+    done: false
+  - text: Teks catatan panjang ter-wrap rapi (`word-break` / multi-line) sehingga
+      tidak merusak lebar kertas thermal 58mm/80mm maupun tabel PDF/A4, serta di-escape
+      aman (anti-XSS).
+    done: false
+  - text: Feature test lulus untuk cetak struk browser (`receipt`), PDF (`receipt-pdf`),
+      dan draft (`receipt-draft`) dengan item yang memiliki catatan vs tanpa catatan.
+    done: false
+  revisions: []
+  test_evidence: []
+  created_at: '2026-12-05T12:20:59.298960+00:00'
+  updated_at: '2026-12-05T12:21:00.701712+00:00'
+- id: TASK-008
+  prd_id: PRD-008-perbaikan-info-struk-pos-tanggal-hapus-sku-metod
+  epic_id: ''
+  title: Perbaikan Info Struk POS (Tanggal, Hapus SKU, Metode Bayar) & Fix Bug Header
+    Struk Kosong
+  summary: Perbaikan info struk POS (Tgl -> Tanggal, hapus SKU produk, tampilkan metode
+    pembayaran bukan akun COA) & fix bug header/sambutan struk yang tetap fallback
+    ke branch.receipt_header meski sudah dikosongkan.
+  status: draft_prd
+  priority: high
+  entities:
+  - ReceiptSetting
+  - Sale
+  - SalePayment
+  - Branch
+  affected_pages: []
+  checklist:
+  - text: Label `Tgl:` diubah menjadi `Tanggal:` pada seluruh template struk/dokumen
+      POS (`receipt.blade.php`, `receipt-pdf.blade.php`, `receipt-draft.blade.php`)
+      dan preview setting struk (`receipt-preview.blade.php`, `live-preview.blade.php`).
+    done: false
+  - text: Kode / SKU produk (`[{{ $item->variant->sku }}]`) dihapus dari tampilan
+      rincian item pada struk (`receipt.blade.php`, `receipt-pdf.blade.php`, `receipt-draft.blade.php`).
+    done: false
+  - text: Bagian rincian pembayaran di atas baris **Dibayar** menampilkan **nama Metode
+      Pembayaran** (dari `sale_payments` / `PaymentMethod` / `$sale->payment_method_display`,
+      mis. `Cash`, `QRIS`, `Transfer BCA`, split payment) — **bukan** nama akun COA
+      dari `JournalEntry` (`$ji->account->name`).
+    done: false
+  - text: '**Fix Bug Header/Sambutan Struk:** Ketika user menghapus/mengosongkan **Pesan
+      Header/Sambutan** di pengaturan struk (`ReceiptSetting` untuk kategori `struk`,
+      `tagihan`, `invoice`, maupun `penawaran`), teks lama dari `branches.receipt_header`
+      (seperti `"Pusat Penjualan Alat Musik Terlengkap Di Pontianak"`) **tidak lagi
+      muncul** di hasil cetak (`receipt.blade.php`, `receipt-pdf.blade.php`, `receipt-draft.blade.php`)
+      maupun di Live Preview.'
+    done: false
+  - text: '`UpdateReceiptSettings` & `PosReceiptSettings` memastikan saat `category_settings.struk.header_text`
+      dikosongkan, nilai tersimpan eksplisit `''''` (dan tidak memicu fallback ke
+      `branch->receipt_header`).'
+    done: false
+  - text: 'Feature test lulus untuk: (a) label `Tanggal:`, (b) SKU tidak muncul di
+      struk, (c) metode pembayaran (termasuk split payment) tampil tanpa nama akun
+      COA, dan (d) `header_text` kosong tidak fallback ke `branch->receipt_header`
+      meski `branch->receipt_header` terisi di DB (terisolasi per cabang).'
+    done: false
+  revisions: []
+  test_evidence: []
+  created_at: '2026-12-05T12:25:59.122164+00:00'
+  updated_at: '2026-12-05T12:26:00.332525+00:00'
+- id: TASK-009
+  prd_id: PRD-009-ikon-copy-to-clipboard-harga-netto-diskon-di-kat
+  epic_id: ''
+  title: Ikon Copy to Clipboard, Harga Netto & Diskon di Katalog Produk FO
+  summary: Tambahkan ikon Copy to Clipboard di Katalog Produk FO (PosCatalog) beserta
+    tampilan & salinan Harga Netto dan Diskon (jika ada) sesuai harga cabang aktif.
+  status: draft_prd
+  priority: medium
+  entities:
+  - Product
+  - ProductVariant
+  - ProductBranchPrice
+  affected_pages: []
+  checklist:
+  - text: Di **Katalog Produk FO** (`PosCatalog` + `pos-catalog.blade.php`), setiap
+      produk/varian menampilkan informasi diskon & **Harga Netto** (harga setelah
+      diskon) bila `discount_value > 0`, menggunakan harga & diskon efektif **cabang
+      aktif** (`product_branch_prices`, fallback `product_variants`).
+    done: false
+  - text: Setiap card/baris produk/varian (dan modal detail bila ada) dilengkapi **ikon
+      Copy to Clipboard** dengan feedback visual instan (ikon centang / toast singkat
+      `"Tersalin!"`).
+    done: false
+  - text: 'Format teks yang disalin ke clipboard siap kirim ke pelanggan (mis. via
+      WhatsApp):'
+    done: false
+  - text: Teks clipboard **tidak pernah** menyertakan HPP, harga beli, atau harga
+      tier tersensor (`censor_prices = true`).
+    done: false
+  - text: Copy to clipboard berfungsi baik di HTTPS (`navigator.clipboard.writeText`)
+      maupun fallback `document.execCommand('copy')` untuk environment HTTP/lokal.
+    done: false
+  - text: Unit/Feature test lulus untuk kalkulasi harga netto (diskon `fixed` & `percent`,
+      termasuk diskon > harga yang di-clamp ke `0`), tampilan di `PosCatalog`, dan
+      isolasi harga per cabang aktif.
+    done: false
+  revisions: []
+  test_evidence: []
+  created_at: '2026-12-05T12:28:02.477036+00:00'
+  updated_at: '2026-12-05T12:28:03.535973+00:00'
+- id: TASK-010
+  prd_id: PRD-010-bukti-foto-kamera-langsung-blokir-galeri-timesta
+  epic_id: ''
+  title: Bukti Foto Kamera Langsung (Blokir Galeri) & Timestamp pada Penyelesaian
+    Tugas Karyawan
+  summary: Wajib ambil foto bukti via kamera langsung (WebRTC, blokir galeri) dengan
+    watermark timestamp saat karyawan menandai tugas selesai di PosEmployeeTasks,
+    terisolasi per cabang.
+  status: draft_prd
+  priority: high
+  entities:
+  - EmployeeTask
+  - Employee
+  - Branch
+  affected_pages:
+  - surface: 'Filament Page: MonthlyClosingPage'
+    surface_type: filament_page
+    path: app/Filament/Pages/Accounting/MonthlyClosingPage.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Branch
+    - JournalEntry
+    - MonthlyClosing
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    - name
+    - status
+    lines:
+    - 173
+    - 188
+    - 189
+    - 205
+    - 250
+  - surface: 'Filament Page: EmployeeAttendances'
+    surface_type: filament_page
+    path: app/Filament/Pages/EmployeeAttendances.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - AttendanceBackdateRequest
+    - Employee
+    - EmployeeAttendance
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    - status
+    lines:
+    - 92
+    - 97
+    - 127
+    - 159
+    - 164
+  - surface: 'Filament Page: BalanceSheet'
+    surface_type: filament_page
+    path: app/Filament/Pages/Reports/BalanceSheet.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Account
+    - JournalEntry
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    lines:
+    - 165
+    - 174
+    - 181
+  - surface: 'Filament Page: GeneralLedger'
+    surface_type: filament_page
+    path: app/Filament/Pages/Reports/GeneralLedger.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Account
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    lines:
+    - 115
+  - surface: 'Filament Page: IncomeStatement'
+    surface_type: filament_page
+    path: app/Filament/Pages/Reports/IncomeStatement.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Account
+    - JournalEntry
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    lines:
+    - 169
+    - 179
+    - 186
+  - surface: 'Filament Page: JournalReport'
+    surface_type: filament_page
+    path: app/Filament/Pages/Reports/JournalReport.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Account
+    - Branch
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    - name
+    lines:
+    - 105
+    - 125
+  - surface: 'Filament Page: PurchaseReport'
+    surface_type: filament_page
+    path: app/Filament/Pages/Reports/PurchaseReport.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Branch
+    - PurchaseTransaction
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    - name
+    lines:
+    - 64
+    - 147
+  - surface: 'Filament Page: PurchaseReturnReport'
+    surface_type: filament_page
+    path: app/Filament/Pages/Reports/PurchaseReturnReport.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Branch
+    - PurchaseReturn
+    - Supplier
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    - name
+    - status
+    lines:
+    - 31
+    - 64
+    - 93
+    - 164
+    - 170
+  - surface: 'Filament Page: StockOpnameReport'
+    surface_type: filament_page
+    path: app/Filament/Pages/Reports/StockOpnameReport.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Branch
+    - StockOpname
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    - name
+    - status
+    lines:
+    - 62
+    - 158
+  - surface: 'Filament Page: SupplierPaymentReport'
+    surface_type: filament_page
+    path: app/Filament/Pages/Reports/SupplierPaymentReport.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Branch
+    - SupplierPayment
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    - name
+    lines:
+    - 64
+    - 144
+  - surface: 'Filament Page: StockOpnameReview'
+    surface_type: filament_page
+    path: app/Filament/Pages/StockOpnameReview.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - StockOpnameAssignment
+    - StockOpnamePeriod
+    access_types:
+    - READS
+    matched_fields:
+    - branch_id
+    - status
+    lines:
+    - 49
+    - 51
+    - 52
+    - 53
+    - 172
+  - surface: 'Filament Resource: AccountResource'
+    surface_type: filament_resource
+    path: app/Filament/Resources/Accounts/AccountResource.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Account
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    lines:
+    - 22
+  - surface: 'Filament Resource: AccountForm'
+    surface_type: filament_resource
+    path: app/Filament/Resources/Accounts/Schemas/AccountForm.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Account
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    lines:
+    - 67
+  - surface: 'Filament Resource: AccountsTable'
+    surface_type: filament_resource
+    path: app/Filament/Resources/Accounts/Tables/AccountsTable.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Account
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    lines:
+    - 37
+    - 71
+    - 106
+  - surface: 'Filament Resource: AssetDisposalResource'
+    surface_type: filament_resource
+    path: app/Filament/Resources/AssetDisposals/AssetDisposalResource.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Account
+    - Asset
+    - AssetDisposal
+    - Branch
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    - name
+    - status
+    lines:
+    - 33
+    - 49
+    - 84
+    - 95
+    - 105
+  - surface: 'Filament Resource: AssetResource'
+    surface_type: filament_resource
+    path: app/Filament/Resources/Assets/AssetResource.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Asset
+    - Branch
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    - name
+    - status
+    lines:
+    - 28
+    - 78
+  - surface: 'Filament Resource: AttendanceViolationLogResource'
+    surface_type: filament_resource
+    path: app/Filament/Resources/AttendanceViolationLogs/AttendanceViolationLogResource.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - AttendanceViolationLog
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    - status
+    lines:
+    - 27
+  - surface: 'Filament Resource: CashTransactionResource'
+    surface_type: filament_resource
+    path: app/Filament/Resources/CashTransactions/CashTransactionResource.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - CashTransaction
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    lines:
+    - 24
+  - surface: 'Filament Resource: CashTransactionForm'
+    surface_type: filament_resource
+    path: app/Filament/Resources/CashTransactions/Schemas/CashTransactionForm.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Account
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    - status
+    lines:
+    - 137
+  - surface: 'Filament Resource: CommissionSchemeResource'
+    surface_type: filament_resource
+    path: app/Filament/Resources/CommissionSchemes/CommissionSchemeResource.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - CommissionScheme
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    lines:
+    - 22
+  checklist:
+  - text: Migrasi menambahkan kolom `completion_photo_path` (nullable string) dan
+      `completed_at` (nullable timestamp) — serta `branch_id` bila belum ter-scope
+      — pada tabel `employee_tasks` (dengan backfill aman dari `employee.branch_id`).
+    done: false
+  - text: Saat karyawan menekan tombol **Selesai / Tandai Selesai** pada `PosEmployeeTasks`,
+      tugas **tidak langsung selesai**, melainkan membuka modal **Ambil Foto Bukti
+      Kamera Langsung** berbasis WebRTC (`navigator.mediaDevices.getUserMedia` + `<video>`
+      + `<canvas>`, mengikuti pola `pos-attendances/components/clock-modal.blade.php`).
+    done: false
+  - text: '**Blokir Galeri:** Modal tidak menyediakan `<input type="file">` / file
+      picker galeri sama sekali; foto hanya dapat diambil langsung dari stream kamera
+      (default kamera belakang `facingMode: ''environment''` dengan tombol switch
+      kamera depan/belakang).'
+    done: false
+  - text: '**Watermark Timestamp Permanen:** Saat tombol jepret ditekan, gambar yang
+      ditangkap otomatis diberi watermark timestamp permanen di pojok bawah foto berisi
+      **tanggal & jam WIB (`dd/mm/yyyy HH:mm:ss`), nama karyawan, nama cabang, dan
+      judul tugas** (dan dicatat juga `completed_at = now()` di server).'
+    done: false
+  - text: 'Validasi server-side melalui Action class (`App\Actions\Employee\CompleteEmployeeTask`):
+      menolak perubahan status tugas ke `completed` apabila payload foto kamera kosong/tidak
+      valid, menyimpan gambar terkompresi (JPEG/WebP) ke storage ter-scope cabang
+      (`employee-tasks/branch_{id}/...`), serta mencatat `completed_at`.'
+    done: false
+  - text: Owner / Manager dapat melihat **thumbnail & modal preview foto bukti** beserta
+      timestamp penyelesaian pada daftar/detail tugas karyawan (`PosEmployeeTasks`
+      & halaman Backoffice bila ada), terisolasi per cabang (`branch_id`).
+    done: false
+  - text: Feature & Unit test lulus untuk penolakan selesai tanpa foto, penyimpanan
+      foto & `completed_at` via `CompleteEmployeeTask`, serta isolasi data tugas antar
+      2 cabang.
+    done: false
+  revisions: []
+  test_evidence: []
+  created_at: '2026-12-05T12:29:04.170322+00:00'
+  updated_at: '2026-12-05T12:29:06.579443+00:00'
+updated_at: '2026-12-06T00:38:11.159314+00:00'

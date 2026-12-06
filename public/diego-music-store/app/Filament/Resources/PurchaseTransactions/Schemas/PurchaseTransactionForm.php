@@ -457,7 +457,8 @@ class PurchaseTransactionForm
                                                 if ($state) {
                                                     $variant = ProductVariant::find($state);
                                                     if ($variant) {
-                                                        $set('price', $variant->cost_price ?? 0);
+                                                        $branchId = (int) ($get('../../branch_id') ?: BranchHelper::getActiveBranchId());
+                                                        $set('price', $variant->costPriceForBranch($branchId));
                                                         $unitId = $variant->product?->unit_id;
                                                         $set('unit_id', $unitId);
 
@@ -630,6 +631,7 @@ class PurchaseTransactionForm
                                                     ->modalContent(fn ($get) => view('backoffice.purchase-transactions.pricing-tiers-comparison', [
                                                         'variantId' => $get('product_variant_id'),
                                                         'newPrice' => intval($get('price') ?? 0),
+                                                        'branchId' => (int) ($get('../../branch_id') ?: BranchHelper::getActiveBranchId()),
                                                     ]))
                                                     ->fillForm(function ($get): array {
                                                         $variantId = $get('product_variant_id');
@@ -642,6 +644,7 @@ class PurchaseTransactionForm
                                                             return ['tier_prices' => []];
                                                         }
 
+                                                        $branchId = (int) ($get('../../branch_id') ?: BranchHelper::getActiveBranchId());
                                                         $newBuyPrice = intval($get('price') ?? 0);
                                                         $tiers = \App\Models\PricingTier::query()
                                                             ->where('censor_prices', false)
@@ -650,7 +653,7 @@ class PurchaseTransactionForm
 
                                                         $rows = [];
                                                         foreach ($tiers as $tier) {
-                                                            $currentTierPrice = (int) $variant->priceForTier($tier->id);
+                                                            $currentTierPrice = (int) $variant->priceForTier($tier->id, $branchId);
                                                             $suggestedPrice = ($tier->price_follows_hpp && $newBuyPrice > 0)
                                                                 ? $newBuyPrice
                                                                 : $currentTierPrice;

@@ -105,7 +105,11 @@ class ProductsTable
                     ->label('SKU'),
 
                 TextColumn::make('price')
-                    ->getStateUsing(fn ($record) => FormatHelper::rupiah($record->price))
+                    ->getStateUsing(function ($record) {
+                        $branchId = auth()->check() ? BranchHelper::getActiveBranchId() : null;
+
+                        return FormatHelper::rupiah($record->priceForBranch($branchId));
+                    })
                     ->label('Harga Jual Dasar'),
 
                 ToggleColumn::make('is_active')
@@ -249,38 +253,42 @@ class ProductsTable
                         $data['is_active'] = $product->is_active;
                         $data['minimum_stock'] = $product->minimum_stock;
 
+                        $activeBranchId = auth()->check() ? BranchHelper::getActiveBranchId() : null;
+
                         if ($product->isPhysical() && $variantsCount > 1) {
                             $data['has_variants'] = true;
                             $data['variants'] = [];
 
                             foreach ($product->variants as $variant) {
+                                $branchPricing = $variant->getBranchPricing($activeBranchId);
                                 $data['variants'][] = [
                                     'id' => $variant->id,
                                     'name' => $variant->name,
                                     'sku' => $variant->sku,
                                     'barcode' => $variant->barcode,
-                                    'price' => $variant->price,
-                                    'discount_value' => $variant->discount_value,
-                                    'discount_type' => $variant->discount_type,
-                                    'tax_value' => $variant->tax_value,
-                                    'tax_type' => $variant->tax_type,
-                                    'cost_price' => $variant->cost_price,
-                                    'hpp' => $variant->hpp,
+                                    'price' => $branchPricing['price'],
+                                    'discount_value' => $branchPricing['discount_value'],
+                                    'discount_type' => $branchPricing['discount_type'],
+                                    'tax_value' => $branchPricing['tax_value'],
+                                    'tax_type' => $branchPricing['tax_type'],
+                                    'cost_price' => $branchPricing['cost_price'],
+                                    'hpp' => $branchPricing['hpp'],
                                     'tier_prices' => $variant->tierPrices()->pluck('price', 'pricing_tier_id')->toArray(),
                                 ];
                             }
                         } else {
                             $data['has_variants'] = false;
                             if ($firstVariant) {
+                                $branchPricing = $firstVariant->getBranchPricing($activeBranchId);
                                 $data['sku'] = $firstVariant->sku;
                                 $data['barcode'] = $firstVariant->barcode;
-                                $data['price'] = $firstVariant->price;
-                                $data['discount_value'] = $firstVariant->discount_value;
-                                $data['discount_type'] = $firstVariant->discount_type;
-                                $data['tax_value'] = $firstVariant->tax_value;
-                                $data['tax_type'] = $firstVariant->tax_type;
-                                $data['cost_price'] = $firstVariant->cost_price;
-                                $data['hpp'] = $firstVariant->hpp;
+                                $data['price'] = $branchPricing['price'];
+                                $data['discount_value'] = $branchPricing['discount_value'];
+                                $data['discount_type'] = $branchPricing['discount_type'];
+                                $data['tax_value'] = $branchPricing['tax_value'];
+                                $data['tax_type'] = $branchPricing['tax_type'];
+                                $data['cost_price'] = $branchPricing['cost_price'];
+                                $data['hpp'] = $branchPricing['hpp'];
 
                                 $data['tier_prices'] = $firstVariant->tierPrices()->pluck('price', 'pricing_tier_id')->toArray();
 
@@ -301,7 +309,8 @@ class ProductsTable
                     ->using(function (Model $record, array $data): Model {
                         // $record is the ProductVariant
                         if ($record->product) {
-                            app(UpdateProductAction::class)->execute($record->product, $data);
+                            $activeBranchId = auth()->check() ? BranchHelper::getActiveBranchId() : null;
+                            app(UpdateProductAction::class)->execute($record->product, $data, $activeBranchId);
                         }
                         return $record;
                     }),

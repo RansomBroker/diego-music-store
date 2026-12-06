@@ -159,6 +159,8 @@ class CreateProduct
             // Strict per-branch catalog isolation: register all newly created variants (including services with stock=0) only in the target branch.
             if ($targetBranchId !== null) {
                 foreach ($createdVariants as $createdVariant) {
+                    $resolvedHpp = $product->isService() ? 0 : ($createdVariant->hpp ?: $createdVariant->cost_price ?: 0);
+
                     ProductBranchStock::firstOrCreate(
                         [
                             'product_variant_id' => $createdVariant->id,
@@ -166,9 +168,25 @@ class CreateProduct
                         ],
                         [
                             'stock' => 0,
-                            'hpp' => $product->isService() ? 0 : ($createdVariant->hpp ?: $createdVariant->cost_price ?: 0),
+                            'hpp' => $resolvedHpp,
                             'branch_sku' => $createdVariant->sku,
                             'branch_product_name' => $product->name,
+                        ]
+                    );
+
+                    ProductBranchPrice::updateOrCreate(
+                        [
+                            'product_variant_id' => $createdVariant->id,
+                            'branch_id' => $targetBranchId,
+                        ],
+                        [
+                            'price' => (int) ($createdVariant->price ?? 0),
+                            'cost_price' => (int) ($createdVariant->cost_price ?? 0),
+                            'hpp' => (int) $resolvedHpp,
+                            'discount_value' => (float) ($createdVariant->discount_value ?? 0),
+                            'discount_type' => $createdVariant->discount_type ?: 'fixed',
+                            'tax_value' => (float) ($createdVariant->tax_value ?? 0),
+                            'tax_type' => $createdVariant->tax_type ?: 'percent',
                         ]
                     );
                 }

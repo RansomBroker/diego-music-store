@@ -168,12 +168,104 @@ class ProductVariant extends Model
     }
 
     /**
-     * Get price for a specific tier, falling back to base price.
+     * Get the branch price record for a specific branch (without N+1 if relation is eager-loaded).
      */
-    public function priceForTier(?int $pricingTierId): int
+    public function branchPriceRecord(?int $branchId): ?ProductBranchPrice
     {
-        if (!$pricingTierId) {
-            return $this->price;
+        if (! $branchId) {
+            return null;
+        }
+
+        if ($this->relationLoaded('branchPrices')) {
+            return $this->branchPrices->firstWhere('branch_id', $branchId);
+        }
+
+        return $this->branchPrices()->where('branch_id', $branchId)->first();
+    }
+
+    /**
+     * Get the branch stock record for a specific branch (without N+1 if relation is eager-loaded).
+     */
+    public function branchStockRecord(?int $branchId): ?ProductBranchStock
+    {
+        if (! $branchId) {
+            return null;
+        }
+
+        if ($this->relationLoaded('branchStocks')) {
+            return $this->branchStocks->firstWhere('branch_id', $branchId);
+        }
+
+        return $this->branchStocks()->where('branch_id', $branchId)->first();
+    }
+
+    /**
+     * Get price for a specific branch, falling back to base price.
+     */
+    public function priceForBranch(?int $branchId): int
+    {
+        $branchPrice = $this->branchPriceRecord($branchId);
+
+        return $branchPrice ? (int) $branchPrice->price : (int) $this->price;
+    }
+
+    /**
+     * Get cost price (Harga Beli Dasar) for a specific branch, falling back to variant cost_price.
+     */
+    public function costPriceForBranch(?int $branchId): int
+    {
+        $branchPrice = $this->branchPriceRecord($branchId);
+
+        return $branchPrice ? (int) $branchPrice->cost_price : (int) $this->cost_price;
+    }
+
+    /**
+     * Get HPP for a specific branch (prioritizing product_branch_prices -> product_branch_stocks -> product_variants).
+     */
+    public function hppForBranch(?int $branchId): int
+    {
+        $branchPrice = $this->branchPriceRecord($branchId);
+        if ($branchPrice && (int) $branchPrice->hpp > 0) {
+            return (int) $branchPrice->hpp;
+        }
+
+        $branchStock = $this->branchStockRecord($branchId);
+        if ($branchStock && (int) $branchStock->hpp > 0) {
+            return (int) $branchStock->hpp;
+        }
+
+        return $branchPrice ? (int) $branchPrice->hpp : (int) $this->hpp;
+    }
+
+    /**
+     * Get complete branch-scoped pricing attributes (price, cost_price, hpp, discount, tax).
+     *
+     * @return array{price: int, cost_price: int, hpp: int, discount_value: float, discount_type: string, tax_value: float, tax_type: string}
+     */
+    public function getBranchPricing(?int $branchId): array
+    {
+        $branchPrice = $this->branchPriceRecord($branchId);
+
+        return [
+            'price' => $branchPrice ? (int) $branchPrice->price : (int) $this->price,
+            'cost_price' => $branchPrice ? (int) $branchPrice->cost_price : (int) $this->cost_price,
+            'hpp' => $this->hppForBranch($branchId),
+            'discount_value' => $branchPrice ? (float) $branchPrice->discount_value : (float) $this->discount_value,
+            'discount_type' => $branchPrice ? ($branchPrice->discount_type ?: 'fixed') : ($this->discount_type ?: 'fixed'),
+            'tax_value' => $branchPrice ? (float) $branchPrice->tax_value : (float) $this->tax_value,
+            'tax_type' => $branchPrice ? ($branchPrice->tax_type ?: 'percent') : ($this->tax_type ?: 'percent'),
+        ];
+    }
+
+    /**
+     * Get price for a specific tier, falling back to branch base price (or variant base price).
+     */
+    public function priceForTier(?int $pricingTierId, ?int $branchId = null): int
+    {
+        $basePrice = $branchId ? $this->priceForBranch($branchId) : (int) $this->price;
+
+        if (! $pricingTierId) {
+            return $basePrice;
         }
 
         if ($this->relationLoaded('tierPrices')) {
@@ -182,20 +274,6 @@ class ProductVariant extends Model
             $tierPrice = $this->tierPrices()->where('pricing_tier_id', $pricingTierId)->first();
         }
 
-        return $tierPrice ? $tierPrice->price : $this->price;
-    }
-
-    /**
-     * Get price for a specific branch, falling back to base price.
-     */
-    public function priceForBranch(int $branchId): int
-    {
-        if ($this->relationLoaded('branchPrices')) {
-            $branchPrice = $this->branchPrices->firstWhere('branch_id', $branchId);
-        } else {
-            $branchPrice = $this->branchPrices()->where('branch_id', $branchId)->first();
-        }
-
-        return $branchPrice ? $branchPrice->price : $this->price;
+        return $tierPrice ? (int) $tierPrice->price : $basePrice;
     }
 }

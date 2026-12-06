@@ -139,6 +139,7 @@ class ProductSearchModal extends Component
                 'product:id,name,type,category,is_active',
                 'branchStocks' => fn ($q) => $q->select('id', 'product_variant_id', 'branch_id', 'stock')
                     ->when($branchId, fn ($sq) => $sq->where('branch_id', $branchId)),
+                'branchPrices' => fn ($q) => $q->when($branchId, fn ($sq) => $sq->where('branch_id', $branchId)),
                 'tierPrices' => fn ($q) => $q->select('id', 'product_variant_id', 'pricing_tier_id', 'price'),
                 'bundleItems.childVariant.product:id,name,type',
                 'bundleItems.childVariant.branchStocks' => fn ($q) => $q->select('id', 'product_variant_id', 'branch_id', 'stock')

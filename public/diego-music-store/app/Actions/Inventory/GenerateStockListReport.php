@@ -24,7 +24,7 @@ class GenerateStockListReport
     ): array {
         $branch = $branchId ? Branch::find($branchId) : null;
 
-        $query = ProductVariant::with(['product.unit', 'branchStocks.branch'])
+        $query = ProductVariant::with(['product.unit', 'branchStocks.branch', 'branchPrices'])
             ->whereHas('product', function ($pq) use ($category) {
                 $pq->where('is_active', true);
                 if ($category) {
@@ -106,9 +106,10 @@ class GenerateStockListReport
                 continue;
             }
 
-            $costPrice = (float) ($variant->cost_price ?: ($variant->hpp ?: 0));
-            $hpp = (float) ($variant->hpp ?: ($variant->cost_price ?: 0));
-            $retailPrice = (float) $variant->price;
+            $bp = $variant->getBranchPricing($branchId);
+            $costPrice = (float) ($bp['cost_price'] ?: ($bp['hpp'] ?: 0));
+            $hpp = (float) ($bp['hpp'] ?: ($bp['cost_price'] ?: 0));
+            $retailPrice = (float) $bp['price'];
 
             $valuation = $isNonInventory ? 0.0 : ($stockQty * $hpp);
             $retailValue = $isNonInventory ? 0.0 : ($stockQty * $retailPrice);
@@ -128,8 +129,8 @@ class GenerateStockListReport
 
             // Diskon String & Amount
             $discountStr = '-';
-            $discountValue = (float) ($variant->discount_value ?? 0);
-            $discountType = $variant->discount_type ?? 'percent';
+            $discountValue = (float) ($bp['discount_value'] ?? 0);
+            $discountType = $bp['discount_type'] ?? 'percent';
             $discountAmount = 0.0;
 
             if ($discountValue > 0) {
@@ -146,11 +147,11 @@ class GenerateStockListReport
 
             // PPN String
             $taxStr = '-';
-            if (!empty($variant->tax_value) && $variant->tax_value > 0) {
-                if ($variant->tax_type === 'percent' || $variant->tax_type === '%') {
-                    $taxStr = number_format($variant->tax_value, 0, ',', '.') . '%';
+            if (!empty($bp['tax_value']) && $bp['tax_value'] > 0) {
+                if ($bp['tax_type'] === 'percent' || $bp['tax_type'] === '%') {
+                    $taxStr = number_format($bp['tax_value'], 0, ',', '.') . '%';
                 } else {
-                    $taxStr = 'Rp ' . number_format($variant->tax_value, 0, ',', '.');
+                    $taxStr = 'Rp ' . number_format($bp['tax_value'], 0, ',', '.');
                 }
             }
 

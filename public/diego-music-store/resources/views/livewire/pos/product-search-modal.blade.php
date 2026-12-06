@@ -298,7 +298,9 @@
                                     } elseif (str_contains($nameLower, 'senar') || str_contains($nameLower, 'kabel') || str_contains($nameLower, 'jack')) {
                                         $emoji = '🔌';
                                     }
-                                    $price = ($pricingTierId && is_numeric($pricingTierId)) ? $variant->priceForTier((int) $pricingTierId) : $variant->price;
+                                    $price = ($pricingTierId && is_numeric($pricingTierId))
+                                        ? $variant->priceForTier((int) $pricingTierId, $branchId ? (int) $branchId : null)
+                                        : $variant->priceForBranch($branchId ? (int) $branchId : null);
                                 @endphp
                                 <div
                                     wire:key="modal-prod-card-{{ $variant->id }}"
@@ -410,7 +412,9 @@
                                     } elseif (str_contains($nameLower, 'senar') || str_contains($nameLower, 'kabel') || str_contains($nameLower, 'jack')) {
                                         $emoji = '🔌';
                                     }
-                                    $price = ($pricingTierId && is_numeric($pricingTierId)) ? $variant->priceForTier((int) $pricingTierId) : $variant->price;
+                                    $price = ($pricingTierId && is_numeric($pricingTierId))
+                                        ? $variant->priceForTier((int) $pricingTierId, $branchId ? (int) $branchId : null)
+                                        : $variant->priceForBranch($branchId ? (int) $branchId : null);
                                 @endphp
                                 <div
                                     wire:key="modal-prod-list-{{ $variant->id }}"

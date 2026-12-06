@@ -14,10 +14,20 @@ class ProductBranchPrice extends Model
         'product_variant_id',
         'branch_id',
         'price',
+        'cost_price',
+        'hpp',
+        'discount_value',
+        'discount_type',
+        'tax_value',
+        'tax_type',
     ];
 
     protected $casts = [
         'price' => 'integer',
+        'cost_price' => 'integer',
+        'hpp' => 'integer',
+        'discount_value' => 'float',
+        'tax_value' => 'float',
     ];
 
     /**

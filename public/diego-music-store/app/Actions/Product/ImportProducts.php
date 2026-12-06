@@ -12,6 +12,7 @@ use App\Actions\Branch\RegenerateBranchProductSkus;
 use App\Models\JournalEntry;
 use App\Models\JournalItem;
 use App\Models\Product;
+use App\Models\ProductBranchPrice;
 use App\Models\ProductBranchStock;
 use App\Models\ProductVariant;
 use App\Models\StockMovement;
@@ -492,10 +493,16 @@ class ImportProducts
 
         if ($variant) {
             $product = $variant->product;
+            $existsInOtherBranch = ProductBranchStock::where('product_variant_id', $variant->id)
+                ->where('branch_id', '!=', $branchId)
+                ->exists()
+                || ProductBranchPrice::where('product_variant_id', $variant->id)
+                    ->where('branch_id', '!=', $branchId)
+                    ->exists();
 
-            // When matched by name to an existing master/main-branch product, preserve main branch master fields
-            // (only fill missing fields) while updating branch-specific stock & HPP for the target branch.
-            if (! $matchedExistingByName) {
+            // When matched by name OR when variant is already shared with another branch,
+            // NEVER overwrite global product_variants pricing/cost/hpp columns (prevents cross-branch price leak).
+            if (! $matchedExistingByName && ! $existsInOtherBranch) {
                 $product->update([
                     'name' => $name,
                     'type' => $productType,
@@ -518,6 +525,26 @@ class ImportProducts
             } elseif (empty($product->category) && $category) {
                 $product->update(['category' => $category]);
             }
+
+            // Always persist isolated branch pricing for target branch
+            $existingBranchPrice = ProductBranchPrice::where('product_variant_id', $variant->id)
+                ->where('branch_id', $branchId)
+                ->first();
+            ProductBranchPrice::updateOrCreate(
+                [
+                    'product_variant_id' => $variant->id,
+                    'branch_id' => $branchId,
+                ],
+                [
+                    'price' => $price > 0 ? $price : ($existingBranchPrice ? (int) $existingBranchPrice->price : (int) $variant->price),
+                    'cost_price' => $costPrice > 0 ? $costPrice : ($existingBranchPrice ? (int) $existingBranchPrice->cost_price : (int) $variant->cost_price),
+                    'hpp' => $hpp > 0 ? $hpp : ($existingBranchPrice ? (int) $existingBranchPrice->hpp : (int) $variant->hpp),
+                    'discount_value' => $discountValue,
+                    'discount_type' => $existingBranchPrice?->discount_type ?: ($variant->discount_type ?: 'percent'),
+                    'tax_value' => $existingBranchPrice ? (float) $existingBranchPrice->tax_value : (float) $variant->tax_value,
+                    'tax_type' => $existingBranchPrice?->tax_type ?: ($variant->tax_type ?: 'percent'),
+                ]
+            );
 
             if ($productType === 'service') {
                 ProductBranchStock::updateOrCreate([
@@ -600,6 +627,22 @@ class ImportProducts
             'tax_type' => 'percent',
             'is_active' => true,
         ]);
+
+        ProductBranchPrice::updateOrCreate(
+            [
+                'product_variant_id' => $variant->id,
+                'branch_id' => $branchId,
+            ],
+            [
+                'price' => $price,
+                'cost_price' => $costPrice,
+                'hpp' => $productType === 'service' ? 0 : $hpp,
+                'discount_value' => $discountValue,
+                'discount_type' => 'percent',
+                'tax_value' => 0,
+                'tax_type' => 'percent',
+            ]
+        );
 
         // Ongkos / Jasa items are registered in the target branch with zero stock/HPP and no InitialStock movement or journal valuation.
         if ($productType === 'service') {
