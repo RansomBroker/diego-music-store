@@ -98,6 +98,29 @@
                                             @elseif($task->status === 'rejected')
                                                 <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-400">Ditolak</span>
                                             @endif
+
+                                            @if (in_array($task->status, ['completed', 'approved'], true))
+                                                <div class="mt-1.5 flex items-center gap-2">
+                                                    @if ($task->completion_photo_url)
+                                                        <button
+                                                            type="button"
+                                                            wire:click="openPhotoPreviewModal({{ $task->id }})"
+                                                            class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-1 text-[11px] font-bold text-primary dark:text-blue-400 hover:bg-slate-50 cursor-pointer"
+                                                            title="Lihat Foto Bukti"
+                                                        >
+                                                            <img src="{{ $task->completion_photo_url }}" alt="Bukti" class="w-5 h-5 rounded object-cover">
+                                                            <span>Lihat Bukti</span>
+                                                        </button>
+                                                    @else
+                                                        <span class="text-[11px] text-slate-400 italic">Tanpa foto bukti</span>
+                                                    @endif
+                                                </div>
+                                                @if ($task->completed_at)
+                                                    <div class="text-[10px] text-slate-400 mt-0.5">
+                                                        Selesai: {{ $task->completed_at->format('d/m/Y H:i:s') }} WIB
+                                                    </div>
+                                                @endif
+                                            @endif
                                         </td>
                                         <td class="px-6 py-4 text-right">
                                             @php
@@ -223,4 +246,7 @@
             </div>
         </div>
     </x-pos.modal>
+
+    @include('livewire.pos-employee-tasks.components.camera-completion-modal')
+    @include('livewire.pos-employee-tasks.components.photo-preview-modal')
 </div>

@@ -490,4 +490,90 @@ class ProductHelper
         cache()->put($token, $payload, now()->addMinutes(60));
         return $token;
     }
+
+    /**
+     * Compute effective branch catalog price, discount amount, net price, and safe clipboard summary text.
+     * Excludes HPP, cost price, and any censored tier prices.
+     *
+     * @return array{
+     *     base_price: int,
+     *     discount_value: float,
+     *     discount_type: string,
+     *     discount_amount: int,
+     *     has_discount: bool,
+     *     discount_label: string,
+     *     net_price: int,
+     *     display_title: string,
+     *     copy_text: string
+     * }
+     */
+    public static function calculateCatalogPricingSummary(Product $product, ProductVariant $variant, ?int $branchId = null): array
+    {
+        $pricing = $variant->getBranchPricing($branchId);
+        $basePrice = max(0, (int) ($pricing['price'] ?? 0));
+        $discountValue = max(0.0, (float) ($pricing['discount_value'] ?? 0));
+        $discountType = ($pricing['discount_type'] ?? 'fixed') === 'percent' ? 'percent' : 'fixed';
+
+        if ($discountValue <= 0) {
+            $discountAmount = 0;
+        } elseif ($discountType === 'percent') {
+            $discountAmount = (int) round($basePrice * ($discountValue / 100));
+        } else {
+            $discountAmount = (int) round($discountValue);
+        }
+
+        $hasDiscount = $discountValue > 0 && $discountAmount > 0;
+        $netPrice = max(0, $basePrice - $discountAmount);
+
+        $variantName = trim((string) ($variant->name ?? ''));
+        $hasMeaningfulVariant = $variantName !== '' && strcasecmp($variantName, 'default') !== 0;
+        $displayTitle = $hasMeaningfulVariant ? "{$product->name} ({$variantName})" : (string) $product->name;
+
+        $discountLabel = '';
+        if ($hasDiscount) {
+            $formattedNominal = FormatHelper::rupiah($discountAmount);
+            if ($discountType === 'percent') {
+                $percentStr = fmod($discountValue, 1.0) === 0.0
+                    ? (string) (int) $discountValue
+                    : rtrim(rtrim(number_format($discountValue, 2, ',', '.'), '0'), ',');
+                $discountLabel = "{$percentStr}% ({$formattedNominal})";
+            } else {
+                $discountLabel = $formattedNominal;
+            }
+        }
+
+        if ($hasDiscount) {
+            $copyText = implode("\n", [
+                $displayTitle,
+                'Harga Normal: ' . FormatHelper::rupiah($basePrice),
+                'Diskon: ' . $discountLabel,
+                'Harga Netto: ' . FormatHelper::rupiah($netPrice),
+            ]);
+        } else {
+            $copyText = implode("\n", [
+                $displayTitle,
+                'Harga: ' . FormatHelper::rupiah($basePrice),
+            ]);
+        }
+
+        return [
+            'base_price' => $basePrice,
+            'discount_value' => $discountValue,
+            'discount_type' => $discountType,
+            'discount_amount' => $discountAmount,
+            'has_discount' => $hasDiscount,
+            'discount_label' => $discountLabel,
+            'net_price' => $netPrice,
+            'display_title' => $displayTitle,
+            'copy_text' => $copyText,
+        ];
+    }
+
+    /**
+     * Format clean customer-facing clipboard text for a catalog variant in a branch.
+     */
+    public static function formatCatalogCopyText(Product $product, ProductVariant $variant, ?int $branchId = null): string
+    {
+        return self::calculateCatalogPricingSummary($product, $variant, $branchId)['copy_text'];
+    }
 }

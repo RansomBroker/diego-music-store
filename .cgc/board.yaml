@@ -2711,7 +2711,7 @@ tasks:
   title: Ikon Copy to Clipboard, Harga Netto & Diskon di Katalog Produk FO
   summary: Tambahkan ikon Copy to Clipboard di Katalog Produk FO (PosCatalog) beserta
     tampilan & salinan Harga Netto dan Diskon (jika ada) sesuai harga cabang aktif.
-  status: draft_prd
+  status: testing
   priority: medium
   entities:
   - Product
@@ -2723,28 +2723,47 @@ tasks:
       produk/varian menampilkan informasi diskon & **Harga Netto** (harga setelah
       diskon) bila `discount_value > 0`, menggunakan harga & diskon efektif **cabang
       aktif** (`product_branch_prices`, fallback `product_variants`).
-    done: false
+    done: true
   - text: Setiap card/baris produk/varian (dan modal detail bila ada) dilengkapi **ikon
       Copy to Clipboard** dengan feedback visual instan (ikon centang / toast singkat
       `"Tersalin!"`).
-    done: false
+    done: true
   - text: 'Format teks yang disalin ke clipboard siap kirim ke pelanggan (mis. via
       WhatsApp):'
-    done: false
+    done: true
   - text: Teks clipboard **tidak pernah** menyertakan HPP, harga beli, atau harga
       tier tersensor (`censor_prices = true`).
-    done: false
+    done: true
   - text: Copy to clipboard berfungsi baik di HTTPS (`navigator.clipboard.writeText`)
       maupun fallback `document.execCommand('copy')` untuk environment HTTP/lokal.
-    done: false
+    done: true
   - text: Unit/Feature test lulus untuk kalkulasi harga netto (diskon `fixed` & `percent`,
       termasuk diskon > harga yang di-clamp ke `0`), tampilan di `PosCatalog`, dan
       isolasi harga per cabang aktif.
-    done: false
-  revisions: []
-  test_evidence: []
+    done: true
+  revisions:
+  - author: ai
+    type: status_note
+    message: 'Mulai mengerjakan TASK-009: Ikon Copy to Clipboard, Harga Netto & Diskon
+      di Katalog Produk FO (PosCatalog).'
+    created_at: '2026-12-06T09:19:41.122127+00:00'
+  test_evidence:
+  - changed_files:
+    - public/diego-music-store/app/Helpers/ProductHelper.php
+    - public/diego-music-store/app/Livewire/PosCatalog.php
+    - public/diego-music-store/resources/views/livewire/pos-catalog.blade.php
+    - public/diego-music-store/tests/Feature/PosCatalogNetPriceAndClipboardTest.php
+    test_summary: ./docker-artisan.sh test tests/Feature/PosCatalogNetPriceAndClipboardTest.php
+      tests/Feature/PricingTierModesAndProductPriceResetTest.php tests/Feature/FrontOfficePriceCensorIsolationTest.php
+      -> 11 passed (190 assertions); npm run build -> vite build succeeded.
+    impact_verified:
+    - path: Katalog Produk FO (/pos/catalog - PosCatalog & pos-catalog.blade.php)
+      verified: true
+    - path: Helper kalkulasi harga netto & teks salin aman cabang aktif (ProductHelper::calculateCatalogPricingSummary)
+      verified: true
+    submitted_at: '2026-12-06T09:21:37.451871+00:00'
   created_at: '2026-12-05T12:28:02.477036+00:00'
-  updated_at: '2026-12-05T12:28:03.535973+00:00'
+  updated_at: '2026-12-06T09:21:37.451899+00:00'
 - id: TASK-010
   prd_id: PRD-010-bukti-foto-kamera-langsung-blokir-galeri-timesta
   epic_id: ''
@@ -2753,7 +2772,7 @@ tasks:
   summary: Wajib ambil foto bukti via kamera langsung (WebRTC, blokir galeri) dengan
     watermark timestamp saat karyawan menandai tugas selesai di PosEmployeeTasks,
     terisolasi per cabang.
-  status: draft_prd
+  status: testing
   priority: high
   entities:
   - EmployeeTask
@@ -3128,37 +3147,67 @@ tasks:
   - text: Migrasi menambahkan kolom `completion_photo_path` (nullable string) dan
       `completed_at` (nullable timestamp) — serta `branch_id` bila belum ter-scope
       — pada tabel `employee_tasks` (dengan backfill aman dari `employee.branch_id`).
-    done: false
+    done: true
   - text: Saat karyawan menekan tombol **Selesai / Tandai Selesai** pada `PosEmployeeTasks`,
       tugas **tidak langsung selesai**, melainkan membuka modal **Ambil Foto Bukti
       Kamera Langsung** berbasis WebRTC (`navigator.mediaDevices.getUserMedia` + `<video>`
       + `<canvas>`, mengikuti pola `pos-attendances/components/clock-modal.blade.php`).
-    done: false
+    done: true
   - text: '**Blokir Galeri:** Modal tidak menyediakan `<input type="file">` / file
       picker galeri sama sekali; foto hanya dapat diambil langsung dari stream kamera
       (default kamera belakang `facingMode: ''environment''` dengan tombol switch
       kamera depan/belakang).'
-    done: false
+    done: true
   - text: '**Watermark Timestamp Permanen:** Saat tombol jepret ditekan, gambar yang
       ditangkap otomatis diberi watermark timestamp permanen di pojok bawah foto berisi
       **tanggal & jam WIB (`dd/mm/yyyy HH:mm:ss`), nama karyawan, nama cabang, dan
       judul tugas** (dan dicatat juga `completed_at = now()` di server).'
-    done: false
+    done: true
   - text: 'Validasi server-side melalui Action class (`App\Actions\Employee\CompleteEmployeeTask`):
       menolak perubahan status tugas ke `completed` apabila payload foto kamera kosong/tidak
       valid, menyimpan gambar terkompresi (JPEG/WebP) ke storage ter-scope cabang
       (`employee-tasks/branch_{id}/...`), serta mencatat `completed_at`.'
-    done: false
+    done: true
   - text: Owner / Manager dapat melihat **thumbnail & modal preview foto bukti** beserta
       timestamp penyelesaian pada daftar/detail tugas karyawan (`PosEmployeeTasks`
       & halaman Backoffice bila ada), terisolasi per cabang (`branch_id`).
-    done: false
+    done: true
   - text: Feature & Unit test lulus untuk penolakan selesai tanpa foto, penyimpanan
       foto & `completed_at` via `CompleteEmployeeTask`, serta isolasi data tugas antar
       2 cabang.
-    done: false
-  revisions: []
-  test_evidence: []
+    done: true
+  revisions:
+  - author: ai
+    type: status_note
+    message: 'Mulai mengerjakan TASK-010: Bukti Foto Kamera Langsung (blokir galeri)
+      & watermark timestamp saat penyelesaian Tugas Karyawan.'
+    created_at: '2026-12-06T09:22:05.666958+00:00'
+  test_evidence:
+  - changed_files:
+    - public/diego-music-store/database/migrations/2026_12_06_000500_add_completion_proof_and_branch_to_employee_tasks.php
+    - public/diego-music-store/app/Models/EmployeeTask.php
+    - public/diego-music-store/app/Actions/Employee/CompleteEmployeeTask.php
+    - public/diego-music-store/app/Livewire/PosEmployeeTasks.php
+    - public/diego-music-store/app/Livewire/PosNotificationDrawer.php
+    - public/diego-music-store/resources/views/livewire/pos-employee-tasks.blade.php
+    - public/diego-music-store/resources/views/livewire/pos-employee-tasks/components/camera-completion-modal.blade.php
+    - public/diego-music-store/resources/views/livewire/pos-employee-tasks/components/photo-preview-modal.blade.php
+    - docs/cgc-features.yaml
+    - public/diego-music-store/tests/Feature/EmployeeTaskCameraCompletionTest.php
+    test_summary: './docker-artisan.sh test tests/Feature/EmployeeTaskCameraCompletionTest.php
+      -> 3 passed (39 assertions); npm run build -> vite build succeeded (6.93s);
+      LIVE_MYSQL_HTTP_STATUS: 200 on GET /pos/employee-tasks.'
+    impact_verified:
+    - path: Tugas Karyawan FO (/pos/employee-tasks - PosEmployeeTasks & kamera bukti
+        WebRTC)
+      verified: true
+    - path: Drawer Notifikasi FO (PosNotificationDrawer::completeTask redirect ke
+        modal kamera)
+      verified: true
+    - path: Server-side action & isolasi cabang (CompleteEmployeeTask & EmployeeTask
+        branch_id backfill)
+      verified: true
+    submitted_at: '2026-12-06T09:26:33.225116+00:00'
   created_at: '2026-12-05T12:29:04.170322+00:00'
-  updated_at: '2026-12-05T12:29:06.579443+00:00'
-updated_at: '2026-12-06T09:02:31.837952+00:00'
+  updated_at: '2026-12-06T09:26:33.225147+00:00'
+updated_at: '2026-12-06T09:26:33.225345+00:00'

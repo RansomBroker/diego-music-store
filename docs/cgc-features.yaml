@@ -480,9 +480,13 @@ features:
       - lembur
       - hari libur
       - cuti
+      - tugas karyawan
+      - employee task
+      - kamera bukti
     entry_points:
       - app/Actions/Employee/CreateEmployee.php
       - app/Actions/Employee/UpdateEmployee.php
+      - app/Actions/Employee/CompleteEmployeeTask.php
       - app/Actions/Attendance/ClockIn.php
       - app/Actions/Attendance/ClockOut.php
       - app/Actions/Attendance/ProcessAttendanceViolations.php
@@ -495,6 +499,7 @@ features:
       - app/Http/Controllers/POS/BulkPayrollPayslipController.php
       - app/Livewire/PosPayrollManagement.php
       - app/Livewire/PosAttendances.php
+      - app/Livewire/PosEmployeeTasks.php
       - app/Filament/Pages/EmployeeAttendances.php
       - app/Filament/Resources/Employees/
       - app/Filament/Resources/Payrolls/
@@ -503,6 +508,7 @@ features:
       - app/Filament/Resources/AttendanceViolationLogs/
       - app/Filament/Resources/AttendanceViolationRules/
       - app/Models/Employee.php
+      - app/Models/EmployeeTask.php
       - app/Models/EmployeeAttendance.php
       - app/Models/Payroll.php
       - app/Models/EmployeeCashAdvance.php

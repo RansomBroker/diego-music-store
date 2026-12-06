@@ -49,11 +49,13 @@
                                     <th class="px-4 py-3">Varian / SKU</th>
                                     <th class="px-4 py-3 text-right">Harga</th>
                                     <th class="px-4 py-3 text-right">Stok Cabang</th>
+                                    <th class="px-4 py-3 text-center">Salin</th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
                                 @forelse ($products as $product)
                                     @foreach ($product->variants as $variant)
+                                        @php($pricing = $variantPricing[$variant->id] ?? \App\Helpers\ProductHelper::calculateCatalogPricingSummary($product, $variant, $branch->id))
                                         <tr wire:key="catalog-variant-{{ $variant->id }}" class="align-top">
                                             <td class="px-4 py-3">
                                                 <div class="font-semibold text-slate-900 dark:text-white">{{ $product->name }}</div>
@@ -66,8 +68,24 @@
                                                     <div class="text-xs text-slate-500">Barcode: {{ $variant->barcode }}</div>
                                                 @endif
                                             </td>
-                                            <td class="whitespace-nowrap px-4 py-3 text-right font-medium text-slate-900 dark:text-white">
-                                                Rp {{ number_format($variant->priceForBranch($branch->id), 0, ',', '.') }}
+                                            <td class="whitespace-nowrap px-4 py-3 text-right">
+                                                @if ($pricing['has_discount'])
+                                                    <div class="text-xs text-slate-400 line-through">
+                                                        Rp {{ number_format($pricing['base_price'], 0, ',', '.') }}
+                                                    </div>
+                                                    <div class="mt-0.5 flex items-center justify-end gap-1.5">
+                                                        <span class="inline-flex items-center rounded bg-rose-50 px-1.5 py-0.5 text-[11px] font-bold text-rose-600 dark:bg-rose-950/50 dark:text-rose-300">
+                                                            Diskon {{ $pricing['discount_label'] }}
+                                                        </span>
+                                                    </div>
+                                                    <div class="mt-0.5 font-extrabold text-emerald-600 dark:text-emerald-400">
+                                                        Netto: Rp {{ number_format($pricing['net_price'], 0, ',', '.') }}
+                                                    </div>
+                                                @else
+                                                    <div class="font-medium text-slate-900 dark:text-white">
+                                                        Rp {{ number_format($pricing['base_price'], 0, ',', '.') }}
+                                                    </div>
+                                                @endif
                                             </td>
                                             <td class="whitespace-nowrap px-4 py-3 text-right">
                                                 @if ($product->isService())
@@ -77,11 +95,27 @@
                                                     <span class="{{ $stock <= 0 ? 'font-semibold text-rose-600' : 'text-slate-800 dark:text-slate-200' }}">{{ number_format($stock, 0, ',', '.') }}</span>
                                                 @endif
                                             </td>
+                                            <td class="whitespace-nowrap px-4 py-3 text-center">
+                                                <button
+                                                    type="button"
+                                                    x-data="{ copied: false }"
+                                                    data-copy-text="{{ $pricing['copy_text'] }}"
+                                                    @click="window.copyPosCatalogText($el.dataset.copyText, () => { copied = true; $dispatch('toast', { type: 'success', title: 'Tersalin!', body: 'Informasi produk & harga disalin ke clipboard.' }); setTimeout(() => copied = false, 1800); })"
+                                                    class="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-bold transition-all cursor-pointer"
+                                                    :class="copied
+                                                        ? 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'
+                                                        : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700'"
+                                                    title="Salin info harga ke clipboard"
+                                                >
+                                                    <i class="ph-bold text-sm" :class="copied ? 'ph-check' : 'ph-copy'"></i>
+                                                    <span x-text="copied ? 'Tersalin!' : 'Salin'"></span>
+                                                </button>
+                                            </td>
                                         </tr>
                                     @endforeach
                                 @empty
                                     <tr>
-                                        <td colspan="4" class="px-4 py-12 text-center text-slate-500">Produk tidak ditemukan.</td>
+                                        <td colspan="5" class="px-4 py-12 text-center text-slate-500">Produk tidak ditemukan.</td>
                                     </tr>
                                 @endforelse
                             </tbody>
@@ -94,4 +128,44 @@
             </div>
         </div>
     </main>
+
+    <script>
+        window.copyPosCatalogText = window.copyPosCatalogText || async function (text, onSuccess) {
+            if (!text) return;
+
+            const fallbackCopy = (val) => {
+                const textarea = document.createElement('textarea');
+                textarea.value = val;
+                textarea.setAttribute('readonly', '');
+                textarea.style.position = 'fixed';
+                textarea.style.opacity = '0';
+                textarea.style.left = '-9999px';
+                document.body.appendChild(textarea);
+                textarea.select();
+                textarea.setSelectionRange(0, textarea.value.length);
+                let ok = false;
+                try {
+                    ok = document.execCommand('copy');
+                } catch (e) {
+                    ok = false;
+                }
+                document.body.removeChild(textarea);
+                return ok;
+            };
+
+            if (navigator.clipboard && window.isSecureContext) {
+                try {
+                    await navigator.clipboard.writeText(text);
+                    if (typeof onSuccess === 'function') onSuccess();
+                    return;
+                } catch (e) {
+                    // Fallback to execCommand below when Clipboard API fails
+                }
+            }
+
+            if (fallbackCopy(text) && typeof onSuccess === 'function') {
+                onSuccess();
+            }
+        };
+    </script>
 </div>

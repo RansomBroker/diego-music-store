@@ -2,12 +2,17 @@
 
 namespace App\Livewire;
 
+use App\Actions\Employee\CompleteEmployeeTask;
+use App\Helpers\BranchHelper;
 use App\Helpers\PermissionHelper;
+use App\Models\Branch;
 use App\Models\Employee;
 use App\Models\EmployeeTask;
 use App\Notifications\NewEmployeeTaskNotification;
 use Filament\Notifications\Notification as FilamentNotification;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Notification;
+use InvalidArgumentException;
 use Livewire\Component;
 use Livewire\WithPagination;
 
@@ -31,6 +36,19 @@ class PosEmployeeTasks extends Component
     public string $description = '';
     public array $employee_ids = [];
 
+    // ── Camera Completion Modal State ─────────────────────────
+    public bool $showCameraModal = false;
+    public ?int $completingTaskId = null;
+    public string $completingTaskTitle = '';
+    public string $completingEmployeeName = '';
+    public string $completingBranchName = '';
+    public ?string $completionPhotoDataUrl = null;
+    public ?string $cameraSubmitError = null;
+
+    // ── Proof Photo Preview Modal State ───────────────────────
+    public bool $showPhotoPreviewModal = false;
+    public ?int $previewTaskId = null;
+
     protected $rules = [
         'title' => 'required|string|max:255',
         'description' => 'nullable|string',
@@ -49,6 +67,43 @@ class PosEmployeeTasks extends Component
         if (!auth()->check()) {
             return redirect()->route('pos.login');
         }
+
+        if ($completeTaskId = request()->query('complete_task')) {
+            $task = $this->findAuthorizedTask((int) $completeTaskId);
+            if ($task && in_array($task->status, ['pending', 'rejected'], true)) {
+                $this->openCompletionCameraModal($task->id);
+            }
+        }
+    }
+
+    private function resolveActiveBranchId(): ?int
+    {
+        try {
+            return BranchHelper::getActiveBranchId();
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    private function scopeByActiveBranch(Builder $query, ?int $branchId = null): Builder
+    {
+        $branchId ??= $this->resolveActiveBranchId();
+        if (! $branchId) {
+            return $query;
+        }
+
+        return $query->where(function (Builder $q) use ($branchId): void {
+            $q->where('branch_id', $branchId)
+                ->orWhere(function (Builder $fallback) use ($branchId): void {
+                    $fallback->whereNull('branch_id')
+                        ->whereHas('employee', fn (Builder $eq) => $eq->where('branch_id', $branchId));
+                });
+        });
+    }
+
+    private function findAuthorizedTask(int $id): ?EmployeeTask
+    {
+        return $this->scopeByActiveBranch(EmployeeTask::query()->with(['employee', 'branch', 'owner']))->find($id);
     }
 
     public function updatingSearch()
@@ -82,12 +137,12 @@ class PosEmployeeTasks extends Component
     {
         abort_unless(PermissionHelper::can(auth()->user(), 'fo.employee_tasks.edit'), 403);
         $this->resetValidation();
-        $task = \App\Models\EmployeeTask::find($id);
+        $task = $this->findAuthorizedTask((int) $id);
         if ($task) {
             $this->isEdit = true;
             $this->taskId = $task->id;
             $this->title = $task->title;
-            $this->description = $task->description;
+            $this->description = (string) ($task->description ?? '');
             $this->employee_ids = [$task->employee_id];
             $this->showModal = true;
         }
@@ -99,18 +154,20 @@ class PosEmployeeTasks extends Component
         $this->validate();
 
         $owner = auth()->user();
+        $activeBranchId = $this->resolveActiveBranchId();
 
         if ($this->isEdit && $this->taskId) {
-            // Edit existing task
-            $task = EmployeeTask::find($this->taskId);
+            // Edit existing task scoped by active branch
+            $task = $this->findAuthorizedTask((int) $this->taskId);
             if ($task) {
-                // If they changed the assigned employee
                 $employeeId = count($this->employee_ids) > 0 ? $this->employee_ids[0] : $task->employee_id;
-                
+                $employee = Employee::when($activeBranchId, fn ($q) => $q->where('branch_id', $activeBranchId))->findOrFail($employeeId);
+
                 $task->update([
                     'title' => $this->title,
                     'description' => $this->description,
-                    'employee_id' => $employeeId,
+                    'employee_id' => $employee->id,
+                    'branch_id' => $employee->branch_id ?: $activeBranchId,
                 ]);
 
                 FilamentNotification::make()
@@ -120,11 +177,14 @@ class PosEmployeeTasks extends Component
                     ->send();
             }
         } else {
-            // Create new tasks
+            // Create new tasks scoped to branch employees
             foreach ($this->employee_ids as $employeeId) {
+                $employee = Employee::when($activeBranchId, fn ($q) => $q->where('branch_id', $activeBranchId))->findOrFail($employeeId);
+
                 $task = EmployeeTask::create([
                     'owner_id' => $owner->id,
-                    'employee_id' => $employeeId,
+                    'employee_id' => $employee->id,
+                    'branch_id' => $employee->branch_id ?: $activeBranchId,
                     'title' => $this->title,
                     'description' => $this->description,
                     'status' => 'pending',
@@ -149,7 +209,7 @@ class PosEmployeeTasks extends Component
     public function approveTask($id)
     {
         abort_unless(PermissionHelper::can(auth()->user(), 'fo.employee_tasks.edit'), 403);
-        $task = EmployeeTask::find($id);
+        $task = $this->findAuthorizedTask((int) $id);
         if ($task && $task->status === 'completed') {
             $task->update(['status' => 'approved']);
             
@@ -163,7 +223,7 @@ class PosEmployeeTasks extends Component
     public function rejectTask($id)
     {
         abort_unless(PermissionHelper::can(auth()->user(), 'fo.employee_tasks.edit'), 403);
-        $task = EmployeeTask::find($id);
+        $task = $this->findAuthorizedTask((int) $id);
         if ($task && ($task->status === 'completed' || $task->status === 'pending')) {
             $task->update(['status' => 'rejected']);
             
@@ -179,29 +239,109 @@ class PosEmployeeTasks extends Component
         }
     }
 
-    public function markAsDone($id)
+    /**
+     * Triggering completion opens mandatory live-camera proof modal instead of completing directly.
+     */
+    public function markAsDone($id): void
     {
-        $task = EmployeeTask::with('employee')->find($id);
+        $this->openCompletionCameraModal((int) $id);
+    }
+
+    public function openCompletionCameraModal(int $id): void
+    {
+        $task = $this->findAuthorizedTask($id);
         abort_unless(
             ($task && $task->employee && (int) $task->employee->user_id === (int) auth()->id())
             || PermissionHelper::can(auth()->user(), 'fo.employee_tasks.edit'),
             403
         );
-        if ($task && ($task->status === 'pending' || $task->status === 'rejected')) {
-            $task->update(['status' => 'completed']);
-            
+
+        if (! $task || ! in_array($task->status, ['pending', 'rejected'], true)) {
+            return;
+        }
+
+        $activeBranchId = $this->resolveActiveBranchId();
+        $branch = $task->branch ?: ($activeBranchId ? Branch::find($activeBranchId) : null);
+
+        $this->resetValidation('completionPhotoDataUrl');
+        $this->cameraSubmitError = null;
+        $this->completingTaskId = $task->id;
+        $this->completingTaskTitle = (string) $task->title;
+        $this->completingEmployeeName = (string) ($task->employee?->name ?? auth()->user()?->name ?? 'Karyawan');
+        $this->completingBranchName = (string) ($branch?->name ?? 'Cabang');
+        $this->completionPhotoDataUrl = null;
+        $this->showCameraModal = true;
+    }
+
+    public function closeCameraModal(): void
+    {
+        $this->showCameraModal = false;
+        $this->completingTaskId = null;
+        $this->completingTaskTitle = '';
+        $this->completingEmployeeName = '';
+        $this->completingBranchName = '';
+        $this->completionPhotoDataUrl = null;
+        $this->cameraSubmitError = null;
+        $this->resetValidation('completionPhotoDataUrl');
+    }
+
+    public function submitTaskCompletion(CompleteEmployeeTask $completeEmployeeTask): void
+    {
+        $this->cameraSubmitError = null;
+
+        if (! $this->completingTaskId) {
+            return;
+        }
+
+        $task = $this->findAuthorizedTask((int) $this->completingTaskId);
+        abort_unless($task !== null, 404);
+
+        try {
+            $completeEmployeeTask->execute(
+                $task,
+                (string) ($this->completionPhotoDataUrl ?? ''),
+                $this->resolveActiveBranchId()
+            );
+
+            $this->closeCameraModal();
+
             FilamentNotification::make()
                 ->title('Berhasil')
-                ->body('Tugas telah ditandai selesai (Menunggu Approve).')
+                ->body('Tugas ditandai selesai dengan foto bukti kamera & timestamp server (Menunggu Approve).')
                 ->success()
                 ->send();
+
+            $this->dispatch('toast', [
+                'type' => 'success',
+                'message' => 'Foto bukti tersimpan & tugas menantikan persetujuan.',
+            ]);
+        } catch (InvalidArgumentException $e) {
+            $this->cameraSubmitError = $e->getMessage();
+            $this->addError('completionPhotoDataUrl', $e->getMessage());
         }
+    }
+
+    public function openPhotoPreviewModal(int $id): void
+    {
+        $task = $this->findAuthorizedTask($id);
+        abort_unless($task !== null, 404);
+
+        $this->previewTaskId = $task->id;
+        $this->showPhotoPreviewModal = true;
+    }
+
+    public function closePhotoPreviewModal(): void
+    {
+        $this->showPhotoPreviewModal = false;
+        $this->previewTaskId = null;
     }
 
     public function confirmDelete($id)
     {
         abort_unless(PermissionHelper::can(auth()->user(), 'fo.employee_tasks.delete'), 403);
-        $this->deletingId = $id;
+        $task = $this->findAuthorizedTask((int) $id);
+        abort_unless($task !== null, 404);
+        $this->deletingId = $task->id;
         $this->showDeleteModal = true;
     }
 
@@ -209,7 +349,7 @@ class PosEmployeeTasks extends Component
     {
         abort_unless(PermissionHelper::can(auth()->user(), 'fo.employee_tasks.delete'), 403);
         if ($this->deletingId) {
-            $task = EmployeeTask::find($this->deletingId);
+            $task = $this->findAuthorizedTask((int) $this->deletingId);
             if ($task) {
                 $task->delete();
                 
@@ -227,8 +367,12 @@ class PosEmployeeTasks extends Component
     public function render()
     {
         $user = auth()->user();
-        
-        $query = EmployeeTask::query()->with(['employee', 'owner'])
+        $activeBranchId = $this->resolveActiveBranchId();
+
+        $query = $this->scopeByActiveBranch(
+            EmployeeTask::query()->with(['employee', 'owner', 'branch']),
+            $activeBranchId
+        )
             ->when($this->search, function ($q) {
                 $q->where(function ($sub) {
                     $sub->where('title', 'like', '%' . $this->search . '%')
@@ -241,16 +385,11 @@ class PosEmployeeTasks extends Component
                 $q->where('status', $this->statusFilter);
             });
 
-        $activeBranchId = \App\Helpers\BranchHelper::getActiveBranchId();
-
         if (PermissionHelper::can($user, ['fo.employee_tasks.create', 'fo.employee_tasks.edit', 'fo.employee_tasks.delete'])) {
             $query->where('owner_id', $user->id);
-            if ($activeBranchId) {
-                $query->whereHas('employee', fn($q) => $q->where('branch_id', $activeBranchId));
-            }
         } else {
-            // Employee view (sees own tasks)
-            $query->whereHas('employee', function($q) use ($user) {
+            // Employee view (sees own tasks strictly in active branch)
+            $query->whereHas('employee', function ($q) use ($user) {
                 $q->where('user_id', $user->id);
             });
         }
@@ -265,15 +404,20 @@ class PosEmployeeTasks extends Component
             })
             ->get();
 
-        $branch = $activeBranchId ? \App\Models\Branch::find($activeBranchId) : \App\Models\Branch::first();
+        $branch = $activeBranchId ? Branch::find($activeBranchId) : Branch::first();
         $selectedLogoUrl = ($branch && !empty($branch->logo_path))
             ? \Illuminate\Support\Facades\Storage::url($branch->logo_path)
+            : null;
+
+        $previewTask = $this->previewTaskId
+            ? $this->findAuthorizedTask((int) $this->previewTaskId)
             : null;
 
         return view('livewire.pos-employee-tasks', [
             'tasks' => $tasks,
             'employees' => $employees,
             'selectedLogoUrl' => $selectedLogoUrl,
+            'previewTask' => $previewTask,
         ])->layout('layouts.pos', ['title' => 'Tugas Karyawan - POS']);
     }
 }

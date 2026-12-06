@@ -24,8 +24,8 @@ class PosNotificationDrawer extends Component
         $this->markAsRead($notificationId);
 
         $task = EmployeeTask::find($taskId);
-        if ($task && $task->status === 'pending') {
-            $task->update(['status' => 'completed']);
+        if ($task && in_array($task->status, ['pending', 'rejected'], true)) {
+            return $this->redirect('/pos/employee-tasks?complete_task=' . $task->id);
         }
     }
 
