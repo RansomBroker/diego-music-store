@@ -13,6 +13,7 @@ class SalesQuotation extends Model
 
     protected $fillable = [
         'customer_id',
+        'customer_name',
         'branch_id',
         'created_by',
         'quotation_number',
@@ -44,7 +45,9 @@ class SalesQuotation extends Model
     {
         $prefix = Sale::buildBranchDocumentPrefix('SQ', now()->format('Ymd'), $branchId);
 
-        $lastRecord = static::where('quotation_number', 'like', $prefix . '%')
+        $lastRecord = static::query()
+            ->when($branchId, fn ($q) => $q->where('branch_id', $branchId))
+            ->where('quotation_number', 'like', $prefix . '%')
             ->orderBy('quotation_number', 'desc')
             ->first();
 
@@ -56,6 +59,16 @@ class SalesQuotation extends Model
         }
 
         return $prefix . $nextNum;
+    }
+
+    public function getDisplayCustomerNameAttribute(): string
+    {
+        return $this->customer?->name ?: ($this->customer_name ?: 'Pelanggan Umum');
+    }
+
+    public function sales(): HasMany
+    {
+        return $this->hasMany(Sale::class, 'sales_quotation_id');
     }
 
     public function customer(): BelongsTo

@@ -12,6 +12,7 @@ use App\Models\ProductBranchStock;
 use App\Models\ProductVariant;
 use App\Models\Sale;
 use App\Models\SaleItem;
+use App\Models\SalesQuotation;
 use App\Models\StockMovement;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
@@ -119,6 +120,23 @@ class CreatePOSSale
                 $creditAmount = $grandTotal;
             }
 
+            $saleQuotation = null;
+            if (! empty($data['sales_quotation_id'])) {
+                $saleQuotation = SalesQuotation::query()
+                    ->whereKey((int) $data['sales_quotation_id'])
+                    ->where('branch_id', $branchId)
+                    ->lockForUpdate()
+                    ->first();
+
+                if (! $saleQuotation) {
+                    throw new \Exception('Penawaran Harga (SQ) tidak ditemukan untuk cabang ini.');
+                }
+
+                if ($saleQuotation->status !== 'approved') {
+                    throw new \Exception("Penawaran Harga {$saleQuotation->quotation_number} sudah berstatus {$saleQuotation->status} dan tidak dapat diterbitkan ulang.");
+                }
+            }
+
             $saleStatus = ($isPiutang || $creditAmount > 0) ? 'pending' : 'completed';
 
             // 3. Create Sale Header
@@ -141,8 +159,13 @@ class CreatePOSSale
                 'created_by' => Auth::id(),
                 'sale_category' => $data['sale_category'] ?? 'Store',
                 'pricing_tier_id' => $salePricingTierId,
+                'sales_quotation_id' => $saleQuotation?->id,
                 'notes' => $data['notes'] ?? null,
             ]);
+
+            if ($saleQuotation) {
+                $saleQuotation->update(['status' => 'closed']);
+            }
 
             if ($creditAmount > 0 && $customerId) {
                 try {

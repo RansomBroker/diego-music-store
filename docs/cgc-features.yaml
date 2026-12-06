@@ -217,6 +217,9 @@ features:
       - app/Actions/Sales/CreateSalesInvoice.php
       - app/Actions/Sales/PostSalesInvoice.php
       - app/Actions/Sales/CreateSalesQuotation.php
+      - app/Actions/Sales/UpdateSalesQuotation.php
+      - app/Actions/Sales/GenerateSalesQuotationPdf.php
+      - app/Actions/Notification/SendWhatsAppSalesQuotation.php
       - app/Actions/Sales/CreateSalesReturn.php
       - app/Actions/Sales/PostSalesReturn.php
       - app/Actions/Sales/SettleCustomerReceivable.php
@@ -224,6 +227,8 @@ features:
       - app/Filament/Resources/SalesQuotations/
       - app/Filament/Resources/SalesReturns/
       - app/Http/Controllers/BackOffice/SalesInvoicePrintController.php
+      - app/Http/Controllers/POS/SalesQuotationPdfController.php
+      - app/Livewire/PosSalesQuotations.php
       - app/Livewire/PosCustomerPayments.php
       - app/Livewire/PosReportsArAging.php
       - app/Livewire/PosReportsArSettlement.php

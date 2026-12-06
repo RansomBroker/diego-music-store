@@ -61,6 +61,9 @@ class POS extends Component
     public $isHeldModalMandatory = false;
     public $lastSaleId = null;
     public $editingSaleId = null;
+    public ?int $sourceSalesQuotationId = null;
+    public string $sourceSalesQuotationNumber = '';
+    public string $sourceProspectName = '';
     public $currentDraftId = null;
     public $lastSavedDraftHash = null;
 
@@ -258,6 +261,8 @@ class POS extends Component
                         ->send();
                 }
             }
+        } elseif ($fromSqId = request()->query('from_sq')) {
+            $this->loadFromSalesQuotation((int) $fromSqId);
         } else {
             // Automatically open held transactions modal if any exist and we're not editing an existing sale
             if ($this->heldTransactionsCount > 0) {
@@ -265,6 +270,147 @@ class POS extends Component
                 $this->isHeldModalMandatory = true;
             }
         }
+    }
+
+    public function clearSourceSalesQuotation(): void
+    {
+        $this->sourceSalesQuotationId = null;
+        $this->sourceSalesQuotationNumber = '';
+        $this->sourceProspectName = '';
+    }
+
+    protected function loadFromSalesQuotation(int $quotationId): void
+    {
+        abort_unless(\App\Helpers\PermissionHelper::can(Auth::user(), 'fo.sales_quotations.convert'), 403);
+
+        $sq = \App\Models\SalesQuotation::with([
+            'customer',
+            'items.productVariant.product',
+            'items.productVariant.tierPrices',
+            'items.productVariant.branchPrices' => fn ($q) => $q->where('branch_id', $this->selectedBranchId),
+            'items.productVariant.branchStocks' => fn ($q) => $q->where('branch_id', $this->selectedBranchId),
+        ])->find($quotationId);
+
+        if (! $sq || (int) $sq->branch_id !== (int) $this->selectedBranchId) {
+            Notification::make()
+                ->title('Penawaran Tidak Ditemukan')
+                ->body('Penawaran harga tidak ditemukan pada cabang aktif.')
+                ->danger()
+                ->send();
+            return;
+        }
+
+        if ($sq->status !== 'approved') {
+            Notification::make()
+                ->title('Status Penawaran Belum Disetujui')
+                ->body("Penawaran {$sq->quotation_number} berstatus {$sq->status} dan tidak dapat dikonversi ke POS.")
+                ->warning()
+                ->send();
+            return;
+        }
+
+        $this->sourceSalesQuotationId = $sq->id;
+        $this->sourceSalesQuotationNumber = (string) $sq->quotation_number;
+
+        if ($sq->customer) {
+            $this->selectedCustomerId = $sq->customer_id;
+            $this->selectedCustomerName = $sq->customer->name;
+            $this->customerPhone = $sq->customer->phone ?? '';
+            $this->isLoyaltyMember = (bool) $sq->customer->is_loyalty_member;
+            $this->customerPoints = (int) $sq->customer->loyalty_points;
+            $this->sourceProspectName = '';
+        } else {
+            $prospect = trim((string) ($sq->customer_name ?? ''));
+            $this->selectedCustomerId = null;
+            $this->selectedCustomerName = $prospect !== '' ? $prospect : 'Umum / Walk-in';
+            $this->customerPhone = '';
+            $this->isLoyaltyMember = false;
+            $this->customerPoints = 0;
+            $this->sourceProspectName = $prospect;
+        }
+
+        $this->discountType = ($sq->discount_type === 'percent') ? 'percent' : 'fixed';
+        $this->discountValue = $sq->discount_value ?? 0;
+        if ((float) ($sq->tax_rate ?? 0) > 0) {
+            $this->enableTax = true;
+            $this->taxPercent = (float) $sq->tax_rate;
+        } else {
+            $this->enableTax = false;
+        }
+
+        $refNote = "Ref: {$sq->quotation_number}" . ($this->sourceProspectName !== '' ? " | Prospek: {$this->sourceProspectName}" : '');
+        $baseNotes = trim((string) ($sq->notes ?? ''));
+        $this->notes = $baseNotes !== '' ? "{$refNote} — {$baseNotes}" : $refNote;
+
+        $this->cart = [];
+        $stockWarnings = [];
+
+        foreach ($sq->items as $item) {
+            $v = $item->productVariant;
+            if (! $v) {
+                continue;
+            }
+
+            $qty = max(1, (int) $item->quantity);
+            if ($v->product && ($v->product->isPhysical() || $v->product->isBundle())) {
+                $stock = $v->stockForBranch($this->selectedBranchId);
+                if ($stock < $qty) {
+                    $stockWarnings[] = "{$v->product->name} (butuh {$qty}, stok {$stock})";
+                }
+            }
+
+            $name = $v->product?->name ?? '-';
+            if ($v->name) {
+                $name .= ' (' . $v->name . ')';
+            }
+
+            $itemDiscountType = ($item->discount_type === 'percent') ? 'percent' : 'fixed';
+            $itemDiscountValue = ($itemDiscountType === 'percent')
+                ? (float) ($item->discount_value ?? 0)
+                : (int) round((float) ($item->discount_value ?? $item->discount_amount ?? 0));
+
+            if (isset($this->cart[$v->id])) {
+                $this->cart[$v->id]['qty'] += $qty;
+            } else {
+                $this->cart[$v->id] = [
+                    'variant_id' => $v->id,
+                    'name' => $name,
+                    'price' => (int) $item->price,
+                    'base_price' => $v->priceForBranch($this->selectedBranchId),
+                    'tier_prices' => $v->effectiveTierPricesMap($this->selectedBranchId),
+                    'qty' => $qty,
+                    'type' => $v->product?->type ?? 'physical',
+                    'category' => $v->product?->category ?? null,
+                    'emoji' => $v->product?->isService() ? '🛠️' : ($v->product?->isBundle() ? '📦' : '🎸'),
+                    'notes' => '',
+                    'discount_value' => $itemDiscountValue,
+                    'discount_type' => $itemDiscountType,
+                    'discount_amount' => 0,
+                    'tax_value' => 0,
+                    'tax_type' => 'percent',
+                    'tax_amount' => 0,
+                    'pricing_tier_id' => $this->selectedPricingTierId,
+                    'sales_rep_id' => null,
+                ];
+            }
+
+            $this->recalculateItemDiscountAmount($v->id);
+            $this->recalculateItemTaxAmount($v->id);
+        }
+
+        $this->clearComputedCartTotals();
+        $this->syncCartStateToModal();
+
+        $body = "Data penawaran {$sq->quotation_number} berhasil dimuat ke keranjang POS.";
+        if (! empty($stockWarnings)) {
+            $body .= ' Perhatian stok kurang: ' . implode(', ', $stockWarnings) . '.';
+        }
+
+        Notification::make()
+            ->title('Penawaran Dimuat ke POS')
+            ->body($body)
+            ->{empty($stockWarnings) ? 'info' : 'warning'}()
+            ->send();
     }
 
     public function updatedSelectedBranchId($value)

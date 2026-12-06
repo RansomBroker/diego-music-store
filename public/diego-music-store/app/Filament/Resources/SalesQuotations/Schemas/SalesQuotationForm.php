@@ -2,7 +2,10 @@
 
 namespace App\Filament\Resources\SalesQuotations\Schemas;
 
+use App\Helpers\BranchHelper;
+use App\Models\Customer;
 use App\Models\ProductVariant;
+use App\Models\SalesQuotation;
 use App\Models\Unit;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Repeater;
@@ -25,9 +28,14 @@ class SalesQuotationForm
                             ->schema([
                                 TextInput::make('quotation_number')
                                     ->label('No. Penawaran')
-                                    ->default(fn () => \App\Models\SalesQuotation::generateQuotationNumber())
+                                    ->default(fn () => SalesQuotation::generateQuotationNumber(BranchHelper::getActiveBranchId()))
                                     ->required()
-                                    ->unique('sales_quotations', 'quotation_number', ignoreRecord: true)
+                                    ->unique(
+                                        'sales_quotations',
+                                        'quotation_number',
+                                        ignoreRecord: true,
+                                        modifyRuleUsing: fn ($rule, $get) => $rule->where('branch_id', $get('branch_id') ?: BranchHelper::getActiveBranchId())
+                                    )
                                     ->maxLength(100),
 
                                 DatePicker::make('quotation_date')
@@ -39,19 +47,49 @@ class SalesQuotationForm
                                     ->label('Berlaku Sampai')
                                     ->default(now()->addDays(14)),
 
-                                Select::make('customer_id')
-                                    ->label('Pelanggan (Customer)')
-                                    ->relationship('customer', 'name')
-                                    ->required()
-                                    ->searchable()
-                                    ->preload(),
-
                                 Select::make('branch_id')
                                     ->label('Cabang')
                                     ->relationship('branch', 'name')
+                                    ->default(fn () => BranchHelper::getActiveBranchId())
                                     ->required()
                                     ->searchable()
-                                    ->preload(),
+                                    ->preload()
+                                    ->live()
+                                    ->afterStateUpdated(function ($state, callable $set): void {
+                                        $set('customer_id', null);
+                                        $set('quotation_number', SalesQuotation::generateQuotationNumber($state ? (int) $state : null));
+                                    }),
+
+                                Select::make('customer_id')
+                                    ->label('Pelanggan Member (Opsional)')
+                                    ->options(function ($get): array {
+                                        $branchId = $get('branch_id') ?: BranchHelper::getActiveBranchId();
+
+                                        return Customer::query()
+                                            ->when($branchId, fn ($q) => $q->where('branch_id', $branchId))
+                                            ->orderBy('name')
+                                            ->pluck('name', 'id')
+                                            ->toArray();
+                                    })
+                                    ->searchable()
+                                    ->nullable()
+                                    ->placeholder('Pilih member atau isi nama bebas')
+                                    ->live()
+                                    ->requiredWithout('customer_name')
+                                    ->afterStateUpdated(function ($state, callable $set): void {
+                                        if ($state) {
+                                            $set('customer_name', null);
+                                        }
+                                    }),
+
+                                TextInput::make('customer_name')
+                                    ->label('Nama Prospek / Pelanggan Bebas')
+                                    ->placeholder('Isi jika belum terdaftar sebagai Member')
+                                    ->maxLength(255)
+                                    ->nullable()
+                                    ->live()
+                                    ->disabled(fn ($get): bool => filled($get('customer_id')))
+                                    ->requiredWithout('customer_id'),
 
                                 Select::make('status')
                                     ->label('Status')
@@ -154,9 +192,10 @@ class SalesQuotationForm
                                                     ->toArray();
                                             })
                                             ->reactive()
-                                            ->afterStateUpdated(function ($state, callable $set) {
+                                            ->afterStateUpdated(function ($state, callable $set, $get) {
                                                 if ($state && ($v = ProductVariant::find($state))) {
-                                                    $set('price', $v->price ?? 0);
+                                                    $branchId = $get('../../branch_id') ?: BranchHelper::getActiveBranchId();
+                                                    $set('price', $v->priceForBranch($branchId ? (int) $branchId : null));
                                                     $set('unit_id', $v->product->unit_id ?? null);
                                                 }
                                             })

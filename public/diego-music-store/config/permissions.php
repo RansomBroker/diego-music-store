@@ -66,6 +66,16 @@ return [
                                 'fo.transactions.delete' => 'Hapus Transaksi',
                             ],
                         ],
+                        'fo_sales_quotations' => [
+                            'label' => 'Penawaran Harga (SQ)',
+                            'permissions' => [
+                                'fo.sales_quotations.view' => 'Tampil & Lihat',
+                                'fo.sales_quotations.create' => 'Tambah',
+                                'fo.sales_quotations.edit' => 'Ubah / Update Status',
+                                'fo.sales_quotations.delete' => 'Hapus',
+                                'fo.sales_quotations.convert' => 'Terbitkan Faktur ke POS',
+                            ],
+                        ],
                         'fo_customer_deposits' => [
                             'label' => 'Deposit Pelanggan',
                             'permissions' => [

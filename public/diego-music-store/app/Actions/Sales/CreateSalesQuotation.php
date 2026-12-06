@@ -2,10 +2,12 @@
 
 namespace App\Actions\Sales;
 
+use App\Helpers\BranchHelper;
 use App\Models\SalesQuotation;
 use App\Models\SalesQuotationItem;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
 
 class CreateSalesQuotation
 {
@@ -18,9 +20,17 @@ class CreateSalesQuotation
     public function execute(array $data): SalesQuotation
     {
         return DB::transaction(function () use ($data) {
+            $branchId = (int) ($data['branch_id'] ?? BranchHelper::getActiveBranchId());
+            $customerId = ! empty($data['customer_id']) ? (int) $data['customer_id'] : null;
+            $customerName = $customerId ? null : trim((string) ($data['customer_name'] ?? ''));
+
+            if (! $customerId && $customerName === '') {
+                throw new InvalidArgumentException('Pelanggan atau nama pelanggan bebas wajib diisi.');
+            }
+
             $quotationNumber = $data['quotation_number'] ?? null;
             if (empty($quotationNumber)) {
-                $quotationNumber = SalesQuotation::generateQuotationNumber();
+                $quotationNumber = SalesQuotation::generateQuotationNumber($branchId);
             }
 
             $items = $data['items'] ?? [];
@@ -51,8 +61,9 @@ class CreateSalesQuotation
             $grandTotal = $afterDiscount + $taxAmount;
 
             $quotation = SalesQuotation::create([
-                'customer_id' => $data['customer_id'],
-                'branch_id' => $data['branch_id'],
+                'customer_id' => $customerId,
+                'customer_name' => $customerName !== '' ? $customerName : null,
+                'branch_id' => $branchId,
                 'created_by' => Auth::id(),
                 'quotation_number' => $quotationNumber,
                 'quotation_date' => $data['quotation_date'] ?? now()->toDateString(),

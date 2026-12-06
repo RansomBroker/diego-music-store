@@ -190,6 +190,7 @@ class POSTransactions extends Component
             'creator',
             'cashSession.user',
             'branch',
+            'salesQuotation',
         ])
             ->where('branch_id', $this->resolveAuthorizedBranchId())
             ->findOrFail($saleId);

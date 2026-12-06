@@ -30,6 +30,9 @@
     'allSalesReps' => null,
     'saleCategories' => [],
     'editingSaleId' => null,
+    'sourceSalesQuotationId' => null,
+    'sourceSalesQuotationNumber' => '',
+    'sourceProspectName' => '',
     'cartVariants' => [],
     'selectedBranchId' => null,
     'censorPrices' => false,
@@ -53,6 +56,30 @@
                     class="px-2 py-1 text-[9px] font-black text-amber-700 hover:text-white bg-amber-100 hover:bg-amber-600 dark:bg-amber-900/40 dark:hover:bg-amber-600 rounded-lg transition-all"
                 >
                     Batal Edit
+                </button>
+            </div>
+        @endif
+
+        @if ($sourceSalesQuotationId && $sourceSalesQuotationNumber)
+            <div class="mb-3 p-2.5 bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800/60 rounded-xl flex items-center justify-between gap-2 transition-colors duration-200">
+                <div class="flex items-center gap-2 text-blue-700 dark:text-blue-300 min-w-0">
+                    <i class="ph-fill ph-file-text text-base flex-shrink-0"></i>
+                    <div class="text-[11px] leading-tight truncate">
+                        <span class="font-extrabold block">Ref: {{ $sourceSalesQuotationNumber }}</span>
+                        @if ($sourceProspectName !== '')
+                            <span class="font-medium text-blue-600/80 dark:text-blue-400/80 block truncate">Prospek: {{ $sourceProspectName }}</span>
+                        @else
+                            <span class="font-medium text-blue-600/80 dark:text-blue-400/80 block">Harga negosiasi SQ dimuat ke keranjang</span>
+                        @endif
+                    </div>
+                </div>
+                <button
+                    type="button"
+                    wire:click="clearSourceSalesQuotation"
+                    class="text-[11px] font-bold text-blue-600 hover:text-blue-800 dark:text-blue-300 px-1.5 py-0.5 rounded"
+                    title="Lepas Referensi SQ"
+                >
+                    <i class="ph-bold ph-x"></i>
                 </button>
             </div>
         @endif
@@ -190,8 +217,8 @@
                     </div>
 
                     @if ($canPosPrint)
-                        <!-- Baris 2: Cetak Dokumen (4 Kolom Penuh: Bill, Large Bill, Penawaran, Invoice) -->
-                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-1 sm:gap-1.5 w-full">
+                        <!-- Baris 2: Cetak Dokumen (3 Kolom Penuh: Bill, Large Bill, Invoice) -->
+                        <div class="grid grid-cols-3 gap-1 sm:gap-1.5 w-full">
                             <!-- 1. Print Bill -->
                             <x-pos.utility.button 
                                 wire:click="printDraft('bill')" 
@@ -218,20 +245,7 @@
                                 <span>Large Bill</span>
                             </x-pos.utility.button>
 
-                            <!-- 3. Print Penawaran -->
-                            <x-pos.utility.button 
-                                wire:click="printDraft('penawaran')" 
-                                variant="info" 
-                                size="xs" 
-                                icon="ph-bold ph-handshake" 
-                                title="Cetak Penawaran Harga" 
-                                :disabled="empty($cart)"
-                                class="!w-full !px-2.5 sm:!px-3 !py-1.5 sm:!py-2 text-[11px] sm:text-xs font-bold !normal-case !tracking-normal !gap-1 sm:!gap-1.5"
-                            >
-                                <span>Penawaran</span>
-                            </x-pos.utility.button>
-
-                            <!-- 4. Print Invoice -->
+                            <!-- 3. Print Invoice -->
                             <x-pos.utility.button 
                                 wire:click="printLastInvoice" 
                                 variant="success" 

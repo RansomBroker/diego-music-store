@@ -2,11 +2,16 @@
 
 namespace App\Filament\Resources\SalesQuotations\Tables;
 
+use App\Actions\Notification\SendWhatsAppSalesQuotation;
 use App\Actions\Sales\UpdateSalesQuotation;
+use App\Models\SalesQuotation;
+use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
+use Filament\Forms\Components\TextInput;
+use Filament\Notifications\Notification;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
@@ -23,10 +28,15 @@ class SalesQuotationsTable
                     ->sortable()
                     ->weight('bold'),
 
-                TextColumn::make('customer.name')
+                TextColumn::make('display_customer_name')
                     ->label('Pelanggan')
-                    ->searchable()
-                    ->sortable(),
+                    ->searchable(query: function ($query, string $search): void {
+                        $query->where(function ($q) use ($search) {
+                            $q->where('customer_name', 'like', "%{$search}%")
+                                ->orWhereHas('customer', fn ($cq) => $cq->where('name', 'like', "%{$search}%"));
+                        });
+                    })
+                    ->description(fn (SalesQuotation $record): ?string => $record->customer_id ? null : 'Prospek / Non-Member'),
 
                 TextColumn::make('branch.name')
                     ->label('Cabang')
@@ -62,6 +72,44 @@ class SalesQuotationsTable
                     ->formatStateUsing(fn (string $state): string => ucfirst($state)),
             ])
             ->actions([
+                Action::make('print_pdf')
+                    ->label('Cetak PDF')
+                    ->icon('heroicon-o-printer')
+                    ->color('gray')
+                    ->url(fn (SalesQuotation $record): string => route('pos.sales-quotations.pdf', $record))
+                    ->openUrlInNewTab(),
+                Action::make('download_pdf')
+                    ->label('Download')
+                    ->icon('heroicon-o-arrow-down-tray')
+                    ->color('info')
+                    ->url(fn (SalesQuotation $record): string => route('pos.sales-quotations.pdf', ['salesQuotation' => $record, 'download' => 1]))
+                    ->openUrlInNewTab(),
+                Action::make('send_wa')
+                    ->label('Kirim WA')
+                    ->icon('heroicon-o-chat-bubble-left-ellipsis')
+                    ->color('success')
+                    ->form([
+                        TextInput::make('phone')
+                            ->label('Nomor WhatsApp Tujuan')
+                            ->default(fn (SalesQuotation $record): ?string => $record->customer?->phone)
+                            ->required()
+                            ->placeholder('08xxxxxxxxxx / 628xxxxxxxxxx'),
+                    ])
+                    ->action(function (SalesQuotation $record, array $data): void {
+                        $result = app(SendWhatsAppSalesQuotation::class)->execute($record, $data['phone'] ?? null);
+                        if ($result['success'] ?? false) {
+                            Notification::make()
+                                ->title('PDF Penawaran terkirim via WhatsApp')
+                                ->success()
+                                ->send();
+                        } else {
+                            Notification::make()
+                                ->title('Gagal mengirim WhatsApp')
+                                ->body($result['message'] ?? 'Terjadi kesalahan saat mengirim pesan.')
+                                ->danger()
+                                ->send();
+                        }
+                    }),
                 EditAction::make()
                     ->modalWidth('4xl')
                     ->mutateRecordDataUsing(function (Model $record, array $data): array {

@@ -32,6 +32,7 @@
     $isPos             = request()->is('pos') || request()->is('pos/login');
     $isSession         = request()->is('pos/session*');
     $isTransactions    = request()->is('pos/transactions*');
+    $isSalesQuotations = request()->is('pos/sales-quotations*');
     $isCustomerDeposits = request()->is('pos/customer-deposits*');
     $isDailyCash       = request()->is('pos/daily-cash*');
     $isCustomerPayments = request()->is('pos/customer-payments*');
@@ -57,8 +58,9 @@
     $canMenuPos              = \App\Helpers\PermissionHelper::canAccessFrontofficeFeature($navUser, 'fo.pos.view');
     $canMenuSession          = \App\Helpers\PermissionHelper::canAccessFrontofficeFeature($navUser, 'fo.cash_session.view');
     $canMenuTransactions     = \App\Helpers\PermissionHelper::canAccessFrontofficeFeature($navUser, 'fo.transactions.view');
+    $canMenuSalesQuotations  = \App\Helpers\PermissionHelper::canAccessFrontofficeFeature($navUser, 'fo.sales_quotations.view');
     $canMenuDeposits         = \App\Helpers\PermissionHelper::canAccessFrontofficeFeature($navUser, 'fo.customer_deposits.view');
-    $hasMainSection          = $canMenuDashboard || $canMenuCatalog || $canMenuPos || $canMenuSession || $canMenuTransactions || $canMenuDeposits;
+    $hasMainSection          = $canMenuDashboard || $canMenuCatalog || $canMenuPos || $canMenuSession || $canMenuTransactions || $canMenuSalesQuotations || $canMenuDeposits;
 
     $canMenuDailyCash        = \App\Helpers\PermissionHelper::canAccessFrontofficeFeature($navUser, 'fo.daily_cash.view');
     $canMenuCustomerPayments = \App\Helpers\PermissionHelper::canAccessFrontofficeFeature($navUser, 'fo.customer_payments.view');
@@ -381,6 +383,18 @@
                    :title="isCompact ? 'Daftar Transaksi' : ''">
                     <i class="ph-bold ph-receipt text-xl flex-shrink-0 {{ $isTransactions ? 'text-primary dark:text-blue-400' : 'text-slate-400 dark:text-slate-500' }}"></i>
                     <span x-show="!isCompact" class="truncate font-semibold">Daftar Transaksi</span>
+                </a>
+                @endif
+
+                @if($canMenuSalesQuotations)
+                <!-- Penawaran Harga (SQ) -->
+                <a href="/pos/sales-quotations"
+                   @click="if (window.innerWidth < 768) closeMobile()"
+                   class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm transition-colors {{ $isSalesQuotations ? 'bg-primary/10 dark:bg-blue-950/60 text-primary dark:text-blue-400 font-extrabold border-l-4 border-primary dark:border-blue-400 shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white font-semibold' }}"
+                   :class="isCompact ? 'justify-center px-0' : ''"
+                   :title="isCompact ? 'Penawaran Harga (SQ)' : ''">
+                    <i class="ph-bold ph-file-text text-xl flex-shrink-0 {{ $isSalesQuotations ? 'text-primary dark:text-blue-400' : 'text-slate-400 dark:text-slate-500' }}"></i>
+                    <span x-show="!isCompact" class="truncate font-semibold">Penawaran Harga (SQ)</span>
                 </a>
                 @endif
 

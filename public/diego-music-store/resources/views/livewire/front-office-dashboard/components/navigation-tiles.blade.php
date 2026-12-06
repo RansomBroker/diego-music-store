@@ -3,12 +3,13 @@
     $navUser = auth()->user();
     $canTileCatalog = \App\Helpers\PermissionHelper::canAccessFrontofficeFeature($navUser, 'fo.catalog.view');
     $canTilePos = \App\Helpers\PermissionHelper::canAccessFrontofficeFeature($navUser, 'fo.pos.view');
+    $canTileSalesQuotations = \App\Helpers\PermissionHelper::canAccessFrontofficeFeature($navUser, 'fo.sales_quotations.view');
     $canTileSession = \App\Helpers\PermissionHelper::canAccessFrontofficeFeature($navUser, 'fo.cash_session.view');
     $canTileBranchPerf = \App\Helpers\PermissionHelper::canAccessFrontofficeFeature($navUser, 'fo.branch_performance.view');
     $canTileEmployees = \App\Helpers\PermissionHelper::canAccessFrontofficeFeature($navUser, 'fo.employees.view');
     $canTileTasks = \App\Helpers\PermissionHelper::canAccessFrontofficeFeature($navUser, 'fo.employee_tasks.view');
     $canTileBackoffice = \App\Helpers\PermissionHelper::canAccessBackoffice($navUser);
-    $hasAnyTile = $canTileCatalog || $canTilePos || $canTileSession || $canTileBranchPerf || $canTileEmployees || $canTileTasks || $canTileBackoffice;
+    $hasAnyTile = $canTileCatalog || $canTilePos || $canTileSalesQuotations || $canTileSession || $canTileBranchPerf || $canTileEmployees || $canTileTasks || $canTileBackoffice;
 @endphp
 @if ($hasAnyTile)
 <div x-data="{ openNav: false }" class="space-y-3">
@@ -40,6 +41,18 @@
                 <div>
                     <h3 class="font-extrabold text-slate-800 dark:text-slate-100 text-sm">POS Kasir</h3>
                     <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Buka halaman kasir</p>
+                </div>
+            </a>
+        @endif
+
+        @if ($canTileSalesQuotations)
+            <a href="{{ route('pos.sales-quotations') }}" class="group bg-white dark:bg-slate-800 rounded-2xl p-5 border border-slate-200/60 dark:border-slate-700 hover:border-primary dark:hover:border-blue-500 shadow-sm hover:shadow-lg hover:shadow-blue-500/10 transition-all flex flex-col items-center gap-3 text-center">
+                <div class="w-12 h-12 rounded-2xl bg-primary/10 dark:bg-blue-950/40 text-primary dark:text-blue-400 flex items-center justify-center group-hover:scale-110 transition-transform">
+                    <i class="ph-fill ph-file-text text-2xl"></i>
+                </div>
+                <div>
+                    <h3 class="font-extrabold text-slate-800 dark:text-slate-100 text-sm">Penawaran Harga (SQ)</h3>
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Buat & terbitkan penawaran</p>
                 </div>
             </a>
         @endif

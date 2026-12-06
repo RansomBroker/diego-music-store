@@ -21,9 +21,16 @@
                             <i class="ph-bold ph-receipt text-lg"></i>
                         </div>
                         <div>
-                            <h3 class="text-base font-black text-slate-900 dark:text-white" id="modal-title">
-                                Detail Transaksi {{ $selectedSale->invoice_number }}
-                            </h3>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <h3 class="text-base font-black text-slate-900 dark:text-white" id="modal-title">
+                                    Detail Transaksi {{ $selectedSale->invoice_number }}
+                                </h3>
+                                @if ($selectedSale->salesQuotation)
+                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">
+                                        Ref SQ: {{ $selectedSale->salesQuotation->quotation_number }}
+                                    </span>
+                                @endif
+                            </div>
                             <p class="text-xs text-slate-400 dark:text-slate-500 font-semibold mt-0.5">
                                 {{ $selectedSale->invoice_date->format('d F Y') }} • {{ $selectedSale->created_at->format('H:i') }} WIB
                             </p>

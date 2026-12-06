@@ -212,6 +212,10 @@ trait WithDraftTransactions
     {
         abort_unless(PermissionHelper::can(Auth::user(), 'fo.pos.print'), 403);
         $this->resolveHeldTransactionBranchId();
+        if (! in_array($format, ['bill', 'large', 'tagihan'], true)) {
+            return;
+        }
+
         if (empty($this->cart)) {
             Notification::make()
                 ->title('Keranjang Kosong')

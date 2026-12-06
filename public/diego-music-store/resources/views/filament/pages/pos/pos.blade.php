@@ -87,6 +87,9 @@
         :allSalesReps="$this->allSalesReps"
         :saleCategories="$this->saleCategories"
         :editingSaleId="$editingSaleId"
+        :sourceSalesQuotationId="$sourceSalesQuotationId"
+        :sourceSalesQuotationNumber="$sourceSalesQuotationNumber"
+        :sourceProspectName="$sourceProspectName"
         :selectedBranchId="$selectedBranchId"
         :censorPrices="$this->shouldCensorPrices"
     />

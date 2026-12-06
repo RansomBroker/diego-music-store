@@ -403,6 +403,9 @@ trait WithCartManagement
     protected function resetCartState(bool $deleteDraft = true, bool $notify = true): void
     {
         $this->cart = [];
+        $this->sourceSalesQuotationId = null;
+        $this->sourceSalesQuotationNumber = '';
+        $this->sourceProspectName = '';
         $this->clearCustomer();
         $this->discountValue = 0;
         $this->discountType = 'fixed';

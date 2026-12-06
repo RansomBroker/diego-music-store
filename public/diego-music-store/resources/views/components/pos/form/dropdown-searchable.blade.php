@@ -14,6 +14,10 @@
     'changeLabel' => 'Ganti Pilihan',
     'icon' => 'ph-magnifying-glass',
     'minChars' => 1,
+    'allowCustomText' => false,
+    'customAction' => null,
+    'customLabel' => 'Gunakan nama ini',
+    'isCustomSelected' => false,
 ])
 
 @php
@@ -109,20 +113,40 @@
                 @endforeach
             @elseif ($slot->isNotEmpty())
                 {{ $slot }}
-            @else
+            @elseif (!$allowCustomText)
                 <div class="p-3.5 text-center text-xs text-slate-400 dark:text-slate-500">
                     Tidak ada hasil yang cocok.
                 </div>
+            @endif
+
+            @if ($allowCustomText && $customAction)
+                <button
+                    type="button"
+                    x-show="$wire.{{ $searchModel }} && $wire.{{ $searchModel }}.trim().length > 0"
+                    wire:click="{{ $customAction }}"
+                    @click="open = false"
+                    class="w-full text-left px-4 py-2.5 bg-blue-50/70 dark:bg-blue-950/30 hover:bg-blue-100 dark:hover:bg-blue-900/40 text-xs sm:text-sm font-bold text-primary dark:text-blue-400 flex items-center gap-2 transition cursor-pointer"
+                >
+                    <i class="ph-bold ph-user-plus text-base shrink-0"></i>
+                    <span>
+                        {{ $customLabel }}: "<span x-text="$wire.{{ $searchModel }}?.trim()"></span>"
+                    </span>
+                </button>
             @endif
         </div>
     </div>
 
     <!-- Selected Badge Confirmation -->
-    @if ($selectedName && $selectedId)
+    @if ($selectedName && ($selectedId || $isCustomSelected))
         <div class="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 flex items-center justify-between text-xs">
             <div class="flex items-center gap-2 text-emerald-700 dark:text-emerald-300 font-semibold">
                 <i class="ph-bold ph-check-circle text-base text-emerald-600"></i>
-                <span>{{ $selectedLabel }}: <strong class="text-slate-900 dark:text-white font-bold">{{ $selectedName }}</strong></span>
+                <span>
+                    {{ $selectedLabel }}: <strong class="text-slate-900 dark:text-white font-bold">{{ $selectedName }}</strong>
+                    @if ($isCustomSelected)
+                        <span class="ml-1 px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 text-[10px] font-bold">Prospek / Non-Member</span>
+                    @endif
+                </span>
             </div>
             <button
                 type="button"

@@ -187,6 +187,7 @@ trait WithPaymentHandling
                     'items' => $itemsData,
                     'sale_category' => $this->saleCategory,
                     'pricing_tier_id' => $salePricingTierId,
+                    'sales_quotation_id' => $this->sourceSalesQuotationId,
                     'notes' => $notes,
                 ]);
             } else {
@@ -205,6 +206,7 @@ trait WithPaymentHandling
                     'items' => $itemsData,
                     'sale_category' => $this->saleCategory,
                     'pricing_tier_id' => $salePricingTierId,
+                    'sales_quotation_id' => $this->sourceSalesQuotationId,
                     'notes' => $notes,
                 ]);
             }
@@ -273,6 +275,9 @@ trait WithPaymentHandling
                 $this->lastSavedDraftHash = null;
             }
             $this->editingSaleId = null;
+            $this->sourceSalesQuotationId = null;
+            $this->sourceSalesQuotationNumber = '';
+            $this->sourceProspectName = '';
             $this->cart = [];
             $this->clearCustomer();
             $this->enableTax = false;

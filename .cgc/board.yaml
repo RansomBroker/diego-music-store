@@ -2098,7 +2098,7 @@ tasks:
     hapus tombol Penawaran di POS, tambah menu utama SQ di FO dengan input customer
     bebas (''Gunakan nama ini''), & aksi Terbitkan Faktur (SQ approved -> prefill
     POS + referensi SQ).'
-  status: draft_prd
+  status: testing
   priority: high
   entities:
   - SalesQuotation
@@ -2477,39 +2477,91 @@ tasks:
       PDF `SalesQuotation` (dan aksi kirim/bagikan PDF) mengambil layout, kop, lebar
       kertas, catatan syarat, dan toggle dari **Template Penawaran** (`ReceiptSetting`
       kategori `penawaran` cabang terkait).'
-    done: false
+    done: true
   - text: '**Hapus Tombol Penawaran di POS:** Tombol `Penawaran` (`wire:click="printDraft(''penawaran'')"`)
       dihapus dari `resources/views/filament/pages/pos/components/cart-sidebar.blade.php`
       dan grid baris cetak dokumen dirapikan menjadi 3 kolom (Bill, Large Bill, Invoice).'
-    done: false
+    done: true
   - text: '**Menu Utama SQ di Front Office:** Komponen Livewire baru `PosSalesQuotations`
       + route + entri di **Menu Utama Front Office** (lengkap dengan RBAC permission
       FO & isolasi `branch_id` cabang aktif) menyediakan CRUD Penawaran Harga (SQ),
       ubah status (`draft`, `sent`, `approved`, `rejected`, `closed`), cetak/kirim
       PDF, dan tombol **Terbitkan Faktur**.'
-    done: false
+    done: true
   - text: '**Customer Fleksibel ("Gunakan nama ini"):** `sales_quotations.customer_id`
       diubah menjadi nullable dan ditambah kolom `customer_name` (nullable string);
       dropdown customer di SQ FO (`x-pos.form.dropdown-searchable` dengan opsi tombol
       **"Gunakan nama ini"**) dan Backoffice (`SalesQuotationForm`) mengizinkan pilih
       customer eksisting **atau** pakai nama bebas tanpa membuat record baru di tabel
       `customers`.'
-    done: false
+    done: true
   - text: '**Konversi SQ `approved` → Terbitkan Faktur ke POS:** Pada SQ berstatus
       `approved`, muncul tombol aksi **Terbitkan Faktur**:'
-    done: false
+    done: true
   - text: '**Isolasi Antar Cabang (`branch-isolation.md`):** Daftar SQ, penomoran
       SQ, pilihan customer, harga produk cabang, dan template `ReceiptSetting(''penawaran'')`
       terisolasi penuh per `branch_id`.'
-    done: false
+    done: true
   - text: Unit & Feature test lulus untuk cetak PDF template penawaran, customer free-text
       tanpa insert ke `customers`, prefill & konversi SQ `approved` → POS (`sales.sales_quotation_id`
       + SQ jadi `closed`), dan isolasi 2 cabang.
-    done: false
+    done: true
   revisions: []
-  test_evidence: []
+  test_evidence:
+  - changed_files:
+    - public/diego-music-store/config/permissions.php
+    - public/diego-music-store/database/seeders/RoleAndPermissionSeeder.php
+    - public/diego-music-store/database/migrations/2026_12_06_000400_add_customer_name_and_sale_quotation_ref.php
+    - public/diego-music-store/app/Models/SalesQuotation.php
+    - public/diego-music-store/app/Models/Sale.php
+    - public/diego-music-store/app/Actions/Sales/CreateSalesQuotation.php
+    - public/diego-music-store/app/Actions/Sales/UpdateSalesQuotation.php
+    - public/diego-music-store/app/Actions/Sales/CreatePOSSale.php
+    - public/diego-music-store/app/Actions/Sales/GenerateSalesQuotationPdf.php
+    - public/diego-music-store/app/Actions/Notification/SendWhatsAppSalesQuotation.php
+    - public/diego-music-store/app/Http/Controllers/POS/SalesQuotationPdfController.php
+    - public/diego-music-store/resources/views/pos/sales-quotation-pdf.blade.php
+    - public/diego-music-store/app/Filament/Resources/SalesQuotations/Schemas/SalesQuotationForm.php
+    - public/diego-music-store/app/Filament/Resources/SalesQuotations/Tables/SalesQuotationsTable.php
+    - public/diego-music-store/app/Livewire/PosSalesQuotations.php
+    - public/diego-music-store/resources/views/livewire/pos-sales-quotations.blade.php
+    - public/diego-music-store/resources/views/livewire/pos-sales-quotations/components/form-modal.blade.php
+    - public/diego-music-store/resources/views/components/pos/form/dropdown-searchable.blade.php
+    - public/diego-music-store/resources/views/filament/pages/pos/components/sidebar.blade.php
+    - public/diego-music-store/resources/views/livewire/front-office-dashboard/components/navigation-tiles.blade.php
+    - public/diego-music-store/resources/views/filament/pages/pos/pos.blade.php
+    - public/diego-music-store/resources/views/filament/pages/pos/components/cart-sidebar.blade.php
+    - public/diego-music-store/app/Livewire/POS.php
+    - public/diego-music-store/app/Livewire/Traits/POS/WithCartManagement.php
+    - public/diego-music-store/app/Livewire/Traits/POS/WithPaymentHandling.php
+    - public/diego-music-store/app/Livewire/Traits/POS/WithDraftTransactions.php
+    - public/diego-music-store/app/Livewire/POSTransactions.php
+    - public/diego-music-store/resources/views/livewire/pos-transactions/components/details-modal.blade.php
+    - public/diego-music-store/routes/web.php
+    - public/diego-music-store/docs/cgc-features.yaml
+    - public/diego-music-store/tests/Feature/SalesQuotationWorkflowTest.php
+    test_summary: ./docker-artisan.sh test tests/Feature/SalesQuotationWorkflowTest.php
+      tests/Feature/Filament/SalesInvoiceResourceModalTest.php tests/Feature/Actions/SalesActionsTest.php
+      tests/Feature/FrontOfficePriceCensorIsolationTest.php -> 16 passed (171 assertions);
+      npm run build -> vite build succeeded.
+    impact_verified:
+    - path: 'Backoffice Penawaran Harga (SalesQuotationResource: SalesQuotationForm
+        & SalesQuotationsTable)'
+      verified: true
+    - path: Front Office Menu Utama Penawaran Harga (/pos/sales-quotations & sidebar
+        + dashboard tiles)
+      verified: true
+    - path: PDF Penawaran (/pos/sales-quotations/{salesQuotation}/pdf via ReceiptSetting
+        category 'penawaran')
+      verified: true
+    - path: POS Kasir (/pos?from_sq={id} prefill, Ref badge, removal of Penawaran
+        draft button, checkout closing SQ)
+      verified: true
+    - path: Daftar Transaksi (/pos/transactions detail modal Ref SQ badge)
+      verified: true
+    submitted_at: '2026-12-06T08:31:56.165509+00:00'
   created_at: '2026-12-05T12:16:10.341826+00:00'
-  updated_at: '2026-12-05T12:16:11.816712+00:00'
+  updated_at: '2026-12-06T08:31:56.166166+00:00'
 - id: TASK-007
   prd_id: PRD-007-tampilkan-catatan-per-item-pos-pada-struk-dokume
   epic_id: ''
@@ -3051,4 +3103,4 @@ tasks:
   test_evidence: []
   created_at: '2026-12-05T12:29:04.170322+00:00'
   updated_at: '2026-12-05T12:29:06.579443+00:00'
-updated_at: '2026-12-06T08:15:59.351885+00:00'
+updated_at: '2026-12-06T08:31:56.166576+00:00'

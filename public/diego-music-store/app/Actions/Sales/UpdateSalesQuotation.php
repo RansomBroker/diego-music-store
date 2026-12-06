@@ -2,9 +2,11 @@
 
 namespace App\Actions\Sales;
 
+use App\Helpers\BranchHelper;
 use App\Models\SalesQuotation;
 use App\Models\SalesQuotationItem;
 use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
 
 class UpdateSalesQuotation
 {
@@ -45,11 +47,27 @@ class UpdateSalesQuotation
             $taxAmount = (int) round(($afterDiscount * $taxRate) / 100);
             $grandTotal = $afterDiscount + $taxAmount;
 
-            $quotationNo = !empty($data['quotation_number']) ? $data['quotation_number'] : ($quotation->quotation_number ?: SalesQuotation::generateQuotationNumber());
+            $branchId = (int) ($data['branch_id'] ?? $quotation->branch_id ?? BranchHelper::getActiveBranchId());
+            $hasCustomerKey = array_key_exists('customer_id', $data) || array_key_exists('customer_name', $data);
+            $customerId = array_key_exists('customer_id', $data)
+                ? (! empty($data['customer_id']) ? (int) $data['customer_id'] : null)
+                : $quotation->customer_id;
+            $customerName = $customerId
+                ? null
+                : (array_key_exists('customer_name', $data)
+                    ? trim((string) ($data['customer_name'] ?? ''))
+                    : trim((string) ($quotation->customer_name ?? '')));
+
+            if ($hasCustomerKey && ! $customerId && ($customerName === null || $customerName === '')) {
+                throw new InvalidArgumentException('Pelanggan atau nama pelanggan bebas wajib diisi.');
+            }
+
+            $quotationNo = !empty($data['quotation_number']) ? $data['quotation_number'] : ($quotation->quotation_number ?: SalesQuotation::generateQuotationNumber($branchId));
 
             $quotation->update([
-                'customer_id' => $data['customer_id'] ?? $quotation->customer_id,
-                'branch_id' => $data['branch_id'] ?? $quotation->branch_id,
+                'customer_id' => $customerId,
+                'customer_name' => ($customerName !== null && $customerName !== '') ? $customerName : null,
+                'branch_id' => $branchId,
                 'quotation_number' => $quotationNo,
                 'quotation_date' => $data['quotation_date'] ?? $quotation->quotation_date,
                 'valid_until' => $data['valid_until'] ?? $quotation->valid_until,

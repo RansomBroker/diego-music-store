@@ -18,6 +18,10 @@ Route::get('/backoffice/sales-invoices/{salesInvoice}/print', [App\Http\Controll
     ->middleware('auth')
     ->name('backoffice.sales-invoices.print');
 
+Route::get('/pos/sales-quotations/{salesQuotation}/pdf', [App\Http\Controllers\POS\SalesQuotationPdfController::class, 'show'])
+    ->middleware('auth')
+    ->name('pos.sales-quotations.pdf');
+
 // Custom POS Routes
 Route::get('/pos/login', POSLogin::class)->name('pos.login');
 Route::post('/pos/logout', [App\Http\Controllers\POS\PosWebController::class, 'logout'])->name('pos.logout');
@@ -53,6 +57,9 @@ Route::middleware('auth.pos')->group(function () {
     Route::get('/pos/transactions', App\Livewire\POSTransactions::class)
         ->middleware('feature.permission:fo.transactions.view')
         ->name('pos.transactions');
+    Route::get('/pos/sales-quotations', App\Livewire\PosSalesQuotations::class)
+        ->middleware('feature.permission:fo.sales_quotations.view')
+        ->name('pos.sales-quotations');
     Route::get('/pos/customer-deposits', App\Livewire\PosCustomerDeposits::class)
         ->middleware('feature.permission:fo.customer_deposits.view')
         ->name('pos.customer-deposits');

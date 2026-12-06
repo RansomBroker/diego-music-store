@@ -30,6 +30,7 @@ class Sale extends Model
         'sale_category',
         'sale_category_id',
         'pricing_tier_id',
+        'sales_quotation_id',
         'notes',
     ];
 
@@ -43,6 +44,7 @@ class Sale extends Model
         'change_amount' => 'integer',
         'sale_category_id' => 'integer',
         'pricing_tier_id' => 'integer',
+        'sales_quotation_id' => 'integer',
     ];
 
     protected static function booted(): void
@@ -76,6 +78,11 @@ class Sale extends Model
     public function customer(): BelongsTo
     {
         return $this->belongsTo(Customer::class);
+    }
+
+    public function salesQuotation(): BelongsTo
+    {
+        return $this->belongsTo(SalesQuotation::class, 'sales_quotation_id');
     }
 
     public function salesRep(): BelongsTo
