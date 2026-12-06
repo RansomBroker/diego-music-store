@@ -158,59 +158,63 @@
                                             </div>
                                         </td>
                                         <td class="px-4 py-3.5 text-right whitespace-nowrap">
-                                            <div class="inline-flex items-center gap-1.5">
-                                                <a
-                                                    href="{{ route('pos.sales-quotations.pdf', $sq->id) }}"
+                                            <div class="inline-flex items-center gap-1.5 justify-end">
+                                                <x-pos.utility.button
+                                                    :href="route('pos.sales-quotations.pdf', $sq->id)"
                                                     target="_blank"
-                                                    class="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold text-[11px] inline-flex items-center gap-1"
+                                                    variant="secondary"
+                                                    size="xs"
+                                                    icon="ph-printer"
                                                     title="Cetak / Lihat PDF"
                                                 >
-                                                    <i class="ph-bold ph-printer"></i>
-                                                    <span>PDF</span>
-                                                </a>
+                                                    PDF
+                                                </x-pos.utility.button>
 
-                                                <button
+                                                <x-pos.utility.button
                                                     type="button"
                                                     wire:click="openWaModal({{ $sq->id }})"
-                                                    class="px-2.5 py-1.5 rounded-lg border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/30 hover:bg-emerald-100 font-semibold text-[11px] inline-flex items-center gap-1"
+                                                    variant="soft-success"
+                                                    size="xs"
+                                                    icon="ph-whatsapp-logo"
                                                     title="Kirim PDF via WhatsApp"
                                                 >
-                                                    <i class="ph-bold ph-whatsapp-logo"></i>
-                                                    <span>WA</span>
-                                                </button>
+                                                    WA
+                                                </x-pos.utility.button>
 
                                                 @if ($sq->status === 'approved' && \App\Helpers\PermissionHelper::can(Auth::user(), 'fo.sales_quotations.convert'))
-                                                    <button
+                                                    <x-pos.utility.button
                                                         type="button"
                                                         wire:click="issueInvoice({{ $sq->id }})"
-                                                        class="px-2.5 py-1.5 rounded-lg bg-primary text-white hover:bg-primary/90 font-bold text-[11px] inline-flex items-center gap-1 shadow-sm"
+                                                        variant="primary"
+                                                        size="xs"
+                                                        icon="ph-receipt"
+                                                        title="Terbitkan Faktur ke POS"
                                                     >
-                                                        <i class="ph-bold ph-receipt"></i>
-                                                        <span>Terbitkan Faktur</span>
-                                                    </button>
+                                                        Terbitkan Faktur
+                                                    </x-pos.utility.button>
                                                 @endif
 
                                                 @if ($sq->status !== 'closed' && \App\Helpers\PermissionHelper::can(Auth::user(), 'fo.sales_quotations.edit'))
-                                                    <button
+                                                    <x-pos.utility.button
                                                         type="button"
                                                         wire:click="openEditModal({{ $sq->id }})"
-                                                        class="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
-                                                        title="Edit"
-                                                    >
-                                                        <i class="ph-bold ph-pencil-simple"></i>
-                                                    </button>
+                                                        variant="warning"
+                                                        size="xs"
+                                                        icon="ph-pencil-simple"
+                                                        title="Edit Penawaran"
+                                                    />
                                                 @endif
 
                                                 @if ($sq->status !== 'closed' && \App\Helpers\PermissionHelper::can(Auth::user(), 'fo.sales_quotations.delete'))
-                                                    <button
+                                                    <x-pos.utility.button
                                                         type="button"
                                                         wire:click="deleteQuotation({{ $sq->id }})"
                                                         wire:confirm="Yakin ingin menghapus penawaran {{ $sq->quotation_number }}?"
-                                                        class="p-1.5 rounded-lg border border-rose-200 dark:border-rose-900 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30"
-                                                        title="Hapus"
-                                                    >
-                                                        <i class="ph-bold ph-trash"></i>
-                                                    </button>
+                                                        variant="danger"
+                                                        size="xs"
+                                                        icon="ph-trash"
+                                                        title="Hapus Penawaran"
+                                                    />
                                                 @endif
                                             </div>
                                         </td>
@@ -255,13 +259,12 @@
             />
 
             <div class="flex justify-end gap-2 pt-2">
-                <button type="button" wire:click="closeWaModal" class="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-600 dark:text-slate-300">
+                <x-pos.utility.button type="button" wire:click="closeWaModal" variant="secondary" size="sm">
                     Batal
-                </button>
-                <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center gap-1.5">
-                    <i class="ph-bold ph-paper-plane-tilt"></i>
-                    <span>Kirim PDF WhatsApp</span>
-                </button>
+                </x-pos.utility.button>
+                <x-pos.utility.button type="submit" variant="success" size="sm" icon="ph-paper-plane-tilt">
+                    Kirim PDF WhatsApp
+                </x-pos.utility.button>
             </div>
         </form>
     </x-pos.modal>

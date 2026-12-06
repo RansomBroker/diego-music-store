@@ -193,13 +193,12 @@
         </div>
 
         <div class="flex justify-end gap-2 pt-2">
-            <button type="button" wire:click="closeFormModal" class="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-600 dark:text-slate-300">
+            <x-pos.utility.button type="button" wire:click="closeFormModal" variant="secondary" size="sm">
                 Batal
-            </button>
-            <button type="submit" class="px-5 py-2 rounded-xl bg-primary hover:bg-primary/90 text-white text-xs font-bold shadow-sm inline-flex items-center gap-1.5">
-                <i class="ph-bold ph-floppy-disk"></i>
-                <span>{{ $isEditMode ? 'Simpan Perubahan' : 'Simpan Penawaran' }}</span>
-            </button>
+            </x-pos.utility.button>
+            <x-pos.utility.button type="submit" variant="primary" size="sm" icon="ph-floppy-disk">
+                {{ $isEditMode ? 'Simpan Perubahan' : 'Simpan Penawaran' }}
+            </x-pos.utility.button>
         </div>
     </form>
 </x-pos.modal>
