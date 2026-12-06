@@ -62,13 +62,13 @@ class KpiTemplateResource extends Resource
                     ->label('Karyawan Spesifik (Opsional Override)'),
 
                 TextInput::make('max_bonus_amount')
-                    ->numeric()
+                    ->rupiah()
                     ->required()
                     ->default(500000)
                     ->label('Maksimum Bonus (Rp)'),
 
                 TextInput::make('target_sales_amount')
-                    ->numeric()
+                    ->rupiah()
                     ->required()
                     ->default(10000000)
                     ->label('Target Omset Sales (Rp)'),
@@ -80,7 +80,7 @@ class KpiTemplateResource extends Resource
                     ->label('Bobot Sales (%)'),
 
                 TextInput::make('target_atv_amount')
-                    ->numeric()
+                    ->rupiah()
                     ->required()
                     ->default(250000)
                     ->label('Target ATV (Rp)'),

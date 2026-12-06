@@ -60,8 +60,7 @@ class EmployeeCashAdvanceResource extends Resource
                     ->label('Karyawan'),
 
                 Forms\Components\TextInput::make('amount')
-                    ->numeric()
-                    ->prefix('Rp')
+                    ->rupiah()
                     ->required()
                     ->label('Nominal Kasbon'),
 
@@ -233,8 +232,7 @@ class EmployeeCashAdvanceResource extends Resource
                     ->visible(fn ($record) => $record->status === 'approved' && $record->remaining_amount > 0 && \App\Helpers\PermissionHelper::canAccessBackofficeFeature(auth()->user(), 'bo.employee_cash_advances.approve'))
                     ->form([
                         Forms\Components\TextInput::make('repayment_amount')
-                            ->numeric()
-                            ->prefix('Rp')
+                            ->rupiah()
                             ->default(fn ($record) => $record->remaining_amount)
                             ->required()
                             ->label('Nominal Pelunasan'),

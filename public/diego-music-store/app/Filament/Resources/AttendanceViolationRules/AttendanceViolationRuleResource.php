@@ -67,11 +67,12 @@ class AttendanceViolationRuleResource extends Resource
                         'percentage_daily_salary' => 'Persentase Gaji Harian (%)',
                         'per_occurrence' => 'Per Kejadian',
                     ])
+                    ->live()
                     ->required(),
                 Forms\Components\TextInput::make('deduction_amount')
-                    ->label('Nominal Denda (Rp)')
-                    ->numeric()
-                    ->prefix('Rp')
+                    ->label(fn ($get) => ($get('deduction_type') ?? '') === 'percentage_daily_salary' ? 'Persentase Denda (%)' : 'Nominal Denda (Rp)')
+                    ->rupiah(condition: fn ($get): bool => ($get('deduction_type') ?? 'fixed_amount') !== 'percentage_daily_salary')
+                    ->suffix(fn ($get) => ($get('deduction_type') ?? '') === 'percentage_daily_salary' ? '%' : null)
                     ->required(),
                 Forms\Components\Toggle::make('is_active')
                     ->label('Aktif')

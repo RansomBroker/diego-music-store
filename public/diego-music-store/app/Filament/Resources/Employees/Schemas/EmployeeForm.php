@@ -91,8 +91,7 @@ class EmployeeForm
                             ->helperText('Digunakan oleh Widget Absensi POS Kasir'),
 
                         TextInput::make('basic_salary')
-                            ->numeric()
-                            ->prefix('Rp')
+                            ->rupiah()
                             ->default(0)
                             ->required()
                             ->label('Gaji Pokok')

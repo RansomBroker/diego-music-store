@@ -61,8 +61,7 @@ class AttendanceViolationLogResource extends Resource
                     ->default(0),
                 Forms\Components\TextInput::make('deduction_amount')
                     ->label('Nominal Denda (Rp)')
-                    ->numeric()
-                    ->prefix('Rp')
+                    ->rupiah()
                     ->required(),
                 Forms\Components\Select::make('status')
                     ->label('Status Approval')

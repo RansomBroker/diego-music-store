@@ -51,9 +51,8 @@ class DeliveryOrderForm
                                     ->label('Tanggal Pengiriman'),
 
                                 TextInput::make('shipping_cost')
-                                    ->numeric()
+                                    ->rupiah()
                                     ->default(0)
-                                    ->prefix('Rp')
                                     ->label('Total Ongkos Kirim'),
 
                                 Select::make('status')

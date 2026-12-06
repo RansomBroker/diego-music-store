@@ -33,8 +33,8 @@ class FormatHelper
     }
 
     /**
-     * Parse formatted currency string back to float.
-     * e.g. "1.000.000" or "Rp 1.000.000" -> 1000000.0
+     * Parse formatted currency string (Indonesian dots or SQL decimals) back to float.
+     * e.g. "1.000.000" / "Rp 1.000.000" / "1500000.00" / "1.500.000,50" -> float.
      *
      * @param  string|int|float|null  $value
      * @return float
@@ -49,17 +49,53 @@ class FormatHelper
             return (float) $value;
         }
 
-        $str = (string) $value;
-
-        // Indonesian thousand separators use dots (e.g. 250.000 or 1.000.000)
-        if (str_contains($str, '.')) {
-            $str = str_replace('.', '', $str);
+        $str = trim((string) $value);
+        if ($str === '') {
+            return 0.0;
         }
 
-        // Strip non-digits
-        $cleaned = preg_replace('/[^\d\-]/', '', $str);
+        $cleaned = preg_replace('/[^\d.,\-]/', '', $str) ?? '';
+        if ($cleaned === '' || $cleaned === '-') {
+            return 0.0;
+        }
 
-        return $cleaned !== '' ? (float) $cleaned : 0.0;
+        $hasDot = str_contains($cleaned, '.');
+        $hasComma = str_contains($cleaned, ',');
+
+        if ($hasDot && $hasComma) {
+            // Indonesian formatted with decimal comma: 1.500.000,50 -> 1500000.50
+            $cleaned = str_replace('.', '', $cleaned);
+            $cleaned = str_replace(',', '.', $cleaned);
+        } elseif ($hasComma) {
+            // Single comma decimal (1500,50) vs English thousands (1,500,000)
+            if (substr_count($cleaned, ',') === 1 && ! preg_match('/^\-?\d{1,3},\d{3}$/', $cleaned)) {
+                $cleaned = str_replace(',', '.', $cleaned);
+            } else {
+                $cleaned = str_replace(',', '', $cleaned);
+            }
+        } elseif ($hasDot) {
+            // Multiple dots (1.500.000) or Indonesian thousand format (250.000) -> strip dots.
+            // Single dot like SQL decimal "1500000.00" or "2.5" stays decimal point.
+            if (substr_count($cleaned, '.') > 1 || preg_match('/^\-?\d{1,3}\.\d{3}$/', $cleaned)) {
+                $cleaned = str_replace('.', '', $cleaned);
+            }
+        }
+
+        return is_numeric($cleaned) ? (float) $cleaned : 0.0;
+    }
+
+    /**
+     * Parse formatted currency string back to int/float or null when empty.
+     */
+    public static function parseNullableRupiah(string|int|float|null $value, int $precision = 0): int|float|null
+    {
+        if (is_null($value) || trim((string) $value) === '') {
+            return null;
+        }
+
+        $parsed = self::parseRupiah($value);
+
+        return $precision > 0 ? round($parsed, $precision) : (int) round($parsed);
     }
 
     /**

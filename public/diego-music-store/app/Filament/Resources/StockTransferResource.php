@@ -206,28 +206,26 @@ class StockTransferResource extends Resource
                                     ->reactive()
                                     ->columnSpan(2)
                                     ->afterStateUpdated(function ($state, Get $get, Set $set) {
-                                        $unitCost = (float) ($get('unit_cost') ?? 0);
+                                        $unitCost = \App\Helpers\FormatHelper::parseRupiah($get('unit_cost'));
                                         $qty = (int) ($state ?? 0);
                                         $set('total_cost', $unitCost * $qty);
                                     }),
 
                                 TextInput::make('unit_cost')
                                     ->label('HPP (Unit Cost)')
-                                    ->numeric()
-                                    ->prefix('Rp')
+                                    ->rupiah()
                                     ->required()
                                     ->reactive()
                                     ->columnSpan(2)
                                     ->afterStateUpdated(function ($state, Get $get, Set $set) {
-                                        $unitCost = (float) ($state ?? 0);
+                                        $unitCost = \App\Helpers\FormatHelper::parseRupiah($state);
                                         $qty = (int) ($get('qty') ?? 0);
                                         $set('total_cost', $unitCost * $qty);
                                     }),
 
                                 TextInput::make('total_cost')
                                     ->label('Total Nilai')
-                                    ->numeric()
-                                    ->prefix('Rp')
+                                    ->rupiah()
                                     ->required()
                                     ->readOnly()
                                     ->columnSpan(2),
@@ -258,7 +256,7 @@ class StockTransferResource extends Resource
                                         $totalCost = 0;
                                         foreach ($items as $item) {
                                             $qty = (int) ($item['qty'] ?? 0);
-                                            $cost = (float) ($item['unit_cost'] ?? 0);
+                                            $cost = \App\Helpers\FormatHelper::parseRupiah($item['unit_cost'] ?? 0);
                                             $totalCost += ($qty * $cost);
                                         }
                                         return 'Rp ' . number_format($totalCost, 0, ',', '.');

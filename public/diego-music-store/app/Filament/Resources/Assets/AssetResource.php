@@ -86,14 +86,12 @@ class AssetResource extends Resource
 
                             TextInput::make('purchase_cost')
                                 ->label('Harga Perolehan (Rp)')
-                                ->numeric()
-                                ->prefix('Rp')
+                                ->rupiah()
                                 ->required(),
 
                             TextInput::make('salvage_value')
                                 ->label('Nilai Residu / Sisa (Rp)')
-                                ->numeric()
-                                ->prefix('Rp')
+                                ->rupiah()
                                 ->default(0),
 
                             TextInput::make('useful_life_years')
@@ -104,8 +102,7 @@ class AssetResource extends Resource
 
                             TextInput::make('accumulated_depreciation')
                                 ->label('Akumulasi Penyusutan (Rp)')
-                                ->numeric()
-                                ->prefix('Rp')
+                                ->rupiah()
                                 ->default(0),
                         ]),
 

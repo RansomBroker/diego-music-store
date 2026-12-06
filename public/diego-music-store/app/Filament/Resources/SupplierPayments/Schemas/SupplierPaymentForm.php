@@ -183,15 +183,14 @@ class SupplierPaymentForm
 
                                                         TextInput::make('amount_paid')
                                                             ->hiddenLabel()
-                                                            ->numeric()
-                                                            ->prefix('Rp')
+                                                            ->rupiah()
                                                             ->required()
                                                             ->minValue(0)
                                                             ->maxValue(fn ($get) => intval($get('amount_due') ?? 0))
                                                             ->disabled(fn ($record) => $record !== null && $record->status !== 'draft')
                                                             ->live()
                                                             ->afterStateUpdated(function ($state, callable $set) {
-                                                                $val = intval($state ?? 0);
+                                                                $val = (int) round(FormatHelper::parseRupiah($state));
                                                                 if ($val > 0) {
                                                                     $set('is_selected', true);
                                                                 } else {
@@ -240,7 +239,7 @@ class SupplierPaymentForm
                                 foreach ($items as $item) {
                                     $totalOutstanding += intval($item['amount_due'] ?? 0);
                                     if ($item['is_selected'] ?? false) {
-                                        $totalPayment += intval($item['amount_paid'] ?? 0);
+                                        $totalPayment += (int) round(FormatHelper::parseRupiah($item['amount_paid'] ?? 0));
                                     }
                                 }
 

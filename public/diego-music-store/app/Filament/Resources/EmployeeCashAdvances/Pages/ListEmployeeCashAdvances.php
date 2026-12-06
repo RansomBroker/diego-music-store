@@ -30,8 +30,7 @@ class ListEmployeeCashAdvances extends ListRecords
 
                     Forms\Components\TextInput::make('amount')
                         ->label('Nominal Kasbon (Rp)')
-                        ->numeric()
-                        ->prefix('Rp')
+                        ->rupiah()
                         ->required(),
 
                     Forms\Components\TextInput::make('tenor_months')

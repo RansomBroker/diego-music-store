@@ -119,13 +119,12 @@ class PurchaseTransactionForm
 
                                 TextInput::make('down_payment_amount')
                                     ->label('Uang Muka (DP) Terbayar')
-                                    ->numeric()
-                                    ->prefix('Rp')
+                                    ->rupiah()
                                     ->default(0)
                                     ->disabled()
                                     ->dehydrated()
-                                    ->helperText(fn ($get) => intval($get('down_payment_amount') ?? 0) > 0 ? 'DP yang telah dibayar otomatis memotong sisa hutang faktur.' : null)
-                                    ->visible(fn ($get) => intval($get('down_payment_amount') ?? 0) > 0 || !empty($get('po_id'))),
+                                    ->helperText(fn ($get) => FormatHelper::parseRupiah($get('down_payment_amount')) > 0 ? 'DP yang telah dibayar otomatis memotong sisa hutang faktur.' : null)
+                                    ->visible(fn ($get) => FormatHelper::parseRupiah($get('down_payment_amount')) > 0 || !empty($get('po_id'))),
 
                                 Select::make('supplier_id')
                                     ->label('Supplier')
@@ -273,7 +272,7 @@ class PurchaseTransactionForm
 
                                 TextInput::make('discount_value')
                                     ->label('Diskon Global')
-                                    ->numeric()
+                                    ->rupiah(prefix: false, condition: fn ($get): bool => $get('discount_type') !== 'percent')
                                     ->default(0)
                                     ->prefix(fn ($get) => $get('discount_type') === 'percent' ? null : 'Rp')
                                     ->suffix(fn ($get) => $get('discount_type') === 'percent' ? '%' : null)
@@ -289,17 +288,15 @@ class PurchaseTransactionForm
 
                                 TextInput::make('other_cost')
                                     ->label('Biaya Lain-Lain')
-                                    ->numeric()
+                                    ->rupiah()
                                     ->default(0)
-                                    ->prefix('Rp')
                                     ->visible(fn ($get) => $get('enable_tax'))
                                     ->reactive(),
 
                                 TextInput::make('pph_amount')
                                     ->label('Potongan PPh')
-                                    ->numeric()
+                                    ->rupiah()
                                     ->default(0)
-                                    ->prefix('Rp')
                                     ->visible(fn ($get) => $get('enable_tax'))
                                     ->reactive(),
                             ]),
@@ -391,9 +388,8 @@ class PurchaseTransactionForm
 
                                 TextInput::make('shipping_cost')
                                     ->label('Biaya Kirim (Ongkir)')
-                                    ->numeric()
+                                    ->rupiah()
                                     ->default(0)
-                                    ->prefix('Rp')
                                     ->required(fn ($get) => $get('shipping_borne_by') !== 'supplier')
                                     ->visible(fn ($get) => $get('shipping_borne_by') !== 'supplier')
                                     ->reactive(),
@@ -613,9 +609,8 @@ class PurchaseTransactionForm
                                         TextInput::make('price')
                                             ->hiddenLabel()
                                             ->placeholder('Harga Beli')
-                                            ->numeric()
+                                            ->rupiah()
                                             ->required()
-                                            ->prefix('Rp')
                                             ->reactive()
                                             ->readOnly(fn ($get) => !$get('update_cost_price'))
                                             ->suffixAction(
@@ -630,7 +625,7 @@ class PurchaseTransactionForm
                                                     ->modalSubmitAction(fn ($get) => empty($get('product_variant_id')) ? false : null)
                                                     ->modalContent(fn ($get) => view('backoffice.purchase-transactions.pricing-tiers-comparison', [
                                                         'variantId' => $get('product_variant_id'),
-                                                        'newPrice' => intval($get('price') ?? 0),
+                                                        'newPrice' => (int) round(FormatHelper::parseRupiah($get('price'))),
                                                         'branchId' => (int) ($get('../../branch_id') ?: BranchHelper::getActiveBranchId()),
                                                     ]))
                                                     ->fillForm(function ($get): array {
@@ -645,7 +640,7 @@ class PurchaseTransactionForm
                                                         }
 
                                                         $branchId = (int) ($get('../../branch_id') ?: BranchHelper::getActiveBranchId());
-                                                        $newBuyPrice = intval($get('price') ?? 0);
+                                                        $newBuyPrice = (int) round(FormatHelper::parseRupiah($get('price')));
                                                         $tiers = \App\Models\PricingTier::query()
                                                             ->forBranch($branchId)
                                                             ->where('censor_prices', false)
@@ -694,8 +689,7 @@ class PurchaseTransactionForm
                                                                             ->dehydrated(false),
                                                                         TextInput::make('new_price')
                                                                             ->label('Harga Baru')
-                                                                            ->numeric()
-                                                                            ->prefix('Rp')
+                                                                            ->rupiah()
                                                                             ->minValue(0)
                                                                             ->required(),
                                                                     ]),
@@ -726,7 +720,7 @@ class PurchaseTransactionForm
                                         TextInput::make('discount_value')
                                             ->hiddenLabel()
                                             ->placeholder('0')
-                                            ->numeric()
+                                            ->rupiah(prefix: false, condition: fn ($get): bool => ($get('../../item_discount_type') ?? 'fixed') !== 'percent')
                                             ->default(0)
                                             ->prefix(fn ($get) => $get('../../item_discount_type') === 'percent' ? null : 'Rp')
                                             ->suffix(fn ($get) => $get('../../item_discount_type') === 'percent' ? '%' : null)
@@ -736,9 +730,11 @@ class PurchaseTransactionForm
                                             ->hiddenLabel()
                                             ->content(function ($get) {
                                                 $qty = intval($get('qty_received') ?? 0);
-                                                $price = intval($get('price') ?? 0);
+                                                $price = (int) round(FormatHelper::parseRupiah($get('price')));
                                                 $discType = $get('../../item_discount_type') ?? 'fixed';
-                                                $discVal = intval($get('discount_value') ?? 0);
+                                                $discVal = $discType === 'percent'
+                                                    ? (float) ($get('discount_value') ?? 0)
+                                                    : (int) round(FormatHelper::parseRupiah($get('discount_value')));
                                                 $disc = $discType === 'percent' ? (int) round(($qty * $price) * ($discVal / 100)) : $discVal;
                                                 
                                                 $subtotal = ($qty * $price) - $disc;
@@ -779,9 +775,11 @@ class PurchaseTransactionForm
                                 
                                 foreach ($items as $item) {
                                     $qty = intval($item['qty_received'] ?? 0);
-                                    $price = intval($item['price'] ?? 0);
+                                    $price = (int) round(FormatHelper::parseRupiah($item['price'] ?? 0));
                                     $itemDiscType = $get('item_discount_type') ?? 'fixed';
-                                    $itemDiscVal = intval($item['discount_value'] ?? 0);
+                                    $itemDiscVal = $itemDiscType === 'percent'
+                                        ? (float) ($item['discount_value'] ?? 0)
+                                        : (int) round(FormatHelper::parseRupiah($item['discount_value'] ?? 0));
                                     $disc = $itemDiscType === 'percent' ? (int) round(($qty * $price) * ($itemDiscVal / 100)) : $itemDiscVal;
                                     
                                     $subtotalBeforeTax = ($qty * $price) - $disc;
@@ -807,16 +805,18 @@ class PurchaseTransactionForm
                                 $smallestQtyString = collect($baseUnitTotals)->map(fn($q, $c) => "{$q} {$c}")->implode(', ') ?: '-';
                                 
                                 $discHeaderType = $get('discount_type') ?? 'fixed';
-                                $discHeaderVal = intval($get('discount_value') ?? 0);
+                                $discHeaderVal = $discHeaderType === 'percent'
+                                    ? (float) ($get('discount_value') ?? 0)
+                                    : (int) round(FormatHelper::parseRupiah($get('discount_value')));
                                 $discount = $discHeaderType === 'percent' ? (int) round($subtotal * ($discHeaderVal / 100)) : $discHeaderVal;
-                                $shippingCost = intval($get('shipping_cost') ?? 0);
-                                $otherCost = intval($get('other_cost') ?? 0);
-                                $pphAmount = intval($get('pph_amount') ?? 0);
+                                $shippingCost = (int) round(FormatHelper::parseRupiah($get('shipping_cost')));
+                                $otherCost = (int) round(FormatHelper::parseRupiah($get('other_cost')));
+                                $pphAmount = (int) round(FormatHelper::parseRupiah($get('pph_amount')));
                                 $shippingBorneBy = $get('shipping_borne_by') ?? 'self_direct';
                                 
                                 $shippingCostInGrandTotal = ($shippingBorneBy === 'self_direct') ? $shippingCost : 0;
                                 $grandTotal = $subtotal - $discount + $taxAmount + $shippingCostInGrandTotal + $otherCost - $pphAmount;
-                                $downPaymentAmount = intval($get('down_payment_amount') ?? 0);
+                                $downPaymentAmount = (int) round(FormatHelper::parseRupiah($get('down_payment_amount')));
                                 $netPayable = max(0, $grandTotal - $downPaymentAmount);
                                 
                                 return view('backoffice.purchase-transactions.summary-placeholder', [

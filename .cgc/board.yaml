@@ -2001,7 +2001,7 @@ tasks:
   summary: Menyeragamkan seluruh input harga/nominal di Backoffice Filament (21+ form/resource)
     agar autoformat Rupiah (pemisah ribuan titik) saat diketik seperti di POS, aman
     untuk kalkulasi reaktif & repeater dinamis.
-  status: draft_prd
+  status: testing
   priority: medium
   entities:
   - AppServiceProvider
@@ -2041,9 +2041,54 @@ tasks:
       `PurchaseOrderForm`, dan `SalesInvoiceForm` dengan input terformat titik (`"1.500.000"`).
     done: false
   revisions: []
-  test_evidence: []
+  test_evidence:
+  - changed_files:
+    - public/diego-music-store/app/Helpers/FormatHelper.php
+    - public/diego-music-store/app/Filament/StateCasts/RupiahStateCast.php
+    - public/diego-music-store/app/Providers/AppServiceProvider.php
+    - public/diego-music-store/app/Filament/Resources/Products/Schemas/ProductForm.php
+    - public/diego-music-store/app/Filament/Resources/StockTransferResource.php
+    - public/diego-music-store/app/Filament/Resources/DeliveryOrders/Schemas/DeliveryOrderForm.php
+    - public/diego-music-store/app/Filament/Resources/PurchaseTransactions/Schemas/PurchaseTransactionForm.php
+    - public/diego-music-store/app/Filament/Resources/PurchaseOrders/Schemas/PurchaseOrderForm.php
+    - public/diego-music-store/app/Filament/Resources/PurchaseOrders/Tables/PurchaseOrdersTable.php
+    - public/diego-music-store/app/Filament/Resources/SupplierPayments/Schemas/SupplierPaymentForm.php
+    - public/diego-music-store/app/Filament/Pages/Settings/PoSmartAssistSettingsPage.php
+    - public/diego-music-store/app/Filament/Resources/SalesInvoices/Schemas/SalesInvoiceForm.php
+    - public/diego-music-store/app/Filament/Resources/SalesQuotations/Schemas/SalesQuotationForm.php
+    - public/diego-music-store/app/Filament/Resources/CashTransactions/Schemas/CashTransactionForm.php
+    - public/diego-music-store/app/Filament/Resources/JournalEntries/Schemas/JournalEntryForm.php
+    - public/diego-music-store/app/Filament/Resources/ScheduledJournalEntries/Schemas/ScheduledJournalEntryForm.php
+    - public/diego-music-store/app/Filament/Resources/Assets/AssetResource.php
+    - public/diego-music-store/app/Filament/Resources/AssetDisposals/AssetDisposalResource.php
+    - public/diego-music-store/app/Filament/Resources/Employees/Schemas/EmployeeForm.php
+    - public/diego-music-store/app/Filament/Resources/Payrolls/Schemas/PayrollItemForm.php
+    - public/diego-music-store/app/Filament/Resources/EmployeeCashAdvances/EmployeeCashAdvanceResource.php
+    - public/diego-music-store/app/Filament/Resources/EmployeeCashAdvances/Pages/ListEmployeeCashAdvances.php
+    - public/diego-music-store/app/Filament/Resources/AttendanceViolationRules/AttendanceViolationRuleResource.php
+    - public/diego-music-store/app/Filament/Resources/AttendanceViolationLogs/AttendanceViolationLogResource.php
+    - public/diego-music-store/app/Filament/Resources/KpiTemplates/KpiTemplateResource.php
+    - public/diego-music-store/app/Filament/Resources/CommissionSchemes/CommissionSchemeResource.php
+    - public/diego-music-store/tests/Unit/Helpers/FormatHelperTest.php
+    - public/diego-music-store/tests/Feature/Filament/RupiahInputAutoformatFormsTest.php
+    test_summary: './docker-artisan.sh test (8 suites: FormatHelperTest, PricingTierHelperTest,
+      RupiahInputAutoformatFormsTest, SalesInvoiceResourceModalTest, PricingTierModesAndProductPriceResetTest,
+      PurchaseHppAfterShippingSyncTest, PurchaseTransactionPricingTiersModalTest,
+      ProductBranchPriceIsolationTest) -> 24 passed (199 assertions), 0 failures.'
+    impact_verified: []
+    submitted_at: '2026-12-06T08:15:49.211577+00:00'
+  - changed_files:
+    - public/diego-music-store/app/Helpers/FormatHelper.php
+    - public/diego-music-store/app/Filament/StateCasts/RupiahStateCast.php
+    - public/diego-music-store/app/Providers/AppServiceProvider.php
+    test_summary: './docker-artisan.sh test (8 suites: FormatHelperTest, PricingTierHelperTest,
+      RupiahInputAutoformatFormsTest, SalesInvoiceResourceModalTest, PricingTierModesAndProductPriceResetTest,
+      PurchaseHppAfterShippingSyncTest, PurchaseTransactionPricingTiersModalTest,
+      ProductBranchPriceIsolationTest) -> 24 passed (199 assertions), 0 failures.'
+    impact_verified: []
+    submitted_at: '2026-12-06T08:15:59.351516+00:00'
   created_at: '2026-12-05T12:06:39.282454+00:00'
-  updated_at: '2026-12-05T12:06:41.265829+00:00'
+  updated_at: '2026-12-06T08:15:59.351565+00:00'
 - id: TASK-006
   prd_id: PRD-006-sales-quotation-sq-pdf-template-penawaran-menu-u
   epic_id: ''
@@ -3006,4 +3051,4 @@ tasks:
   test_evidence: []
   created_at: '2026-12-05T12:29:04.170322+00:00'
   updated_at: '2026-12-05T12:29:06.579443+00:00'
-updated_at: '2026-12-06T08:02:06.052655+00:00'
+updated_at: '2026-12-06T08:15:59.351885+00:00'

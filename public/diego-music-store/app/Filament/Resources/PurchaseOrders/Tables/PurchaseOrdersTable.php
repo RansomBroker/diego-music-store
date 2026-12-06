@@ -138,8 +138,7 @@ class PurchaseOrdersTable
                     ->form([
                         \Filament\Forms\Components\TextInput::make('dp_amount')
                             ->label('Nominal Uang Muka (DP)')
-                            ->numeric()
-                            ->prefix('Rp')
+                            ->rupiah()
                             ->required()
                             ->minValue(1)
                             ->default(fn (Model $record) => intval($record->dp_amount ?? 0) > 0 ? intval($record->dp_amount) : (int) round($record->grand_total * 0.3))

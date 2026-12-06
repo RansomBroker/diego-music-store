@@ -75,15 +75,13 @@ class JournalEntryForm
 
                                         TextInput::make('debit')
                                             ->label('Debit')
-                                            ->numeric()
-                                            ->default(0)
-                                            ->prefix('Rp'),
+                                            ->rupiah()
+                                            ->default(0),
 
                                         TextInput::make('credit')
                                             ->label('Kredit')
-                                            ->numeric()
-                                            ->default(0)
-                                            ->prefix('Rp'),
+                                            ->rupiah()
+                                            ->default(0),
                                     ]),
 
                                 TextInput::make('notes')

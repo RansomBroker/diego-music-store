@@ -102,8 +102,7 @@ class CashTransactionForm
 
                                 TextInput::make('amount')
                                     ->label('Jumlah Uang')
-                                    ->numeric()
-                                    ->prefix('Rp')
+                                    ->rupiah()
                                     ->required()
                                     ->minValue(1),
 

@@ -31,21 +31,63 @@ class AppServiceProvider extends ServiceProvider
             'pos-page'
         );
 
-        \Filament\Forms\Components\TextInput::macro('rupiah', function (string|bool|null $prefix = 'Rp', int $precision = 0) {
+        \Filament\Forms\Components\TextInput::macro('rupiah', function (
+            string|bool|null $prefix = 'Rp',
+            int $precision = 0,
+            bool|\Closure $condition = true,
+        ) {
             /** @var \Filament\Forms\Components\TextInput $this */
             $component = $this;
 
+            $isActive = static fn (\Filament\Forms\Components\TextInput $field): bool => (bool) $field->evaluate($condition);
+
             if ($prefix !== false && $prefix !== null) {
-                $component->prefix($prefix);
+                $component->prefix(static fn (\Filament\Forms\Components\TextInput $field): ?string => $isActive($field) ? $prefix : null);
             }
 
-            $component->currencyMask(
-                thousandSeparator: '.',
-                decimalSeparator: ',',
-                precision: $precision
-            );
+            $component->type('text');
+            $component->inputMode(static fn (\Filament\Forms\Components\TextInput $field): string => $isActive($field) ? 'numeric' : 'decimal');
 
-            $component->dehydrateStateUsing(fn ($state) => \App\Helpers\FormatHelper::parseRupiah($state));
+            $component->mask(static function (\Filament\Forms\Components\TextInput $field) use ($precision, $isActive): ?\Filament\Support\RawJs {
+                if (! $isActive($field)) {
+                    return null;
+                }
+
+                return \Filament\Support\RawJs::make("\$money(\$input, ',', '.', {$precision})");
+            });
+
+            $component->stateCast(static fn (\Filament\Forms\Components\TextInput $field): \App\Filament\StateCasts\RupiahStateCast => new \App\Filament\StateCasts\RupiahStateCast(
+                precision: $precision,
+                isEnabled: static fn (): bool => $isActive($field),
+            ));
+
+            $component->mutateStateForValidationUsing(static function ($state, \Filament\Forms\Components\TextInput $field) use ($precision, $isActive) {
+                if ($state === null || $state === '') {
+                    return null;
+                }
+
+                if (! $isActive($field)) {
+                    return is_numeric($state) ? (float) $state : \App\Helpers\FormatHelper::parseRupiah($state);
+                }
+
+                return \App\Helpers\FormatHelper::parseNullableRupiah($state, $precision);
+            });
+
+            $component->rule('numeric', static fn (\Filament\Forms\Components\TextInput $field): bool => ! $isActive($field) || $precision === 0);
+
+            $component->dehydrateStateUsing(static function ($state, \Filament\Forms\Components\TextInput $field) use ($precision, $isActive) {
+                if ($state === null || $state === '') {
+                    return null;
+                }
+
+                if (! $isActive($field)) {
+                    $parsed = \App\Helpers\FormatHelper::parseRupiah($state);
+
+                    return is_numeric($state) ? (float) $state : $parsed;
+                }
+
+                return \App\Helpers\FormatHelper::parseNullableRupiah($state, $precision);
+            });
 
             return $component;
         });

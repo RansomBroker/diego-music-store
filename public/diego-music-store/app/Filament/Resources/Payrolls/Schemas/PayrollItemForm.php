@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Payrolls\Schemas;
 
+use App\Helpers\FormatHelper;
 use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -28,37 +29,32 @@ class PayrollItemForm
                         ->schema([
                             TextInput::make('basic_salary')
                                 ->label('Gaji Pokok')
-                                ->numeric()
-                                ->prefix('Rp')
+                                ->rupiah()
                                 ->default(0)
                                 ->required()
                                 ->live(onBlur: true),
 
                             TextInput::make('allowance_amount')
                                 ->label('Tunjangan Tetap / Tambahan')
-                                ->numeric()
-                                ->prefix('Rp')
+                                ->rupiah()
                                 ->default(0)
                                 ->live(onBlur: true),
 
                             TextInput::make('overtime_amount')
                                 ->label('Tunjangan Lembur')
-                                ->numeric()
-                                ->prefix('Rp')
+                                ->rupiah()
                                 ->default(0)
                                 ->live(onBlur: true),
 
                             TextInput::make('commission_amount')
                                 ->label('Komisi Penjualan Sales')
-                                ->numeric()
-                                ->prefix('Rp')
+                                ->rupiah()
                                 ->default(0)
                                 ->live(onBlur: true),
 
                             TextInput::make('kpi_bonus_amount')
                                 ->label('Bonus Pencapaian KPI')
-                                ->numeric()
-                                ->prefix('Rp')
+                                ->rupiah()
                                 ->default(0)
                                 ->columnSpanFull()
                                 ->live(onBlur: true),
@@ -72,15 +68,13 @@ class PayrollItemForm
                         ->schema([
                             TextInput::make('violation_deduction_amount')
                                 ->label('Denda Presensi & Keterlambatan')
-                                ->numeric()
-                                ->prefix('Rp')
+                                ->rupiah()
                                 ->default(0)
                                 ->live(onBlur: true),
 
                             TextInput::make('other_deduction_amount')
                                 ->label('Potongan Lainnya / Kasbon')
-                                ->numeric()
-                                ->prefix('Rp')
+                                ->rupiah()
                                 ->default(0)
                                 ->live(onBlur: true),
                         ]),
@@ -100,14 +94,14 @@ class PayrollItemForm
                     Placeholder::make('net_salary_summary')
                         ->label('')
                         ->content(function ($get) {
-                            $basic = floatval($get('basic_salary') ?? 0);
-                            $allowance = floatval($get('allowance_amount') ?? 0);
-                            $overtime = floatval($get('overtime_amount') ?? 0);
-                            $commission = floatval($get('commission_amount') ?? 0);
-                            $kpi = floatval($get('kpi_bonus_amount') ?? 0);
+                            $basic = FormatHelper::parseRupiah($get('basic_salary'));
+                            $allowance = FormatHelper::parseRupiah($get('allowance_amount'));
+                            $overtime = FormatHelper::parseRupiah($get('overtime_amount'));
+                            $commission = FormatHelper::parseRupiah($get('commission_amount'));
+                            $kpi = FormatHelper::parseRupiah($get('kpi_bonus_amount'));
 
-                            $violation = floatval($get('violation_deduction_amount') ?? 0);
-                            $otherDeduction = floatval($get('other_deduction_amount') ?? 0);
+                            $violation = FormatHelper::parseRupiah($get('violation_deduction_amount'));
+                            $otherDeduction = FormatHelper::parseRupiah($get('other_deduction_amount'));
 
                             $totalEarnings = $basic + $allowance + $overtime + $commission + $kpi;
                             $totalDeductions = $violation + $otherDeduction;

@@ -109,15 +109,13 @@ class AssetDisposalResource extends Resource
 
                             TextInput::make('book_value')
                                 ->label('Nilai Buku Aset (Rp)')
-                                ->numeric()
-                                ->prefix('Rp')
+                                ->rupiah()
                                 ->disabled()
                                 ->dehydrated(),
 
                             TextInput::make('disposal_amount')
                                 ->label('Harga Jual / Nilai Disposisi (Rp)')
-                                ->numeric()
-                                ->prefix('Rp')
+                                ->rupiah()
                                 ->default(0)
                                 ->visible(fn ($get) => $get('disposal_type') === 'sale')
                                 ->required(fn ($get) => $get('disposal_type') === 'sale'),

@@ -76,11 +76,13 @@ class CommissionSchemeResource extends Resource
                         'percentage' => 'Persentase (%)',
                         'fixed_amount' => 'Nominal Flat (Rp)',
                     ])
+                    ->live()
                     ->required()
                     ->default('percentage'),
                 Forms\Components\TextInput::make('rate')
                     ->label('Nilai / Rate')
-                    ->numeric()
+                    ->rupiah(condition: fn ($get): bool => ($get('calculation_type') ?? 'percentage') === 'fixed_amount')
+                    ->suffix(fn ($get) => ($get('calculation_type') ?? 'percentage') === 'percentage' ? '%' : null)
                     ->required()
                     ->default(2.0),
                 Forms\Components\Select::make('applies_to')
@@ -128,7 +130,7 @@ class CommissionSchemeResource extends Resource
                     ->nullable(),
                 Forms\Components\TextInput::make('min_monthly_sales_target')
                     ->label('Minimal Omset Bulanan')
-                    ->numeric()
+                    ->rupiah()
                     ->default(0),
                 Forms\Components\Toggle::make('is_active')
                     ->label('Aktif')

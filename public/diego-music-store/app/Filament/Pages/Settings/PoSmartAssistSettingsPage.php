@@ -80,8 +80,7 @@ class PoSmartAssistSettingsPage extends Page implements HasForms
                                 TextInput::make('min_buffer_nominal')
                                     ->label('Minimal Sisa Kas Nominal (Rp)')
                                     ->helperText('Nominal kas likuid fisik yang wajib disisakan toko.')
-                                    ->numeric()
-                                    ->prefix('Rp')
+                                    ->rupiah()
                                     ->required()
                                     ->default(5000000),
                             ]),

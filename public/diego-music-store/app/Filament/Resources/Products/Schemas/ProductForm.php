@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Products\Schemas;
 
 use App\Filament\Components\CreatableSelect;
+use App\Helpers\FormatHelper;
 use App\Helpers\PricingTierHelper;
 use App\Helpers\ProductHelper;
 use App\Models\PricingTier;
@@ -180,9 +181,8 @@ class ProductForm
                                                     ->placeholder('Barcode'),
 
                                                 TextInput::make('price')
-                                                    ->numeric()
+                                                    ->rupiah()
                                                     ->required()
-                                                    ->prefix('Rp')
                                                     ->live(onBlur: true)
                                                     ->afterStateUpdated(function ($get, $set) use ($pricingTiers): void {
                                                         self::syncAutoTierPrices($get, $set, $pricingTiers);
@@ -191,12 +191,12 @@ class ProductForm
                                                     ->placeholder('Harga Jual'),
 
                                                 TextInput::make('cost_price')
-                                                    ->numeric()
+                                                    ->rupiah()
                                                     ->required(fn () => \App\Helpers\PermissionHelper::can(auth()->user(), 'inventory.view_cost'))
-                                                    ->prefix('Rp')
                                                     ->live(onBlur: true)
                                                     ->afterStateUpdated(function ($get, $set) use ($pricingTiers) {
-                                                        $hpp = (int)$get('cost_price') + (int)$get('estimated_shipping');
+                                                        $hpp = (int) round(FormatHelper::parseRupiah($get('cost_price')))
+                                                            + (int) round(FormatHelper::parseRupiah($get('estimated_shipping')));
                                                         $set('hpp', $hpp);
                                                         self::syncAutoTierPrices($get, $set, $pricingTiers);
                                                     })
@@ -205,8 +205,7 @@ class ProductForm
                                                     ->visible(fn () => \App\Helpers\PermissionHelper::can(auth()->user(), 'inventory.view_cost')),
 
                                                 TextInput::make('estimated_shipping')
-                                                    ->numeric()
-                                                    ->prefix('Rp')
+                                                    ->rupiah()
                                                     ->readOnly()
                                                     ->dehydrated(false)
                                                     ->default(0)
@@ -215,15 +214,14 @@ class ProductForm
                                                     ->visible(fn () => \App\Helpers\PermissionHelper::can(auth()->user(), 'inventory.view_cost')),
 
                                                 TextInput::make('hpp')
-                                                    ->numeric()
-                                                    ->prefix('Rp')
+                                                    ->rupiah()
                                                     ->readOnly()
                                                     ->hiddenLabel()
                                                     ->placeholder('HPP')
                                                     ->visible(fn () => \App\Helpers\PermissionHelper::can(auth()->user(), 'inventory.view_cost')),
 
                                                 TextInput::make('discount_value')
-                                                    ->numeric()
+                                                    ->rupiah(prefix: false, condition: fn ($get): bool => ($get('discount_type') ?? 'fixed') !== 'percent')
                                                     ->default(0)
                                                     ->hiddenLabel()
                                                     ->placeholder('Diskon')
@@ -241,7 +239,7 @@ class ProductForm
                                                     ->default('fixed'),
 
                                                 TextInput::make('tax_value')
-                                                    ->numeric()
+                                                    ->rupiah(prefix: false, condition: fn ($get): bool => ($get('tax_type') ?? 'percent') !== 'percent')
                                                     ->default(0)
                                                     ->hiddenLabel()
                                                     ->placeholder('PPN')
@@ -293,9 +291,8 @@ class ProductForm
                                             ->label('Barcode EAN/UPC'),
 
                                         TextInput::make('price')
-                                            ->numeric()
+                                            ->rupiah()
                                             ->required(fn ($get): bool => ! $get('has_variants'))
-                                            ->prefix('Rp')
                                             ->live(onBlur: true)
                                             ->afterStateUpdated(function ($get, $set) use ($pricingTiers): void {
                                                 self::syncAutoTierPrices($get, $set, $pricingTiers);
@@ -303,12 +300,12 @@ class ProductForm
                                             ->label('Harga Jual Dasar'),
 
                                          TextInput::make('cost_price')
-                                            ->numeric()
+                                            ->rupiah()
                                             ->required(fn ($get): bool => ! $get('has_variants') && \App\Helpers\PermissionHelper::can(auth()->user(), 'inventory.view_cost'))
-                                            ->prefix('Rp')
                                             ->live(onBlur: true)
                                             ->afterStateUpdated(function ($get, $set) use ($pricingTiers) {
-                                                $hpp = (int)$get('cost_price') + (int)$get('estimated_shipping');
+                                                $hpp = (int) round(FormatHelper::parseRupiah($get('cost_price')))
+                                                    + (int) round(FormatHelper::parseRupiah($get('estimated_shipping')));
                                                 $set('hpp', $hpp);
                                                 self::syncAutoTierPrices($get, $set, $pricingTiers);
                                             })
@@ -316,8 +313,7 @@ class ProductForm
                                             ->visible(fn () => \App\Helpers\PermissionHelper::can(auth()->user(), 'inventory.view_cost')),
 
                                         TextInput::make('estimated_shipping')
-                                            ->numeric()
-                                            ->prefix('Rp')
+                                            ->rupiah()
                                             ->readOnly()
                                             ->dehydrated(false)
                                             ->default(0)
@@ -325,14 +321,13 @@ class ProductForm
                                             ->visible(fn () => \App\Helpers\PermissionHelper::can(auth()->user(), 'inventory.view_cost')),
 
                                         TextInput::make('hpp')
-                                            ->numeric()
-                                            ->prefix('Rp')
+                                            ->rupiah()
                                             ->readOnly()
                                             ->label('HPP Awal setelah Ongkir')
                                             ->visible(fn () => \App\Helpers\PermissionHelper::can(auth()->user(), 'inventory.view_cost')),
 
                                         TextInput::make('discount_value')
-                                            ->numeric()
+                                            ->rupiah(prefix: false, condition: fn ($get): bool => ($get('discount_type') ?? 'fixed') !== 'percent')
                                             ->default(0)
                                             ->label('Diskon Produk')
                                             ->prefixAction(
@@ -349,7 +344,7 @@ class ProductForm
                                             ->default('fixed'),
 
                                         TextInput::make('tax_value')
-                                            ->numeric()
+                                            ->rupiah(prefix: false, condition: fn ($get): bool => ($get('tax_type') ?? 'percent') !== 'percent')
                                             ->default(0)
                                             ->label('Pajak (PPN)')
                                             ->prefixAction(
@@ -393,9 +388,8 @@ class ProductForm
                                             ->label('Barcode EAN/UPC'),
 
                                         TextInput::make('price')
-                                            ->numeric()
+                                            ->rupiah()
                                             ->required(fn ($get): bool => $get('type') === 'service')
-                                            ->prefix('Rp')
                                             ->live(onBlur: true)
                                             ->afterStateUpdated(function ($get, $set) use ($pricingTiers): void {
                                                 self::syncAutoTierPrices($get, $set, $pricingTiers);
@@ -403,14 +397,12 @@ class ProductForm
                                             ->label('Harga Jual Dasar'),
 
                                         TextInput::make('cost_price')
-                                            ->numeric()
-                                            ->prefix('Rp')
+                                            ->rupiah()
                                             ->label('Biaya/Modal Jasa')
                                             ->visible(fn () => \App\Helpers\PermissionHelper::can(auth()->user(), 'inventory.view_cost')),
 
                                         TextInput::make('hpp')
-                                            ->numeric()
-                                            ->prefix('Rp')
+                                            ->rupiah()
                                             ->live(onBlur: true)
                                             ->afterStateUpdated(function ($get, $set) use ($pricingTiers): void {
                                                 self::syncAutoTierPrices($get, $set, $pricingTiers);
@@ -419,7 +411,7 @@ class ProductForm
                                             ->visible(fn () => \App\Helpers\PermissionHelper::can(auth()->user(), 'inventory.view_cost')),
 
                                         TextInput::make('discount_value')
-                                            ->numeric()
+                                            ->rupiah(prefix: false, condition: fn ($get): bool => ($get('discount_type') ?? 'fixed') !== 'percent')
                                             ->default(0)
                                             ->label('Diskon Jasa')
                                             ->prefixAction(
@@ -436,7 +428,7 @@ class ProductForm
                                             ->default('fixed'),
 
                                         TextInput::make('tax_value')
-                                            ->numeric()
+                                            ->rupiah(prefix: false, condition: fn ($get): bool => ($get('tax_type') ?? 'percent') !== 'percent')
                                             ->default(0)
                                             ->label('Pajak (PPN)')
                                             ->prefixAction(
@@ -476,9 +468,8 @@ class ProductForm
                                             ->label('Barcode EAN/UPC'),
 
                                         TextInput::make('price')
-                                            ->numeric()
+                                            ->rupiah()
                                             ->required(fn ($get): bool => $get('type') === 'bundle')
-                                            ->prefix('Rp')
                                             ->live(onBlur: true)
                                             ->afterStateUpdated(function ($get, $set) use ($pricingTiers): void {
                                                 self::syncAutoTierPrices($get, $set, $pricingTiers);
@@ -486,14 +477,12 @@ class ProductForm
                                             ->label('Harga Jual Paket'),
 
                                         TextInput::make('cost_price')
-                                            ->numeric()
-                                            ->prefix('Rp')
+                                            ->rupiah()
                                             ->label('Harga Beli Dasar Paket')
                                             ->visible(fn () => \App\Helpers\PermissionHelper::can(auth()->user(), 'inventory.view_cost')),
 
                                         TextInput::make('hpp')
-                                            ->numeric()
-                                            ->prefix('Rp')
+                                            ->rupiah()
                                             ->live(onBlur: true)
                                             ->afterStateUpdated(function ($get, $set) use ($pricingTiers): void {
                                                 self::syncAutoTierPrices($get, $set, $pricingTiers);
@@ -502,7 +491,7 @@ class ProductForm
                                             ->visible(fn () => \App\Helpers\PermissionHelper::can(auth()->user(), 'inventory.view_cost')),
 
                                         TextInput::make('discount_value')
-                                            ->numeric()
+                                            ->rupiah(prefix: false, condition: fn ($get): bool => ($get('discount_type') ?? 'fixed') !== 'percent')
                                             ->default(0)
                                             ->label('Diskon Paket')
                                             ->prefixAction(
@@ -519,7 +508,7 @@ class ProductForm
                                             ->default('fixed'),
 
                                         TextInput::make('tax_value')
-                                            ->numeric()
+                                            ->rupiah(prefix: false, condition: fn ($get): bool => ($get('tax_type') ?? 'percent') !== 'percent')
                                             ->default(0)
                                             ->label('Pajak (PPN)')
                                             ->prefixAction(
@@ -679,8 +668,8 @@ class ProductForm
      */
     protected static function syncAutoTierPrices($get, $set, Collection $pricingTiers): void
     {
-        $basePrice = (int) ($get('price') ?? 0);
-        $hpp = (int) ($get('hpp') ?? 0);
+        $basePrice = (int) round(FormatHelper::parseRupiah($get('price')));
+        $hpp = (int) round(FormatHelper::parseRupiah($get('hpp')));
 
         foreach ($pricingTiers as $tier) {
             $mode = $tier->resolvedPricingMode();
@@ -724,8 +713,7 @@ class ProductForm
 
         foreach ($pricingTiers as $tier) {
             $field = TextInput::make('tier_prices.' . $tier->id)
-                ->numeric()
-                ->prefix('Rp')
+                ->rupiah()
                 ->readOnly(fn (): bool => $tier->isAutoReadOnlyInProductForm());
 
             if ($isVariantRow) {
@@ -749,8 +737,8 @@ class ProductForm
                     ->color('warning')
                     ->tooltip("Kembalikan nominal ke Harga Jual Dasar + {$pctText}%")
                     ->action(function ($get, $set) use ($tier): void {
-                        $basePrice = (int) ($get('price') ?? 0);
-                        $hpp = (int) ($get('hpp') ?? 0);
+                        $basePrice = (int) round(FormatHelper::parseRupiah($get('price')));
+                        $hpp = (int) round(FormatHelper::parseRupiah($get('hpp')));
                         $set('tier_prices.' . $tier->id, PricingTierHelper::calculatePrice($tier, $basePrice, $hpp));
                         $set('tier_price_overrides.' . $tier->id, false);
                     });
@@ -771,10 +759,10 @@ class ProductForm
                 $field
                     ->live(onBlur: true)
                     ->afterStateUpdated(function ($state, $get, $set) use ($tier): void {
-                        $basePrice = (int) ($get('price') ?? 0);
-                        $hpp = (int) ($get('hpp') ?? 0);
+                        $basePrice = (int) round(FormatHelper::parseRupiah($get('price')));
+                        $hpp = (int) round(FormatHelper::parseRupiah($get('hpp')));
                         $expectedAuto = PricingTierHelper::calculatePrice($tier, $basePrice, $hpp);
-                        $typed = ($state !== null && $state !== '') ? (int) $state : null;
+                        $typed = FormatHelper::parseNullableRupiah($state);
 
                         $set('tier_price_overrides.' . $tier->id, $typed !== null && $typed !== $expectedAuto);
                     })

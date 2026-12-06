@@ -131,7 +131,7 @@ class SalesInvoiceForm
 
                                 TextInput::make('discount_value')
                                     ->label('Nilai Diskon Global')
-                                    ->numeric()
+                                    ->rupiah(prefix: false, condition: fn ($get): bool => $get('discount_type') !== 'percent')
                                     ->default(0)
                                     ->prefix(fn ($get) => $get('discount_type') === 'percent' ? null : 'Rp')
                                     ->suffix(fn ($get) => $get('discount_type') === 'percent' ? '%' : null)
@@ -146,9 +146,8 @@ class SalesInvoiceForm
 
                                 TextInput::make('shipping_cost')
                                     ->label('Ongkos Kirim')
-                                    ->numeric()
+                                    ->rupiah()
                                     ->default(0)
-                                    ->prefix('Rp')
                                     ->reactive(),
                             ]),
                     ])
@@ -221,9 +220,8 @@ class SalesInvoiceForm
 
                                         TextInput::make('price')
                                             ->label('Harga Jual @')
-                                            ->numeric()
-                                            ->required()
-                                            ->prefix('Rp'),
+                                            ->rupiah()
+                                            ->required(),
                                     ]),
                             ])
                             ->minItems(1)
