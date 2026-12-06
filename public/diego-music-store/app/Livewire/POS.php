@@ -227,12 +227,7 @@ class POS extends Component
                             $name .= ' (' . $v->name . ')';
                         }
 
-                        $tierPricesMap = [];
-                        if ($v->relationLoaded('tierPrices')) {
-                            foreach ($v->tierPrices as $tp) {
-                                $tierPricesMap[$tp->pricing_tier_id] = (int) $tp->price;
-                            }
-                        }
+                        $tierPricesMap = $v->effectiveTierPricesMap($this->selectedBranchId);
 
                         $resolvedItemTierId = $item->pricing_tier_id
                             ? (\App\Models\PricingTier::resolveIdForBranch((int) $item->pricing_tier_id, (int) $this->selectedBranchId) ?? $this->selectedPricingTierId)
@@ -385,9 +380,11 @@ class POS extends Component
             ->join('products', 'products.id', '=', 'product_variants.product_id')
             ->with([
                 'product:id,name,type,category,is_active',
-                'branchStocks' => fn($q) => $q->select('id', 'product_variant_id', 'branch_id', 'stock')
+                'branchStocks' => fn($q) => $q->select('id', 'product_variant_id', 'branch_id', 'stock', 'hpp')
                     ->when($branchId, fn($sq) => $sq->where('branch_id', $branchId)),
-                'tierPrices' => fn($q) => $q->select('id', 'product_variant_id', 'pricing_tier_id', 'price'),
+                'branchPrices' => fn($q) => $q->select('id', 'product_variant_id', 'branch_id', 'price', 'cost_price', 'hpp', 'discount_value', 'discount_type', 'tax_value', 'tax_type')
+                    ->when($branchId, fn($sq) => $sq->where('branch_id', $branchId)),
+                'tierPrices' => fn($q) => $q->select('id', 'product_variant_id', 'pricing_tier_id', 'price', 'is_manual_override'),
                 'bundleItems.childVariant.product:id,name,type',
                 'bundleItems.childVariant.branchStocks' => fn($q) => $q->select('id', 'product_variant_id', 'branch_id', 'stock')
                     ->when($branchId, fn($sq) => $sq->where('branch_id', $branchId)),
@@ -775,9 +772,15 @@ class POS extends Component
             return collect();
         }
 
-        return \App\Models\ProductVariant::with(['tierPrices:id,product_variant_id,pricing_tier_id,price'])
+        $branchId = $this->selectedBranchId;
+
+        return \App\Models\ProductVariant::with([
+            'tierPrices:id,product_variant_id,pricing_tier_id,price,is_manual_override',
+            'branchPrices' => fn ($q) => $q->when($branchId, fn ($sq) => $sq->where('branch_id', $branchId)),
+            'branchStocks' => fn ($q) => $q->when($branchId, fn ($sq) => $sq->where('branch_id', $branchId)),
+        ])
             ->whereIn('id', $missingIds)
-            ->get(['id', 'price'])
+            ->get(['id', 'price', 'hpp'])
             ->keyBy('id');
     }
 

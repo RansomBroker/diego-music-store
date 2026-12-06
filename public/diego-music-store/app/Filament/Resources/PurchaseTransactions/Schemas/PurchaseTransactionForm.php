@@ -655,13 +655,17 @@ class PurchaseTransactionForm
                                                         $rows = [];
                                                         foreach ($tiers as $tier) {
                                                             $currentTierPrice = (int) $variant->priceForTier($tier->id, $branchId);
-                                                            $suggestedPrice = ($tier->price_follows_hpp && $newBuyPrice > 0)
+                                                            $suggestedPrice = ($tier->isFollowHppMode() && $newBuyPrice > 0)
                                                                 ? $newBuyPrice
                                                                 : $currentTierPrice;
 
+                                                            $modeHint = ! $tier->isFollowHppMode() && $tier->resolvedPricingMode() === \App\Models\PricingTier::MODE_MANUAL
+                                                                ? ''
+                                                                : ' (' . \App\Helpers\PricingTierHelper::modeLabel($tier) . ')';
+
                                                             $rows[] = [
                                                                 'pricing_tier_id' => $tier->id,
-                                                                'tier_name' => $tier->name . ($tier->price_follows_hpp ? ' (Ikut HPP)' : ''),
+                                                                'tier_name' => $tier->name . $modeHint,
                                                                 'previous_price_formatted' => FormatHelper::rupiah($currentTierPrice),
                                                                 'new_price' => $suggestedPrice,
                                                             ];

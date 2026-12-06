@@ -154,7 +154,7 @@ class CreateBranch
             // 4. Strict per-branch catalog isolation: new branches start with 0 products
             //    until items are imported, created, purchased, or transferred in.
 
-            // 4b. Clone branch-isolated operational master data (PricingTier incl. censor_prices & price_follows_hpp)
+            // 4b. Clone branch-isolated operational master data (PricingTier incl. censor_prices, pricing_mode & percentage_markup)
             $templateBranchId = Branch::query()
                 ->where('id', '!=', $branch->id)
                 ->whereHas('pricingTiers')
@@ -173,6 +173,8 @@ class CreateBranch
                     ],
                     [
                         'description' => $templateTier->description,
+                        'pricing_mode' => $templateTier->resolvedPricingMode(),
+                        'percentage_markup' => (float) ($templateTier->percentage_markup ?? 0),
                         'price_follows_hpp' => (bool) $templateTier->price_follows_hpp,
                         'censor_prices' => (bool) $templateTier->censor_prices,
                     ]

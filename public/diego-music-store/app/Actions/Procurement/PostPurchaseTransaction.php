@@ -138,7 +138,10 @@ class PostPurchaseTransaction
 
                 $followingTiers = \App\Models\PricingTier::query()
                     ->forBranch($destinationBranchId ? (int) $destinationBranchId : null)
-                    ->where('price_follows_hpp', true)
+                    ->where(function ($q) {
+                        $q->where('pricing_mode', \App\Models\PricingTier::MODE_FOLLOW_HPP)
+                            ->orWhere('price_follows_hpp', true);
+                    })
                     ->get();
                 foreach ($followingTiers as $tier) {
                     $tierPrice = \App\Models\ProductTierPrice::firstOrCreate([
@@ -146,9 +149,11 @@ class PostPurchaseTransaction
                         'pricing_tier_id' => $tier->id,
                     ], [
                         'price' => 0,
+                        'is_manual_override' => false,
                     ]);
                     $tierPrice->update([
                         'price' => $newHpp,
+                        'is_manual_override' => false,
                     ]);
                 }
 

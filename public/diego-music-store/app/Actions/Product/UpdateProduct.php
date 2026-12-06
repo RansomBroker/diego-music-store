@@ -3,6 +3,7 @@
 namespace App\Actions\Product;
 
 use App\Helpers\BranchHelper;
+use App\Helpers\PricingTierHelper;
 use App\Helpers\ProductHelper;
 use App\Models\PricingTier;
 use App\Models\Product;
@@ -115,8 +116,16 @@ class UpdateProduct
                         $this->upsertBranchPricing($variant, $targetBranchId, $variantData, $product->isService());
                     }
 
-                    // Sync Tier Prices (scoped to active branch when pricing_tiers has branch_id)
-                    $this->syncTierPrices($variant->id, $variantData['tier_prices'] ?? [], $targetBranchId);
+                    // Sync Tier Prices (scoped to active branch, preserving manual override flags)
+                    PricingTierHelper::syncVariantTierPrices(
+                        variant: $variant,
+                        inputTierPrices: $variantData['tier_prices'] ?? [],
+                        inputOverrides: $variantData['tier_price_overrides'] ?? [],
+                        basePrice: (int) ($variantData['price'] ?? $variant->priceForBranch($targetBranchId)),
+                        hpp: $product->isService() ? (int) ($variantData['hpp'] ?? 0) : (int) ($variantData['hpp'] ?? $variant->hppForBranch($targetBranchId)),
+                        branchId: $targetBranchId,
+                        deleteUnsetManualRows: true,
+                    );
 
                     // Upsert explicit Branch Prices without deleting other branches' prices
                     if (!empty($variantData['branch_prices'])) {
@@ -204,8 +213,16 @@ class UpdateProduct
                     $this->upsertBranchPricing($variant, $targetBranchId, $data, $product->isService());
                 }
 
-                // Sync Tier Prices (scoped to active branch when pricing_tiers has branch_id)
-                $this->syncTierPrices($variant->id, $data['tier_prices'] ?? [], $targetBranchId);
+                // Sync Tier Prices (scoped to active branch, preserving manual override flags)
+                PricingTierHelper::syncVariantTierPrices(
+                    variant: $variant,
+                    inputTierPrices: $data['tier_prices'] ?? [],
+                    inputOverrides: $data['tier_price_overrides'] ?? [],
+                    basePrice: (int) ($data['price'] ?? $variant->priceForBranch($targetBranchId)),
+                    hpp: $product->isService() ? (int) ($data['hpp'] ?? 0) : (int) ($data['hpp'] ?? $variant->hppForBranch($targetBranchId)),
+                    branchId: $targetBranchId,
+                    deleteUnsetManualRows: true,
+                );
 
                 // Upsert explicit Branch Prices without deleting other branches' prices
                 if (!empty($data['branch_prices'])) {
@@ -313,26 +330,6 @@ class UpdateProduct
             ProductBranchStock::where('product_variant_id', $variant->id)
                 ->where('branch_id', $branchId)
                 ->update(['hpp' => $updateData['hpp']]);
-        }
-    }
-
-    protected function syncTierPrices(int $variantId, array $tierPrices, ?int $branchId): void
-    {
-        $query = ProductTierPrice::where('product_variant_id', $variantId);
-        if ($branchId !== null && Schema::hasColumn('pricing_tiers', 'branch_id')) {
-            $branchTierIds = PricingTier::where('branch_id', $branchId)->pluck('id')->all();
-            $query->whereIn('pricing_tier_id', $branchTierIds);
-        }
-        $query->delete();
-
-        foreach ($tierPrices as $tierId => $price) {
-            if ($price !== null && $price !== '') {
-                ProductTierPrice::create([
-                    'product_variant_id' => $variantId,
-                    'pricing_tier_id' => (int) $tierId,
-                    'price' => (int) $price,
-                ]);
-            }
         }
     }
 }

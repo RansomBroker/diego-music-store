@@ -254,7 +254,6 @@ class ProductsTable
                         $data['minimum_stock'] = $product->minimum_stock;
 
                         $activeBranchId = auth()->check() ? BranchHelper::getActiveBranchId() : null;
-                        $branchTierIds = \App\Models\PricingTier::forBranch($activeBranchId)->pluck('id')->all();
 
                         if ($product->isPhysical() && $variantsCount > 1) {
                             $data['has_variants'] = true;
@@ -262,6 +261,7 @@ class ProductsTable
 
                             foreach ($product->variants as $variant) {
                                 $branchPricing = $variant->getBranchPricing($activeBranchId);
+                                $tierState = $variant->hydrateBranchTierFormState($activeBranchId);
                                 $data['variants'][] = [
                                     'id' => $variant->id,
                                     'name' => $variant->name,
@@ -274,16 +274,15 @@ class ProductsTable
                                     'tax_type' => $branchPricing['tax_type'],
                                     'cost_price' => $branchPricing['cost_price'],
                                     'hpp' => $branchPricing['hpp'],
-                                    'tier_prices' => $variant->tierPrices()
-                                        ->when($branchTierIds !== [], fn ($q) => $q->whereIn('pricing_tier_id', $branchTierIds))
-                                        ->pluck('price', 'pricing_tier_id')
-                                        ->toArray(),
+                                    'tier_prices' => $tierState['tier_prices'],
+                                    'tier_price_overrides' => $tierState['tier_price_overrides'],
                                 ];
                             }
                         } else {
                             $data['has_variants'] = false;
                             if ($firstVariant) {
                                 $branchPricing = $firstVariant->getBranchPricing($activeBranchId);
+                                $tierState = $firstVariant->hydrateBranchTierFormState($activeBranchId);
                                 $data['sku'] = $firstVariant->sku;
                                 $data['barcode'] = $firstVariant->barcode;
                                 $data['price'] = $branchPricing['price'];
@@ -294,10 +293,8 @@ class ProductsTable
                                 $data['cost_price'] = $branchPricing['cost_price'];
                                 $data['hpp'] = $branchPricing['hpp'];
 
-                                $data['tier_prices'] = $firstVariant->tierPrices()
-                                    ->when($branchTierIds !== [], fn ($q) => $q->whereIn('pricing_tier_id', $branchTierIds))
-                                    ->pluck('price', 'pricing_tier_id')
-                                    ->toArray();
+                                $data['tier_prices'] = $tierState['tier_prices'];
+                                $data['tier_price_overrides'] = $tierState['tier_price_overrides'];
 
                                 if ($product->isBundle()) {
                                     $data['bundle_items'] = [];

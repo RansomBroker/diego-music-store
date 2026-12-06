@@ -14,10 +14,12 @@ class ProductTierPrice extends Model
         'product_variant_id',
         'pricing_tier_id',
         'price',
+        'is_manual_override',
     ];
 
     protected $casts = [
         'price' => 'integer',
+        'is_manual_override' => 'boolean',
     ];
 
     /**

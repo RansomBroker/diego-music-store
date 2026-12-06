@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources\PricingTiers\Tables;
 
+use App\Helpers\PricingTierHelper;
+use App\Models\PricingTier;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
@@ -30,8 +32,11 @@ class PricingTiersTable
                     ->limit(100)
                     ->label('Description'),
 
-                ToggleColumn::make('price_follows_hpp')
-                    ->label('Mengikuti HPP'),
+                TextColumn::make('pricing_mode')
+                    ->label('Mode Harga')
+                    ->badge()
+                    ->getStateUsing(fn (PricingTier $record): string => PricingTierHelper::modeLabel($record))
+                    ->color(fn (PricingTier $record): string => PricingTierHelper::modeBadgeColor($record)),
 
                 ToggleColumn::make('censor_prices')
                     ->label('Sensor Harga'),

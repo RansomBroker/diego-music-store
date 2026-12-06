@@ -3,6 +3,7 @@
 namespace App\Actions\Product;
 
 use App\Helpers\BranchHelper;
+use App\Helpers\PricingTierHelper;
 use App\Helpers\ProductHelper;
 use App\Models\Branch;
 use App\Models\Product;
@@ -66,18 +67,16 @@ class CreateProduct
                     ]);
                     $createdVariants[] = $variant;
 
-                    // Save tier prices
-                    if (!empty($variantData['tier_prices'])) {
-                        foreach ($variantData['tier_prices'] as $tierId => $price) {
-                            if ($price !== null && $price !== '') {
-                                ProductTierPrice::create([
-                                    'product_variant_id' => $variant->id,
-                                    'pricing_tier_id' => $tierId,
-                                    'price' => $price,
-                                ]);
-                            }
-                        }
-                    }
+                    // Save tier prices (manual + automatic modes + manual override flag)
+                    PricingTierHelper::syncVariantTierPrices(
+                        variant: $variant,
+                        inputTierPrices: $variantData['tier_prices'] ?? [],
+                        inputOverrides: $variantData['tier_price_overrides'] ?? [],
+                        basePrice: (int) ($variantData['price'] ?? 0),
+                        hpp: $product->isService() ? 0 : (int) ($variantData['hpp'] ?? ($variantData['cost_price'] ?? 0)),
+                        branchId: $targetBranchId,
+                        deleteUnsetManualRows: false,
+                    );
 
                     // Save branch prices
                     if (!empty($variantData['branch_prices'])) {
@@ -114,18 +113,16 @@ class CreateProduct
                 ]);
                 $createdVariants[] = $variant;
 
-                // Save tier prices
-                if (!empty($data['tier_prices'])) {
-                    foreach ($data['tier_prices'] as $tierId => $price) {
-                        if ($price !== null && $price !== '') {
-                            ProductTierPrice::create([
-                                'product_variant_id' => $variant->id,
-                                'pricing_tier_id' => $tierId,
-                                'price' => $price,
-                            ]);
-                        }
-                    }
-                }
+                // Save tier prices (manual + automatic modes + manual override flag)
+                PricingTierHelper::syncVariantTierPrices(
+                    variant: $variant,
+                    inputTierPrices: $data['tier_prices'] ?? [],
+                    inputOverrides: $data['tier_price_overrides'] ?? [],
+                    basePrice: (int) ($data['price'] ?? 0),
+                    hpp: $product->isService() ? (int) ($data['hpp'] ?? 0) : (int) ($data['hpp'] ?? ($data['cost_price'] ?? 0)),
+                    branchId: $targetBranchId,
+                    deleteUnsetManualRows: false,
+                );
 
                 // Save branch prices
                 if (!empty($data['branch_prices'])) {

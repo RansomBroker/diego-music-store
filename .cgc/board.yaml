@@ -1084,7 +1084,7 @@ tasks:
     modal CRUD Pricing Tier (Manual/HPP/Harga Jual Dasar/Persentase +%), ganti toggle
     HPP di tabel menjadi label keterangan, serta override per produk + tombol Reset
     Harga.
-  status: draft_prd
+  status: testing
   priority: high
   entities:
   - PricingTier
@@ -1478,9 +1478,65 @@ tasks:
       dan isolasi 2 cabang.
     done: false
   revisions: []
-  test_evidence: []
+  test_evidence:
+  - changed_files:
+    - public/diego-music-store/database/migrations/2026_12_06_000300_add_pricing_mode_to_pricing_tiers_and_override_flag.php
+    - public/diego-music-store/app/Helpers/PricingTierHelper.php
+    - public/diego-music-store/app/Models/PricingTier.php
+    - public/diego-music-store/app/Models/ProductTierPrice.php
+    - public/diego-music-store/app/Models/ProductVariant.php
+    - public/diego-music-store/app/Filament/Resources/PricingTiers/Schemas/PricingTierForm.php
+    - public/diego-music-store/app/Filament/Resources/PricingTiers/Tables/PricingTiersTable.php
+    - public/diego-music-store/app/Filament/Resources/Products/Schemas/ProductForm.php
+    - public/diego-music-store/app/Filament/Resources/Products/Tables/ProductsTable.php
+    - public/diego-music-store/app/Filament/Resources/Products/ProductResource.php
+    - public/diego-music-store/app/Actions/Product/CreateProduct.php
+    - public/diego-music-store/app/Actions/Product/UpdateProduct.php
+    - public/diego-music-store/app/Actions/Product/UpdateProductVariantTierPrices.php
+    - public/diego-music-store/app/Actions/Branch/CreateBranch.php
+    - public/diego-music-store/app/Actions/Procurement/PostPurchaseTransaction.php
+    - public/diego-music-store/app/Filament/Resources/PurchaseTransactions/Schemas/PurchaseTransactionForm.php
+    - public/diego-music-store/app/Livewire/POS.php
+    - public/diego-music-store/app/Livewire/Traits/POS/WithCartManagement.php
+    - public/diego-music-store/tests/Unit/Helpers/PricingTierHelperTest.php
+    - public/diego-music-store/tests/Feature/PricingTierModesAndProductPriceResetTest.php
+    test_summary: ./docker-artisan.sh migrate --force (DONE); ./docker-artisan.sh
+      test PricingTierHelperTest PricingTierModesAndProductPriceResetTest PurchaseTransactionPricingTiersModalTest
+      PurchaseHppAfterShippingSyncTest PosPricingTierCensorPricesTest FrontOfficePriceCensorIsolationTest
+      ProductBranchPriceIsolationTest StrictBranchProductIsolationTest -> 24 passed
+      (277 assertions)
+    impact_verified: []
+    submitted_at: '2026-12-06T08:00:34.497280+00:00'
+  - changed_files:
+    - public/diego-music-store/database/migrations/2026_12_06_000300_add_pricing_mode_to_pricing_tiers_and_override_flag.php
+    - public/diego-music-store/app/Helpers/PricingTierHelper.php
+    - public/diego-music-store/app/Models/PricingTier.php
+    - public/diego-music-store/app/Models/ProductTierPrice.php
+    - public/diego-music-store/app/Models/ProductVariant.php
+    - public/diego-music-store/app/Filament/Resources/PricingTiers/Schemas/PricingTierForm.php
+    - public/diego-music-store/app/Filament/Resources/PricingTiers/Tables/PricingTiersTable.php
+    - public/diego-music-store/app/Filament/Resources/Products/ProductResource.php
+    - public/diego-music-store/app/Filament/Resources/Products/Schemas/ProductForm.php
+    - public/diego-music-store/app/Filament/Resources/Products/Tables/ProductsTable.php
+    - public/diego-music-store/app/Actions/Product/CreateProduct.php
+    - public/diego-music-store/app/Actions/Product/UpdateProduct.php
+    - public/diego-music-store/app/Actions/Product/UpdateProductVariantTierPrices.php
+    - public/diego-music-store/app/Actions/Branch/CreateBranch.php
+    - public/diego-music-store/app/Actions/Procurement/PostPurchaseTransaction.php
+    - public/diego-music-store/app/Filament/Resources/PurchaseTransactions/Schemas/PurchaseTransactionForm.php
+    - public/diego-music-store/app/Livewire/POS.php
+    - public/diego-music-store/app/Livewire/Traits/POS/WithCartManagement.php
+    - public/diego-music-store/tests/Unit/Helpers/PricingTierHelperTest.php
+    - public/diego-music-store/tests/Feature/PricingTierModesAndProductPriceResetTest.php
+    test_summary: './docker-artisan.sh migrate --force (705.91ms DONE); ./docker-artisan.sh
+      test (8 suites: PricingTierHelperTest, PricingTierModesAndProductPriceResetTest,
+      PurchaseTransactionPricingTiersModalTest, PurchaseHppAfterShippingSyncTest,
+      PosPricingTierCensorPricesTest, FrontOfficePriceCensorIsolationTest, ProductBranchPriceIsolationTest,
+      StrictBranchProductIsolationTest) -> 24 passed (277 assertions), 0 failures.'
+    impact_verified: []
+    submitted_at: '2026-12-06T08:02:06.049677+00:00'
   created_at: '2026-12-05T11:08:49.116762+00:00'
-  updated_at: '2026-12-05T11:08:50.480582+00:00'
+  updated_at: '2026-12-06T08:02:06.051167+00:00'
 - id: TASK-004
   prd_id: PRD-004-isolasi-harga-utama-produk-per-cabang-shared-sku
   epic_id: ''
@@ -2950,4 +3006,4 @@ tasks:
   test_evidence: []
   created_at: '2026-12-05T12:29:04.170322+00:00'
   updated_at: '2026-12-05T12:29:06.579443+00:00'
-updated_at: '2026-12-06T04:48:00.690903+00:00'
+updated_at: '2026-12-06T08:02:06.052655+00:00'

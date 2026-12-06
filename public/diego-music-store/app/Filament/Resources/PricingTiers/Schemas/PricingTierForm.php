@@ -5,9 +5,11 @@ namespace App\Filament\Resources\PricingTiers\Schemas;
 use App\Helpers\BranchHelper;
 use App\Models\PricingTier;
 use Filament\Forms\Components\Hidden;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Illuminate\Validation\Rules\Unique;
 
@@ -56,9 +58,25 @@ class PricingTierForm
                     ->label('Description')
                     ->placeholder('Enter pricing tier description...'),
 
-                Toggle::make('price_follows_hpp')
-                    ->label('Harga mengikuti HPP Awal Setelah Ongkir')
-                    ->default(false),
+                Select::make('pricing_mode')
+                    ->label('Mode Harga Tier')
+                    ->options(PricingTier::PRICING_MODES)
+                    ->default(PricingTier::MODE_MANUAL)
+                    ->required()
+                    ->native(false)
+                    ->live(),
+
+                TextInput::make('percentage_markup')
+                    ->label('Persentase Markup (+%)')
+                    ->numeric()
+                    ->minValue(0)
+                    ->maxValue(1000)
+                    ->step(0.01)
+                    ->default(0)
+                    ->suffix('%')
+                    ->required(fn (Get $get): bool => $get('pricing_mode') === PricingTier::MODE_BASE_PRICE_PERCENTAGE)
+                    ->visible(fn (Get $get): bool => $get('pricing_mode') === PricingTier::MODE_BASE_PRICE_PERCENTAGE)
+                    ->helperText('Otomatis menghitung harga tier = round(Harga Jual Dasar × (1 + % / 100)). Tetap bisa di-override manual per produk.'),
 
                 Toggle::make('censor_prices')
                     ->label('Sensor Harga di Front Office')

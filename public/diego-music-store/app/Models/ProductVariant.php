@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Helpers\PricingTierHelper;
 use App\Helpers\ProductHelper;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -258,7 +259,7 @@ class ProductVariant extends Model
     }
 
     /**
-     * Get price for a specific tier, falling back to branch base price (or variant base price).
+     * Get effective price for a specific tier (applying tier pricing mode + branch base/HPP + overrides).
      */
     public function priceForTier(?int $pricingTierId, ?int $branchId = null): int
     {
@@ -268,12 +269,87 @@ class ProductVariant extends Model
             return $basePrice;
         }
 
+        $tier = $branchId
+            ? PricingTier::resolveForBranch($pricingTierId, $branchId)
+            : PricingTier::find($pricingTierId);
+
+        $lookupTierId = $tier?->id ?? $pricingTierId;
+
         if ($this->relationLoaded('tierPrices')) {
-            $tierPrice = $this->tierPrices->firstWhere('pricing_tier_id', $pricingTierId);
+            $tierPrice = $this->tierPrices->firstWhere('pricing_tier_id', $lookupTierId)
+                ?? $this->tierPrices->firstWhere('pricing_tier_id', $pricingTierId);
         } else {
-            $tierPrice = $this->tierPrices()->where('pricing_tier_id', $pricingTierId)->first();
+            $tierPrice = $this->tierPrices()->where('pricing_tier_id', $lookupTierId)->first()
+                ?? ($lookupTierId !== $pricingTierId ? $this->tierPrices()->where('pricing_tier_id', $pricingTierId)->first() : null);
         }
 
-        return $tierPrice ? (int) $tierPrice->price : $basePrice;
+        if (! $tier) {
+            return $tierPrice ? (int) $tierPrice->price : $basePrice;
+        }
+
+        $hpp = $branchId ? $this->hppForBranch($branchId) : (int) $this->hpp;
+
+        return PricingTierHelper::resolveEffectivePrice($tier, $basePrice, $hpp, $tierPrice);
+    }
+
+    /**
+     * Build effective tier price map [pricing_tier_id => price] for all tiers in the target branch.
+     *
+     * @return array<int, int>
+     */
+    public function effectiveTierPricesMap(?int $branchId = null): array
+    {
+        $tiers = PricingTier::getCachedForBranch($branchId);
+        if ($tiers->isEmpty()) {
+            $tiers = PricingTier::query()->when($branchId, fn ($q) => $q->forBranch($branchId))->orderBy('id')->get();
+        }
+
+        $basePrice = $branchId ? $this->priceForBranch($branchId) : (int) $this->price;
+        $hpp = $branchId ? $this->hppForBranch($branchId) : (int) $this->hpp;
+        $tierPrices = $this->relationLoaded('tierPrices')
+            ? $this->tierPrices->keyBy('pricing_tier_id')
+            : $this->tierPrices()->get()->keyBy('pricing_tier_id');
+
+        $map = [];
+        foreach ($tiers as $tier) {
+            $map[$tier->id] = PricingTierHelper::resolveEffectivePrice(
+                $tier,
+                $basePrice,
+                $hpp,
+                $tierPrices->get($tier->id)
+            );
+        }
+
+        return $map;
+    }
+
+    /**
+     * Build hydrated form state (nominal + manual-override flags) for EditProduct modal.
+     *
+     * @return array{tier_prices: array<int, int|null>, tier_price_overrides: array<int, bool>}
+     */
+    public function hydrateBranchTierFormState(?int $branchId = null): array
+    {
+        $tiers = PricingTier::forBranch($branchId)->orderBy('id')->get();
+        $basePrice = $branchId ? $this->priceForBranch($branchId) : (int) $this->price;
+        $hpp = $branchId ? $this->hppForBranch($branchId) : (int) $this->hpp;
+        $tierPrices = $this->relationLoaded('tierPrices')
+            ? $this->tierPrices->keyBy('pricing_tier_id')
+            : $this->tierPrices()->get()->keyBy('pricing_tier_id');
+
+        $prices = [];
+        $overrides = [];
+
+        foreach ($tiers as $tier) {
+            $tierPrice = $tierPrices->get($tier->id);
+            $prices[$tier->id] = PricingTierHelper::resolveFormPrice($tier, $basePrice, $hpp, $tierPrice);
+            $overrides[$tier->id] = $tier->isBasePricePercentageMode()
+                && (bool) ($tierPrice?->is_manual_override ?? false);
+        }
+
+        return [
+            'tier_prices' => $prices,
+            'tier_price_overrides' => $overrides,
+        ];
     }
 }

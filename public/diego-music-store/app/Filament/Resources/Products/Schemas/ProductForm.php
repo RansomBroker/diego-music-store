@@ -2,30 +2,33 @@
 
 namespace App\Filament\Resources\Products\Schemas;
 
+use App\Filament\Components\CreatableSelect;
+use App\Helpers\PricingTierHelper;
+use App\Helpers\ProductHelper;
 use App\Models\PricingTier;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\StockMovement;
-use Filament\Schemas\Components\Section;
+use Filament\Actions\Action;
+use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Hidden;
+use Filament\Forms\Components\Placeholder;
+use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
-use Filament\Forms\Components\Repeater;
-use Filament\Forms\Components\FileUpload;
-use Filament\Forms\Components\Hidden;
-use Filament\Actions\Action;
 use Filament\Schemas\Components\Grid;
+use Filament\Schemas\Components\Group;
+use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
-use Filament\Schemas\Components\Group;
+use Filament\Schemas\Components\Text;
 use Filament\Schemas\Components\Utilities\Get;
-use Filament\Support\Enums\Width;
 use Filament\Schemas\Schema;
-use App\Helpers\ProductHelper;
-use Filament\Forms\Components\Placeholder;
+use Filament\Support\Enums\Width;
+use Illuminate\Support\Collection;
 use Illuminate\Validation\Rules\Unique;
-use App\Filament\Components\CreatableSelect;
 
 class ProductForm
 {
@@ -53,26 +56,15 @@ class ProductForm
             return $rule;
         };
 
-        // 2. Generate fields for pricing tiers (default / single variant)
-        $tierFields = [];
-        foreach ($pricingTiers as $tier) {
-            $tierFields[] = TextInput::make('tier_prices.' . $tier->id)
-                ->numeric()
-                ->label('Harga Tier: ' . $tier->name)
-                ->prefix('Rp')
-                ->readOnly($tier->price_follows_hpp);
-        }
-
-        // 3. Generate variant-specific tier fields for repeater
-        $variantTierFields = [];
-        foreach ($pricingTiers as $tier) {
-            $variantTierFields[] = TextInput::make('tier_prices.' . $tier->id)
-                ->numeric()
-                ->hiddenLabel()
-                ->placeholder($tier->name)
-                ->prefix('Rp')
-                ->readOnly($tier->price_follows_hpp);
-        }
+        // Build fresh field factories per tab/repeater so tabs never collide on shared component references
+        $singleTierOverrides = self::buildTierOverrideHiddenFields($pricingTiers);
+        $singleTierFields = self::buildTierFields($pricingTiers, isVariantRow: false, contextKey: 'single');
+        $serviceTierOverrides = self::buildTierOverrideHiddenFields($pricingTiers);
+        $serviceTierFields = self::buildTierFields($pricingTiers, isVariantRow: false, contextKey: 'service');
+        $bundleTierOverrides = self::buildTierOverrideHiddenFields($pricingTiers);
+        $bundleTierFields = self::buildTierFields($pricingTiers, isVariantRow: false, contextKey: 'bundle');
+        $variantTierOverrides = self::buildTierOverrideHiddenFields($pricingTiers);
+        $variantTierFields = self::buildTierFields($pricingTiers, isVariantRow: true, contextKey: 'variant');
 
         return $schema
             ->columns(1)
@@ -169,6 +161,8 @@ class ProductForm
                                         ->hiddenLabel()
                                         ->reorderable(false)
                                         ->schema([
+                                            Hidden::make('id'),
+                                            ...$variantTierOverrides,
                                             Group::make([
                                                 TextInput::make('name')
                                                     ->required()
@@ -189,6 +183,10 @@ class ProductForm
                                                     ->numeric()
                                                     ->required()
                                                     ->prefix('Rp')
+                                                    ->live(onBlur: true)
+                                                    ->afterStateUpdated(function ($get, $set) use ($pricingTiers): void {
+                                                        self::syncAutoTierPrices($get, $set, $pricingTiers);
+                                                    })
                                                     ->hiddenLabel()
                                                     ->placeholder('Harga Jual'),
 
@@ -196,15 +194,11 @@ class ProductForm
                                                     ->numeric()
                                                     ->required(fn () => \App\Helpers\PermissionHelper::can(auth()->user(), 'inventory.view_cost'))
                                                     ->prefix('Rp')
-                                                    ->reactive()
+                                                    ->live(onBlur: true)
                                                     ->afterStateUpdated(function ($get, $set) use ($pricingTiers) {
                                                         $hpp = (int)$get('cost_price') + (int)$get('estimated_shipping');
                                                         $set('hpp', $hpp);
-                                                        foreach ($pricingTiers as $tier) {
-                                                            if ($tier->price_follows_hpp) {
-                                                                $set('tier_prices.' . $tier->id, $hpp);
-                                                            }
-                                                        }
+                                                        self::syncAutoTierPrices($get, $set, $pricingTiers);
                                                     })
                                                     ->hiddenLabel()
                                                     ->placeholder('Harga Beli')
@@ -302,21 +296,21 @@ class ProductForm
                                             ->numeric()
                                             ->required(fn ($get): bool => ! $get('has_variants'))
                                             ->prefix('Rp')
+                                            ->live(onBlur: true)
+                                            ->afterStateUpdated(function ($get, $set) use ($pricingTiers): void {
+                                                self::syncAutoTierPrices($get, $set, $pricingTiers);
+                                            })
                                             ->label('Harga Jual Dasar'),
 
                                          TextInput::make('cost_price')
                                             ->numeric()
                                             ->required(fn ($get): bool => ! $get('has_variants') && \App\Helpers\PermissionHelper::can(auth()->user(), 'inventory.view_cost'))
                                             ->prefix('Rp')
-                                            ->reactive()
+                                            ->live(onBlur: true)
                                             ->afterStateUpdated(function ($get, $set) use ($pricingTiers) {
                                                 $hpp = (int)$get('cost_price') + (int)$get('estimated_shipping');
                                                 $set('hpp', $hpp);
-                                                foreach ($pricingTiers as $tier) {
-                                                    if ($tier->price_follows_hpp) {
-                                                        $set('tier_prices.' . $tier->id, $hpp);
-                                                    }
-                                                }
+                                                self::syncAutoTierPrices($get, $set, $pricingTiers);
                                             })
                                             ->label('Harga Beli Dasar')
                                             ->visible(fn () => \App\Helpers\PermissionHelper::can(auth()->user(), 'inventory.view_cost')),
@@ -376,8 +370,9 @@ class ProductForm
                                     Placeholder::make('single_tier_prices_title')
                                         ->hiddenLabel()
                                         ->content(fn () => new \Illuminate\Support\HtmlString('<div class="text-sm font-semibold text-gray-900 dark:text-gray-100 mb-3 mt-6 border-b pb-2 border-gray-200 dark:border-gray-700">Harga Tingkatan (Tier Prices)</div>')),
+                                    ...$singleTierOverrides,
                                     Grid::make(3)
-                                        ->schema($tierFields),
+                                        ->schema($singleTierFields),
                                 ])
                                 ->visible(fn ($get): bool => ! $get('has_variants')),
                             ]),
@@ -401,6 +396,10 @@ class ProductForm
                                             ->numeric()
                                             ->required(fn ($get): bool => $get('type') === 'service')
                                             ->prefix('Rp')
+                                            ->live(onBlur: true)
+                                            ->afterStateUpdated(function ($get, $set) use ($pricingTiers): void {
+                                                self::syncAutoTierPrices($get, $set, $pricingTiers);
+                                            })
                                             ->label('Harga Jual Dasar'),
 
                                         TextInput::make('cost_price')
@@ -412,6 +411,10 @@ class ProductForm
                                         TextInput::make('hpp')
                                             ->numeric()
                                             ->prefix('Rp')
+                                            ->live(onBlur: true)
+                                            ->afterStateUpdated(function ($get, $set) use ($pricingTiers): void {
+                                                self::syncAutoTierPrices($get, $set, $pricingTiers);
+                                            })
                                             ->label('HPP Jasa')
                                             ->visible(fn () => \App\Helpers\PermissionHelper::can(auth()->user(), 'inventory.view_cost')),
 
@@ -451,8 +454,10 @@ class ProductForm
                                     ]),
 
                                 Section::make('Harga Tingkatan (Tier Prices) untuk Jasa')
-                                    ->schema($tierFields)
-                                    ->collapsed(),
+                                    ->schema([
+                                        ...$serviceTierOverrides,
+                                        Grid::make(3)->schema($serviceTierFields),
+                                    ]),
                             ]),
 
                         Tab::make('Komponen Bundling')
@@ -474,6 +479,10 @@ class ProductForm
                                             ->numeric()
                                             ->required(fn ($get): bool => $get('type') === 'bundle')
                                             ->prefix('Rp')
+                                            ->live(onBlur: true)
+                                            ->afterStateUpdated(function ($get, $set) use ($pricingTiers): void {
+                                                self::syncAutoTierPrices($get, $set, $pricingTiers);
+                                            })
                                             ->label('Harga Jual Paket'),
 
                                         TextInput::make('cost_price')
@@ -485,6 +494,10 @@ class ProductForm
                                         TextInput::make('hpp')
                                             ->numeric()
                                             ->prefix('Rp')
+                                            ->live(onBlur: true)
+                                            ->afterStateUpdated(function ($get, $set) use ($pricingTiers): void {
+                                                self::syncAutoTierPrices($get, $set, $pricingTiers);
+                                            })
                                             ->label('HPP Awal Paket')
                                             ->visible(fn () => \App\Helpers\PermissionHelper::can(auth()->user(), 'inventory.view_cost')),
 
@@ -527,8 +540,9 @@ class ProductForm
                                     Placeholder::make('bundle_tier_prices_title')
                                         ->hiddenLabel()
                                         ->content(fn () => new \Illuminate\Support\HtmlString('<div class="text-sm font-semibold text-gray-900 dark:text-gray-100 mb-3 mt-6 border-b pb-2 border-gray-200 dark:border-gray-700">Harga Tingkatan (Tier Prices) untuk Paket</div>')),
+                                    ...$bundleTierOverrides,
                                     Grid::make(3)
-                                        ->schema($tierFields),
+                                        ->schema($bundleTierFields),
                                  ]),
 
                                 Group::make([
@@ -658,5 +672,118 @@ class ProductForm
                             ]),
                     ]),
             ]);
+    }
+
+    /**
+     * Recalculate non-overridden automatic pricing tiers when base price or HPP changes.
+     */
+    protected static function syncAutoTierPrices($get, $set, Collection $pricingTiers): void
+    {
+        $basePrice = (int) ($get('price') ?? 0);
+        $hpp = (int) ($get('hpp') ?? 0);
+
+        foreach ($pricingTiers as $tier) {
+            $mode = $tier->resolvedPricingMode();
+            if ($mode === PricingTier::MODE_FOLLOW_HPP) {
+                $set('tier_prices.' . $tier->id, $hpp);
+            } elseif ($mode === PricingTier::MODE_FOLLOW_BASE_PRICE) {
+                $set('tier_prices.' . $tier->id, $basePrice);
+            } elseif ($mode === PricingTier::MODE_BASE_PRICE_PERCENTAGE) {
+                $isOverride = filter_var($get('tier_price_overrides.' . $tier->id), FILTER_VALIDATE_BOOLEAN);
+                if (! $isOverride) {
+                    $set('tier_prices.' . $tier->id, PricingTierHelper::calculatePrice($tier, $basePrice, $hpp));
+                }
+            }
+        }
+    }
+
+    /**
+     * Build hidden manual-override state fields per tier.
+     *
+     * @return array<int, Hidden>
+     */
+    protected static function buildTierOverrideHiddenFields(Collection $pricingTiers): array
+    {
+        $fields = [];
+        foreach ($pricingTiers as $tier) {
+            $fields[] = Hidden::make('tier_price_overrides.' . $tier->id)
+                ->default(false);
+        }
+
+        return $fields;
+    }
+
+    /**
+     * Build tier price TextInput fields with mode hints, override tracking, and Reset Harga action.
+     *
+     * @return array<int, TextInput>
+     */
+    protected static function buildTierFields(Collection $pricingTiers, bool $isVariantRow, string $contextKey): array
+    {
+        $fields = [];
+
+        foreach ($pricingTiers as $tier) {
+            $field = TextInput::make('tier_prices.' . $tier->id)
+                ->numeric()
+                ->prefix('Rp')
+                ->readOnly(fn (): bool => $tier->isAutoReadOnlyInProductForm());
+
+            if ($isVariantRow) {
+                $field->hiddenLabel()->placeholder($tier->name);
+            } else {
+                $field->label('Harga Tier: ' . $tier->name);
+            }
+
+            if ($tier->isFollowHppMode() && ! $isVariantRow) {
+                $field->helperText('Otomatis mengikuti HPP');
+            } elseif ($tier->isFollowBasePriceMode() && ! $isVariantRow) {
+                $field->helperText('Otomatis mengikuti Harga Jual Dasar');
+            } elseif ($tier->isBasePricePercentageMode()) {
+                $pctText = PricingTierHelper::formatPercentage($tier->percentage_markup);
+
+                $resetAction = Action::make("reset_tier_price_{$contextKey}_{$tier->id}")
+                    ->label('Reset Harga')
+                    ->icon('heroicon-o-arrow-path')
+                    ->link()
+                    ->size('xs')
+                    ->color('warning')
+                    ->tooltip("Kembalikan nominal ke Harga Jual Dasar + {$pctText}%")
+                    ->action(function ($get, $set) use ($tier): void {
+                        $basePrice = (int) ($get('price') ?? 0);
+                        $hpp = (int) ($get('hpp') ?? 0);
+                        $set('tier_prices.' . $tier->id, PricingTierHelper::calculatePrice($tier, $basePrice, $hpp));
+                        $set('tier_price_overrides.' . $tier->id, false);
+                    });
+
+                $belowComponents = $isVariantRow
+                    ? [$resetAction]
+                    : [
+                        Text::make(function ($get) use ($tier, $pctText): string {
+                            $isOverride = filter_var($get('tier_price_overrides.' . $tier->id), FILTER_VALIDATE_BOOLEAN);
+
+                            return $isOverride
+                                ? "Override manual aktif (rumus default: +{$pctText}%)"
+                                : "Otomatis: Harga Jual Dasar + {$pctText}% (dapat diubah manual)";
+                        }),
+                        $resetAction,
+                    ];
+
+                $field
+                    ->live(onBlur: true)
+                    ->afterStateUpdated(function ($state, $get, $set) use ($tier): void {
+                        $basePrice = (int) ($get('price') ?? 0);
+                        $hpp = (int) ($get('hpp') ?? 0);
+                        $expectedAuto = PricingTierHelper::calculatePrice($tier, $basePrice, $hpp);
+                        $typed = ($state !== null && $state !== '') ? (int) $state : null;
+
+                        $set('tier_price_overrides.' . $tier->id, $typed !== null && $typed !== $expectedAuto);
+                    })
+                    ->belowContent($belowComponents);
+            }
+
+            $fields[] = $field;
+        }
+
+        return $fields;
     }
 }

@@ -3,6 +3,7 @@
 namespace App\Actions\Product;
 
 use App\Helpers\BranchHelper;
+use App\Helpers\PricingTierHelper;
 use App\Models\PricingTier;
 use App\Models\ProductTierPrice;
 use App\Models\ProductVariant;
@@ -34,23 +35,26 @@ class UpdateProductVariantTierPrices
             }
         }
 
-        $allowedTierIds = PricingTier::query()
+        $allowedTiers = PricingTier::query()
             ->when($branchId, fn ($q) => $q->forBranch($branchId))
             ->where('censor_prices', false)
-            ->pluck('id')
-            ->map(fn ($id) => (int) $id)
-            ->all();
+            ->get()
+            ->keyBy('id');
 
-        $allowedLookup = array_flip($allowedTierIds);
+        $basePrice = $branchId ? $variant->priceForBranch($branchId) : (int) $variant->price;
+        $hpp = $branchId ? $variant->hppForBranch($branchId) : (int) $variant->hpp;
 
-        return DB::transaction(function () use ($variant, $tierPrices, $allowedLookup): ProductVariant {
+        return DB::transaction(function () use ($variant, $tierPrices, $allowedTiers, $basePrice, $hpp): ProductVariant {
             foreach ($tierPrices as $row) {
                 $tierId = isset($row['pricing_tier_id']) ? (int) $row['pricing_tier_id'] : 0;
-                if ($tierId <= 0 || ! isset($allowedLookup[$tierId])) {
+                $tier = $tierId > 0 ? $allowedTiers->get($tierId) : null;
+                if (! $tier) {
                     continue;
                 }
 
                 $newPrice = max(0, (int) round((float) ($row['new_price'] ?? 0)));
+                $isOverride = $tier->isBasePricePercentageMode()
+                    && $newPrice !== PricingTierHelper::calculatePrice($tier, $basePrice, $hpp);
 
                 ProductTierPrice::updateOrCreate(
                     [
@@ -59,6 +63,7 @@ class UpdateProductVariantTierPrices
                     ],
                     [
                         'price' => $newPrice,
+                        'is_manual_override' => $isOverride,
                     ]
                 );
             }

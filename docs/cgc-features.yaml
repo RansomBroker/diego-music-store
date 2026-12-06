@@ -194,6 +194,7 @@ features:
       - app/Models/ProductTierPrice.php
       - app/Models/ProductBundle.php
       - app/Models/PricingTier.php
+      - app/Helpers/PricingTierHelper.php
       - app/Helpers/PriceCensorHelper.php
 
   - id: sales-b2b-receivables

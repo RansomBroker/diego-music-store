@@ -62,6 +62,7 @@ class ProductResource extends Resource
             ->with([
                 'branchPrices' => fn ($q) => $q->where('branch_id', $activeBranchId),
                 'branchStocks' => fn ($q) => $q->where('branch_id', $activeBranchId),
+                'tierPrices',
             ])
             ->whereHas('branchStocks', fn (Builder $bs) => $bs->where('branch_id', $activeBranchId));
     }

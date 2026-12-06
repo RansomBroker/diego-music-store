@@ -24,7 +24,7 @@ trait WithCartManagement
                 ->when($branchId, fn($sq) => $sq->where('branch_id', $branchId)),
             'branchPrices' => fn($q) => $q->select('id', 'product_variant_id', 'branch_id', 'price', 'cost_price', 'hpp', 'discount_value', 'discount_type', 'tax_value', 'tax_type')
                 ->when($branchId, fn($sq) => $sq->where('branch_id', $branchId)),
-            'tierPrices:id,product_variant_id,pricing_tier_id,price',
+            'tierPrices:id,product_variant_id,pricing_tier_id,price,is_manual_override',
             'bundleItems.childVariant.product:id,name,type',
             'bundleItems.childVariant.branchStocks' => fn($q) => $q->select('id', 'product_variant_id', 'branch_id', 'stock')
                 ->when($branchId, fn($sq) => $sq->where('branch_id', $branchId)),
@@ -69,12 +69,7 @@ trait WithCartManagement
                 $tierId = $this->getDefaultRetailPricingTierId();
             }
 
-            $tierPricesMap = [];
-            if ($variant->relationLoaded('tierPrices')) {
-                foreach ($variant->tierPrices as $tp) {
-                    $tierPricesMap[$tp->pricing_tier_id] = (int) $tp->price;
-                }
-            }
+            $tierPricesMap = $variant->effectiveTierPricesMap($this->selectedBranchId);
 
             $branchPricing = $variant->getBranchPricing($this->selectedBranchId);
 
@@ -189,7 +184,7 @@ trait WithCartManagement
                 ->when($branchId, fn($sq) => $sq->where('branch_id', $branchId)),
             'branchPrices' => fn($q) => $q->select('id', 'product_variant_id', 'branch_id', 'price', 'cost_price', 'hpp', 'discount_value', 'discount_type', 'tax_value', 'tax_type')
                 ->when($branchId, fn($sq) => $sq->where('branch_id', $branchId)),
-            'tierPrices:id,product_variant_id,pricing_tier_id,price',
+            'tierPrices:id,product_variant_id,pricing_tier_id,price,is_manual_override',
             'bundleItems.childVariant.product:id,name,type',
             'bundleItems.childVariant.branchStocks' => fn($q) => $q->select('id', 'product_variant_id', 'branch_id', 'stock')
                 ->when($branchId, fn($sq) => $sq->where('branch_id', $branchId)),
@@ -230,6 +225,7 @@ trait WithCartManagement
                 $variant = ProductVariant::with([
                     'tierPrices',
                     'branchPrices' => fn ($q) => $q->where('branch_id', $this->selectedBranchId),
+                    'branchStocks' => fn ($q) => $q->where('branch_id', $this->selectedBranchId),
                 ])->find($variantId);
                 if ($variant) {
                     $price = $variant->priceForTier($tierId, $this->selectedBranchId);
