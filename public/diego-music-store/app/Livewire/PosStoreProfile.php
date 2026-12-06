@@ -5,6 +5,7 @@ namespace App\Livewire;
 use Livewire\Component;
 use Livewire\WithFileUploads;
 use App\Models\Branch;
+use App\Actions\Branch\CreateBranch;
 use App\Actions\Store\UpdateBranchProfile;
 use App\Helpers\PermissionHelper;
 use Illuminate\Support\Facades\Auth;
@@ -135,17 +136,15 @@ class PosStoreProfile extends Component
             $logoPath = $this->logo->store('store-logos', 'public');
         }
 
-        $newBranch = Branch::create([
+        $newBranch = CreateBranch::execute([
             'name' => $this->name,
             'store_name' => $this->store_name,
             'address' => $this->address,
             'phone' => $this->phone,
             'logo_path' => $logoPath,
             'is_active' => $this->is_active,
+            'users' => Auth::id() ? [Auth::id()] : [],
         ]);
-
-        // Attach to current user
-        Auth::user()->branches()->attach($newBranch->id);
 
         $this->showCreateModal = false;
         $this->loadBranchData($newBranch);

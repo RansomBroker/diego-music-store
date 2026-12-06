@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Branch extends Model
 {
@@ -235,5 +236,13 @@ class Branch extends Model
     public function saleCategories(): HasMany
     {
         return $this->hasMany(SaleCategory::class);
+    }
+
+    /**
+     * Get the receipt & invoice template configuration for this branch.
+     */
+    public function receiptSetting(): HasOne
+    {
+        return $this->hasOne(ReceiptSetting::class);
     }
 }

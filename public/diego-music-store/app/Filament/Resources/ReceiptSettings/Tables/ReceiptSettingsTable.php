@@ -4,6 +4,7 @@ namespace App\Filament\Resources\ReceiptSettings\Tables;
 
 use App\Actions\Setting\UpdateReceiptSettings;
 use App\Filament\Resources\ReceiptSettings\ReceiptSettingResource;
+use App\Models\ReceiptSetting;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Tables\Columns\IconColumn;
@@ -31,7 +32,7 @@ class ReceiptSettingsTable
                 TextColumn::make('paper_width')
                     ->label('Ukuran Kertas')
                     ->badge()
-                    ->color(fn (string $state): string => match ($state) {
+                    ->color(fn (?string $state): string => match ($state) {
                         '58mm' => 'warning',
                         '80mm' => 'info',
                         'A4' => 'success',
@@ -67,6 +68,17 @@ class ReceiptSettingsTable
                 EditAction::make()
                     ->modalWidth('7xl')
                     ->visible(fn (Model $record): bool => ReceiptSettingResource::canEdit($record))
+                    ->mutateRecordDataUsing(function (Model $record, array $data): array {
+                        if ($record instanceof ReceiptSetting) {
+                            $data['category_settings'] = ReceiptSetting::normalizeCategorySettings(
+                                is_array($record->category_settings) ? $record->category_settings : null,
+                                $record->paper_width ?: '80mm',
+                                $record->legacyDefaultsArray()
+                            );
+                        }
+
+                        return $data;
+                    })
                     ->using(function (Model $record, array $data): Model {
                         return app(UpdateReceiptSettings::class)->execute((int) $record->branch_id, $data);
                     }),

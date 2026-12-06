@@ -33,6 +33,7 @@ class ReceiptSettingForm
                 ->required()
                 ->live()
                 ->visible($isCat)
+                ->dehydratedWhenHidden()
                 ->afterStateUpdated(function ($state, callable $set) use ($catKey) {
                     if ($catKey === 'struk' && $state) {
                         $set('paper_width', $state);
@@ -48,45 +49,52 @@ class ReceiptSettingForm
                 ->default($defaults[$catKey]['logo_size'])
                 ->required()
                 ->live(onBlur: true)
-                ->visible($isCat);
+                ->visible($isCat)
+                ->dehydratedWhenHidden();
 
             $categoryFields[] = TextInput::make("category_settings.{$catKey}.store_display_name")
                 ->label("Judul Utama — {$catLabel}")
                 ->placeholder('Contoh: Diego Music Store')
                 ->maxLength(255)
                 ->live(onBlur: true)
-                ->visible($isCat);
+                ->visible($isCat)
+                ->dehydratedWhenHidden();
 
             $categoryFields[] = TextInput::make("category_settings.{$catKey}.header_text")
                 ->label("Pesan Header / Sambutan — {$catLabel}")
                 ->placeholder('Contoh: Selamat Datang! Layanan Musik Terbaik')
                 ->maxLength(500)
                 ->live(onBlur: true)
-                ->visible($isCat);
+                ->visible($isCat)
+                ->dehydratedWhenHidden();
 
             $categoryFields[] = Toggle::make("category_settings.{$catKey}.show_logo")
                 ->label('Tampilkan Logo Toko')
                 ->default(true)
                 ->live()
-                ->visible($isCat);
+                ->visible($isCat)
+                ->dehydratedWhenHidden();
 
             $categoryFields[] = Toggle::make("category_settings.{$catKey}.show_customer")
                 ->label($catKey === 'penawaran' ? 'Tampilkan Ditujukan Kepada (Pelanggan)' : 'Tampilkan Nama Pelanggan')
                 ->default(true)
                 ->live()
-                ->visible($isCat);
+                ->visible($isCat)
+                ->dehydratedWhenHidden();
 
             $categoryFields[] = Toggle::make("category_settings.{$catKey}.show_cashier")
                 ->label($catKey === 'penawaran' ? 'Tampilkan Disiapkan Oleh (Kasir/Sales)' : 'Tampilkan Nama Kasir')
                 ->default(true)
                 ->live()
-                ->visible($isCat);
+                ->visible($isCat)
+                ->dehydratedWhenHidden();
 
             $categoryFields[] = Toggle::make("category_settings.{$catKey}.show_tax_details")
                 ->label('Tampilkan Detail PPN / Pajak')
                 ->default(true)
                 ->live()
-                ->visible($isCat);
+                ->visible($isCat)
+                ->dehydratedWhenHidden();
 
             $categoryFields[] = Textarea::make("category_settings.{$catKey}.footer_text")
                 ->label("Catatan Kaki (Footer) — {$catLabel}")
@@ -94,7 +102,8 @@ class ReceiptSettingForm
                 ->maxLength(500)
                 ->live(onBlur: true)
                 ->columnSpanFull()
-                ->visible($isCat);
+                ->visible($isCat)
+                ->dehydratedWhenHidden();
 
             if ($catKey !== 'struk') {
                 $extraNotesLabel = match ($catKey) {
@@ -110,7 +119,8 @@ class ReceiptSettingForm
                     ->maxLength(1000)
                     ->live(onBlur: true)
                     ->columnSpanFull()
-                    ->visible($isCat);
+                    ->visible($isCat)
+                    ->dehydratedWhenHidden();
             }
         }
 
@@ -164,21 +174,28 @@ class ReceiptSettingForm
                             ->schema([
                                 Placeholder::make('receipt_preview')
                                     ->hiddenLabel()
-                                    ->content(fn ($get) => view('backoffice.receipt-settings.live-preview', [
-                                        'branchId' => $get('branch_id'),
-                                        'store_display_name' => $get('store_display_name') ?? '',
-                                        'header_text' => $get('header_text') ?? '',
-                                        'footer_text' => $get('footer_text') ?? '',
-                                        'invoice_footer_notes' => $get('invoice_footer_notes') ?? '',
-                                        'paper_width' => $get('category_settings.struk.paper_width') ?: ($get('paper_width') ?: '80mm'),
-                                        'category_settings' => $get('category_settings') ?: ReceiptSetting::defaultCategorySettings($get('paper_width') ?: '80mm'),
-                                        'activeCategory' => $get('active_category') ?: 'struk',
-                                        'syncCategoryState' => 'data.active_category',
-                                        'show_logo' => (bool) ($get('show_logo') ?? true),
-                                        'show_customer' => (bool) ($get('show_customer') ?? true),
-                                        'show_cashier' => (bool) ($get('show_cashier') ?? true),
-                                        'show_tax_details' => (bool) ($get('show_tax_details') ?? true),
-                                    ])),
+                                    ->content(function ($get, $component) {
+                                        $containerStatePath = trim((string) $component->getContainer()->getStatePath(), '.');
+                                        $syncCategoryState = $containerStatePath !== ''
+                                            ? "{$containerStatePath}.active_category"
+                                            : 'active_category';
+
+                                        return view('backoffice.receipt-settings.live-preview', [
+                                            'branchId' => $get('branch_id'),
+                                            'store_display_name' => $get('store_display_name') ?? '',
+                                            'header_text' => $get('header_text') ?? '',
+                                            'footer_text' => $get('footer_text') ?? '',
+                                            'invoice_footer_notes' => $get('invoice_footer_notes') ?? '',
+                                            'paper_width' => $get('category_settings.struk.paper_width') ?: ($get('paper_width') ?: '80mm'),
+                                            'category_settings' => $get('category_settings') ?: ReceiptSetting::defaultCategorySettings($get('paper_width') ?: '80mm'),
+                                            'activeCategory' => $get('active_category') ?: 'struk',
+                                            'syncCategoryState' => $syncCategoryState,
+                                            'show_logo' => (bool) ($get('show_logo') ?? true),
+                                            'show_customer' => (bool) ($get('show_customer') ?? true),
+                                            'show_cashier' => (bool) ($get('show_cashier') ?? true),
+                                            'show_tax_details' => (bool) ($get('show_tax_details') ?? true),
+                                        ]);
+                                    }),
                             ]),
                     ]),
             ]);

@@ -442,6 +442,7 @@ features:
       - app/Actions/Branch/CreateBranch.php
       - app/Actions/Branch/UpdateBranch.php
       - app/Actions/Branch/ProvisionBranchCoaAccounts.php
+      - app/Actions/Branch/ProvisionBranchReceiptSetting.php
       - app/Actions/Branch/EnsureBranchCoaAccounts.php
       - app/Actions/Store/UpdateBranchProfile.php
       - app/Actions/Setting/UpdateReceiptSettings.php
