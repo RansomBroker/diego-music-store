@@ -23,8 +23,11 @@
 
                 <div class="pt-2 border-t border-slate-200 dark:border-slate-750 flex items-center justify-between">
                     <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Total Piutang Belum Lunas:</span>
+                    @php
+                        $isBillingCustomerCensored = \App\Helpers\PriceCensorHelper::isCustomerCensored($billingCustomer, auth()->user(), \App\Helpers\BranchHelper::getActiveBranchId());
+                    @endphp
                     <span class="text-base font-extrabold text-rose-600 dark:text-rose-400">
-                        Rp {{ number_format($billingCustomer->total_piutang, 0, ',', '.') }}
+                        {{ $isBillingCustomerCensored ? '****' : 'Rp ' . number_format($billingCustomer->total_piutang, 0, ',', '.') }}
                     </span>
                 </div>
             </div>

@@ -178,7 +178,19 @@ class POSTransactions extends Component
 
     public function showDetails(int $saleId): void
     {
-        $this->selectedSale = Sale::with(['items.variant.product', 'items.salesRep', 'payments.paymentMethod.parent', 'saleCategory', 'customer', 'salesRep', 'creator', 'cashSession.user', 'branch'])
+        $this->selectedSale = Sale::with([
+            'items.variant.product',
+            'items.salesRep',
+            'items.pricingTier',
+            'payments.paymentMethod.parent',
+            'saleCategory',
+            'pricingTier',
+            'customer.pricingTier',
+            'salesRep',
+            'creator',
+            'cashSession.user',
+            'branch',
+        ])
             ->where('branch_id', $this->resolveAuthorizedBranchId())
             ->findOrFail($saleId);
         $this->showDetailsModal = true;
@@ -331,7 +343,7 @@ class POSTransactions extends Component
     public function startReturn(int $saleId): void
     {
         abort_unless(PermissionHelper::can(Auth::user(), 'fo.transactions.return'), 403);
-        $sale = Sale::with(['items.variant.product'])
+        $sale = Sale::with(['items.variant.product', 'items.pricingTier', 'pricingTier', 'customer.pricingTier'])
             ->where('branch_id', $this->resolveAuthorizedBranchId())
             ->findOrFail($saleId);
 
@@ -479,7 +491,9 @@ class POSTransactions extends Component
     public function openSettlementModal(int $saleId): void
     {
         abort_unless(PermissionHelper::can(Auth::user(), 'fo.transactions.settle'), 403);
-        $sale = Sale::with('customer')->where('branch_id', $this->resolveAuthorizedBranchId())->findOrFail($saleId);
+        $sale = Sale::with(['customer.pricingTier', 'pricingTier', 'items.pricingTier'])
+            ->where('branch_id', $this->resolveAuthorizedBranchId())
+            ->findOrFail($saleId);
         $this->settlementSale = $sale;
         $this->settlementDate = now()->format('Y-m-d');
         $this->settlementCustomerId = $sale->customer_id;
@@ -576,7 +590,18 @@ class POSTransactions extends Component
             ? \App\Models\PaymentMethod::with(['parent', 'children'])->whereIn('id', $selectedIds)->get()->keyBy('id')
             : collect();
 
-        $sales = Sale::with(['customer', 'salesRep', 'creator', 'cashSession.user', 'items.salesRep', 'payments.paymentMethod.parent', 'saleCategory', 'branch'])
+        $sales = Sale::with([
+            'customer.pricingTier',
+            'pricingTier',
+            'salesRep',
+            'creator',
+            'cashSession.user',
+            'items.salesRep',
+            'items.pricingTier',
+            'payments.paymentMethod.parent',
+            'saleCategory',
+            'branch',
+        ])
             ->where('branch_id', $branchId)
             ->when($this->search, function ($query) {
                 $query->where(function ($q) {

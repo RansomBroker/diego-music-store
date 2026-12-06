@@ -31,8 +31,16 @@ class ProductForm
 {
     public static function configure(Schema $schema): Schema
     {
-        // 1. Fetch dynamic pricing tiers
-        $pricingTiers = PricingTier::all();
+        // 1. Fetch dynamic pricing tiers strictly scoped to active branch
+        $activeBranchId = null;
+        if (auth()->check()) {
+            try {
+                $activeBranchId = \App\Helpers\BranchHelper::getActiveBranchId();
+            } catch (\Throwable) {
+                $activeBranchId = null;
+            }
+        }
+        $pricingTiers = PricingTier::forBranch($activeBranchId)->orderBy('id')->get();
 
         $skuUniqueRule = function (Unique $rule, $record) {
             if ($record) {

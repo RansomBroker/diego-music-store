@@ -476,7 +476,7 @@ class POSCashSession extends Component
 
         // Load sales from the authorized session
         $sales = \App\Models\Sale::where('cash_session_id', $session->id)
-            ->with('customer')
+            ->with(['customer.pricingTier', 'pricingTier', 'items.pricingTier'])
             ->orderBy('created_at', 'desc')
             ->get();
 

@@ -111,9 +111,9 @@
                     <td class=" font-bold">{{ $ar['invoice_number'] }}</td>
                     <td>{{ $ar['invoice_date'] }}</td>
                     <td>{{ $ar['due_date'] }}</td>
-                    <td class="text-right ">Rp {{ number_format($ar['grand_total'], 0, ',', '.') }}</td>
-                    <td class="text-right ">Rp {{ number_format($ar['paid_amount'], 0, ',', '.') }}</td>
-                    <td class="text-right  font-bold">Rp {{ number_format($ar['outstanding'], 0, ',', '.') }}</td>
+                    <td class="text-right ">{{ !empty($ar['is_censored']) ? '****' : 'Rp ' . number_format($ar['grand_total'], 0, ',', '.') }}</td>
+                    <td class="text-right ">{{ !empty($ar['is_censored']) ? '****' : 'Rp ' . number_format($ar['paid_amount'], 0, ',', '.') }}</td>
+                    <td class="text-right  font-bold">{{ !empty($ar['is_censored']) ? '****' : 'Rp ' . number_format($ar['outstanding'], 0, ',', '.') }}</td>
                     <td class="text-center" style="font-size: 8pt;">{{ $ar['age_days'] }} Hari ({{ $ar['aging_group'] }})</td>
                 </tr>
             @empty

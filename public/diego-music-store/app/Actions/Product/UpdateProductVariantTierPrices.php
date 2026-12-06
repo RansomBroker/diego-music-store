@@ -2,6 +2,7 @@
 
 namespace App\Actions\Product;
 
+use App\Helpers\BranchHelper;
 use App\Models\PricingTier;
 use App\Models\ProductTierPrice;
 use App\Models\ProductVariant;
@@ -11,20 +12,30 @@ use InvalidArgumentException;
 class UpdateProductVariantTierPrices
 {
     /**
-     * Perbarui harga jual Pricing Tiers untuk satu varian produk.
+     * Perbarui harga jual Pricing Tiers untuk satu varian produk pada cabang target.
      * Pricing tier dengan flag censor_prices = true secara ketat diabaikan/tidak dapat diubah dari aksi ini.
      *
      * @param  int  $productVariantId
      * @param  array<int, array{pricing_tier_id?: int|string, new_price?: int|float|string}>  $tierPrices
+     * @param  int|null  $branchId
      */
-    public function execute(int $productVariantId, array $tierPrices): ProductVariant
+    public function execute(int $productVariantId, array $tierPrices, ?int $branchId = null): ProductVariant
     {
         $variant = ProductVariant::find($productVariantId);
         if (! $variant) {
             throw new InvalidArgumentException('Varian produk tidak ditemukan.');
         }
 
+        if ($branchId === null && auth()->check()) {
+            try {
+                $branchId = BranchHelper::getActiveBranchId();
+            } catch (\Throwable) {
+                $branchId = null;
+            }
+        }
+
         $allowedTierIds = PricingTier::query()
+            ->when($branchId, fn ($q) => $q->forBranch($branchId))
             ->where('censor_prices', false)
             ->pluck('id')
             ->map(fn ($id) => (int) $id)

@@ -161,7 +161,7 @@ class PosCustomerPayments extends Component
             return;
         }
 
-        $unpaidSales = \App\Models\Sale::query()
+        $unpaidSales = \App\Models\Sale::with(['customer.pricingTier', 'pricingTier', 'items.pricingTier'])
             ->where('branch_id', $activeBranchId)
             ->where('customer_id', $value)
             ->where(function ($q) {
@@ -172,6 +172,7 @@ class PosCustomerPayments extends Component
             ->get();
 
         $this->items = [];
+        $authUser = \Illuminate\Support\Facades\Auth::user();
         foreach ($unpaidSales as $sale) {
             $due = $sale->getPiutangAmount();
             if ($due <= 0) {
@@ -185,6 +186,7 @@ class PosCustomerPayments extends Component
                 'grand_total' => floatval($sale->grand_total),
                 'amount_due' => $due,
                 'amount_paid' => 0,
+                'is_censored' => \App\Helpers\PriceCensorHelper::isSaleCensored($sale, $authUser),
             ];
         }
     }
@@ -325,7 +327,7 @@ class PosCustomerPayments extends Component
     // ── Show Detail & Settlement History Modal ──────────────────────────
     public function showDetails(int $id): void
     {
-        $sale = \App\Models\Sale::with(['customer', 'branch', 'salesRep', 'items.variant.product'])
+        $sale = \App\Models\Sale::with(['customer.pricingTier', 'pricingTier', 'branch', 'salesRep', 'items.pricingTier', 'items.variant.product'])
             ->where('branch_id', \App\Helpers\BranchHelper::getActiveBranchId())
             ->find($id);
         if (!$sale) {
@@ -380,7 +382,7 @@ class PosCustomerPayments extends Component
     public function render()
     {
         $activeBranchId = \App\Helpers\BranchHelper::getActiveBranchId();
-        $salesPiutang = \App\Models\Sale::with(['customer', 'branch'])
+        $salesPiutang = \App\Models\Sale::with(['customer.pricingTier', 'pricingTier', 'items.pricingTier', 'branch'])
             ->where('branch_id', $activeBranchId)
             ->when($this->statusFilter, function ($q) {
                 if ($this->statusFilter === 'completed') {
@@ -417,7 +419,7 @@ class PosCustomerPayments extends Component
 
         return view('livewire.pos-customer-payments', [
             'payments' => $salesPiutang,
-            'customers' => \App\Models\Customer::query()
+            'customers' => \App\Models\Customer::with('pricingTier')
                 ->whereIn('id', \App\Models\Sale::query()->where('branch_id', $activeBranchId)->whereNotNull('customer_id')->distinct()->pluck('customer_id'))
                 ->orderBy('name')->get(),
             'accounts' => $accounts,

@@ -201,4 +201,12 @@ class Branch extends Model
     {
         return $this->hasMany(SkuSequence::class);
     }
+
+    /**
+     * Get the pricing tiers belonging to this branch.
+     */
+    public function pricingTiers(): HasMany
+    {
+        return $this->hasMany(PricingTier::class);
+    }
 }

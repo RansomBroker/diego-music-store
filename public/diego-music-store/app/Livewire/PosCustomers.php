@@ -126,7 +126,8 @@ class PosCustomers extends Component
         $this->address            = $customer->address ?? '';
         $this->date_of_birth      = $customer->date_of_birth?->format('Y-m-d') ?? '';
         $this->customer_label_id  = $customer->customer_label_id;
-        $this->pricing_tier_id    = $customer->pricing_tier_id;
+        $activeBranchId = BranchHelper::getActiveBranchId();
+        $this->pricing_tier_id    = PricingTier::resolveIdForBranch($customer->pricing_tier_id, $activeBranchId) ?? $customer->pricing_tier_id;
         $this->sale_category_id   = $customer->sale_category_id;
         $this->is_loyalty_member  = (bool) $customer->is_loyalty_member;
         $this->loyalty_points     = (int) $customer->loyalty_points;
@@ -251,7 +252,16 @@ class PosCustomers extends Component
         } elseif ($this->broadcastTarget === 'label' && $this->broadcastLabelId) {
             $query->where('customer_label_id', $this->broadcastLabelId);
         } elseif ($this->broadcastTarget === 'tier' && $this->broadcastTierId) {
-            $query->where('pricing_tier_id', $this->broadcastTierId);
+            $selectedTier = PricingTier::find($this->broadcastTierId);
+            if ($selectedTier) {
+                $matchingTierIds = PricingTier::query()
+                    ->whereRaw('LOWER(name) = ?', [mb_strtolower(trim((string) $selectedTier->name))])
+                    ->pluck('id')
+                    ->all();
+                $query->whereIn('pricing_tier_id', $matchingTierIds ?: [$this->broadcastTierId]);
+            } else {
+                $query->where('pricing_tier_id', $this->broadcastTierId);
+            }
         }
 
         return $query->count();
@@ -301,15 +311,19 @@ class PosCustomers extends Component
     public function openBillingModal(int $customerId): void
     {
         abort_unless(PermissionHelper::can(auth()->user(), 'fo.customers.broadcast'), 403);
-        $customer = Customer::findOrFail($customerId);
+        $customer = Customer::with('pricingTier')->findOrFail($customerId);
         $this->selectedBillingCustomerId = $customerId;
         $this->billingCustomer = $customer;
 
         $activeBranchId = BranchHelper::getActiveBranchId();
         $branch = $activeBranchId ? Branch::find($activeBranchId) : Branch::first();
 
-        $action = new SendWhatsAppBillingReminder();
-        $this->billingMessagePreview = $branch ? $action->buildMessage($customer, $branch) : '';
+        if (\App\Helpers\PriceCensorHelper::isCustomerCensored($customer, auth()->user(), $activeBranchId)) {
+            $this->billingMessagePreview = 'Pratinjau nominal tagihan disembunyikan (****) karena pricing tier pelanggan ini disensor. Pesan tagihan asli tetap akan dikirim ke WhatsApp pelanggan saat Anda menekan tombol Kirim.';
+        } else {
+            $action = new SendWhatsAppBillingReminder();
+            $this->billingMessagePreview = $branch ? $action->buildMessage($customer, $branch) : '';
+        }
 
         $this->showBillingModal = true;
     }
@@ -454,7 +468,7 @@ class PosCustomers extends Component
         return view('livewire.pos-customers', [
             'customers'       => $customers,
             'labels'          => CustomerLabel::orderBy('name')->get(),
-            'pricingTiers'    => PricingTier::orderBy('name')->get(),
+            'pricingTiers'    => PricingTier::forBranch($userBranchId)->orderBy('name')->get(),
             'saleCategories'  => SaleCategory::orderBy('name')->get(),
             'selectedLogoUrl' => $selectedLogoUrl,
         ])->layout('layouts.pos', ['title' => 'Data Pelanggan — POS']);

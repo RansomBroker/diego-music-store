@@ -124,7 +124,7 @@
 
     <!-- Bagian 2: Riwayat Sesi Giliran -->
     @php
-        $allDayLogs = \App\Models\SalesDutyLog::with(['user.employee', 'sale', 'creator'])
+        $allDayLogs = \App\Models\SalesDutyLog::with(['user.employee', 'sale.pricingTier', 'sale.customer.pricingTier', 'sale.items.pricingTier', 'creator'])
             ->where('branch_id', $currentBranch?->id)
             ->whereDate('started_at', $selectedDate)
             ->orderBy('started_at', 'asc')
@@ -157,7 +157,9 @@
                     <td class="text-center">{{ ucfirst($log->status) }}</td>
                     <td>{{ $log->sale?->invoice_number ?? '-' }}</td>
                     <td class="text-right font-mono" style="font-weight: bold;">
-                        @if ($log->closing_amount > 0)
+                        @if ($log->sale && \App\Helpers\PriceCensorHelper::isSaleCensored($log->sale, auth()->user()))
+                            ****
+                        @elseif ($log->closing_amount > 0)
                             Rp {{ number_format($log->closing_amount, 0, ',', '.') }}
                         @else
                             -

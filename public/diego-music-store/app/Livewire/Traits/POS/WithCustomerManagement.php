@@ -2,11 +2,13 @@
 
 namespace App\Livewire\Traits\POS;
 
+use App\Actions\Customer\CreateCustomer;
 use App\Helpers\PermissionHelper;
 use App\Models\Customer;
-use App\Actions\Customer\CreateCustomer;
+use App\Models\PricingTier;
 use Filament\Notifications\Notification;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
 
 trait WithCustomerManagement
 {
@@ -26,7 +28,9 @@ trait WithCustomerManagement
             $this->customerPoints = $customer->loyalty_points;
             $this->customerPhone = $customer->phone ?? '';
             if ($customer->pricing_tier_id) {
-                $this->selectedPricingTierId = $customer->pricing_tier_id;
+                $branchId = $this->selectedBranchId ? (int) $this->selectedBranchId : null;
+                $this->selectedPricingTierId = PricingTier::resolveIdForBranch((int) $customer->pricing_tier_id, $branchId)
+                    ?? $this->getDefaultRetailPricingTierId();
             } else {
                 $this->selectedPricingTierId = $this->getDefaultRetailPricingTierId();
             }
@@ -77,12 +81,16 @@ trait WithCustomerManagement
     public function createCustomer(CreateCustomer $createCustomerAction)
     {
         abort_unless(PermissionHelper::can(Auth::user(), 'fo.customers.create'), 403);
+        $branchId = $this->selectedBranchId ? (int) $this->selectedBranchId : null;
         $this->validate([
             'newCustomerName' => 'required|string|max:255',
             'newCustomerPhone' => 'nullable|string|max:255',
             'newCustomerEmail' => 'nullable|email|max:255',
             'newCustomerAddress' => 'nullable|string|max:1000',
-            'newCustomerPricingTierId' => 'nullable|exists:pricing_tiers,id',
+            'newCustomerPricingTierId' => [
+                'nullable',
+                Rule::exists('pricing_tiers', 'id')->when($branchId, fn ($r) => $r->where('branch_id', $branchId)),
+            ],
             'newCustomerSaleCategoryId' => 'nullable|exists:sale_categories,id',
         ], [
             'newCustomerName.required' => 'Nama pelanggan wajib diisi.',

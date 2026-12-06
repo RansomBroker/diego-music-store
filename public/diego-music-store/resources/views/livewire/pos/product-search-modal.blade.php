@@ -354,7 +354,7 @@
                                     </div>
 
                                     <div class="px-1 mt-4 flex items-center justify-between gap-1 flex-wrap">
-                                        <span class="font-bold text-primary dark:text-blue-400 text-sm whitespace-nowrap">Rp {{ number_format($price, 0, ',', '.') }}</span>
+                                        <span class="font-bold text-primary dark:text-blue-400 text-sm whitespace-nowrap">{{ $this->shouldCensorPrices ? '****' : 'Rp ' . number_format($price, 0, ',', '.') }}</span>
 
                                         @if ($isOutOfStock)
                                             <span class="text-xs font-black text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 px-2.5 py-1.5 rounded-xl border border-rose-200/50 dark:border-rose-900/40">Habis</span>
@@ -469,7 +469,7 @@
                                     </div>
 
                                     <div class="flex items-center gap-4 shrink-0">
-                                        <span class="font-bold text-primary dark:text-blue-400 text-sm whitespace-nowrap">Rp {{ number_format($price, 0, ',', '.') }}</span>
+                                        <span class="font-bold text-primary dark:text-blue-400 text-sm whitespace-nowrap">{{ $this->shouldCensorPrices ? '****' : 'Rp ' . number_format($price, 0, ',', '.') }}</span>
 
                                         @if ($isOutOfStock)
                                             <span class="text-xs font-black text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 px-2.5 py-1.5 rounded-xl border border-rose-200/50 dark:border-rose-900/40">Habis</span>

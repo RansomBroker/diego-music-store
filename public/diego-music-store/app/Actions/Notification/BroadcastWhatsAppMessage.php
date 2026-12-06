@@ -7,6 +7,7 @@ use App\Helpers\FonnteHelper;
 use App\Helpers\FormatHelper;
 use App\Models\Branch;
 use App\Models\Customer;
+use App\Models\PricingTier;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Log;
 
@@ -93,7 +94,16 @@ class BroadcastWhatsAppMessage
 
             case 'tier':
                 if (!empty($filterParams['pricing_tier_id'])) {
-                    $query->where('pricing_tier_id', $filterParams['pricing_tier_id']);
+                    $selectedTier = PricingTier::find($filterParams['pricing_tier_id']);
+                    if ($selectedTier) {
+                        $matchingTierIds = PricingTier::query()
+                            ->whereRaw('LOWER(name) = ?', [mb_strtolower(trim((string) $selectedTier->name))])
+                            ->pluck('id')
+                            ->all();
+                        $query->whereIn('pricing_tier_id', $matchingTierIds ?: [$filterParams['pricing_tier_id']]);
+                    } else {
+                        $query->where('pricing_tier_id', $filterParams['pricing_tier_id']);
+                    }
                 }
                 break;
 

@@ -2,8 +2,10 @@
 
 namespace App\Livewire\Pos;
 
+use App\Helpers\PriceCensorHelper;
 use App\Models\Product;
 use App\Models\ProductVariant;
+use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\On;
 use Livewire\Component;
 use Livewire\WithPagination;
@@ -187,6 +189,15 @@ class ProductSearchModal extends Component
         }
 
         return $query->paginate(15, ['*'], 'modalProductPage');
+    }
+
+    public function getShouldCensorPricesProperty(): bool
+    {
+        return PriceCensorHelper::isPricingTierCensored(
+            $this->pricingTierId,
+            Auth::user(),
+            $this->branchId ? (int) $this->branchId : null
+        );
     }
 
     public function render()

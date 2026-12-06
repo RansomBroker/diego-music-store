@@ -105,8 +105,11 @@
                     <!-- Sisa Piutang -->
                     <x-pos.table.td class="whitespace-nowrap">
                         @if ($customer->total_piutang > 0)
+                            @php
+                                $isCustomerCensored = \App\Helpers\PriceCensorHelper::isCustomerCensored($customer, auth()->user(), \App\Helpers\BranchHelper::getActiveBranchId());
+                            @endphp
                             <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-900/40">
-                                Rp {{ number_format($customer->total_piutang, 0, ',', '.') }}
+                                {{ $isCustomerCensored ? '****' : 'Rp ' . number_format($customer->total_piutang, 0, ',', '.') }}
                             </span>
                         @else
                             <span class="text-xs text-slate-400 dark:text-slate-500">Lunas</span>

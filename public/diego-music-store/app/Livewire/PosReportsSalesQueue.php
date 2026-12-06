@@ -166,7 +166,7 @@ class PosReportsSalesQueue extends Component
     {
         $branchId = $this->selectedBranchId ?: (int) BranchHelper::getActiveBranchId();
 
-        $query = SalesDutyLog::with(['user.employee', 'sale', 'creator'])
+        $query = SalesDutyLog::with(['user.employee', 'sale.pricingTier', 'sale.customer.pricingTier', 'sale.items.pricingTier', 'creator'])
             ->where('branch_id', $branchId)
             ->whereDate('started_at', $this->selectedDate);
 

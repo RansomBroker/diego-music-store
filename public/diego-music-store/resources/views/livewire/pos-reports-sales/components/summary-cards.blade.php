@@ -1,6 +1,16 @@
 @php
     $canViewProfit = \App\Helpers\PermissionHelper::can(auth()->user(), 'sales.view_profit');
+    $censoredCount = (int) ($summaryData['censored_count'] ?? 0);
 @endphp
+
+@if ($censoredCount > 0)
+    <div class="flex items-center gap-2.5 px-4 py-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 text-xs font-semibold text-amber-800 dark:text-amber-300">
+        <i class="ph-bold ph-eye-slash text-base flex-shrink-0"></i>
+        <span>
+            <strong class="font-black">{{ number_format($censoredCount, 0, ',', '.') }} transaksi bertier tersensor</strong> dikecualikan dari ringkasan angka total di bawah ini.
+        </span>
+    </div>
+@endif
 
 <!-- Sales KPI Summary Cards -->
 <div class="grid grid-cols-2 {{ $canViewProfit ? 'md:grid-cols-4' : 'md:grid-cols-2' }} gap-4">
@@ -12,6 +22,11 @@
         </div>
         <span class="text-[11px] text-slate-500 font-medium mt-1 block">
             {{ number_format($summaryData['total_transactions'] ?? 0, 0, ',', '.') }} Transaksi Selesai
+            @if ($censoredCount > 0)
+                <span class="inline-block ml-1 px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 text-[10px] font-bold">
+                    +{{ $censoredCount }} tersensor dikecualikan
+                </span>
+            @endif
         </span>
     </div>
 

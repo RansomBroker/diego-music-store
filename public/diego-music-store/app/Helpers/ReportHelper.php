@@ -12,6 +12,7 @@ use App\Models\JournalItem;
 use App\Models\Account;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
 class ReportHelper
@@ -83,25 +84,29 @@ class ReportHelper
             'search'   => $search,
         ];
 
-        $query = Sale::with(['customer', 'salesRep', 'items.variant.product', 'branch'])
+        $query = Sale::with(['customer.pricingTier', 'pricingTier', 'salesRep', 'items.variant.product', 'items.pricingTier', 'branch'])
             ->where('status', 'completed');
 
         static::applySalesFilters($query, $filters);
 
         $sales = $query->latest('invoice_date')->latest('id')->get();
+        $user = Auth::user();
 
-        $totalTransactions = $sales->count();
-        $totalSubtotal = $sales->sum('subtotal');
-        $totalDiscount = $sales->sum('discount_amount');
-        $totalTax = $sales->sum('tax_amount');
-        $grandTotal = $sales->sum('grand_total');
+        $nonCensoredSales = $sales->filter(fn (Sale $sale) => ! PriceCensorHelper::isSaleCensored($sale, $user))->values();
+        $censoredCount = $sales->count() - $nonCensoredSales->count();
 
-        // Estimate HPP & Gross Profit from items
+        $totalTransactions = $nonCensoredSales->count();
+        $totalSubtotal = $nonCensoredSales->sum('subtotal');
+        $totalDiscount = $nonCensoredSales->sum('discount_amount');
+        $totalTax = $nonCensoredSales->sum('tax_amount');
+        $grandTotal = $nonCensoredSales->sum('grand_total');
+
+        // Estimate HPP & Gross Profit from non-censored items
         $totalCOGS = 0;
-        foreach ($sales as $sale) {
+        foreach ($nonCensoredSales as $sale) {
             foreach ($sale->items as $item) {
                 $variant = $item->variant;
-                $hpp = $variant ? ($variant->hpp ?: $variant->cost_price ?: 0) : 0;
+                $hpp = $variant ? ($variant->hppForBranch($sale->branch_id) ?: $variant->costPriceForBranch($sale->branch_id) ?: 0) : 0;
                 $totalCOGS += ($hpp * $item->quantity);
             }
         }
@@ -110,15 +115,17 @@ class ReportHelper
         $profitMargin = $grandTotal > 0 ? round(($grossProfit / $grandTotal) * 100, 1) : 0;
 
         return [
-            'sales'             => $sales,
-            'total_transactions'=> $totalTransactions,
-            'total_subtotal'    => $totalSubtotal,
-            'total_discount'    => $totalDiscount,
-            'total_tax'         => $totalTax,
-            'grand_total'       => $grandTotal,
-            'total_cogs'        => $totalCOGS,
-            'gross_profit'      => $grossProfit,
-            'profit_margin'     => $profitMargin,
+            'sales'                  => $sales,
+            'total_transactions'     => $totalTransactions,
+            'raw_total_transactions' => $sales->count(),
+            'censored_count'         => $censoredCount,
+            'total_subtotal'         => $totalSubtotal,
+            'total_discount'         => $totalDiscount,
+            'total_tax'              => $totalTax,
+            'grand_total'            => $grandTotal,
+            'total_cogs'             => $totalCOGS,
+            'gross_profit'           => $grossProfit,
+            'profit_margin'          => $profitMargin,
         ];
     }
 
@@ -134,7 +141,7 @@ class ReportHelper
         ?string $dateTo = null
     ): array {
         // Query sales with credit or piutang payment method
-        $query = Sale::with(['customer', 'branch'])
+        $query = Sale::with(['customer.pricingTier', 'pricingTier', 'items.pricingTier', 'branch'])
             ->where(function ($q) {
                 $q->where('payment_method', 'like', '%piutang%')
                   ->orWhere('status', '!=', 'completed');
@@ -209,6 +216,7 @@ class ReportHelper
             }
 
             $totalOutstanding += $outstanding;
+            $isCensored = PriceCensorHelper::isSaleCensored($sale, Auth::user());
 
             $arItems[] = [
                 'sale'            => $sale,
@@ -223,6 +231,7 @@ class ReportHelper
                 'age_days'        => $ageDays,
                 'aging_group'     => $agingGroup,
                 'aging_group_key' => $agingGroupKey,
+                'is_censored'     => $isCensored,
             ];
         }
 
@@ -266,6 +275,12 @@ class ReportHelper
 
         $entries = $query->latest('date')->get();
 
+        $saleIds = $entries->pluck('reference_id')->filter()->unique()->values()->all();
+        $salesById = $saleIds !== []
+            ? Sale::with(['customer.pricingTier', 'pricingTier', 'items.pricingTier'])->whereIn('id', $saleIds)->get()->keyBy('id')
+            : collect();
+        $user = Auth::user();
+
         $settlements = [];
         $totalSettled = 0;
 
@@ -274,7 +289,8 @@ class ReportHelper
             $creditItem = $entry->items->firstWhere('credit', '>', 0);
             $amount = $debitItem ? $debitItem->debit : ($creditItem ? $creditItem->credit : 0);
 
-            $sale = Sale::with('customer')->find($entry->reference_id);
+            $sale = $salesById->get($entry->reference_id);
+            $isCensored = $sale ? PriceCensorHelper::isSaleCensored($sale, $user) : false;
 
             $totalSettled += $amount;
 
@@ -286,6 +302,7 @@ class ReportHelper
                 'account_name'  => $debitItem?->account?->name ?? 'Kas / Bank',
                 'amount'        => $amount,
                 'description'   => $entry->description,
+                'is_censored'   => $isCensored,
             ];
         }
 
@@ -430,22 +447,29 @@ class ReportHelper
             'search'   => $search,
         ];
 
-        $query = Sale::with(['customer', 'salesRep', 'creator', 'branch', 'items.variant.product'])
+        $query = Sale::with(['customer.pricingTier', 'pricingTier', 'salesRep', 'creator', 'branch', 'items.variant.product', 'items.pricingTier'])
             ->where('status', 'completed');
 
         static::applySalesFilters($query, $filters);
 
         $sales = $query->latest('invoice_date')->latest('id')->get();
+        $user = Auth::user();
 
         $detailItems = [];
         $grandTotalSum = 0;
         $totalQtySum = 0;
         $totalDiscountSum = 0;
         $totalTaxSum = 0;
+        $censoredCount = 0;
 
         foreach ($sales as $sale) {
-            $grandTotalSum += floatval($sale->grand_total);
-            $totalTaxSum += floatval($sale->tax_amount);
+            $isSaleCensored = PriceCensorHelper::isSaleCensored($sale, $user);
+            if ($isSaleCensored) {
+                $censoredCount++;
+            } else {
+                $grandTotalSum += floatval($sale->grand_total);
+                $totalTaxSum += floatval($sale->tax_amount);
+            }
 
             $matchingItems = $sale->items->filter(function ($item) use ($filters) {
                 if (!empty($filters['productId'])) {
@@ -470,7 +494,9 @@ class ReportHelper
                 $subtotal = floatval($item->total_price);
 
                 $totalQtySum += $qty;
-                $totalDiscountSum += $discount;
+                if (! $isSaleCensored) {
+                    $totalDiscountSum += $discount;
+                }
 
                 $detailItems[] = [
                     'sale_id'          => $sale->id,
@@ -491,13 +517,15 @@ class ReportHelper
                     'notes'            => $item->notes ?: ($sale->notes ?? '-'),
                     'is_first_item'    => ($idx === 0),
                     'rowspan'          => $itemCount,
+                    'is_censored'      => $isSaleCensored,
                 ];
             }
         }
 
         return [
             'items'               => $detailItems,
-            'total_transactions'  => $sales->count(),
+            'total_transactions'  => $sales->count() - $censoredCount,
+            'censored_count'      => $censoredCount,
             'total_qty'           => $totalQtySum,
             'total_discount'      => $totalDiscountSum,
             'total_tax'           => $totalTaxSum,
@@ -516,11 +544,13 @@ class ReportHelper
             'branchId' => $branchId,
         ];
 
-        $query = Sale::where('status', 'completed');
+        $query = Sale::with(['customer.pricingTier', 'pricingTier', 'items.pricingTier'])
+            ->where('status', 'completed');
 
         static::applySalesFilters($query, $filters);
 
         $sales = $query->orderBy('invoice_date', 'desc')->get();
+        $user = Auth::user();
 
         $grouped = $sales->groupBy(fn($s) => $s->invoice_date->format('Y-m-d'));
 
@@ -530,15 +560,20 @@ class ReportHelper
         $totalDiscount = 0;
         $totalTax = 0;
         $totalInvoices = 0;
+        $totalCensored = 0;
 
         foreach ($grouped as $dateStr => $daySales) {
-            $invCount = $daySales->count();
-            $sub = $daySales->sum('subtotal');
-            $disc = $daySales->sum('discount_amount');
-            $tax = $daySales->sum('tax_amount');
-            $grand = $daySales->sum('grand_total');
+            $nonCensoredDaySales = $daySales->filter(fn (Sale $s) => ! PriceCensorHelper::isSaleCensored($s, $user));
+            $dayCensoredCount = $daySales->count() - $nonCensoredDaySales->count();
 
-            $totalInvoices += $invCount;
+            $invCount = $daySales->count();
+            $sub = $nonCensoredDaySales->sum('subtotal');
+            $disc = $nonCensoredDaySales->sum('discount_amount');
+            $tax = $nonCensoredDaySales->sum('tax_amount');
+            $grand = $nonCensoredDaySales->sum('grand_total');
+
+            $totalInvoices += $nonCensoredDaySales->count();
+            $totalCensored += $dayCensoredCount;
             $totalSubtotal += $sub;
             $totalDiscount += $disc;
             $totalTax += $tax;
@@ -548,6 +583,8 @@ class ReportHelper
                 'date'            => Carbon::parse($dateStr)->format('d/m/Y'),
                 'raw_date'        => $dateStr,
                 'invoice_count'   => $invCount,
+                'censored_count'  => $dayCensoredCount,
+                'all_censored'    => $dayCensoredCount > 0 && $nonCensoredDaySales->isEmpty(),
                 'subtotal'        => $sub,
                 'discount_amount' => $disc,
                 'tax_amount'      => $tax,
@@ -558,6 +595,7 @@ class ReportHelper
         return [
             'items'            => $items,
             'total_invoices'   => $totalInvoices,
+            'censored_count'   => $totalCensored,
             'total_subtotal'   => $totalSubtotal,
             'total_discount'   => $totalDiscount,
             'total_tax'        => $totalTax,
@@ -577,29 +615,36 @@ class ReportHelper
             'search'   => $search,
         ];
 
-        $query = Sale::with(['customer', 'salesRep', 'creator', 'items'])
+        $query = Sale::with(['customer.pricingTier', 'pricingTier', 'salesRep', 'creator', 'items.pricingTier'])
             ->where('status', 'completed');
 
         static::applySalesFilters($query, $filters);
 
         $sales = $query->latest('invoice_date')->latest('id')->get();
+        $user = Auth::user();
 
         $items = [];
         $totalSubtotal = 0;
         $totalDiscount = 0;
         $totalTax = 0;
         $totalGrandTotal = 0;
+        $censoredCount = 0;
 
         foreach ($sales as $sale) {
             $sub = floatval($sale->subtotal);
             $disc = floatval($sale->discount_amount);
             $tax = floatval($sale->tax_amount);
             $grand = floatval($sale->grand_total);
+            $isCensored = PriceCensorHelper::isSaleCensored($sale, $user);
 
-            $totalSubtotal += $sub;
-            $totalDiscount += $disc;
-            $totalTax += $tax;
-            $totalGrandTotal += $grand;
+            if ($isCensored) {
+                $censoredCount++;
+            } else {
+                $totalSubtotal += $sub;
+                $totalDiscount += $disc;
+                $totalTax += $tax;
+                $totalGrandTotal += $grand;
+            }
 
             $items[] = [
                 'sale_id'         => $sale->id,
@@ -615,12 +660,14 @@ class ReportHelper
                 'discount_amount' => $disc,
                 'tax_amount'      => $tax,
                 'grand_total'     => $grand,
+                'is_censored'     => $isCensored,
             ];
         }
 
         return [
             'items'            => $items,
-            'total_invoices'   => count($items),
+            'total_invoices'   => count($items) - $censoredCount,
+            'censored_count'   => $censoredCount,
             'total_subtotal'   => $totalSubtotal,
             'total_discount'   => $totalDiscount,
             'total_tax'        => $totalTax,
@@ -640,7 +687,7 @@ class ReportHelper
             'search'   => $search,
         ];
 
-        $query = SaleItem::with(['variant.product', 'sale']);
+        $query = SaleItem::with(['variant.product', 'sale.pricingTier', 'sale.customer.pricingTier', 'sale.items.pricingTier']);
 
         if (!empty($filters['productId'])) {
             $query->whereHas('variant', fn($vq) => $vq->where('product_id', $filters['productId']));
@@ -652,6 +699,7 @@ class ReportHelper
         });
 
         $saleItems = $query->get();
+        $user = Auth::user();
 
         $grouped = $saleItems->groupBy('product_variant_id');
 
@@ -670,7 +718,15 @@ class ReportHelper
             $categoryName = $variant?->product?->category ?? 'Umum';
 
             $totalQty = $groupItems->sum('quantity');
-            $totalRevenue = $groupItems->sum('total_price');
+            $totalRevenue = 0;
+            $censoredItemCount = 0;
+            foreach ($groupItems as $saleItem) {
+                if (PriceCensorHelper::isSaleItemCensored($saleItem, $saleItem->sale, $user)) {
+                    $censoredItemCount++;
+                } else {
+                    $totalRevenue += floatval($saleItem->total_price);
+                }
+            }
 
             $grandTotalQty += $totalQty;
             $grandTotalRevenue += $totalRevenue;
@@ -681,6 +737,8 @@ class ReportHelper
                 'category_name'   => $categoryName,
                 'total_qty'       => $totalQty,
                 'total_revenue'   => $totalRevenue,
+                'censored_count'  => $censoredItemCount,
+                'is_censored'     => $censoredItemCount > 0 && $censoredItemCount === $groupItems->count(),
             ];
         }
 

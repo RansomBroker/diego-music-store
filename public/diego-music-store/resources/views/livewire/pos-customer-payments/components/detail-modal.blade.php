@@ -8,6 +8,7 @@
 >
     @if ($selectedSale)
         @php
+            $isSaleCensored = \App\Helpers\PriceCensorHelper::isSaleCensored($selectedSale, auth()->user());
             $piutangRemaining = $selectedSale->getPiutangAmount();
             $totalPaidCalculated = max(0, floatval($selectedSale->grand_total) - $piutangRemaining);
         @endphp
@@ -44,15 +45,15 @@
             <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div class="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 text-center">
                     <span class="text-xs text-slate-400 font-bold uppercase tracking-wider block mb-1">Total Belanja Invoice</span>
-                    <span class="text-lg  font-black text-slate-900 dark:text-white">Rp {{ number_format($selectedSale->grand_total, 0, ',', '.') }}</span>
+                    <span class="text-lg  font-black text-slate-900 dark:text-white">{{ $isSaleCensored ? '****' : 'Rp ' . number_format($selectedSale->grand_total, 0, ',', '.') }}</span>
                 </div>
                 <div class="bg-emerald-50/40 dark:bg-emerald-950/20 p-4 rounded-xl border border-emerald-200/60 dark:border-emerald-900/40 text-center">
                     <span class="text-xs text-emerald-600 dark:text-emerald-400 font-bold uppercase tracking-wider block mb-1">Total Sudah Dibayar</span>
-                    <span class="text-lg  font-black text-emerald-600 dark:text-emerald-400">Rp {{ number_format($totalPaidCalculated, 0, ',', '.') }}</span>
+                    <span class="text-lg  font-black text-emerald-600 dark:text-emerald-400">{{ $isSaleCensored ? '****' : 'Rp ' . number_format($totalPaidCalculated, 0, ',', '.') }}</span>
                 </div>
                 <div class="bg-rose-50/40 dark:bg-rose-950/20 p-4 rounded-xl border border-rose-200/60 dark:border-rose-900/40 text-center">
                     <span class="text-xs text-rose-600 dark:text-rose-400 font-bold uppercase tracking-wider block mb-1">Sisa Piutang / Tagihan</span>
-                    <span class="text-xl  font-black text-rose-600 dark:text-rose-400">Rp {{ number_format($piutangRemaining, 0, ',', '.') }}</span>
+                    <span class="text-xl  font-black text-rose-600 dark:text-rose-400">{{ $isSaleCensored ? '****' : 'Rp ' . number_format($piutangRemaining, 0, ',', '.') }}</span>
                 </div>
             </div>
 
@@ -90,7 +91,7 @@
                                         {{ $history['user_name'] }}
                                     </x-pos.table.td>
                                     <x-pos.table.td class="whitespace-nowrap text-right  font-extrabold text-sm text-emerald-600 dark:text-emerald-400">
-                                        Rp {{ number_format($history['amount'], 0, ',', '.') }}
+                                        {{ $isSaleCensored ? '****' : 'Rp ' . number_format($history['amount'], 0, ',', '.') }}
                                     </x-pos.table.td>
                                 </x-pos.table.tr>
                             @empty

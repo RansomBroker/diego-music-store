@@ -40,11 +40,12 @@
                     </x-pos.table.td>
                     @php
                         $piutangDue = $payment->getPiutangAmount();
+                        $isPaymentCensored = \App\Helpers\PriceCensorHelper::isSaleCensored($payment, auth()->user());
                     @endphp
                     <x-pos.table.td class="whitespace-nowrap text-right ">
-                        <div class="font-bold text-slate-900 dark:text-slate-100">Rp {{ number_format($payment->grand_total, 0, ',', '.') }}</div>
+                        <div class="font-bold text-slate-900 dark:text-slate-100">{{ $isPaymentCensored ? '****' : 'Rp ' . number_format($payment->grand_total, 0, ',', '.') }}</div>
                         @if ($piutangDue > 0)
-                            <div class="text-[11px] font-bold text-rose-500">Sisa: Rp {{ number_format($piutangDue, 0, ',', '.') }}</div>
+                            <div class="text-[11px] font-bold text-rose-500">Sisa: {{ $isPaymentCensored ? '****' : 'Rp ' . number_format($piutangDue, 0, ',', '.') }}</div>
                         @endif
                     </x-pos.table.td>
                     <x-pos.table.td class="whitespace-nowrap text-center">

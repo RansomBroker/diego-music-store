@@ -60,7 +60,11 @@
                                 @endif
                             </x-pos.table.td>
                             <x-pos.table.td class="whitespace-nowrap text-sm font-black text-right text-slate-900 dark:text-slate-100">
-                                Rp {{ number_format($sale->grand_total, 0, ',', '.') }}
+                                @if (\App\Helpers\PriceCensorHelper::isSaleCensored($sale, auth()->user()))
+                                    ****
+                                @else
+                                    Rp {{ number_format($sale->grand_total, 0, ',', '.') }}
+                                @endif
                             </x-pos.table.td>
                         </x-pos.table.tr>
                     @empty

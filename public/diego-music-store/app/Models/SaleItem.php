@@ -19,6 +19,7 @@ class SaleItem extends Model
         'total_price',
         'notes',
         'sales_rep_id',
+        'pricing_tier_id',
     ];
 
     protected $casts = [
@@ -26,6 +27,7 @@ class SaleItem extends Model
         'unit_price' => 'integer',
         'discount_amount' => 'integer',
         'total_price' => 'integer',
+        'pricing_tier_id' => 'integer',
     ];
 
     public function sale(): BelongsTo
@@ -61,5 +63,10 @@ class SaleItem extends Model
     public function salesRep(): BelongsTo
     {
         return $this->belongsTo(User::class, 'sales_rep_id');
+    }
+
+    public function pricingTier(): BelongsTo
+    {
+        return $this->belongsTo(PricingTier::class, 'pricing_tier_id');
     }
 }

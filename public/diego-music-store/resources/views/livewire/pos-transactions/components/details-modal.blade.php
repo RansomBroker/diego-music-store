@@ -1,5 +1,8 @@
 <!-- Modal Detail Transaksi -->
 @if ($showDetailsModal && $selectedSale)
+    @php
+        $isCensored = \App\Helpers\PriceCensorHelper::isSaleCensored($selectedSale, Auth::user());
+    @endphp
     <div class="fixed inset-0 z-50 overflow-y-auto" aria-labelledby="modal-title" role="dialog" aria-modal="true">
         <div class="flex items-end justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
             <!-- Background overlay -->
@@ -77,6 +80,9 @@
                                 </thead>
                                 <tbody class="divide-y divide-slate-150 dark:divide-slate-850 text-slate-700 dark:text-slate-300 font-semibold">
                                     @foreach($selectedSale->items as $item)
+                                        @php
+                                            $itemCensored = $isCensored || \App\Helpers\PriceCensorHelper::isSaleItemCensored($item, $selectedSale, Auth::user());
+                                        @endphp
                                         <tr>
                                             <td class="px-4 py-3">
                                                 <span class="font-black text-slate-850 dark:text-slate-200 block">
@@ -90,17 +96,19 @@
                                                 {{ $item->quantity }}
                                             </td>
                                             <td class="px-4 py-3 text-right">
-                                                Rp {{ number_format($item->unit_price, 0, ',', '.') }}
+                                                {{ $itemCensored ? '****' : 'Rp ' . number_format($item->unit_price, 0, ',', '.') }}
                                             </td>
                                             <td class="px-4 py-3 text-right text-red-500">
-                                                @if($item->discount_amount > 0)
+                                                @if($itemCensored)
+                                                    ****
+                                                @elseif($item->discount_amount > 0)
                                                     -Rp {{ number_format($item->discount_amount, 0, ',', '.') }}
                                                 @else
                                                     -
                                                 @endif
                                             </td>
                                             <td class="px-4 py-3 text-right font-black text-slate-900 dark:text-white">
-                                                Rp {{ number_format($item->total_price, 0, ',', '.') }}
+                                                {{ $itemCensored ? '****' : 'Rp ' . number_format($item->total_price, 0, ',', '.') }}
                                             </td>
                                         </tr>
                                     @endforeach
@@ -114,23 +122,23 @@
                     <div class="space-y-2 border-t border-slate-150 dark:border-slate-800 pt-4 text-xs font-semibold">
                         <div class="flex items-center justify-between text-slate-500 dark:text-slate-400">
                             <span>Subtotal</span>
-                            <span>Rp {{ number_format($selectedSale->subtotal, 0, ',', '.') }}</span>
+                            <span>{{ $isCensored ? '****' : 'Rp ' . number_format($selectedSale->subtotal, 0, ',', '.') }}</span>
                         </div>
                         @if($selectedSale->discount_amount > 0)
                             <div class="flex items-center justify-between text-rose-500">
                                 <span>Diskon</span>
-                                <span>-Rp {{ number_format($selectedSale->discount_amount, 0, ',', '.') }}</span>
+                                <span>{{ $isCensored ? '****' : '-Rp ' . number_format($selectedSale->discount_amount, 0, ',', '.') }}</span>
                             </div>
                         @endif
                         @if($selectedSale->tax_amount > 0)
                             <div class="flex items-center justify-between text-slate-500 dark:text-slate-400">
                                 <span>PPN ({{ $selectedSale->tax_rate }}%)</span>
-                                <span>Rp {{ number_format($selectedSale->tax_amount, 0, ',', '.') }}</span>
+                                <span>{{ $isCensored ? '****' : 'Rp ' . number_format($selectedSale->tax_amount, 0, ',', '.') }}</span>
                             </div>
                         @endif
                         <div class="flex items-center justify-between text-base font-black text-slate-900 dark:text-white pt-2 border-t border-slate-200 dark:border-slate-800">
                             <span>Grand Total</span>
-                            <span class="text-primary dark:text-primaryLight">Rp {{ number_format($selectedSale->grand_total, 0, ',', '.') }}</span>
+                            <span class="text-primary dark:text-primaryLight">{{ $isCensored ? '****' : 'Rp ' . number_format($selectedSale->grand_total, 0, ',', '.') }}</span>
                         </div>
                     </div>
 
@@ -142,11 +150,11 @@
                         </div>
                         <div class="flex items-center justify-between text-slate-500 font-bold">
                             <span>Nominal Dibayar</span>
-                            <span class="text-slate-800 dark:text-slate-200">Rp {{ number_format($selectedSale->paid_amount, 0, ',', '.') }}</span>
+                            <span class="text-slate-800 dark:text-slate-200">{{ $isCensored ? '****' : 'Rp ' . number_format($selectedSale->paid_amount, 0, ',', '.') }}</span>
                         </div>
                         <div class="flex items-center justify-between text-slate-500 font-bold">
                             <span>Kembalian</span>
-                            <span class="text-emerald-600 font-black">Rp {{ number_format($selectedSale->change_amount, 0, ',', '.') }}</span>
+                            <span class="text-emerald-600 font-black">{{ $isCensored ? '****' : 'Rp ' . number_format($selectedSale->change_amount, 0, ',', '.') }}</span>
                         </div>
                     </div>
 

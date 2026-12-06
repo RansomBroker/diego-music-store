@@ -1,5 +1,8 @@
 <!-- Return Transaction Modal -->
 @if ($showReturnModal && $returnSale)
+    @php
+        $returnCensored = \App\Helpers\PriceCensorHelper::isSaleCensored($returnSale, Auth::user());
+    @endphp
     <div class="fixed inset-0 z-50 overflow-y-auto" aria-labelledby="modal-title" role="dialog" aria-modal="true">
         <!-- Backdrop -->
         <div class="flex items-end justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
@@ -72,7 +75,7 @@
                                                 {{ $item['original_qty'] }} / {{ $item['returned_qty'] }}
                                             </td>
                                             <td class="px-4 py-3 text-right text-slate-500">
-                                                Rp {{ number_format($item['price'], 0, ',', '.') }}
+                                                {{ $returnCensored ? '****' : 'Rp ' . number_format($item['price'], 0, ',', '.') }}
                                             </td>
                                             <td class="px-4 py-3 align-middle">
                                                 <div class="flex items-center justify-center gap-1 bg-slate-100 dark:bg-slate-950 border border-slate-250 dark:border-slate-850 rounded-lg p-0.5 w-fit mx-auto">
@@ -100,7 +103,7 @@
                                                 </div>
                                             </td>
                                             <td class="px-4 py-3 text-right font-black text-rose-600 dark:text-rose-400">
-                                                Rp {{ number_format(intval($item['qty'] ?? 0) * $item['refund_per_unit'], 0, ',', '.') }}
+                                                {{ $returnCensored ? '****' : 'Rp ' . number_format(intval($item['qty'] ?? 0) * $item['refund_per_unit'], 0, ',', '.') }}
                                             </td>
                                         </tr>
                                     @endforeach
@@ -132,7 +135,7 @@
                             <div class="flex items-center justify-between">
                                 <span class="text-xs font-black text-slate-700 dark:text-slate-350">Estimasi Total Refund</span>
                                 <span class="text-xl font-black text-rose-600 dark:text-rose-450">
-                                    Rp {{ number_format(collect($returnItems)->sum(fn($i) => intval($i['qty'] ?? 0) * intval($i['refund_per_unit'])), 0, ',', '.') }}
+                                    {{ $returnCensored ? '****' : 'Rp ' . number_format(collect($returnItems)->sum(fn($i) => intval($i['qty'] ?? 0) * intval($i['refund_per_unit'])), 0, ',', '.') }}
                                 </span>
                             </div>
                         </div>

@@ -64,6 +64,11 @@
         <div style="font-size: 9.5pt; margin-top: 4px; font-weight: bold;">
             PERIODE: {{ $dateFrom ? \Carbon\Carbon::parse($dateFrom)->format('d/m/Y') : 'AWAL' }} S/D {{ $dateTo ? \Carbon\Carbon::parse($dateTo)->format('d/m/Y') : 'SEKARANG' }}
         </div>
+        @if (($summaryData['censored_count'] ?? 0) > 0)
+            <div style="font-size: 8.5pt; margin-top: 4px; font-weight: bold;">
+                CATATAN: {{ $summaryData['censored_count'] }} TRANSAKSI BERTIER TERSENSOR DIKECUALIKAN DARI TOTAL &amp; DISENSOR (****)
+            </div>
+        @endif
     </div>
 
     <!-- Print Grid -->
@@ -106,12 +111,12 @@
                         <td class="">{{ $item['sku'] }}</td>
                         <td style="font-weight: bold;">{{ $item['product_name'] }}</td>
                         <td class="text-center font-bold">{{ $item['quantity'] }}</td>
-                        <td class="text-right ">Rp {{ number_format($item['unit_price'], 0, ',', '.') }}</td>
-                        <td class="text-right ">Rp {{ number_format($item['discount_amount'], 0, ',', '.') }}</td>
+                        <td class="text-right ">{{ !empty($item['is_censored']) ? '****' : 'Rp ' . number_format($item['unit_price'], 0, ',', '.') }}</td>
+                        <td class="text-right ">{{ !empty($item['is_censored']) ? '****' : 'Rp ' . number_format($item['discount_amount'], 0, ',', '.') }}</td>
                         @if (!empty($item['is_first_item']))
-                            <td rowspan="{{ $item['rowspan'] }}" style="vertical-align: top;" class="text-right ">Rp {{ number_format($item['tax_amount'], 0, ',', '.') }}</td>
+                            <td rowspan="{{ $item['rowspan'] }}" style="vertical-align: top;" class="text-right ">{{ !empty($item['is_censored']) ? '****' : 'Rp ' . number_format($item['tax_amount'], 0, ',', '.') }}</td>
                         @endif
-                        <td class="text-right  font-bold">Rp {{ number_format($item['subtotal'], 0, ',', '.') }}</td>
+                        <td class="text-right  font-bold">{{ !empty($item['is_censored']) ? '****' : 'Rp ' . number_format($item['subtotal'], 0, ',', '.') }}</td>
                     </tr>
                 @empty
                     <tr>
@@ -136,11 +141,16 @@
                     <tr>
                         <td class="text-center">{{ $idx + 1 }}</td>
                         <td style="font-weight: bold;">{{ $row['date'] }}</td>
-                        <td class="text-center font-bold">{{ $row['invoice_count'] }} Nota</td>
-                        <td class="text-right ">Rp {{ number_format($row['subtotal'], 0, ',', '.') }}</td>
-                        <td class="text-right ">Rp {{ number_format($row['discount_amount'], 0, ',', '.') }}</td>
-                        <td class="text-right ">Rp {{ number_format($row['tax_amount'], 0, ',', '.') }}</td>
-                        <td class="text-right  font-bold">Rp {{ number_format($row['grand_total'], 0, ',', '.') }}</td>
+                        <td class="text-center font-bold">
+                            {{ $row['invoice_count'] }} Nota
+                            @if (!empty($row['censored_count']))
+                                <div style="font-size: 7pt;">({{ $row['censored_count'] }} tersensor dikecualikan)</div>
+                            @endif
+                        </td>
+                        <td class="text-right ">{{ !empty($row['all_censored']) ? '****' : 'Rp ' . number_format($row['subtotal'], 0, ',', '.') }}</td>
+                        <td class="text-right ">{{ !empty($row['all_censored']) ? '****' : 'Rp ' . number_format($row['discount_amount'], 0, ',', '.') }}</td>
+                        <td class="text-right ">{{ !empty($row['all_censored']) ? '****' : 'Rp ' . number_format($row['tax_amount'], 0, ',', '.') }}</td>
+                        <td class="text-right  font-bold">{{ !empty($row['all_censored']) ? '****' : 'Rp ' . number_format($row['grand_total'], 0, ',', '.') }}</td>
                     </tr>
                 @empty
                     <tr>
@@ -178,10 +188,10 @@
                         <td>{{ $nota['sales_rep_name'] }}</td>
                         <td>{{ $nota['payment_method'] }}</td>
                         <td class="text-center font-bold">{{ $nota['item_count'] }}</td>
-                        <td class="text-right ">Rp {{ number_format($nota['subtotal'], 0, ',', '.') }}</td>
-                        <td class="text-right ">Rp {{ number_format($nota['discount_amount'], 0, ',', '.') }}</td>
-                        <td class="text-right ">Rp {{ number_format($nota['tax_amount'], 0, ',', '.') }}</td>
-                        <td class="text-right  font-bold">Rp {{ number_format($nota['grand_total'], 0, ',', '.') }}</td>
+                        <td class="text-right ">{{ !empty($nota['is_censored']) ? '****' : 'Rp ' . number_format($nota['subtotal'], 0, ',', '.') }}</td>
+                        <td class="text-right ">{{ !empty($nota['is_censored']) ? '****' : 'Rp ' . number_format($nota['discount_amount'], 0, ',', '.') }}</td>
+                        <td class="text-right ">{{ !empty($nota['is_censored']) ? '****' : 'Rp ' . number_format($nota['tax_amount'], 0, ',', '.') }}</td>
+                        <td class="text-right  font-bold">{{ !empty($nota['is_censored']) ? '****' : 'Rp ' . number_format($nota['grand_total'], 0, ',', '.') }}</td>
                     </tr>
                 @empty
                     <tr>
@@ -208,7 +218,12 @@
                         <td style="font-weight: bold;">{{ $prod['product_name'] }}</td>
                         <td>{{ $prod['category_name'] }}</td>
                         <td class="text-center font-bold">{{ number_format($prod['total_qty'], 0, ',', '.') }}</td>
-                        <td class="text-right  font-bold">Rp {{ number_format($prod['total_revenue'], 0, ',', '.') }}</td>
+                        <td class="text-right  font-bold">
+                            {{ !empty($prod['is_censored']) ? '****' : 'Rp ' . number_format($prod['total_revenue'], 0, ',', '.') }}
+                            @if (empty($prod['is_censored']) && !empty($prod['censored_count']))
+                                <div style="font-size: 7pt;">({{ $prod['censored_count'] }} tersensor dikecualikan)</div>
+                            @endif
+                        </td>
                     </tr>
                 @empty
                     <tr>

@@ -3,6 +3,7 @@
 namespace App\Actions\Branch;
 
 use App\Models\Branch;
+use App\Models\PricingTier;
 use App\Models\ReceiptSetting;
 use App\Models\ProductVariant;
 use App\Models\ProductBranchStock;
@@ -151,6 +152,32 @@ class CreateBranch
 
             // 4. Strict per-branch catalog isolation: new branches start with 0 products
             //    until items are imported, created, purchased, or transferred in.
+
+            // 4b. Clone branch-isolated operational master data (PricingTier incl. censor_prices & price_follows_hpp)
+            $templateBranchId = Branch::query()
+                ->where('id', '!=', $branch->id)
+                ->whereHas('pricingTiers')
+                ->orderBy('id')
+                ->value('id');
+
+            $templateTiers = $templateBranchId
+                ? PricingTier::query()->where('branch_id', $templateBranchId)->orderBy('id')->get()
+                : PricingTier::query()->whereNull('branch_id')->orderBy('id')->get();
+
+            foreach ($templateTiers as $templateTier) {
+                PricingTier::firstOrCreate(
+                    [
+                        'branch_id' => $branch->id,
+                        'name' => $templateTier->name,
+                    ],
+                    [
+                        'description' => $templateTier->description,
+                        'price_follows_hpp' => (bool) $templateTier->price_follows_hpp,
+                        'censor_prices' => (bool) $templateTier->censor_prices,
+                    ]
+                );
+            }
+            PricingTier::forgetBranchCache((int) $branch->id);
 
             if (! empty($data['regenerate_skus_on_save'])) {
                 $skuRegenerationResult = app(RegenerateBranchProductSkus::class)->execute(

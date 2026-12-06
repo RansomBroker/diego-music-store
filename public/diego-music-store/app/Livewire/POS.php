@@ -168,7 +168,13 @@ class POS extends Component
                     ->send();
                 return redirect()->to('/pos/transactions');
             }
-            $sale = \App\Models\Sale::with(['items.variant.product', 'items.variant.tierPrices', 'customer', 'salesRep'])->find($saleId);
+            $sale = \App\Models\Sale::with([
+                'items.variant.product',
+                'items.variant.tierPrices',
+                'items.variant.branchPrices' => fn ($q) => $q->where('branch_id', $this->selectedBranchId),
+                'customer',
+                'salesRep',
+            ])->find($saleId);
             if ($sale) {
                 if ($sale->branch_id !== $this->selectedBranchId) {
                     Notification::make()
@@ -201,6 +207,12 @@ class POS extends Component
                     $this->enableTax = $sale->tax_amount > 0;
                     $this->notes = $sale->notes ?? '';
                     $this->invoiceDate = $sale->invoice_date->format('Y-m-d');
+
+                    $resolvedSaleTierId = $sale->pricing_tier_id
+                        ?: ($sale->customer?->pricing_tier_id ?: null);
+                    $this->selectedPricingTierId = $resolvedSaleTierId
+                        ? (\App\Models\PricingTier::resolveIdForBranch((int) $resolvedSaleTierId, (int) $this->selectedBranchId) ?? $this->getDefaultRetailPricingTierId())
+                        : $this->getDefaultRetailPricingTierId();
                     
                     $this->cart = [];
                     foreach ($sale->items as $item) {
@@ -218,6 +230,10 @@ class POS extends Component
                                 $tierPricesMap[$tp->pricing_tier_id] = (int) $tp->price;
                             }
                         }
+
+                        $resolvedItemTierId = $item->pricing_tier_id
+                            ? (\App\Models\PricingTier::resolveIdForBranch((int) $item->pricing_tier_id, (int) $this->selectedBranchId) ?? $this->selectedPricingTierId)
+                            : $this->selectedPricingTierId;
                         
                         $this->cart[$v->id] = [
                             'variant_id' => $v->id,
@@ -233,7 +249,7 @@ class POS extends Component
                             'discount_value' => $item->discount_amount / max(1, $item->quantity),
                             'discount_type' => 'percent',
                             'discount_amount' => $item->discount_amount,
-                            'pricing_tier_id' => $this->selectedPricingTierId,
+                            'pricing_tier_id' => $resolvedItemTierId,
                         ];
                     }
 
@@ -546,27 +562,24 @@ class POS extends Component
 
     public function getShouldCensorPricesProperty(): bool
     {
-        if (\App\Helpers\PermissionHelper::can(Auth::user(), 'fo.pos.view_censored_prices')) {
+        if (\App\Helpers\PriceCensorHelper::canViewCensoredPrices(Auth::user())) {
             return false;
         }
 
-        $tiers = $this->pricingTiers;
+        $branchId = $this->selectedBranchId ? (int) $this->selectedBranchId : null;
 
         if ($this->selectedPricingTierId && $this->selectedPricingTierId !== 'custom') {
-            $activeTier = $tiers->firstWhere('id', (int) $this->selectedPricingTierId);
-            if ($activeTier && $activeTier->censor_prices) {
+            if (\App\Helpers\PriceCensorHelper::isPricingTierCensored($this->selectedPricingTierId, Auth::user(), $branchId)) {
                 return true;
             }
         }
 
         if (! empty($this->cart)) {
-            $censoredTierIds = $tiers->where('censor_prices', true)->pluck('id')->map(fn ($id) => (int) $id)->all();
-            if (! empty($censoredTierIds)) {
-                foreach ($this->cart as $item) {
-                    $itemTierId = isset($item['pricing_tier_id']) ? (int) $item['pricing_tier_id'] : null;
-                    if ($itemTierId && in_array($itemTierId, $censoredTierIds, true)) {
-                        return true;
-                    }
+            $censoredTierIds = $this->pricingTiers->where('censor_prices', true)->pluck('id')->map(fn ($id) => (int) $id)->all();
+            foreach ($this->cart as $item) {
+                $itemTierId = isset($item['pricing_tier_id']) ? (int) $item['pricing_tier_id'] : null;
+                if ($itemTierId && (in_array($itemTierId, $censoredTierIds, true) || \App\Helpers\PriceCensorHelper::isPricingTierCensored($itemTierId, Auth::user(), $branchId))) {
+                    return true;
                 }
             }
         }
@@ -576,27 +589,21 @@ class POS extends Component
 
     public function shouldCensorHeldTransaction(\App\Models\PosHeldTransaction $held): bool
     {
-        if (\App\Helpers\PermissionHelper::can(Auth::user(), 'fo.pos.view_censored_prices')) {
+        if (\App\Helpers\PriceCensorHelper::canViewCensoredPrices(Auth::user())) {
             return false;
         }
 
-        $censoredTierIds = $this->pricingTiers
-            ->where('censor_prices', true)
-            ->pluck('id')
-            ->map(fn ($id) => (int) $id)
-            ->all();
+        $branchId = $held->branch_id
+            ? (int) $held->branch_id
+            : ($this->selectedBranchId ? (int) $this->selectedBranchId : null);
 
-        if (empty($censoredTierIds)) {
-            return false;
-        }
-
-        if ($held->pricing_tier_id && in_array((int) $held->pricing_tier_id, $censoredTierIds, true)) {
+        if ($held->pricing_tier_id && \App\Helpers\PriceCensorHelper::isPricingTierCensored($held->pricing_tier_id, Auth::user(), $branchId)) {
             return true;
         }
 
         foreach ((array) ($held->cart_data ?? []) as $item) {
             $itemTierId = isset($item['pricing_tier_id']) ? (int) $item['pricing_tier_id'] : null;
-            if ($itemTierId && in_array($itemTierId, $censoredTierIds, true)) {
+            if ($itemTierId && \App\Helpers\PriceCensorHelper::isPricingTierCensored($itemTierId, Auth::user(), $branchId)) {
                 return true;
             }
         }
@@ -633,7 +640,9 @@ class POS extends Component
 
     public function getPricingTiersProperty()
     {
-        return cache()->remember('pos_pricing_tiers', 86400, fn() => \App\Models\PricingTier::all());
+        $branchId = $this->selectedBranchId ? (int) $this->selectedBranchId : null;
+
+        return \App\Models\PricingTier::getCachedForBranch($branchId);
     }
 
     /**

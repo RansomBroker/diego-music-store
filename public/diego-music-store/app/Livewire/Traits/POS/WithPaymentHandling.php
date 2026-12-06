@@ -103,6 +103,8 @@ trait WithPaymentHandling
                     'price' => $c['price'],
                     'discount_amount' => $c['discount_amount'] ?? 0,
                     'notes' => $c['notes'] ?? null,
+                    'sales_rep_id' => $c['sales_rep_id'] ?? null,
+                    'pricing_tier_id' => isset($c['pricing_tier_id']) && is_numeric($c['pricing_tier_id']) ? (int) $c['pricing_tier_id'] : null,
                 ];
             }
 
@@ -168,6 +170,7 @@ trait WithPaymentHandling
             $paymentMethodString = empty($methodNames) ? 'Tunai' : implode(' & ', $methodNames);
 
             $isEditing = !empty($this->editingSaleId);
+            $salePricingTierId = is_numeric($this->selectedPricingTierId) ? (int) $this->selectedPricingTierId : null;
 
             if ($isEditing) {
                 $editingSale = Sale::findOrFail($this->editingSaleId);
@@ -183,6 +186,7 @@ trait WithPaymentHandling
                     'tax_amount' => $this->taxAmount,
                     'items' => $itemsData,
                     'sale_category' => $this->saleCategory,
+                    'pricing_tier_id' => $salePricingTierId,
                     'notes' => $notes,
                 ]);
             } else {
@@ -200,6 +204,7 @@ trait WithPaymentHandling
                     'tax_amount' => $this->taxAmount,
                     'items' => $itemsData,
                     'sale_category' => $this->saleCategory,
+                    'pricing_tier_id' => $salePricingTierId,
                     'notes' => $notes,
                 ]);
             }

@@ -50,8 +50,12 @@
                         class="w-full pl-7 pr-6 py-0 h-full bg-transparent border-none text-[11px] font-bold text-slate-700 dark:text-slate-300 outline-none focus:ring-0 cursor-pointer appearance-none"
                     >
                         @foreach ($pricingTiers as $tier)
+                            @php
+                                $tierPrice = $item['tier_prices'][$tier->id] ?? ($itemVariant ? $itemVariant->priceForTier($tier->id) : 0);
+                                $hideTierOptionPrice = (!empty($censorPrices)) || ((bool) ($tier->censor_prices ?? false) && !\App\Helpers\PermissionHelper::can(Auth::user(), 'fo.pos.view_censored_prices'));
+                            @endphp
                             <option value="{{ $tier->id }}" {{ ($item['pricing_tier_id'] ?? '') == $tier->id ? 'selected' : '' }} class="bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100">
-                                {{ $tier->name }} ({{ \App\Helpers\FormatHelper::rupiah($itemVariant ? $itemVariant->priceForTier($tier->id) : 0) }})
+                                {{ $hideTierOptionPrice ? $tier->name : $tier->name . ' (' . \App\Helpers\FormatHelper::rupiah($tierPrice) . ')' }}
                             </option>
                         @endforeach
                     </select>

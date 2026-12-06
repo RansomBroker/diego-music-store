@@ -71,7 +71,9 @@
 
                     {{-- Nilai Belanja --}}
                     <x-pos.table.td class="whitespace-nowrap text-right font-black text-slate-900 dark:text-white">
-                        @if ($log->closing_amount > 0)
+                        @if ($log->sale && \App\Helpers\PriceCensorHelper::isSaleCensored($log->sale, auth()->user()))
+                            ****
+                        @elseif ($log->closing_amount > 0)
                             Rp {{ number_format($log->closing_amount, 0, ',', '.') }}
                         @else
                             <span class="text-slate-400 font-normal">Rp 0</span>

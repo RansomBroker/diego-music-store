@@ -133,6 +133,9 @@ class PosReports extends Component
         };
 
         $rawItems = $reportData[$dataKey] ?? [];
+        if ($rawItems instanceof \Illuminate\Support\Collection) {
+            $rawItems = $rawItems->values()->all();
+        }
         $totalItems = count($rawItems);
 
         if ($this->perPage > 0) {

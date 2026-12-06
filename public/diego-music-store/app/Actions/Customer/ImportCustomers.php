@@ -2,6 +2,8 @@
 
 namespace App\Actions\Customer;
 
+use App\Helpers\BranchHelper;
+use App\Models\Branch;
 use App\Models\Customer;
 use App\Models\CustomerLabel;
 use App\Models\PricingTier;
@@ -36,13 +38,25 @@ class ImportCustomers
      * @param array<int, array<string, mixed>> $rows
      * @return array{imported: int, skipped: int, errors: array<int, string>}
      */
-    public function execute(array $rows): array
+    public function execute(array $rows, ?int $branchId = null): array
     {
+        if ($branchId === null && auth()->check()) {
+            try {
+                $branchId = BranchHelper::getActiveBranchId();
+            } catch (\Throwable) {
+                $branchId = null;
+            }
+        }
+        if ($branchId === null) {
+            $branchId = Branch::query()->where('is_active', true)->orderBy('id')->value('id')
+                ?? Branch::query()->orderBy('id')->value('id');
+        }
+
         $importedCount = 0;
         $skippedCount = 0;
         $errors = [];
 
-        DB::transaction(function () use ($rows, &$importedCount, &$skippedCount, &$errors) {
+        DB::transaction(function () use ($rows, $branchId, &$importedCount, &$skippedCount, &$errors) {
             foreach ($rows as $index => $row) {
                 $rowNum = $row['_row_number'] ?? ($index + 2);
                 $name = trim((string) ($row['name'] ?? ''));
@@ -78,17 +92,24 @@ class ImportCustomers
                     $customerLabelId = $label->id;
                 }
 
-                // Resolve Pricing Tier
+                // Resolve Pricing Tier (scoped to target branch)
                 $pricingTierId = null;
                 if (!empty($row['pricing_tier'])) {
                     $tierName = trim((string) $row['pricing_tier']);
-                    $tier = PricingTier::where('name', 'like', $tierName)->first();
+                    $tier = PricingTier::query()
+                        ->when($branchId, fn ($q) => $q->forBranch($branchId))
+                        ->where('name', 'like', $tierName)
+                        ->first();
                     if (!$tier) {
-                        $tier = PricingTier::firstOrCreate(['name' => $tierName]);
+                        $tier = PricingTier::firstOrCreate(
+                            array_filter(['branch_id' => $branchId, 'name' => $tierName], fn ($v) => $v !== null)
+                        );
                     }
                     $pricingTierId = $tier->id;
                 } else {
-                    $defaultTier = PricingTier::first();
+                    $defaultTier = PricingTier::query()
+                        ->when($branchId, fn ($q) => $q->forBranch($branchId))
+                        ->first();
                     $pricingTierId = $defaultTier?->id;
                 }
 

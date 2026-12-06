@@ -18,6 +18,9 @@
         </thead>
         <tbody class="divide-y divide-slate-200 dark:divide-slate-800 text-sm font-semibold text-slate-700 dark:text-slate-300">
             @forelse ($sales as $sale)
+                @php
+                    $isCensored = \App\Helpers\PriceCensorHelper::isSaleCensored($sale, Auth::user());
+                @endphp
                 <tr class="hover:bg-slate-50/50 dark:hover:bg-slate-800/40 transition-colors cursor-pointer" wire:click="showDetails({{ $sale->id }})">
                     <x-pos.table.td class="whitespace-nowrap text-xs text-slate-500 dark:text-slate-400">
                         {{ $sale->invoice_date->format('d/m/Y') }}
@@ -57,7 +60,7 @@
                         </span>
                     </x-pos.table.td>
                     <x-pos.table.td class="whitespace-nowrap text-right font-bold text-slate-900 dark:text-white">
-                        Rp {{ number_format($sale->grand_total, 0, ',', '.') }}
+                        {{ $isCensored ? '****' : 'Rp ' . number_format($sale->grand_total, 0, ',', '.') }}
                     </x-pos.table.td>
                     <x-pos.table.td class="whitespace-nowrap text-center">
                         @if ($sale->status === 'completed')

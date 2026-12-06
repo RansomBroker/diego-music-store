@@ -98,7 +98,7 @@
                     <td style="font-weight: bold;">{{ $st['customer_name'] }}</td>
                     <td class="">{{ $st['invoice_no'] }}</td>
                     <td>{{ $st['account_name'] }}</td>
-                    <td class="text-right  font-bold">Rp {{ number_format($st['amount'], 0, ',', '.') }}</td>
+                    <td class="text-right  font-bold">{{ !empty($st['is_censored']) ? '****' : 'Rp ' . number_format($st['amount'], 0, ',', '.') }}</td>
                 </tr>
             @empty
                 <tr>

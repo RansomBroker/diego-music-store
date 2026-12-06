@@ -29,6 +29,7 @@ class Sale extends Model
         'created_by',
         'sale_category',
         'sale_category_id',
+        'pricing_tier_id',
         'notes',
     ];
 
@@ -41,6 +42,7 @@ class Sale extends Model
         'paid_amount' => 'integer',
         'change_amount' => 'integer',
         'sale_category_id' => 'integer',
+        'pricing_tier_id' => 'integer',
     ];
 
     protected static function booted(): void
@@ -106,6 +108,11 @@ class Sale extends Model
     public function saleCategory(): BelongsTo
     {
         return $this->belongsTo(SaleCategory::class, 'sale_category_id');
+    }
+
+    public function pricingTier(): BelongsTo
+    {
+        return $this->belongsTo(PricingTier::class, 'pricing_tier_id');
     }
 
     public function getSaleCategoryDisplayAttribute(): string

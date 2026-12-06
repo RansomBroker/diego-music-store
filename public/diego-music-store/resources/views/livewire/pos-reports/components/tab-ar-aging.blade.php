@@ -62,9 +62,9 @@
                             <x-pos.table.td class=" text-xs font-bold text-primary dark:text-blue-400">{{ $ar['invoice_number'] }}</x-pos.table.td>
                             <x-pos.table.td class="text-xs text-slate-600 dark:text-slate-300">{{ $ar['invoice_date'] }}</x-pos.table.td>
                             <x-pos.table.td class="text-xs text-slate-600 dark:text-slate-300">{{ $ar['due_date'] }}</x-pos.table.td>
-                            <x-pos.table.td class="text-right font-semibold text-xs text-slate-900 dark:text-white">Rp {{ number_format($ar['grand_total'], 0, ',', '.') }}</x-pos.table.td>
-                            <x-pos.table.td class="text-right font-semibold text-xs text-emerald-600">Rp {{ number_format($ar['paid_amount'], 0, ',', '.') }}</x-pos.table.td>
-                            <x-pos.table.td class="text-right font-bold text-xs text-rose-600 dark:text-rose-400">Rp {{ number_format($ar['outstanding'], 0, ',', '.') }}</x-pos.table.td>
+                            <x-pos.table.td class="text-right font-semibold text-xs text-slate-900 dark:text-white">{{ !empty($ar['is_censored']) ? '****' : 'Rp ' . number_format($ar['grand_total'], 0, ',', '.') }}</x-pos.table.td>
+                            <x-pos.table.td class="text-right font-semibold text-xs text-emerald-600">{{ !empty($ar['is_censored']) ? '****' : 'Rp ' . number_format($ar['paid_amount'], 0, ',', '.') }}</x-pos.table.td>
+                            <x-pos.table.td class="text-right font-bold text-xs text-rose-600 dark:text-rose-400">{{ !empty($ar['is_censored']) ? '****' : 'Rp ' . number_format($ar['outstanding'], 0, ',', '.') }}</x-pos.table.td>
                             <x-pos.table.td class="text-center">
                                 <span class="px-2 py-0.5 rounded text-[11px] font-bold {{ $ar['age_days'] <= 30 ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40' : ($ar['age_days'] <= 60 ? 'bg-blue-50 text-blue-600 dark:bg-blue-950/40' : 'bg-rose-50 text-rose-600 dark:bg-rose-950/40') }}">
                                     {{ $ar['age_days'] }} Hari ({{ $ar['aging_group'] }})

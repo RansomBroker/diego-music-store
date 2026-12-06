@@ -254,6 +254,7 @@ class ProductsTable
                         $data['minimum_stock'] = $product->minimum_stock;
 
                         $activeBranchId = auth()->check() ? BranchHelper::getActiveBranchId() : null;
+                        $branchTierIds = \App\Models\PricingTier::forBranch($activeBranchId)->pluck('id')->all();
 
                         if ($product->isPhysical() && $variantsCount > 1) {
                             $data['has_variants'] = true;
@@ -273,7 +274,10 @@ class ProductsTable
                                     'tax_type' => $branchPricing['tax_type'],
                                     'cost_price' => $branchPricing['cost_price'],
                                     'hpp' => $branchPricing['hpp'],
-                                    'tier_prices' => $variant->tierPrices()->pluck('price', 'pricing_tier_id')->toArray(),
+                                    'tier_prices' => $variant->tierPrices()
+                                        ->when($branchTierIds !== [], fn ($q) => $q->whereIn('pricing_tier_id', $branchTierIds))
+                                        ->pluck('price', 'pricing_tier_id')
+                                        ->toArray(),
                                 ];
                             }
                         } else {
@@ -290,7 +294,10 @@ class ProductsTable
                                 $data['cost_price'] = $branchPricing['cost_price'];
                                 $data['hpp'] = $branchPricing['hpp'];
 
-                                $data['tier_prices'] = $firstVariant->tierPrices()->pluck('price', 'pricing_tier_id')->toArray();
+                                $data['tier_prices'] = $firstVariant->tierPrices()
+                                    ->when($branchTierIds !== [], fn ($q) => $q->whereIn('pricing_tier_id', $branchTierIds))
+                                    ->pluck('price', 'pricing_tier_id')
+                                    ->toArray();
 
                                 if ($product->isBundle()) {
                                     $data['bundle_items'] = [];

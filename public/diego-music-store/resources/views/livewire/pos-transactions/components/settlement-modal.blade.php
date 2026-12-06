@@ -7,6 +7,9 @@
     maxWidth="4xl"
 >
     @if ($settlementSale)
+        @php
+            $settlementCensored = \App\Helpers\PriceCensorHelper::isSaleCensored($settlementSale, Auth::user());
+        @endphp
         <div class="space-y-6">
             <!-- Informasi Utama -->
             <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -97,11 +100,11 @@
                 </div>
                 <div class="flex justify-between text-xs text-slate-500 dark:text-slate-400">
                     <span>Total Transaksi:</span>
-                    <span class=" font-semibold text-slate-800 dark:text-slate-200">Rp {{ number_format($settlementSale->grand_total, 0, ',', '.') }}</span>
+                    <span class=" font-semibold text-slate-800 dark:text-slate-200">{{ $settlementCensored ? '****' : 'Rp ' . number_format($settlementSale->grand_total, 0, ',', '.') }}</span>
                 </div>
                 <div class="border-t border-slate-200 dark:border-slate-800 pt-2 flex justify-between items-center">
                     <span class="text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider">Sisa Piutang / Tagihan:</span>
-                    <span class="text-lg  font-black text-amber-600 dark:text-amber-400">Rp {{ number_format($settlementSale->getPiutangAmount(), 0, ',', '.') }}</span>
+                    <span class="text-lg  font-black text-amber-600 dark:text-amber-400">{{ $settlementCensored ? '****' : 'Rp ' . number_format($settlementSale->getPiutangAmount(), 0, ',', '.') }}</span>
                 </div>
             </div>
 

@@ -545,7 +545,7 @@
                                     >
                                         @foreach ($pricingTiers as $tier)
                                             @php
-                                                $tierPrice = $item['tier_prices'][$tier->id] ?? ($itemVariant ? $itemVariant->priceForTier($tier->id) : ($item['base_price'] ?? $item['price']));
+                                                $tierPrice = $item['tier_prices'][$tier->id] ?? ($itemVariant ? $itemVariant->priceForTier($tier->id, $selectedBranchId ?? null) : ($item['base_price'] ?? $item['price']));
                                                 $hideTierOptionPrice = $censorPrices || ((bool) ($tier->censor_prices ?? false) && !\App\Helpers\PermissionHelper::can(Auth::user(), 'fo.pos.view_censored_prices'));
                                             @endphp
                                             <option value="{{ $tier->id }}" {{ ($item['pricing_tier_id'] ?? '') == $tier->id ? 'selected' : '' }} class="bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100">

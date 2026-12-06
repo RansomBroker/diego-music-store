@@ -70,7 +70,7 @@ class PosReportsArAging extends Component
             : \App\Helpers\BranchHelper::getActiveBranchId();
         abort_unless(in_array($authorizedBranchId, $allowedBranchIds, true), 403);
 
-        $sale = Sale::with(['customer', 'branch', 'salesRep', 'items.variant.product'])
+        $sale = Sale::with(['customer.pricingTier', 'pricingTier', 'branch', 'salesRep', 'items.pricingTier', 'items.variant.product'])
             ->where('branch_id', $authorizedBranchId)
             ->find($saleId);
         if (!$sale) {

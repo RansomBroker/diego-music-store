@@ -3,8 +3,9 @@
 namespace App\Livewire\Traits\POS;
 
 use App\Helpers\PermissionHelper;
-use App\Models\PosHeldTransaction;
 use App\Models\Customer;
+use App\Models\PosHeldTransaction;
+use App\Models\PricingTier;
 use Filament\Notifications\Notification;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Auth;
@@ -114,7 +115,13 @@ trait WithDraftTransactions
             $this->customerPhone = '';
         }
         $this->isLoyaltyMember = $held->is_loyalty;
-        $this->selectedPricingTierId = $held->pricing_tier_id;
+        $branchId = $this->resolveHeldTransactionBranchId();
+        if ($held->pricing_tier_id) {
+            $this->selectedPricingTierId = PricingTier::resolveIdForBranch((int) $held->pricing_tier_id, $branchId) ?? $held->pricing_tier_id;
+        } else {
+            $cartTiers = collect($this->cart ?? [])->pluck('pricing_tier_id')->filter()->unique();
+            $this->selectedPricingTierId = $cartTiers->count() > 1 ? 'custom' : $this->getDefaultRetailPricingTierId();
+        }
         $this->usePoints = $held->use_points;
         $this->discountValue = $held->discount_value;
         $this->discountType = $held->discount_type ?? 'percent';
@@ -303,7 +310,7 @@ trait WithDraftTransactions
             'discount_value' => $this->discountValue,
             'use_points' => $this->usePoints,
             'is_loyalty' => $this->isLoyaltyMember,
-            'pricing_tier_id' => $this->selectedPricingTierId,
+            'pricing_tier_id' => is_numeric($this->selectedPricingTierId) ? (int) $this->selectedPricingTierId : null,
         ]);
         $held->save();
     }

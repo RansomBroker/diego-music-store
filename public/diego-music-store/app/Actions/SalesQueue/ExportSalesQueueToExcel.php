@@ -63,7 +63,7 @@ class ExportSalesQueueToExcel
         })->sortByDesc('total_revenue')->values();
 
         // 3. Ambil Rincian Log Sesi Melayani (Sesuai Filter)
-        $query = SalesDutyLog::with(['user.employee', 'sale', 'creator'])
+        $query = SalesDutyLog::with(['user.employee', 'sale.pricingTier', 'sale.customer.pricingTier', 'sale.items.pricingTier', 'creator'])
             ->where('branch_id', $branchId)
             ->whereDate('started_at', $selectedDate);
 

@@ -27,7 +27,7 @@ tasks:
   summary: Isolasi PricingTier & settingnya per cabang (branch_id) + perluasan sensor
     harga (censor_prices) dari POS Kasir ke Daftar Transaksi FO, Laporan Penjualan
     FO, dan detail transaksi halaman Front Office lainnya.
-  status: draft_prd
+  status: testing
   priority: high
   entities:
   - PricingTier
@@ -424,41 +424,41 @@ tasks:
       aman untuk data cabang eksisting (`product_tier_prices`, `customers.pricing_tier_id`)
       sehingga tiap cabang memiliki Pricing Tier & setting (`censor_prices`, `price_follows_hpp`)
       independen.'
-    done: false
+    done: true
   - text: Form/Table manajemen Pricing Tier (Backoffice & FO) memfilter dan menyimpan
       `PricingTier` sesuai cabang aktif/terpilih.
-    done: false
+    done: true
   - text: Helper terpusat (`PriceCensorHelper`) menentukan status sensor harga pada
       `Sale` / `SaleItem` berdasarkan `PricingTier.censor_prices` (scoped per cabang)
       dan permission `fo.pos.view_censored_prices`.
-    done: false
+    done: true
   - text: Transaksi POS baru menyimpan `pricing_tier_id` pada `sales` (dan `sale_items`
       bila per-item berbeda), sementara transaksi lama tetap terlacak lewat fallback
       `customer.pricing_tier_id`.
-    done: false
+    done: true
   - text: 'Di **Daftar Transaksi FO** (`POSTransactions`): semua nominal harga (harga
       satuan, diskon, subtotal, pajak, grand total, dibayar, kembalian) pada baris
       tabel dan modal detail transaksi tersensor tampil `****` untuk user tanpa `fo.pos.view_censored_prices`;
       user berizin melihat angka normal.'
-    done: false
+    done: true
   - text: 'Di **Laporan Penjualan FO** (Laporan ERP > Laporan Penjualan: `PosReportsSales`
       & `PosReports`): baris/detail transaksi bertier tersensor tampil `****`, sedangkan
       card rangkuman/KPI total tidak disensor menjadi `****` melainkan hanya menjumlahkan
       transaksi non-tersensor disertai badge/catatan pengecualian.'
-    done: false
+    done: true
   - text: 'Halaman Front Office lain yang menampilkan daftar/detail transaksi per
       invoice (`FrontOfficeDashboard`, `POSCashSession`, `POSDailyCash`, `PosReportsDailyCash`,
       `PosReportsArAging`, `PosReportsArSettlement`, `PosCustomerPayments`, `PosCustomers`,
       `PosReportsSalesQueue`) telah diaudit: card rangkuman tetap normal, tetapi baris/detail
       nominal invoice milik customer bertier tersensor tampil `****`.'
-    done: false
+    done: true
   - text: Label & helper text toggle `censor_prices` di `PricingTierForm` diperbarui
       agar mencerminkan cakupan menyeluruh di Front Office (bukan hanya POS Kasir).
-    done: false
+    done: true
   - text: Unit & Feature test lulus untuk isolasi `PricingTier` per cabang, transaksi
       tersensor vs non-tersensor, user dengan vs tanpa permission `fo.pos.view_censored_prices`,
       serta fallback transaksi lama.
-    done: false
+    done: true
   revisions:
   - author: ai
     type: revision
@@ -472,9 +472,123 @@ tasks:
       & price_follows_hpp) wajib diduplikasi sebagai data awal cabang baru yang terisolasi
       penuh (kecuali produk).
     created_at: '2026-12-05T10:57:52.694043+00:00'
-  test_evidence: []
+  - author: ai
+    type: status_note
+    message: 'Memulai implementasi TASK-001: isolasi PricingTier per cabang + sensor
+      harga menyeluruh di Front Office.'
+    created_at: '2026-12-06T01:09:14.728983+00:00'
+  test_evidence:
+  - changed_files:
+    - docs/cgc-features.yaml
+    - public/diego-music-store/database/migrations/2026_12_06_000100_isolate_pricing_tiers_and_track_sale_tier.php
+    - public/diego-music-store/app/Helpers/PriceCensorHelper.php
+    - public/diego-music-store/app/Helpers/ReportHelper.php
+    - public/diego-music-store/app/Models/PricingTier.php
+    - public/diego-music-store/app/Models/Branch.php
+    - public/diego-music-store/app/Models/Sale.php
+    - public/diego-music-store/app/Models/SaleItem.php
+    - public/diego-music-store/app/Actions/Branch/CreateBranch.php
+    - public/diego-music-store/app/Actions/Customer/ImportCustomers.php
+    - public/diego-music-store/app/Actions/Notification/BroadcastWhatsAppMessage.php
+    - public/diego-music-store/app/Actions/Procurement/PostPurchaseTransaction.php
+    - public/diego-music-store/app/Actions/Product/UpdateProductVariantTierPrices.php
+    - public/diego-music-store/app/Actions/Sales/CreatePOSSale.php
+    - public/diego-music-store/app/Actions/Sales/UpdatePOSSale.php
+    - public/diego-music-store/app/Actions/SalesQueue/ExportSalesQueueToExcel.php
+    - public/diego-music-store/app/Exports/SalesQueueExport.php
+    - public/diego-music-store/app/Filament/Resources/Customers/Schemas/CustomerForm.php
+    - public/diego-music-store/app/Filament/Resources/PricingTiers/PricingTierResource.php
+    - public/diego-music-store/app/Filament/Resources/PricingTiers/Schemas/PricingTierForm.php
+    - public/diego-music-store/app/Filament/Resources/PricingTiers/Tables/PricingTiersTable.php
+    - public/diego-music-store/app/Filament/Resources/Products/Schemas/ProductForm.php
+    - public/diego-music-store/app/Filament/Resources/Products/Tables/ProductsTable.php
+    - public/diego-music-store/app/Filament/Resources/PurchaseTransactions/Schemas/PurchaseTransactionForm.php
+    - public/diego-music-store/app/Livewire/POS.php
+    - public/diego-music-store/app/Livewire/Pos/ProductSearchModal.php
+    - public/diego-music-store/app/Livewire/Traits/POS/WithCustomerManagement.php
+    - public/diego-music-store/app/Livewire/Traits/POS/WithDraftTransactions.php
+    - public/diego-music-store/app/Livewire/Traits/POS/WithPaymentHandling.php
+    - public/diego-music-store/app/Livewire/POSTransactions.php
+    - public/diego-music-store/app/Livewire/PosReports.php
+    - public/diego-music-store/app/Livewire/POSCashSession.php
+    - public/diego-music-store/app/Livewire/PosReportsArAging.php
+    - public/diego-music-store/app/Livewire/PosCustomerPayments.php
+    - public/diego-music-store/app/Livewire/PosCustomers.php
+    - public/diego-music-store/app/Livewire/PosReportsSalesQueue.php
+    - public/diego-music-store/resources/views/components/pos/product-card.blade.php
+    - public/diego-music-store/resources/views/components/pos/product-list-item.blade.php
+    - public/diego-music-store/resources/views/components/pos/utility/cart-item.blade.php
+    - public/diego-music-store/resources/views/filament/pages/pos/components/cart-sidebar.blade.php
+    - public/diego-music-store/resources/views/livewire/pos/product-search-modal.blade.php
+    - public/diego-music-store/resources/views/livewire/pos-transactions/components/transactions-table.blade.php
+    - public/diego-music-store/resources/views/livewire/pos-transactions/components/details-modal.blade.php
+    - public/diego-music-store/resources/views/livewire/pos-transactions/components/return-modal.blade.php
+    - public/diego-music-store/resources/views/livewire/pos-transactions/components/settlement-modal.blade.php
+    - public/diego-music-store/resources/views/livewire/pos-reports-sales/components/summary-cards.blade.php
+    - public/diego-music-store/resources/views/livewire/pos-reports-sales/components/sales-table.blade.php
+    - public/diego-music-store/resources/views/livewire/pos-reports-sales/components/print-template.blade.php
+    - public/diego-music-store/resources/views/livewire/pos-reports/components/tab-sales.blade.php
+    - public/diego-music-store/resources/views/livewire/pos-cash-session/components/transactions-modal.blade.php
+    - public/diego-music-store/resources/views/livewire/pos-reports-ar-aging/components/aging-table.blade.php
+    - public/diego-music-store/resources/views/livewire/pos-reports-ar-aging/components/detail-modal.blade.php
+    - public/diego-music-store/resources/views/livewire/pos-reports-ar-aging/components/print-template.blade.php
+    - public/diego-music-store/resources/views/livewire/pos-reports/components/tab-ar-aging.blade.php
+    - public/diego-music-store/resources/views/livewire/pos-reports-ar-settlement/components/settlement-table.blade.php
+    - public/diego-music-store/resources/views/livewire/pos-reports-ar-settlement/components/print-template.blade.php
+    - public/diego-music-store/resources/views/livewire/pos-reports/components/tab-ar-settlement.blade.php
+    - public/diego-music-store/resources/views/livewire/pos-customer-payments/components/payments-table.blade.php
+    - public/diego-music-store/resources/views/livewire/pos-customer-payments/components/detail-modal.blade.php
+    - public/diego-music-store/resources/views/livewire/pos-customer-payments/components/create-modal.blade.php
+    - public/diego-music-store/resources/views/livewire/pos-customers/components/customers-table.blade.php
+    - public/diego-music-store/resources/views/livewire/pos-customers/components/billing-modal.blade.php
+    - public/diego-music-store/resources/views/livewire/pos-reports-sales-queue/components/logs-table.blade.php
+    - public/diego-music-store/resources/views/livewire/pos-reports-sales-queue/components/print-template.blade.php
+    - public/diego-music-store/tests/Feature/FrontOfficePriceCensorIsolationTest.php
+    test_summary: 'Migration 2026_12_06_000100_isolate_pricing_tiers_and_track_sale_tier
+      executed DONE. Ran 13 Feature test suites (FrontOfficePriceCensorIsolationTest,
+      PosPricingTierCensorPricesTest, PosReportsTest, POSTransactionsTest, PosCustomersTest,
+      PosCustomerPaymentsTest, POSCashSessionTest, PurchaseTransactionPricingTiersModalTest,
+      ImportCustomersTest, POSHeldTransactionTest, MultiBranchBackofficeScopingTest,
+      MultiBranchFrontOfficeScopingTest, ProductBranchPriceIsolationTest): 64 passed
+      (399 assertions), 0 failed, 0 skipped.'
+    impact_verified:
+    - path: app/Filament/Resources/PricingTiers/PricingTierResource.php + PricingTierForm.php
+        + PricingTiersTable.php (isolasi branch_id, cache per cabang, update label/helper
+        text censor_prices)
+      verified: true
+    - path: app/Filament/Resources/Customers/Schemas/CustomerForm.php & Products &
+        PurchaseTransactionForm (filter PricingTier cabang aktif & resolve cross-branch)
+      verified: true
+    - path: app/Livewire/POS.php + ProductSearchModal + cart/payment/draft traits
+        (cache per cabang, masker **** produk/keranjang, persist pricing_tier_id ke
+        Sale/SaleItem)
+      verified: true
+    - path: app/Livewire/POSTransactions.php + modal details/return/settlement (masking
+        **** baris & detail transaksi tersensor)
+      verified: true
+    - path: app/Livewire/PosReportsSales.php & PosReports.php (tab-sales, print-template)
+        (baris **** + KPI mengecualikan transaksi tersensor disertai badge/catatan)
+      verified: true
+    - path: app/Livewire/POSCashSession.php & transactions-modal (masking **** nominal
+        faktur tersensor di modal transaksi shift kasir)
+      verified: true
+    - path: app/Livewire/PosReportsArAging.php & PosReportsArSettlement.php & PosReports
+        tab-ar-aging/tab-ar-settlement (baris/detail/print faktur tersensor tampil
+        ****, summary card tetap agregat)
+      verified: true
+    - path: app/Livewire/PosCustomerPayments.php & PosCustomers.php (tabel piutang,
+        detail, create modal, billing preview tampil ****)
+      verified: true
+    - path: app/Livewire/PosReportsSalesQueue.php & ExportSalesQueueToExcel & SalesQueueExport
+        (baris closing log, print template, export Excel tampil ****)
+      verified: true
+    - path: 'app/Livewire/FrontOfficeDashboard.php, POSDailyCash.php, PosReportsDailyCash.php,
+        PosBranchPerformance.php (diaudit: hanya menampilkan KPI agregat atau kas
+        non-faktur pelanggan)'
+      verified: true
+    submitted_at: '2026-12-06T01:28:53.540092+00:00'
   created_at: '2026-12-05T10:48:41.618057+00:00'
-  updated_at: '2026-12-05T10:57:52.694077+00:00'
+  updated_at: '2026-12-06T01:28:53.540818+00:00'
 - id: TASK-002
   prd_id: PRD-002-dropdown-multi-select-default-kategori-penjualan
   epic_id: ''
@@ -1308,7 +1422,7 @@ tasks:
   summary: Isolasi penuh harga utama produk per cabang (product_branch_prices) meski
     SKU/varian sama, fix UpdateProduct & ImportProducts agar tidak menimpa harga cabang
     lain, + command pemulihan harga Soft Guitar dari DATA_BARANG_SOFT_GUITAR_CLEAN.xlsx.
-  status: testing
+  status: done
   priority: urgent
   entities:
   - ProductBranchPrice
@@ -1756,7 +1870,7 @@ tasks:
       verified: true
     submitted_at: '2026-12-06T00:38:11.156825+00:00'
   created_at: '2026-12-05T11:15:54.841212+00:00'
-  updated_at: '2026-12-06T00:38:11.158674+00:00'
+  updated_at: '2026-12-06T01:08:27.472576+00:00'
 - id: TASK-005
   prd_id: PRD-005-autoformat-input-harga-rupiah-di-seluruh-form-ba
   epic_id: ''
@@ -2769,4 +2883,4 @@ tasks:
   test_evidence: []
   created_at: '2026-12-05T12:29:04.170322+00:00'
   updated_at: '2026-12-05T12:29:06.579443+00:00'
-updated_at: '2026-12-06T00:38:11.159314+00:00'
+updated_at: '2026-12-06T01:28:53.541021+00:00'

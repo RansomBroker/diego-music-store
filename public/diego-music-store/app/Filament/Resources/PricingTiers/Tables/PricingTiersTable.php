@@ -16,6 +16,11 @@ class PricingTiersTable
     {
         return $table
             ->columns([
+                TextColumn::make('branch.name')
+                    ->label('Cabang')
+                    ->badge()
+                    ->color('info'),
+
                 TextColumn::make('name')
                     ->searchable()
                     ->sortable()

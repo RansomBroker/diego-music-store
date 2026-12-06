@@ -105,7 +105,10 @@ class PostPurchaseTransaction
                 }
                 $detail->productVariant->update($variantUpdates);
 
-                $followingTiers = \App\Models\PricingTier::where('price_follows_hpp', true)->get();
+                $followingTiers = \App\Models\PricingTier::query()
+                    ->forBranch($destinationBranchId ? (int) $destinationBranchId : null)
+                    ->where('price_follows_hpp', true)
+                    ->get();
                 foreach ($followingTiers as $tier) {
                     $tierPrice = \App\Models\ProductTierPrice::firstOrCreate([
                         'product_variant_id' => $detail->product_variant_id,

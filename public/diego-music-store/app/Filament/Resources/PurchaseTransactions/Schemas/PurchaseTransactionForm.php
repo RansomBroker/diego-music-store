@@ -647,6 +647,7 @@ class PurchaseTransactionForm
                                                         $branchId = (int) ($get('../../branch_id') ?: BranchHelper::getActiveBranchId());
                                                         $newBuyPrice = intval($get('price') ?? 0);
                                                         $tiers = \App\Models\PricingTier::query()
+                                                            ->forBranch($branchId)
                                                             ->where('censor_prices', false)
                                                             ->orderBy('id')
                                                             ->get();
@@ -702,8 +703,9 @@ class PurchaseTransactionForm
                                                             return;
                                                         }
 
+                                                        $branchId = (int) ($get('../../branch_id') ?: BranchHelper::getActiveBranchId());
                                                         app(\App\Actions\Product\UpdateProductVariantTierPrices::class)
-                                                            ->execute((int) $variantId, $data['tier_prices'] ?? []);
+                                                            ->execute((int) $variantId, $data['tier_prices'] ?? [], $branchId);
 
                                                         \Filament\Notifications\Notification::make()
                                                             ->title('Harga Pricing Tiers berhasil diperbarui')

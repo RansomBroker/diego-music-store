@@ -2,15 +2,17 @@
 
 namespace App\Actions\Sales;
 
-use App\Models\Sale;
-use App\Models\SaleItem;
-use App\Models\ProductVariant;
-use App\Models\ProductBranchStock;
-use App\Models\StockMovement;
-use App\Models\JournalEntry;
-use App\Models\JournalItem;
 use App\Models\Account;
 use App\Models\CashSession;
+use App\Models\Customer;
+use App\Models\JournalEntry;
+use App\Models\JournalItem;
+use App\Models\PricingTier;
+use App\Models\ProductBranchStock;
+use App\Models\ProductVariant;
+use App\Models\Sale;
+use App\Models\SaleItem;
+use App\Models\StockMovement;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
 
@@ -55,11 +57,18 @@ class CreatePOSSale
 
             // 2. Pre-calculate subtotal
             $processedItems = [];
+            $itemTierIds = [];
             foreach ($items as $item) {
                 $variant = ProductVariant::findOrFail($item['variant_id']);
                 $qty = intval($item['qty'] ?? 1);
                 $unitPrice = intval($item['price'] ?? $variant->price);
                 $itemDiscount = intval($item['discount_amount'] ?? 0);
+                $itemTierId = (!empty($item['pricing_tier_id']) && is_numeric($item['pricing_tier_id']))
+                    ? (PricingTier::resolveIdForBranch((int) $item['pricing_tier_id'], $branchId) ?? (int) $item['pricing_tier_id'])
+                    : null;
+                if ($itemTierId) {
+                    $itemTierIds[] = $itemTierId;
+                }
                 
                 $itemTotal = ($unitPrice * $qty) - $itemDiscount;
                 $subtotal += $itemTotal;
@@ -72,7 +81,27 @@ class CreatePOSSale
                     'total_price' => $itemTotal,
                     'notes' => $item['notes'] ?? null,
                     'sales_rep_id' => $item['sales_rep_id'] ?? null,
+                    'pricing_tier_id' => $itemTierId,
                 ];
+            }
+
+            $salePricingTierId = (!empty($data['pricing_tier_id']) && is_numeric($data['pricing_tier_id']))
+                ? (PricingTier::resolveIdForBranch((int) $data['pricing_tier_id'], $branchId) ?? (int) $data['pricing_tier_id'])
+                : null;
+            if ($salePricingTierId === null && $itemTierIds !== []) {
+                $censoredInBranch = PricingTier::getCachedForBranch($branchId)
+                    ->where('censor_prices', true)
+                    ->pluck('id')
+                    ->map(fn ($id) => (int) $id)
+                    ->all();
+                $matchedCensored = array_values(array_intersect($itemTierIds, $censoredInBranch));
+                $salePricingTierId = $matchedCensored[0] ?? $itemTierIds[0];
+            }
+            if ($salePricingTierId === null && $customerId) {
+                $custTierId = Customer::query()->whereKey($customerId)->value('pricing_tier_id');
+                if ($custTierId) {
+                    $salePricingTierId = PricingTier::resolveIdForBranch((int) $custTierId, $branchId) ?? (int) $custTierId;
+                }
             }
 
             $grandTotal = $subtotal - $discountAmount + $taxAmount;
@@ -111,6 +140,7 @@ class CreatePOSSale
                 'status' => $saleStatus,
                 'created_by' => Auth::id(),
                 'sale_category' => $data['sale_category'] ?? 'Store',
+                'pricing_tier_id' => $salePricingTierId,
                 'notes' => $data['notes'] ?? null,
             ]);
 
@@ -140,6 +170,7 @@ class CreatePOSSale
                     'total_price' => $pi['total_price'],
                     'notes' => $pi['notes'],
                     'sales_rep_id' => $pi['sales_rep_id'],
+                    'pricing_tier_id' => $pi['pricing_tier_id'] ?? $salePricingTierId,
                 ]);
 
                 // Check and handle physical inventory deductions

@@ -28,8 +28,14 @@
                     class="w-full px-3 py-2 bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-900 dark:text-white focus:border-primary dark:focus:border-blue-500 focus:ring-1 focus:ring-primary dark:focus:ring-blue-500 focus:outline-none transition-colors"
                 >
                     <option value="">Pilih Pelanggan</option>
+                    @php
+                        $activeBranchId = \App\Helpers\BranchHelper::getActiveBranchId();
+                    @endphp
                     @foreach ($customers as $customer)
-                        <option value="{{ $customer->id }}">{{ $customer->name }} (Hutang: Rp {{ number_format($customer->total_piutang, 0, ',', '.') }})</option>
+                        @php
+                            $isCustomerCensored = \App\Helpers\PriceCensorHelper::isCustomerCensored($customer, auth()->user(), $activeBranchId);
+                        @endphp
+                        <option value="{{ $customer->id }}">{{ $customer->name }} (Hutang: {{ $isCustomerCensored ? '****' : 'Rp ' . number_format($customer->total_piutang, 0, ',', '.') }})</option>
                     @endforeach
                 </select>
                 @error('customer_id') <span class="text-xs text-rose-500 mt-1 block">{{ $message }}</span> @enderror
@@ -123,10 +129,10 @@
                                         {{ date('d/m/Y', strtotime($item['transaction_date'])) }}
                                     </x-pos.table.td>
                                     <x-pos.table.td class="whitespace-nowrap text-right text-sm text-slate-600 dark:text-slate-355 ">
-                                        Rp {{ number_format($item['grand_total'], 0, ',', '.') }}
+                                        {{ !empty($item['is_censored']) ? '****' : 'Rp ' . number_format($item['grand_total'], 0, ',', '.') }}
                                     </x-pos.table.td>
                                     <x-pos.table.td class="whitespace-nowrap text-right font-semibold text-slate-900 dark:text-slate-200 ">
-                                        Rp {{ number_format($item['amount_due'], 0, ',', '.') }}
+                                        {{ !empty($item['is_censored']) ? '****' : 'Rp ' . number_format($item['amount_due'], 0, ',', '.') }}
                                     </x-pos.table.td>
                                     <x-pos.table.td class="whitespace-nowrap text-right">
                                         <x-money-input
@@ -143,6 +149,7 @@
                 </x-pos.table.container>
 
                 @php
+                    $hasCensoredItems = collect($items)->contains(fn($item) => !empty($item['is_censored']));
                     $totalOutstanding = collect($items)->sum('amount_due');
                     $totalPayment = collect($items)->filter(fn($item) => $item['is_selected'] ?? false)->sum('amount_paid');
                 @endphp
@@ -151,7 +158,7 @@
                 <div class="mt-4 p-5 bg-slate-50 dark:bg-slate-900 rounded-2xl border border-slate-200/60 dark:border-slate-800/80 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 transition-colors">
                     <div>
                         <span class="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider block mb-1">Total Outstanding</span>
-                        <span class="text-lg font-black text-slate-850 dark:text-slate-100 ">Rp {{ number_format($totalOutstanding, 0, ',', '.') }}</span>
+                        <span class="text-lg font-black text-slate-850 dark:text-slate-100 ">{{ $hasCensoredItems ? '****' : 'Rp ' . number_format($totalOutstanding, 0, ',', '.') }}</span>
                     </div>
                     <div class="text-right">
                         <span class="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider block mb-1">Total Pembayaran</span>

@@ -180,8 +180,16 @@ class SalesQueueExport implements FromArray, WithStyles, ShouldAutoSize, WithTit
 
         $no = 1;
         $totalLogsRevenue = 0;
+        $censoredCount = 0;
 
         foreach ($this->logs as $log) {
+            $isCensored = $log->sale && \App\Helpers\PriceCensorHelper::isSaleCensored($log->sale, $this->exportedBy);
+            if ($isCensored) {
+                $censoredCount++;
+            } else {
+                $totalLogsRevenue += (float) ($log->closing_amount ?? 0);
+            }
+
             $data[] = [
                 $no++,
                 $log->started_at->format('H:i:s'),
@@ -191,16 +199,14 @@ class SalesQueueExport implements FromArray, WithStyles, ShouldAutoSize, WithTit
                 $log->user->employee->nik ?? '-',
                 ucfirst($log->status),
                 $log->sale?->invoice_number ?? '-',
-                $log->closing_amount > 0 ? $log->closing_amount : 0,
+                $isCensored ? '****' : ($log->closing_amount > 0 ? $log->closing_amount : 0),
                 $log->creator->name ?? 'Kasir',
             ];
-
-            $totalLogsRevenue += (float) ($log->closing_amount ?? 0);
         }
 
         // Logs Summary Row
         $data[] = [
-            'TOTAL NILAI CLOSING',
+            $censoredCount > 0 ? "TOTAL NILAI CLOSING ({$censoredCount} transaksi disensor dikecualikan)" : 'TOTAL NILAI CLOSING',
             '',
             '',
             '',

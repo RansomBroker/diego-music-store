@@ -59,6 +59,7 @@ features:
       - app/Livewire/Pos/PaymentModal.php
       - app/Livewire/Pos/ProductSearchModal.php
       - app/Livewire/POSTransactions.php
+      - app/Helpers/PriceCensorHelper.php
       - app/Actions/Sales/CreatePOSSale.php
       - app/Actions/Sales/UpdatePOSSale.php
       - app/Actions/Sales/DeletePOSSale.php
@@ -189,6 +190,7 @@ features:
       - app/Models/ProductTierPrice.php
       - app/Models/ProductBundle.php
       - app/Models/PricingTier.php
+      - app/Helpers/PriceCensorHelper.php
 
   - id: sales-b2b-receivables
     name: "Penjualan B2B, Invoice, Retur & Piutang"
@@ -633,6 +635,7 @@ features:
       - app/Actions/SalesDashboard/GetSalesEmployeeDashboardData.php
       - app/Helpers/OwnerDashboardHelper.php
       - app/Helpers/ReportHelper.php
+      - app/Helpers/PriceCensorHelper.php
       - app/Livewire/FrontOfficeDashboard.php
       - app/Livewire/OwnerDashboardWidgets.php
       - app/Livewire/PosReports.php

@@ -8,7 +8,9 @@ use Filament\Forms\Components\Toggle;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use App\Filament\Components\CreatableSelect;
+use App\Helpers\BranchHelper;
 use App\Models\CustomerLabel;
+use App\Models\PricingTier;
 use Filament\Schemas\Schema;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Grid;
@@ -64,7 +66,30 @@ class CustomerForm
                             ->label('Poin Belanja'),
 
                         Select::make('pricing_tier_id')
-                            ->relationship('pricingTier', 'name')
+                            ->options(function (): array {
+                                $branchId = null;
+                                if (auth()->check()) {
+                                    try {
+                                        $branchId = BranchHelper::getActiveBranchId();
+                                    } catch (\Throwable) {
+                                        $branchId = null;
+                                    }
+                                }
+
+                                return PricingTier::forBranch($branchId)->orderBy('name')->pluck('name', 'id')->toArray();
+                            })
+                            ->formatStateUsing(function ($state) {
+                                if (! $state || ! auth()->check()) {
+                                    return $state;
+                                }
+                                try {
+                                    $branchId = BranchHelper::getActiveBranchId();
+
+                                    return PricingTier::resolveIdForBranch((int) $state, $branchId) ?? $state;
+                                } catch (\Throwable) {
+                                    return $state;
+                                }
+                            })
                             ->label('Tingkat Harga Default')
                             ->placeholder('Pilih tingkat harga...')
                             ->nullable(),
