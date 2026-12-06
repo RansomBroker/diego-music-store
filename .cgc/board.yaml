@@ -2632,7 +2632,7 @@ tasks:
   summary: Perbaikan info struk POS (Tgl -> Tanggal, hapus SKU produk, tampilkan metode
     pembayaran bukan akun COA) & fix bug header/sambutan struk yang tetap fallback
     ke branch.receipt_header meski sudah dikosongkan.
-  status: draft_prd
+  status: testing
   priority: high
   entities:
   - ReceiptSetting
@@ -2644,35 +2644,67 @@ tasks:
   - text: Label `Tgl:` diubah menjadi `Tanggal:` pada seluruh template struk/dokumen
       POS (`receipt.blade.php`, `receipt-pdf.blade.php`, `receipt-draft.blade.php`)
       dan preview setting struk (`receipt-preview.blade.php`, `live-preview.blade.php`).
-    done: false
+    done: true
   - text: Kode / SKU produk (`[{{ $item->variant->sku }}]`) dihapus dari tampilan
       rincian item pada struk (`receipt.blade.php`, `receipt-pdf.blade.php`, `receipt-draft.blade.php`).
-    done: false
+    done: true
   - text: Bagian rincian pembayaran di atas baris **Dibayar** menampilkan **nama Metode
       Pembayaran** (dari `sale_payments` / `PaymentMethod` / `$sale->payment_method_display`,
       mis. `Cash`, `QRIS`, `Transfer BCA`, split payment) — **bukan** nama akun COA
       dari `JournalEntry` (`$ji->account->name`).
-    done: false
+    done: true
   - text: '**Fix Bug Header/Sambutan Struk:** Ketika user menghapus/mengosongkan **Pesan
       Header/Sambutan** di pengaturan struk (`ReceiptSetting` untuk kategori `struk`,
       `tagihan`, `invoice`, maupun `penawaran`), teks lama dari `branches.receipt_header`
       (seperti `"Pusat Penjualan Alat Musik Terlengkap Di Pontianak"`) **tidak lagi
       muncul** di hasil cetak (`receipt.blade.php`, `receipt-pdf.blade.php`, `receipt-draft.blade.php`)
       maupun di Live Preview.'
-    done: false
+    done: true
   - text: '`UpdateReceiptSettings` & `PosReceiptSettings` memastikan saat `category_settings.struk.header_text`
       dikosongkan, nilai tersimpan eksplisit `''''` (dan tidak memicu fallback ke
       `branch->receipt_header`).'
-    done: false
+    done: true
   - text: 'Feature test lulus untuk: (a) label `Tanggal:`, (b) SKU tidak muncul di
       struk, (c) metode pembayaran (termasuk split payment) tampil tanpa nama akun
       COA, dan (d) `header_text` kosong tidak fallback ke `branch->receipt_header`
       meski `branch->receipt_header` terisi di DB (terisolasi per cabang).'
-    done: false
-  revisions: []
-  test_evidence: []
+    done: true
+  revisions:
+  - author: ai
+    type: status_note
+    message: 'Mulai mengerjakan TASK-008: Perbaikan info struk POS (Tanggal, hapus
+      SKU, metode bayar bukan akun COA) & fix bug header/footer struk kosong fallback
+      ke branch.'
+    created_at: '2026-12-06T08:59:31.561420+00:00'
+  test_evidence:
+  - changed_files:
+    - public/diego-music-store/app/Models/Sale.php
+    - public/diego-music-store/app/Actions/Setting/UpdateReceiptSettings.php
+    - public/diego-music-store/app/Actions/Sales/GenerateSalesQuotationPdf.php
+    - public/diego-music-store/app/Helpers/ReceiptFormatterHelper.php
+    - public/diego-music-store/resources/views/pos/receipt.blade.php
+    - public/diego-music-store/resources/views/pos/receipt-pdf.blade.php
+    - public/diego-music-store/resources/views/pos/receipt-draft.blade.php
+    - public/diego-music-store/resources/views/pos/sales-quotation-pdf.blade.php
+    - public/diego-music-store/resources/views/livewire/pos-receipt-settings/components/receipt-preview.blade.php
+    - public/diego-music-store/resources/views/backoffice/receipt-settings/live-preview.blade.php
+    - public/diego-music-store/tests/Feature/PosReceiptInfoAndHeaderFixTest.php
+    test_summary: ./docker-artisan.sh test tests/Feature/PosReceiptInfoAndHeaderFixTest.php
+      tests/Feature/PosReceiptItemNotesTest.php tests/Feature/SalesQuotationWorkflowTest.php
+      tests/Feature/FrontOfficePriceCensorIsolationTest.php -> 15 passed (231 assertions).
+    impact_verified:
+    - path: Struk POS thermal/browser (receipt.blade.php)
+      verified: true
+    - path: Struk PDF (receipt-pdf.blade.php) & Direct Print ESC/POS (ReceiptFormatterHelper)
+      verified: true
+    - path: Draft Bill / Invoice POS (receipt-draft.blade.php) & PDF Penawaran (sales-quotation-pdf.blade.php)
+      verified: true
+    - path: Pengaturan Struk FO (PosReceiptSettings & receipt-preview.blade.php) &
+        Backoffice (UpdateReceiptSettings & live-preview.blade.php)
+      verified: true
+    submitted_at: '2026-12-06T09:02:31.833496+00:00'
   created_at: '2026-12-05T12:25:59.122164+00:00'
-  updated_at: '2026-12-05T12:26:00.332525+00:00'
+  updated_at: '2026-12-06T09:02:31.833535+00:00'
 - id: TASK-009
   prd_id: PRD-009-ikon-copy-to-clipboard-harga-netto-diskon-di-kat
   epic_id: ''
@@ -3129,4 +3161,4 @@ tasks:
   test_evidence: []
   created_at: '2026-12-05T12:29:04.170322+00:00'
   updated_at: '2026-12-05T12:29:06.579443+00:00'
-updated_at: '2026-12-06T08:42:07.289765+00:00'
+updated_at: '2026-12-06T09:02:31.837952+00:00'

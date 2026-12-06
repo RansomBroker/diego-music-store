@@ -193,10 +193,17 @@
             <td class="text-left divider-double">TOTAL AKHIR</td>
             <td class="text-right divider-double">Rp {{ number_format($sale->grand_total, 0, ',', '.') }}</td>
         </tr>
-        <tr>
-            <td class="text-left" style="color: #64748b; padding-top: 4px;">Metode Bayar</td>
-            <td class="text-right font-bold" style="padding-top: 4px;">{{ strtoupper($sale->payment_method_display ?: 'TUNAI') }}</td>
-        </tr>
+        @foreach ($sale->getReceiptPaymentLines() as $paymentLine)
+            <tr>
+                @if ($paymentLine['amount'] !== null)
+                    <td class="text-left" style="color: #64748b; padding-top: 4px;">{{ $paymentLine['name'] }}</td>
+                    <td class="text-right font-bold" style="padding-top: 4px;">Rp {{ number_format($paymentLine['amount'], 0, ',', '.') }}</td>
+                @else
+                    <td class="text-left" style="color: #64748b; padding-top: 4px;">Metode Bayar</td>
+                    <td class="text-right font-bold" style="padding-top: 4px;">{{ $paymentLine['name'] }}</td>
+                @endif
+            </tr>
+        @endforeach
         @if ($sale->usesCashPayment())
             @if ((int) ($sale->paid_amount ?? 0) > 0)
                 <tr>

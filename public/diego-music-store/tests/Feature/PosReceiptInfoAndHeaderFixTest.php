@@ -1,0 +1,396 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Actions\Sales\CreatePOSSale;
+use App\Actions\Sales\CreateSalesQuotation;
+use App\Actions\Sales\GenerateSalesQuotationPdf;
+use App\Actions\Setting\UpdateReceiptSettings;
+use App\Helpers\ReceiptFormatterHelper;
+use App\Livewire\PosReceiptSettings;
+use App\Models\Account;
+use App\Models\Branch;
+use App\Models\CashSession;
+use App\Models\Customer;
+use App\Models\JournalEntry;
+use App\Models\JournalItem;
+use App\Models\PaymentMethod;
+use App\Models\Product;
+use App\Models\ProductBranchStock;
+use App\Models\ProductVariant;
+use App\Models\ReceiptSetting;
+use App\Models\Sale;
+use App\Models\SalePayment;
+use App\Models\Unit;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
+use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
+use Tests\TestCase;
+
+class PosReceiptInfoAndHeaderFixTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private Branch $branchA;
+    private Branch $branchB;
+    private User $staffA;
+    private User $staffB;
+    private ProductVariant $variantA;
+    private Unit $unit;
+    private Account $coaCashAccount;
+    private Account $coaBankAccount;
+    private PaymentMethod $pmCash;
+    private PaymentMethod $pmQris;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->withoutVite();
+
+        $this->coaCashAccount = Account::firstOrCreate(
+            ['code' => '1-1000'],
+            ['name' => 'Akun Kas COA Laci Pusat', 'classification' => 'Asset', 'is_active' => true]
+        );
+        Account::firstOrCreate(['code' => '1-1200'], ['name' => 'Piutang Dagang COA', 'classification' => 'Asset', 'is_active' => true]);
+        $this->coaBankAccount = Account::firstOrCreate(
+            ['code' => '1-1110'],
+            ['name' => 'Akun Bank BCA COA 8899', 'classification' => 'Asset', 'is_active' => true]
+        );
+        Account::firstOrCreate(['code' => '1-1300'], ['name' => 'Persediaan Barang', 'classification' => 'Asset', 'is_active' => true]);
+        Account::firstOrCreate(['code' => '4-1000'], ['name' => 'Pendapatan Penjualan', 'classification' => 'Revenue', 'is_active' => true]);
+        Account::firstOrCreate(['code' => '5-1000'], ['name' => 'Harga Pokok Penjualan', 'classification' => 'Expense', 'is_active' => true]);
+
+        $this->pmCash = PaymentMethod::firstOrCreate(
+            ['code' => 'cash'],
+            ['name' => 'Cash', 'account_id' => $this->coaCashAccount->id, 'is_active' => true]
+        );
+        $this->pmCash->update(['name' => 'Cash', 'account_id' => $this->coaCashAccount->id]);
+
+        $this->pmQris = PaymentMethod::firstOrCreate(
+            ['code' => 'qris'],
+            ['name' => 'QRIS', 'account_id' => $this->coaBankAccount->id, 'is_active' => true]
+        );
+
+        $this->branchA = Branch::create([
+            'name' => 'Cabang Pontianak',
+            'store_name' => 'Diego Music Pontianak',
+            'receipt_header' => 'Pusat Penjualan Alat Musik Terlengkap Di Pontianak',
+            'receipt_footer' => 'Footer Default Cabang A',
+            'address' => 'Jl. Ahmad Yani No. 10',
+            'phone' => '0811111111',
+            'is_active' => true,
+        ]);
+
+        $this->branchB = Branch::create([
+            'name' => 'Cabang Sintang',
+            'store_name' => 'Diego Music Sintang',
+            'receipt_header' => 'Pusat Alat Musik Cabang Sintang',
+            'receipt_footer' => 'Footer Default Cabang B',
+            'address' => 'Jl. Lintas Melawi No. 5',
+            'phone' => '0822222222',
+            'is_active' => true,
+        ]);
+
+        $perms = [
+            'fo.access',
+            'fo.pos.view',
+            'fo.pos.print',
+            'fo.pos.checkout',
+            'fo.transactions.view',
+            'fo.receipt_settings.view',
+            'fo.receipt_settings.edit',
+        ];
+        foreach ($perms as $perm) {
+            Permission::findOrCreate($perm, 'web');
+        }
+
+        $role = Role::firstOrCreate(['name' => 'receipt_info_tester', 'guard_name' => 'web']);
+        $role->syncPermissions($perms);
+
+        $this->staffA = User::factory()->create(['is_active' => true]);
+        $this->staffA->assignRole($role);
+        $this->staffA->branches()->attach([$this->branchA->id]);
+
+        $this->staffB = User::factory()->create(['is_active' => true]);
+        $this->staffB->assignRole($role);
+        $this->staffB->branches()->attach([$this->branchB->id]);
+
+        $this->unit = Unit::create(['name' => 'Unit', 'code' => 'UNIT', 'is_active' => true]);
+        $product = Product::create([
+            'name' => 'Keyboard Yamaha PSR',
+            'type' => 'physical',
+            'unit_id' => $this->unit->id,
+            'is_active' => true,
+        ]);
+        $this->variantA = ProductVariant::create([
+            'product_id' => $product->id,
+            'sku' => 'DMS-P-9981',
+            'name' => 'SX700',
+            'price' => 250000,
+            'cost_price' => 150000,
+            'hpp' => 150000,
+            'is_active' => true,
+        ]);
+        ProductBranchStock::create([
+            'branch_id' => $this->branchA->id,
+            'product_variant_id' => $this->variantA->id,
+            'stock' => 10,
+            'hpp' => 150000,
+        ]);
+        ProductBranchStock::create([
+            'branch_id' => $this->branchB->id,
+            'product_variant_id' => $this->variantA->id,
+            'stock' => 10,
+            'hpp' => 150000,
+        ]);
+    }
+
+    public function test_receipt_displays_tanggal_label_omits_sku_and_uses_payment_methods_instead_of_coa(): void
+    {
+        $this->actingAs($this->staffA);
+        session(['pos_active_branch_id' => $this->branchA->id]);
+
+        $session = CashSession::create([
+            'branch_id' => $this->branchA->id,
+            'user_id' => $this->staffA->id,
+            'opening_cash' => 100000,
+            'opened_at' => now(),
+            'status' => 'open',
+        ]);
+
+        $sale = app(CreatePOSSale::class)->execute([
+            'branch_id' => $this->branchA->id,
+            'cash_session_id' => $session->id,
+            'payment_method' => 'Cash & QRIS',
+            'paid_amount' => 300000,
+            'change_amount' => 50000,
+            'payments' => [
+                ['method' => 'cash', 'payment_method_id' => $this->pmCash->id, 'amount' => 150000],
+                ['method' => 'qris', 'payment_method_id' => $this->pmQris->id, 'amount' => 100000],
+            ],
+            'items' => [
+                ['variant_id' => $this->variantA->id, 'qty' => 1, 'price' => 250000],
+            ],
+        ]);
+
+        // Ensure relational SalePayment links explicitly to PaymentMethod rows
+        $sale->payments()->delete();
+        SalePayment::create(['sale_id' => $sale->id, 'payment_method_id' => $this->pmCash->id, 'amount' => 150000]);
+        SalePayment::create(['sale_id' => $sale->id, 'payment_method_id' => $this->pmQris->id, 'amount' => 100000]);
+
+        // Ensure JournalEntry exists with explicit COA names that must NOT leak onto receipt
+        $je = JournalEntry::create([
+            'branch_id' => $this->branchA->id,
+            'entry_no' => 'JE-TEST-001',
+            'date' => now()->toDateString(),
+            'description' => 'Test Split Payment Journal',
+            'reference_type' => 'Sales',
+            'reference_id' => $sale->id,
+        ]);
+        JournalItem::create(['journal_entry_id' => $je->id, 'account_id' => $this->coaCashAccount->id, 'debit' => 150000, 'credit' => 0]);
+        JournalItem::create(['journal_entry_id' => $je->id, 'account_id' => $this->coaBankAccount->id, 'debit' => 100000, 'credit' => 0]);
+
+        // 1. Thermal/Browser receipt
+        $receiptHtml = $this->get(route('pos.receipt', $sale))->assertOk()->getContent();
+        $this->assertStringContainsString('Tanggal:', $receiptHtml);
+        $this->assertStringNotContainsString('Tgl:', $receiptHtml);
+        $this->assertStringNotContainsString('DMS-P-9981', $receiptHtml);
+        $this->assertStringContainsString('Keyboard Yamaha PSR (SX700)', $receiptHtml);
+        $this->assertStringContainsString('Cash:', $receiptHtml);
+        $this->assertStringContainsString('Rp 150.000', $receiptHtml);
+        $this->assertStringContainsString('QRIS:', $receiptHtml);
+        $this->assertStringContainsString('Rp 100.000', $receiptHtml);
+        $this->assertStringContainsString('Dibayar:', $receiptHtml);
+        $this->assertStringNotContainsString('Akun Kas COA Laci Pusat', $receiptHtml);
+        $this->assertStringNotContainsString('Akun Bank BCA COA 8899', $receiptHtml);
+
+        // 2. PDF receipt view
+        $setting = ReceiptSetting::where('branch_id', $this->branchA->id)->first();
+        $sale->load(['branch', 'customer', 'salesRep', 'creator', 'cashSession.user', 'payments.paymentMethod.parent', 'items.variant.product']);
+        $pdfHtml = view('pos.receipt-pdf', ['sale' => $sale, 'setting' => $setting])->render();
+        $this->assertStringContainsString('Tanggal', $pdfHtml);
+        $this->assertStringNotContainsString('Tgl:', $pdfHtml);
+        $this->assertStringNotContainsString('DMS-P-9981', $pdfHtml);
+        $this->assertStringContainsString('Cash', $pdfHtml);
+        $this->assertStringContainsString('QRIS', $pdfHtml);
+        $this->assertStringNotContainsString('Akun Kas COA Laci Pusat', $pdfHtml);
+        $this->assertStringNotContainsString('Akun Bank BCA COA 8899', $pdfHtml);
+
+        // 3. Raw thermal ESC/POS formatter
+        $rawText = ReceiptFormatterHelper::formatThermalText($sale, $setting);
+        $this->assertStringContainsString('Tanggal', $rawText);
+        $this->assertStringNotContainsString('Tgl:', $rawText);
+        $this->assertStringNotContainsString('DMS-P-9981', $rawText);
+        $this->assertStringContainsString('Cash', $rawText);
+        $this->assertStringContainsString('QRIS', $rawText);
+        $this->assertStringNotContainsString('Akun Kas COA Laci Pusat', $rawText);
+
+        // 4. Draft bill & invoice formats
+        $payload = base64_encode(json_encode([
+            'invoice_number' => 'DRAFT-INFO-001',
+            'branch_id' => $this->branchA->id,
+            'customer_name' => 'Budi',
+            'cart' => [
+                ['variant_id' => $this->variantA->id, 'qty' => 1, 'price' => 250000, 'discount_amount' => 0],
+            ],
+            'discount_amount' => 0,
+            'tax_amount' => 0,
+            'grand_total' => 250000,
+        ]));
+
+        foreach (['bill', 'large', 'invoice'] as $fmt) {
+            $draftHtml = $this->get('/pos/receipt-draft?format=' . $fmt . '&data=' . urlencode($payload))
+                ->assertOk()
+                ->getContent();
+            $this->assertStringContainsString('Tanggal:', $draftHtml);
+            $this->assertStringNotContainsString('Tgl:', $draftHtml);
+            $this->assertStringNotContainsString('DMS-P-9981', $draftHtml);
+        }
+
+        // 5. Setting previews
+        $previewHtml = view('livewire.pos-receipt-settings.components.receipt-preview', [
+            'paper_width' => '80mm',
+            'show_logo' => false,
+            'selectedLogoUrl' => null,
+            'store_display_name' => 'Diego',
+            'header_text' => '',
+            'branch' => $this->branchA,
+            'show_cashier' => true,
+            'show_customer' => true,
+            'show_tax_details' => true,
+            'footer_text' => '',
+        ])->render();
+        $this->assertStringContainsString('Tanggal:', $previewHtml);
+        $this->assertStringNotContainsString('Tgl:', $previewHtml);
+
+        $livePreviewHtml = view('backoffice.receipt-settings.live-preview', [
+            'branchId' => $this->branchA->id,
+            'paper_width' => '80mm',
+            'store_display_name' => 'Diego',
+            'header_text' => '',
+            'footer_text' => '',
+        ])->render();
+        $this->assertStringContainsString('Tanggal:', $livePreviewHtml);
+        $this->assertStringNotContainsString('Tgl:', $livePreviewHtml);
+        $this->assertStringNotContainsString('[DMS-P-0001]', $livePreviewHtml);
+    }
+
+    public function test_empty_header_text_in_receipt_setting_does_not_fallback_to_branch_receipt_header_and_is_branch_isolated(): void
+    {
+        $this->actingAs($this->staffA);
+        session(['pos_active_branch_id' => $this->branchA->id]);
+
+        $session = CashSession::create([
+            'branch_id' => $this->branchA->id,
+            'user_id' => $this->staffA->id,
+            'opening_cash' => 100000,
+            'opened_at' => now(),
+            'status' => 'open',
+        ]);
+
+        $saleA = app(CreatePOSSale::class)->execute([
+            'branch_id' => $this->branchA->id,
+            'cash_session_id' => $session->id,
+            'payment_method' => 'Cash',
+            'paid_amount' => 250000,
+            'change_amount' => 0,
+            'items' => [
+                ['variant_id' => $this->variantA->id, 'qty' => 1, 'price' => 250000],
+            ],
+        ]);
+
+        // Before ReceiptSetting exists, fallback to branch.receipt_header applies
+        $beforeHtml = $this->get(route('pos.receipt', $saleA))->assertOk()->getContent();
+        $this->assertStringContainsString('Pusat Penjualan Alat Musik Terlengkap Di Pontianak', $beforeHtml);
+
+        // User saves ReceiptSetting with empty header_text across categories via FO PosReceiptSettings
+        Livewire::test(PosReceiptSettings::class)
+            ->set('category_settings.struk.header_text', '')
+            ->set('category_settings.bill.header_text', '')
+            ->set('category_settings.invoice.header_text', '')
+            ->set('category_settings.penawaran.header_text', '')
+            ->set('category_settings.struk.footer_text', '')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $savedSettingA = ReceiptSetting::where('branch_id', $this->branchA->id)->firstOrFail();
+        $this->assertSame('', $savedSettingA->header_text);
+        $this->assertSame('', $savedSettingA->category_settings['struk']['header_text']);
+        $this->assertSame('', $savedSettingA->category_settings['bill']['header_text']);
+        $this->assertSame('', $savedSettingA->category_settings['invoice']['header_text']);
+        $this->assertSame('', $savedSettingA->category_settings['penawaran']['header_text']);
+
+        // Thermal browser receipt must NOT fallback to branch->receipt_header or branch->receipt_footer
+        $afterReceiptHtml = $this->get(route('pos.receipt', $saleA))->assertOk()->getContent();
+        $this->assertStringNotContainsString('Pusat Penjualan Alat Musik Terlengkap Di Pontianak', $afterReceiptHtml);
+        $this->assertStringNotContainsString('Footer Default Cabang A', $afterReceiptHtml);
+
+        // PDF & raw ESC/POS must NOT fallback either
+        $saleA->load(['branch', 'customer', 'salesRep', 'creator', 'cashSession.user', 'payments.paymentMethod.parent', 'items.variant.product']);
+        $afterPdfHtml = view('pos.receipt-pdf', ['sale' => $saleA, 'setting' => $savedSettingA])->render();
+        $this->assertStringNotContainsString('Pusat Penjualan Alat Musik Terlengkap Di Pontianak', $afterPdfHtml);
+
+        $afterRawText = ReceiptFormatterHelper::formatThermalText($saleA, $savedSettingA);
+        $this->assertStringNotContainsString('Pusat Penjualan Alat Musik Terlengkap Di Pontianak', $afterRawText);
+
+        // Draft receipt (bill & invoice) must NOT fallback either
+        $payload = base64_encode(json_encode([
+            'invoice_number' => 'DRAFT-NOHDR-001',
+            'branch_id' => $this->branchA->id,
+            'customer_name' => 'Budi',
+            'cart' => [
+                ['variant_id' => $this->variantA->id, 'qty' => 1, 'price' => 250000, 'discount_amount' => 0],
+            ],
+            'discount_amount' => 0,
+            'tax_amount' => 0,
+            'grand_total' => 250000,
+        ]));
+
+        foreach (['bill', 'invoice'] as $fmt) {
+            $afterDraftHtml = $this->get('/pos/receipt-draft?format=' . $fmt . '&data=' . urlencode($payload))
+                ->assertOk()
+                ->getContent();
+            $this->assertStringNotContainsString('Pusat Penjualan Alat Musik Terlengkap Di Pontianak', $afterDraftHtml);
+        }
+
+        // Sales Quotation PDF with saved empty penawaran header_text must NOT fallback either
+        $sqA = app(CreateSalesQuotation::class)->execute([
+            'branch_id' => $this->branchA->id,
+            'customer_id' => null,
+            'customer_name' => 'Prospek Test',
+            'quotation_date' => now()->format('Y-m-d'),
+            'status' => 'approved',
+            'items' => [
+                ['product_variant_id' => $this->variantA->id, 'unit_id' => $this->unit->id, 'quantity' => 1, 'price' => 250000],
+            ],
+        ]);
+        $sqPdf = app(GenerateSalesQuotationPdf::class)->execute($sqA);
+        $this->assertNull($sqPdf['data']['headerNote']);
+
+        // Branch B isolation: Branch B retains its own header independently
+        $this->actingAs($this->staffB);
+        session(['pos_active_branch_id' => $this->branchB->id]);
+        $sessionB = CashSession::create([
+            'branch_id' => $this->branchB->id,
+            'user_id' => $this->staffB->id,
+            'opening_cash' => 100000,
+            'opened_at' => now(),
+            'status' => 'open',
+        ]);
+        $saleB = app(CreatePOSSale::class)->execute([
+            'branch_id' => $this->branchB->id,
+            'cash_session_id' => $sessionB->id,
+            'payment_method' => 'Cash',
+            'paid_amount' => 250000,
+            'change_amount' => 0,
+            'items' => [
+                ['variant_id' => $this->variantA->id, 'qty' => 1, 'price' => 250000],
+            ],
+        ]);
+        $branchBHtml = $this->get(route('pos.receipt', $saleB))->assertOk()->getContent();
+        $this->assertStringContainsString('Pusat Alat Musik Cabang Sintang', $branchBHtml);
+    }
+}
+

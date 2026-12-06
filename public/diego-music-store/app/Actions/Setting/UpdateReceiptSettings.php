@@ -40,16 +40,16 @@ class UpdateReceiptSettings
             $invoiceCfg = $categorySettings['invoice'];
 
             $setting->fill([
-                'store_display_name'   => $strukCfg['store_display_name'] ?: ($data['store_display_name'] ?? null),
-                'header_text'          => $strukCfg['header_text'] !== '' ? $strukCfg['header_text'] : ($data['header_text'] ?? null),
-                'footer_text'          => $strukCfg['footer_text'] !== '' ? $strukCfg['footer_text'] : ($data['footer_text'] ?? null),
+                'store_display_name'   => $strukCfg['store_display_name'],
+                'header_text'          => $strukCfg['header_text'],
+                'footer_text'          => $strukCfg['footer_text'],
                 'paper_width'          => $strukCfg['paper_width'] ?? ($data['paper_width'] ?? '80mm'),
                 'category_settings'    => $categorySettings,
                 'show_logo'            => (bool) $strukCfg['show_logo'],
                 'show_customer'        => (bool) $strukCfg['show_customer'],
                 'show_cashier'         => (bool) $strukCfg['show_cashier'],
                 'show_tax_details'     => (bool) $strukCfg['show_tax_details'],
-                'invoice_footer_notes' => $invoiceCfg['invoice_footer_notes'] !== '' ? $invoiceCfg['invoice_footer_notes'] : ($data['invoice_footer_notes'] ?? null),
+                'invoice_footer_notes' => $invoiceCfg['invoice_footer_notes'],
             ]);
 
             $setting->save();

@@ -31,8 +31,12 @@
         default => '12px',
     };
     $storeDisplayName = filled($catCfg['store_display_name'] ?? null) ? $catCfg['store_display_name'] : ($draft->branch?->store_name ?: 'Diego Music Store');
-    $headerNote = filled($catCfg['header_text'] ?? null) ? $catCfg['header_text'] : ($draft->branch?->receipt_header ?: null);
-    $footerNote = filled($catCfg['footer_text'] ?? null) ? $catCfg['footer_text'] : ($draft->branch?->receipt_footer ?: 'Harap simpan lembar tagihan ini untuk kasir.');
+    $headerNote = $setting
+        ? (filled($catCfg['header_text'] ?? null) ? $catCfg['header_text'] : null)
+        : ($draft->branch?->receipt_header ?: null);
+    $footerNote = $setting
+        ? (filled($catCfg['footer_text'] ?? null) ? $catCfg['footer_text'] : 'Harap simpan lembar tagihan ini untuk kasir.')
+        : ($draft->branch?->receipt_footer ?: 'Harap simpan lembar tagihan ini untuk kasir.');
     $invoiceFooterNotes = filled($catCfg['invoice_footer_notes'] ?? null) ? $catCfg['invoice_footer_notes'] : null;
     $showLogo = (bool) ($catCfg['show_logo'] ?? true) && ! empty($draft->branch?->logo_path);
     $showCashier = (bool) ($catCfg['show_cashier'] ?? true);
@@ -342,7 +346,7 @@
         @foreach ($draft->items as $item)
             @php $totalItemsQtyBill += $item->quantity; @endphp
             <div class="item-row">
-                <div>[{{ $item->variant->sku ?? '-' }}] {{ $item->variant->product->name }} {{ $item->variant->name ? '('.$item->variant->name.')' : '' }}</div>
+                <div>{{ $item->variant->product->name }} {{ $item->variant->name ? '('.$item->variant->name.')' : '' }}</div>
                 <div class="grid">
                     <span>  {{ $item->quantity }} x Rp {{ number_format($item->unit_price, 0, ',', '.') }}</span>
                     <span>Rp {{ number_format($item->total_price, 0, ',', '.') }}</span>
@@ -439,7 +443,6 @@
                 <thead>
                     <tr>
                         <th style="width: 40px;" class="text-center">No.</th>
-                        <th style="width: 120px;">Kode Item</th>
                         <th>Deskripsi Produk</th>
                         <th style="width: 60px;" class="text-center">Qty</th>
                         <th style="width: 120px;" class="text-right">Harga Satuan</th>
@@ -453,7 +456,6 @@
                         @php $totalItemsQtyInvoice += $item->quantity; @endphp
                         <tr>
                             <td class="text-center">{{ $idx + 1 }}</td>
-                            <td>{{ $item->variant->sku ?? '-' }}</td>
                             <td>
                                 {{ $item->variant->product->name }}
                                 @if ($item->variant->name)
@@ -592,7 +594,6 @@
                 <thead>
                     <tr>
                         <th style="width: 40px; text-align: center;">No.</th>
-                        <th style="width: 120px;">Kode Item</th>
                         <th>Deskripsi Produk</th>
                         <th style="width: 80px; text-align: center;">Jumlah</th>
                         <th style="width: 120px; text-align: right;">Harga Satuan</th>
@@ -606,7 +607,6 @@
                         @php $totalItemsQtyModern += $item->quantity; @endphp
                         <tr>
                             <td style="text-align: center;">{{ $idx + 1 }}</td>
-                            <td>{{ $item->variant->sku ?? '-' }}</td>
                             <td>
                                 <div class="item-name">{{ $item->variant->product->name }}</div>
                                 @if ($item->variant->name)

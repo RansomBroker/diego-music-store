@@ -57,11 +57,11 @@ class GenerateSalesQuotationPdf
             'storeDisplayName' => filled($catCfg['store_display_name'] ?? null)
                 ? $catCfg['store_display_name']
                 : ($branch?->store_name ?: ($branch?->name ?: 'Diego Music Store')),
-            'headerNote' => filled($catCfg['header_text'] ?? null)
-                ? $catCfg['header_text']
+            'headerNote' => $setting
+                ? (filled($catCfg['header_text'] ?? null) ? $catCfg['header_text'] : null)
                 : ($branch?->receipt_header ?: null),
-            'footerNote' => filled($catCfg['footer_text'] ?? null)
-                ? $catCfg['footer_text']
+            'footerNote' => $setting
+                ? (filled($catCfg['footer_text'] ?? null) ? $catCfg['footer_text'] : null)
                 : ($branch?->receipt_footer ?: null),
             'invoiceFooterNotes' => filled($catCfg['invoice_footer_notes'] ?? null)
                 ? $catCfg['invoice_footer_notes']

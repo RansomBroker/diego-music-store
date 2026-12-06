@@ -140,7 +140,7 @@
                     <span class="font-bold text-right">INV/20261127/0001</span>
                 </div>
                 <div class="flex justify-between gap-2">
-                    <span class="shrink-0">Tgl:</span>
+                    <span class="shrink-0">Tanggal:</span>
                     <span class="text-right whitespace-nowrap">{{ now()->format('d/m/Y H:i') }}</span>
                 </div>
                 @if ($struk['show_cashier'])
@@ -260,7 +260,7 @@
 
             <div class="space-y-1 text-[11px] border-b border-dashed border-gray-800 pb-2">
                 <div class="font-bold">Rincian Belanja:</div>
-                <div>[DMS-P-0001] Gitar Yamaha F310</div>
+                <div>Gitar Yamaha F310</div>
                 <div class="flex justify-between gap-2">
                     <span class="whitespace-nowrap">1 x Rp 1.750.000</span>
                     <span class="whitespace-nowrap">Rp 1.750.000</span>

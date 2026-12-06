@@ -27,7 +27,7 @@
                 <span class="font-bold">INV/20260720/0001</span>
             </div>
             <div class="flex justify-between">
-                <span>Tgl:</span>
+                <span>Tanggal:</span>
                 <span>{{ now()->format('d/m/Y H:i') }}</span>
             </div>
             @if ($show_cashier)

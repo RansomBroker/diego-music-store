@@ -131,7 +131,7 @@
         <div class="dashed-divider"></div>
         <div class="text-center bold">PENAWARAN HARGA ({{ $statusLabel }})</div>
         <div class="text-center">No: {{ $quotation->quotation_number }}</div>
-        <div class="text-center muted">Tgl: {{ $quotation->quotation_date?->format('d/m/Y') ?? '-' }}
+        <div class="text-center muted">Tanggal: {{ $quotation->quotation_date?->format('d/m/Y') ?? '-' }}
             @if ($quotation->valid_until)
                 | s/d {{ $quotation->valid_until->format('d/m/Y') }}
             @endif

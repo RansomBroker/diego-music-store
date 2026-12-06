@@ -68,10 +68,9 @@ class ReceiptFormatterHelper
         $totalQty = 0;
         foreach ($sale->items as $item) {
             $totalQty += (int) $item->quantity;
-            $sku = $item->variant?->sku ?? '-';
             $productName = $item->variant?->product?->name ?? 'Produk';
             $variantName = $item->variant?->name ? ' (' . $item->variant->name . ')' : '';
-            $itemTitle = "[{$sku}] {$productName}{$variantName}";
+            $itemTitle = "{$productName}{$variantName}";
 
             foreach (self::wrapLeft($itemTitle, $width) as $wrappedLine) {
                 $lines[] = $wrappedLine;
@@ -109,10 +108,17 @@ class ReceiptFormatterHelper
         $lines[] = $singleDivider;
         $lines[] = self::leftRight('Total Qty', $totalQty . ' Item', $width);
 
-        $paymentLabel = $sale->payment_method_display ?: ($sale->payment_method ?: 'Tunai');
-        $displayPayment = strtoupper((string) $paymentLabel) === 'KAS' ? 'CASH' : strtoupper((string) $paymentLabel);
-
-        $lines[] = self::leftRight('Pembayaran', $displayPayment, $width);
+        foreach ($sale->getReceiptPaymentLines() as $paymentLine) {
+            if ($paymentLine['amount'] !== null) {
+                $lines[] = self::leftRight(
+                    (string) $paymentLine['name'],
+                    'Rp ' . number_format((int) $paymentLine['amount'], 0, ',', '.'),
+                    $width
+                );
+            } else {
+                $lines[] = self::leftRight('Pembayaran', (string) $paymentLine['name'], $width);
+            }
+        }
 
         if ($sale->usesCashPayment()) {
             $paidAmount = (int) ($sale->paid_amount ?? 0);

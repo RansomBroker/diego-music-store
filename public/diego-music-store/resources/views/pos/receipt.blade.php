@@ -4,8 +4,12 @@
     $paperWidth = $strukCfg['paper_width'] ?: '80mm';
     $logoSize = (int) ($strukCfg['logo_size'] ?? 44);
     $strukDisplayName = filled($strukCfg['store_display_name'] ?? null) ? $strukCfg['store_display_name'] : ($sale->branch->store_name ?: 'Diego Music Store');
-    $strukHeaderText = filled($strukCfg['header_text'] ?? null) ? $strukCfg['header_text'] : null;
-    $strukFooterText = filled($strukCfg['footer_text'] ?? null) ? $strukCfg['footer_text'] : null;
+    $strukHeaderText = $setting
+        ? (filled($strukCfg['header_text'] ?? null) ? $strukCfg['header_text'] : null)
+        : $sale->resolveReceiptHeader(null);
+    $strukFooterText = ($setting
+        ? (filled($strukCfg['footer_text'] ?? null) ? $strukCfg['footer_text'] : null)
+        : $sale->resolveReceiptFooter(null)) ?: 'Terima Kasih atas Kunjungan Anda.';
     $strukShowLogo = (bool) ($strukCfg['show_logo'] ?? true);
     $strukShowCashier = (bool) ($strukCfg['show_cashier'] ?? true);
     $strukShowCustomer = (bool) ($strukCfg['show_customer'] ?? true);
@@ -168,8 +172,8 @@
     </div>
 
     @php
-        $headerNote = $strukHeaderText ?? $sale->resolveReceiptHeader($setting);
-        $footerNote = $strukFooterText ?? ($sale->resolveReceiptFooter($setting) ?: 'Terima Kasih atas Kunjungan Anda.');
+        $headerNote = $strukHeaderText;
+        $footerNote = $strukFooterText;
     @endphp
 
     <!-- Header Toko -->
@@ -197,7 +201,7 @@
             <span class="bold text-right">{{ $sale->invoice_number }}</span>
         </div>
         <div class="row">
-            <span>Tgl:</span>
+            <span>Tanggal:</span>
             <span class="text-right nowrap">{{ $sale->created_at->format('d/m/Y H:i') }}</span>
         </div>
         @if ($strukShowCashier)
@@ -221,9 +225,6 @@
             @php $totalItemsQty += $item->quantity; @endphp
             <div class="item-row">
                 <div>
-                    @if (!empty($item->variant?->sku))
-                        <span class="muted">[{{ $item->variant->sku }}]</span>
-                    @endif
                     {{ $item->variant->product->name }} {{ $item->variant->name ? '('.$item->variant->name.')' : '' }}
                 </div>
                 <div class="row">
@@ -275,44 +276,17 @@
 
     <!-- Metode & Rincian Bayar -->
     <div class="section">
-        @php
-            $journalEntry = \App\Models\JournalEntry::with('items.account')->where('reference_type', 'Sales')->where('reference_id', $sale->id)->first();
-            $journalPayments = [];
-            if ($journalEntry) {
-                foreach ($journalEntry->items as $ji) {
-                    if ($ji->debit > 0 && $ji->account && $ji->account->classification === 'asset') {
-                        $journalPayments[] = [
-                            'name' => $ji->account->name,
-                            'notes' => $ji->notes,
-                            'amount' => $ji->debit
-                        ];
-                    }
-                }
-            }
-        @endphp
-
-        @if (!empty($journalPayments))
-            @foreach ($journalPayments as $jp)
-                @php
-                    $paymentName = $jp['name'];
-                    if (strtolower($paymentName) === 'kas') {
-                        $paymentName = 'Cash';
-                    }
-                @endphp
-                <div class="row">
-                    <span>{{ $paymentName }}:</span>
-                    <span class="nowrap semibold">Rp {{ number_format($jp['amount'], 0, ',', '.') }}</span>
-                </div>
-            @endforeach
-        @else
+        @foreach ($sale->getReceiptPaymentLines() as $paymentLine)
             <div class="row">
-                <span>Pembayaran:</span>
-                @php
-                    $receiptPaymentDisplay = $sale->payment_method_display;
-                @endphp
-                <span class="bold">{{ strtoupper($receiptPaymentDisplay) === 'KAS' ? 'CASH' : strtoupper($receiptPaymentDisplay) }}</span>
+                @if ($paymentLine['amount'] !== null)
+                    <span>{{ $paymentLine['name'] }}:</span>
+                    <span class="nowrap semibold">Rp {{ number_format($paymentLine['amount'], 0, ',', '.') }}</span>
+                @else
+                    <span>Pembayaran:</span>
+                    <span class="bold">{{ $paymentLine['name'] }}</span>
+                @endif
             </div>
-        @endif
+        @endforeach
 
         @if ($sale->usesCashPayment())
             @if ((int) ($sale->paid_amount ?? 0) > 0)

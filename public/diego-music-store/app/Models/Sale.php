@@ -359,24 +359,79 @@ class Sale extends Model
     }
 
     /**
-     * Resolve receipt header note, falling back from ReceiptSetting to Branch receipt_header.
+     * Build clean payment lines from relational sale_payments / PaymentMethod (never COA account names).
+     *
+     * @return array<int, array{name: string, amount: int|null}>
+     */
+    public function getReceiptPaymentLines(): array
+    {
+        $payments = $this->relationLoaded('payments')
+            ? $this->payments
+            : $this->payments()->with('paymentMethod.parent')->get();
+
+        $lines = $payments
+            ->map(function (SalePayment $payment): ?array {
+                $amount = (int) ($payment->amount ?? 0);
+                if ($amount <= 0) {
+                    return null;
+                }
+
+                $rawName = trim((string) ($payment->display_label ?: ''));
+                if ($rawName === '' || strtolower($rawName) === 'kas') {
+                    $rawName = 'Cash';
+                }
+
+                return [
+                    'name' => $rawName,
+                    'amount' => $amount,
+                ];
+            })
+            ->filter()
+            ->values()
+            ->all();
+
+        if ($lines !== []) {
+            return $lines;
+        }
+
+        $fallbackDisplay = trim((string) ($this->payment_method_display ?: 'Cash'));
+        if (strtoupper($fallbackDisplay) === 'KAS') {
+            $fallbackDisplay = 'Cash';
+        }
+
+        return [
+            [
+                'name' => $fallbackDisplay,
+                'amount' => null,
+            ],
+        ];
+    }
+
+    /**
+     * Resolve receipt header note; respect explicit empty header when branch ReceiptSetting exists.
      */
     public function resolveReceiptHeader(?ReceiptSetting $setting = null): ?string
     {
-        if (filled($setting?->header_text)) {
-            return $setting->header_text;
+        if ($setting !== null) {
+            $cfg = $setting->getCategoryConfig('struk');
+            $configuredHeader = trim((string) ($cfg['header_text'] ?? $setting->header_text ?? ''));
+
+            return $configuredHeader !== '' ? $configuredHeader : null;
         }
 
         return filled($this->branch?->receipt_header) ? $this->branch->receipt_header : null;
     }
 
     /**
-     * Resolve receipt footer note, falling back from ReceiptSetting to Branch receipt_footer.
+     * Resolve receipt footer note; respect explicit empty footer when branch ReceiptSetting exists.
      */
     public function resolveReceiptFooter(?ReceiptSetting $setting = null): ?string
     {
-        if (filled($setting?->footer_text)) {
-            return $setting->footer_text;
+        if ($setting !== null) {
+            $cfg = $setting->getCategoryConfig('struk');
+            $configuredFooter = trim((string) ($cfg['footer_text'] ?? $setting->footer_text ?? ''));
+
+            return $configuredFooter !== '' ? $configuredFooter : null;
         }
 
         return filled($this->branch?->receipt_footer) ? $this->branch->receipt_footer : null;

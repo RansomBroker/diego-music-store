@@ -38,6 +38,7 @@ class ImportCustomers
      * @param array<int, array<string, mixed>> $rows
      * @return array{imported: int, skipped: int, errors: array<int, string>}
      */
+    public function execute(array $rows): array
     public function execute(array $rows, ?int $branchId = null): array
     {
         if ($branchId === null && auth()->check()) {
@@ -56,6 +57,7 @@ class ImportCustomers
         $skippedCount = 0;
         $errors = [];
 
+        DB::transaction(function () use ($rows, &$importedCount, &$skippedCount, &$errors) {
         DB::transaction(function () use ($rows, $branchId, &$importedCount, &$skippedCount, &$errors) {
             foreach ($rows as $index => $row) {
                 $rowNum = $row['_row_number'] ?? ($index + 2);
@@ -92,21 +94,25 @@ class ImportCustomers
                     $customerLabelId = $label->id;
                 }
 
+                // Resolve Pricing Tier
                 // Resolve Pricing Tier (scoped to target branch)
                 $pricingTierId = null;
                 if (!empty($row['pricing_tier'])) {
                     $tierName = trim((string) $row['pricing_tier']);
+                    $tier = PricingTier::where('name', 'like', $tierName)->first();
                     $tier = PricingTier::query()
                         ->when($branchId, fn ($q) => $q->forBranch($branchId))
                         ->where('name', 'like', $tierName)
                         ->first();
                     if (!$tier) {
+                        $tier = PricingTier::firstOrCreate(['name' => $tierName]);
                         $tier = PricingTier::firstOrCreate(
                             array_filter(['branch_id' => $branchId, 'name' => $tierName], fn ($v) => $v !== null)
                         );
                     }
                     $pricingTierId = $tier->id;
                 } else {
+                    $defaultTier = PricingTier::first();
                     $defaultTier = PricingTier::query()
                         ->when($branchId, fn ($q) => $q->forBranch($branchId))
                         ->first();
