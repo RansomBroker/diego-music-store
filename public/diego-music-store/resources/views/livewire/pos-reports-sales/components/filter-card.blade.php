@@ -1,8 +1,8 @@
 <!-- Common Filter Toolbar Card (Expandable / Collapsible) -->
-<div x-data="{ isExpanded: true }" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm transition-all duration-200 overflow-hidden">
+<div x-data="{ isExpanded: true }" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm transition-all duration-200">
     
     <!-- Filter Header Bar (Clickable to Collapse / Expand) -->
-    <div @click="isExpanded = !isExpanded" class="p-4 px-4.5 flex items-center justify-between cursor-pointer select-none bg-slate-50/50 dark:bg-slate-800/20 hover:bg-slate-100/50 dark:hover:bg-slate-800/50 transition-colors">
+    <div @click="isExpanded = !isExpanded" :class="isExpanded ? 'rounded-t-2xl' : 'rounded-2xl'" class="p-4 px-4.5 flex items-center justify-between cursor-pointer select-none bg-slate-50/50 dark:bg-slate-800/20 hover:bg-slate-100/50 dark:hover:bg-slate-800/50 transition-colors">
         <div class="flex items-center gap-2.5">
             <div class="w-8 h-8 rounded-xl bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 flex items-center justify-center">
                 <i class="ph ph-funnel text-base font-bold"></i>
@@ -28,7 +28,7 @@
     </div>
 
     <!-- Filter Form Content Body (Collapsible) -->
-    <div x-show="isExpanded" x-collapse class="p-4.5 border-t border-slate-100 dark:border-slate-800 space-y-4">
+    <div x-show="isExpanded" x-transition.opacity.duration.150ms class="p-4.5 border-t border-slate-100 dark:border-slate-800 rounded-b-2xl space-y-4">
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
             <!-- Col 1: Mode Laporan -->
             <div>
@@ -119,9 +119,9 @@
                     icon="ph-tag"
                     placeholder="Semua Kat. Penjualan"
                     :showChips="true"
-                    clearLabel="Semua (Tampilkan Semua)"
+                    clearLabel="Semua"
                     defaultMethod="resetSaleCategoriesToDefault"
-                    defaultLabel="Reset ke Default"
+                    defaultLabel="Reset Default"
                 />
             </div>
 

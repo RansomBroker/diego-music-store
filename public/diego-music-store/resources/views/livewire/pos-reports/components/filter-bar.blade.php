@@ -42,9 +42,9 @@
                         icon="ph-tag"
                         placeholder="Semua Kat. Penjualan"
                         :showChips="true"
-                        clearLabel="Semua (Tampilkan Semua)"
+                        clearLabel="Semua"
                         defaultMethod="resetSaleCategoriesToDefault"
-                        defaultLabel="Reset ke Default"
+                        defaultLabel="Reset Default"
                     />
                 </div>
             @endif
