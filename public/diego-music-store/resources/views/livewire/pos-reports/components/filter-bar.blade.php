@@ -33,6 +33,22 @@
                 </select>
             @endif
 
+            @if ($activeTab === 'sales')
+                <div class="min-w-[220px]">
+                    <x-pos.form.multiselect
+                        model="selectedSaleCategories"
+                        :options="$saleCategories ?? []"
+                        size="sm"
+                        icon="ph-tag"
+                        placeholder="Semua Kat. Penjualan"
+                        :showChips="true"
+                        clearLabel="Semua (Tampilkan Semua)"
+                        defaultMethod="resetSaleCategoriesToDefault"
+                        defaultLabel="Reset ke Default"
+                    />
+                </div>
+            @endif
+
             <div class="relative min-w-[200px]">
                 <i class="ph ph-magnifying-glass text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 text-xs"></i>
                 <input

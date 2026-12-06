@@ -59,12 +59,16 @@ features:
       - app/Livewire/Pos/PaymentModal.php
       - app/Livewire/Pos/ProductSearchModal.php
       - app/Livewire/POSTransactions.php
+      - app/Livewire/PosSaleCategories.php
+      - app/Actions/SaleCategory/CreateSaleCategory.php
+      - app/Actions/SaleCategory/UpdateSaleCategory.php
       - app/Helpers/PriceCensorHelper.php
       - app/Actions/Sales/CreatePOSSale.php
       - app/Actions/Sales/UpdatePOSSale.php
       - app/Actions/Sales/DeletePOSSale.php
       - app/Http/Controllers/POS/POSReceiptController.php
       - app/Models/Sale.php
+      - app/Models/SaleCategory.php
       - app/Models/SaleItem.php
       - app/Models/SalePayment.php
       - app/Models/PosHeldTransaction.php

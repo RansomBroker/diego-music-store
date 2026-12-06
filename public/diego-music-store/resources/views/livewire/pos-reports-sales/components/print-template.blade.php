@@ -64,6 +64,11 @@
         <div style="font-size: 9.5pt; margin-top: 4px; font-weight: bold;">
             PERIODE: {{ $dateFrom ? \Carbon\Carbon::parse($dateFrom)->format('d/m/Y') : 'AWAL' }} S/D {{ $dateTo ? \Carbon\Carbon::parse($dateTo)->format('d/m/Y') : 'SEKARANG' }}
         </div>
+        @if (!empty($selectedSaleCategories))
+            <div style="font-size: 8.5pt; margin-top: 3px; font-weight: bold;">
+                KATEGORI PENJUALAN: {{ strtoupper(implode(', ', $selectedSaleCategories)) }}
+            </div>
+        @endif
         @if (($summaryData['censored_count'] ?? 0) > 0)
             <div style="font-size: 8.5pt; margin-top: 4px; font-weight: bold;">
                 CATATAN: {{ $summaryData['censored_count'] }} TRANSAKSI BERTIER TERSENSOR DIKECUALIKAN DARI TOTAL &amp; DISENSOR (****)

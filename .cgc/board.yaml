@@ -597,7 +597,7 @@ tasks:
   summary: Kategori Penjualan dipisah per cabang (branch_id), tambah switch default
     laporan penjualan, dan ubah filter Laporan ERP > Laporan Penjualan menjadi multiple-select
     dropdown dengan auto-select kategori default.
-  status: draft_prd
+  status: testing
   priority: high
   entities:
   - SaleCategory
@@ -961,37 +961,37 @@ tasks:
       (boolean, default `false`) pada tabel `sale_categories`, mengubah constraint
       unique dari `name` menjadi `(branch_id, name)`, serta melakukan backfill aman
       untuk cabang eksisting tanpa memutus relasi `sales`, `customers`, dan `commission_schemes`.
-    done: false
+    done: true
   - text: Halaman **Kategori Penjualan FO** (`PosSaleCategories`) hanya menampilkan
       dan mengelola kategori milik cabang aktif, menyediakan switch/toggle **Tampilkan
       sebagai Default di Laporan Penjualan** (`show_in_sales_report_default`) di tabel
       & form create/edit, serta tidak membatasi hanya 1 kategori (bisa banyak kategori
       aktif sekaligus).
-    done: false
+    done: true
   - text: Cache kategori penjualan (`pos_sale_categories`) dipisah per cabang (`pos_sale_categories_branch_{branch_id}`)
       dan otomatis di-invalidate saat create/update/delete.
-    done: false
+    done: true
   - text: Seluruh konsumen `SaleCategory` di FO (`POS`, `WithCustomerManagement`,
       `WithCartManagement`, `WithPaymentHandling`, `PosCustomers`, `PosCommissions`,
       `OwnerDashboardWidgets`, `Sale::booted`) sudah memfilter berdasarkan `branch_id`
       terkait.
-    done: false
+    done: true
   - text: Halaman **Laporan ERP > Laporan Penjualan** (`PosReportsSales`) mengubah
       filter kategori penjualan menjadi **multiple-select dropdown** (mendukung pilih
       banyak, hapus chip/centang, dan opsi "Semua" / reset).
-    done: false
+    done: true
   - text: Saat membuka Laporan Penjualan (atau saat ganti cabang), kategori dengan
       `show_in_sales_report_default = true` pada cabang tersebut otomatis terpilih
       di multiple-select dropdown dan langsung memfilter KPI + tabel transaksi; jika
       tidak ada yang aktif default, laporan menampilkan semua kategori.
-    done: false
+    done: true
   - text: Export / Print Laporan Penjualan mengikuti filter multi-kategori yang sedang
       terpilih.
-    done: false
+    done: true
   - text: Unit & Feature test lulus untuk isolasi `SaleCategory` per cabang, toggle
       `show_in_sales_report_default`, pre-selection default di `PosReportsSales`,
       dan filter multi-kategori.
-    done: false
+    done: true
   revisions:
   - author: ai
     type: revision
@@ -1005,9 +1005,67 @@ tasks:
       default dropdown di PosSaleCategories + dampak ke tab-sales.blade.php, ReportHelper.php
       (multi-category), CustomerForm.php, dan OwnerDashboardWidgets.php.'
     created_at: '2026-12-05T10:59:40.432104+00:00'
-  test_evidence: []
+  - author: ai
+    type: status_note
+    message: 'Memulai implementasi TASK-002: isolasi SaleCategory per cabang, switch
+      default laporan penjualan, kloning cabang baru, dan filter multiple-select dropdown
+      di PosReportsSales.'
+    created_at: '2026-12-06T02:15:03.484894+00:00'
+  test_evidence:
+  - changed_files:
+    - docs/cgc-features.yaml
+    - public/diego-music-store/database/migrations/2026_12_06_000200_isolate_sale_categories_and_add_report_default.php
+    - public/diego-music-store/app/Models/SaleCategory.php
+    - public/diego-music-store/app/Models/Branch.php
+    - public/diego-music-store/app/Models/Sale.php
+    - public/diego-music-store/app/Actions/SaleCategory/CreateSaleCategory.php
+    - public/diego-music-store/app/Actions/SaleCategory/UpdateSaleCategory.php
+    - public/diego-music-store/app/Actions/Branch/CreateBranch.php
+    - public/diego-music-store/app/Helpers/ReportHelper.php
+    - public/diego-music-store/app/Livewire/PosSaleCategories.php
+    - public/diego-music-store/app/Livewire/POS.php
+    - public/diego-music-store/app/Livewire/Traits/POS/WithCustomerManagement.php
+    - public/diego-music-store/app/Livewire/PosCustomers.php
+    - public/diego-music-store/app/Filament/Resources/Customers/Schemas/CustomerForm.php
+    - public/diego-music-store/app/Livewire/PosCommissions.php
+    - public/diego-music-store/app/Filament/Resources/CommissionSchemes/CommissionSchemeResource.php
+    - public/diego-music-store/app/Livewire/OwnerDashboardWidgets.php
+    - public/diego-music-store/app/Livewire/PosReportsSales.php
+    - public/diego-music-store/app/Livewire/PosReports.php
+    - public/diego-music-store/resources/views/components/pos/form/multiselect.blade.php
+    - public/diego-music-store/resources/views/livewire/pos-sale-categories/components/categories-table.blade.php
+    - public/diego-music-store/resources/views/livewire/pos-sale-categories/components/category-modal.blade.php
+    - public/diego-music-store/resources/views/livewire/pos-reports-sales/components/filter-card.blade.php
+    - public/diego-music-store/resources/views/livewire/pos-reports-sales/components/print-template.blade.php
+    - public/diego-music-store/resources/views/livewire/pos-reports/components/filter-bar.blade.php
+    - public/diego-music-store/tests/Feature/SaleCategoryBranchIsolationAndReportFilterTest.php
+    test_summary: 'Migration 2026_12_06_000200_isolate_sale_categories_and_add_report_default
+      executed DONE. Ran 10 Feature test suites (SaleCategoryBranchIsolationAndReportFilterTest,
+      PosSaleCategoriesTest, PosReportsTest, PosCustomersTest, RelationalForeignKeysSyncTest,
+      OwnerDashboardWidgetsTest, FrontOfficePriceCensorIsolationTest, MultiBranchBackofficeScopingTest,
+      MultiBranchFrontOfficeScopingTest, Actions/POSActionsTest): 52 passed (307 assertions),
+      0 failed, 0 skipped.'
+    impact_verified:
+    - path: app/Livewire/PosSaleCategories.php + categories-table + category-modal
+        (filter per cabang, unique(branch_id, name), toggle is_default & multi-select
+        show_in_sales_report_default)
+      verified: true
+    - path: app/Models/SaleCategory.php + Branch.php + Sale.php + CreateSaleCategory
+        + UpdateSaleCategory + CreateBranch (cache per cabang, backfill & kloning
+        cabang baru terisolasi)
+      verified: true
+    - path: app/Livewire/PosReportsSales.php + filter-card + print-template + app/Livewire/PosReports.php
+        + filter-bar + ReportHelper.php (multiple-select dropdown dengan chips/Reset/Semua,
+        auto-select show_in_sales_report_default cabang aktif, fallback semua jika
+        kosong, sinkron dengan sensor harga)
+      verified: true
+    - path: app/Livewire/POS.php + WithCustomerManagement.php + PosCustomers.php +
+        CustomerForm.php + PosCommissions.php + CommissionSchemeResource.php + OwnerDashboardWidgets.php
+        (semua opsi & resolver SaleCategory ter-scope per cabang)
+      verified: true
+    submitted_at: '2026-12-06T02:23:41.381107+00:00'
   created_at: '2026-12-05T10:52:32.839343+00:00'
-  updated_at: '2026-12-05T10:59:40.432124+00:00'
+  updated_at: '2026-12-06T02:23:41.381147+00:00'
 - id: TASK-003
   prd_id: PRD-003-mode-harga-pricing-tier-hpp-harga-jual-dasar-per
   epic_id: ''
@@ -2883,4 +2941,4 @@ tasks:
   test_evidence: []
   created_at: '2026-12-05T12:29:04.170322+00:00'
   updated_at: '2026-12-05T12:29:06.579443+00:00'
-updated_at: '2026-12-06T01:28:53.541021+00:00'
+updated_at: '2026-12-06T02:23:41.381465+00:00'

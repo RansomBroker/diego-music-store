@@ -57,7 +57,10 @@ class Sale extends Model
                     $sale->sale_category = $cat->name;
                 }
             } elseif (! $sale->sale_category_id && ! empty($sale->sale_category)) {
-                $cat = SaleCategory::whereRaw('LOWER(TRIM(name)) = ?', [strtolower(trim((string) $sale->sale_category))])->first();
+                $cat = SaleCategory::query()
+                    ->when($sale->branch_id, fn ($q) => $q->where('branch_id', $sale->branch_id))
+                    ->whereRaw('LOWER(TRIM(name)) = ?', [strtolower(trim((string) $sale->sale_category))])
+                    ->first();
                 if ($cat) {
                     $sale->sale_category_id = $cat->id;
                 }
@@ -202,10 +205,7 @@ class Sale extends Model
         $branchTag = self::resolveBranchInvoiceTag($branchId);
 
         if ($categoryName) {
-            $cachedCategories = cache()->get('pos_sale_categories');
-            $category = $cachedCategories
-                ? $cachedCategories->firstWhere('name', $categoryName)
-                : \App\Models\SaleCategory::where('name', $categoryName)->first();
+            $category = SaleCategory::resolveByNameForBranch($categoryName, $branchId);
             if ($category && !empty($category->prefix)) {
                 $prefix = $category->prefix;
                 $normalizedPrefix = rtrim(trim($prefix), '-');

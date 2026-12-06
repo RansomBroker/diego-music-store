@@ -128,7 +128,7 @@ class PosCustomers extends Component
         $this->customer_label_id  = $customer->customer_label_id;
         $activeBranchId = BranchHelper::getActiveBranchId();
         $this->pricing_tier_id    = PricingTier::resolveIdForBranch($customer->pricing_tier_id, $activeBranchId) ?? $customer->pricing_tier_id;
-        $this->sale_category_id   = $customer->sale_category_id;
+        $this->sale_category_id   = SaleCategory::resolveIdForBranch($customer->sale_category_id, $activeBranchId) ?? $customer->sale_category_id;
         $this->is_loyalty_member  = (bool) $customer->is_loyalty_member;
         $this->loyalty_points     = (int) $customer->loyalty_points;
 
@@ -139,13 +139,17 @@ class PosCustomers extends Component
     public function save(): void
     {
         abort_unless(PermissionHelper::can(auth()->user(), ($this->isEditing && $this->editingId) ? 'fo.customers.edit' : 'fo.customers.create'), 403);
+        $activeBranchId = BranchHelper::getActiveBranchId();
         $this->validate([
             'name'             => 'required|string|max:255',
             'phone'            => 'nullable|string|max:20|unique:customers,phone,' . ($this->editingId ?? 'NULL'),
             'email'            => 'nullable|email|max:255',
             'address'          => 'nullable|string|max:500',
             'date_of_birth'    => 'nullable|date',
-            'sale_category_id' => 'nullable|exists:sale_categories,id',
+            'sale_category_id' => [
+                'nullable',
+                \Illuminate\Validation\Rule::exists('sale_categories', 'id')->when($activeBranchId, fn ($r) => $r->where('branch_id', $activeBranchId)),
+            ],
             'loyalty_points'   => 'integer|min:0',
         ], [
             'name.required'   => 'Nama pelanggan wajib diisi.',
@@ -469,7 +473,7 @@ class PosCustomers extends Component
             'customers'       => $customers,
             'labels'          => CustomerLabel::orderBy('name')->get(),
             'pricingTiers'    => PricingTier::forBranch($userBranchId)->orderBy('name')->get(),
-            'saleCategories'  => SaleCategory::orderBy('name')->get(),
+            'saleCategories'  => SaleCategory::forBranch($userBranchId)->orderBy('name')->get(),
             'selectedLogoUrl' => $selectedLogoUrl,
         ])->layout('layouts.pos', ['title' => 'Data Pelanggan — POS']);
     }

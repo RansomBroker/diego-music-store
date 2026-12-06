@@ -96,14 +96,45 @@ class PostPurchaseTransaction
                     'hpp' => $newHpp,
                 ]);
 
-                // Sync HPP (after shipping & weighted average) to product variant master and HPP-following tiers
-                $variantUpdates = [
-                    'hpp' => $newHpp,
-                ];
-                if ($detail->update_cost_price) {
-                    $variantUpdates['cost_price'] = $detail->price;
+                // Sync HPP & cost_price to destination branch pricing and only mutate global variant when not shared across branches
+                $variant = $detail->productVariant;
+                $isSharedWithOtherBranch = $destinationBranchId
+                    && (ProductBranchStock::where('product_variant_id', $detail->product_variant_id)->where('branch_id', '!=', $destinationBranchId)->exists()
+                        || \App\Models\ProductBranchPrice::where('product_variant_id', $detail->product_variant_id)->where('branch_id', '!=', $destinationBranchId)->exists());
+
+                if ($destinationBranchId && $variant) {
+                    $existingBranchPrice = \App\Models\ProductBranchPrice::where('product_variant_id', $variant->id)
+                        ->where('branch_id', $destinationBranchId)
+                        ->first();
+
+                    \App\Models\ProductBranchPrice::updateOrCreate(
+                        [
+                            'product_variant_id' => $variant->id,
+                            'branch_id' => $destinationBranchId,
+                        ],
+                        [
+                            'price' => $existingBranchPrice ? (int) $existingBranchPrice->price : (int) $variant->price,
+                            'cost_price' => $detail->update_cost_price
+                                ? (int) $detail->price
+                                : ($existingBranchPrice ? (int) $existingBranchPrice->cost_price : (int) $variant->cost_price),
+                            'hpp' => $newHpp,
+                            'discount_value' => $existingBranchPrice ? (float) $existingBranchPrice->discount_value : (float) $variant->discount_value,
+                            'discount_type' => $existingBranchPrice?->discount_type ?: ($variant->discount_type ?: 'fixed'),
+                            'tax_value' => $existingBranchPrice ? (float) $existingBranchPrice->tax_value : (float) $variant->tax_value,
+                            'tax_type' => $existingBranchPrice?->tax_type ?: ($variant->tax_type ?: 'percent'),
+                        ]
+                    );
                 }
-                $detail->productVariant->update($variantUpdates);
+
+                if ($variant && ! $isSharedWithOtherBranch) {
+                    $variantUpdates = [
+                        'hpp' => $newHpp,
+                    ];
+                    if ($detail->update_cost_price) {
+                        $variantUpdates['cost_price'] = $detail->price;
+                    }
+                    $variant->update($variantUpdates);
+                }
 
                 $followingTiers = \App\Models\PricingTier::query()
                     ->forBranch($destinationBranchId ? (int) $destinationBranchId : null)

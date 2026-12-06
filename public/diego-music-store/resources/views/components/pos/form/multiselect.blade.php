@@ -6,6 +6,10 @@
     'placeholder' => 'Pilih...',
     'size' => 'md',
     'rounded' => 'rounded-xl',
+    'showChips' => false,
+    'clearLabel' => 'Semua (Reset)',
+    'defaultMethod' => null,
+    'defaultLabel' => 'Default',
 ])
 
 @php
@@ -18,6 +22,13 @@
     $iconClass = $size === 'sm' ? 'left-3 text-sm' : 'left-3.5 text-base';
     $rightPadding = $size === 'sm' ? 'pr-8' : 'pr-10';
     $caretClass = $size === 'sm' ? 'right-3 text-xs' : 'right-3.5 text-sm';
+
+    $optionLabelsByValue = [];
+    foreach ($options as $val => $text) {
+        $optVal = (string) (is_object($text) ? ($text->id ?? $text->name) : (is_array($text) ? ($text['value'] ?? $val) : (is_numeric($val) ? $text : $val)));
+        $optLbl = (string) (is_object($text) ? $text->name : (is_array($text) ? ($text['label'] ?? $text['name'] ?? $val) : $text));
+        $optionLabelsByValue[$optVal] = $optLbl;
+    }
 @endphp
 
 <div>
@@ -37,7 +48,7 @@
             @click="open = !open"
             class="relative w-full text-left {{ $paddingClass }} {{ $rightPadding }} {{ $paddingY }} bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 {{ $rounded }} outline-hidden focus:outline-hidden font-bold {{ $textSize }} focus:ring-2 focus:ring-primary dark:focus:ring-blue-500 text-slate-800 dark:text-slate-100 appearance-none cursor-pointer"
         >
-            <span class="block truncate" x-text="(selected && selected.length > 0) ? selected.length + ' Terpilih' : '{{ $placeholder }}'" :class="(!selected || selected.length === 0) ? 'text-slate-400 font-normal' : ''"></span>
+            <span class="block truncate" x-text="(selected && selected.length > 0) ? (selected.length <= 2 ? selected.join(', ') : selected.length + ' Terpilih') : '{{ $placeholder }}'" :class="(!selected || selected.length === 0) ? 'text-slate-400 font-normal' : ''"></span>
         </button>
 
         <i class="ph ph-caret-down text-slate-400 dark:text-slate-500 absolute {{ $caretClass }} top-1/2 -translate-y-1/2 pointer-events-none z-10"></i>
@@ -47,8 +58,27 @@
             x-transition
             x-cloak
             style="display: none;"
-            class="absolute z-50 min-w-full sm:min-w-[230px] mt-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-lg max-h-60 overflow-y-auto"
+            class="absolute z-50 min-w-full sm:min-w-[230px] mt-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-lg max-h-64 overflow-y-auto"
         >
+            <div class="px-2.5 py-2 border-b border-slate-100 dark:border-slate-700 flex items-center justify-between gap-2 bg-slate-50/70 dark:bg-slate-900/50">
+                <button
+                    type="button"
+                    @click="selected = []"
+                    class="text-[11px] font-bold text-slate-600 dark:text-slate-300 hover:text-primary dark:hover:text-blue-400 cursor-pointer"
+                >
+                    {{ $clearLabel }}
+                </button>
+                @if ($defaultMethod)
+                    <button
+                        type="button"
+                        wire:click="{{ $defaultMethod }}"
+                        class="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
+                    >
+                        {{ $defaultLabel }}
+                    </button>
+                @endif
+            </div>
+
             <div class="p-2 space-y-1">
                 @if (empty($options) || (is_object($options) && $options->isEmpty()))
                     <div class="text-xs text-slate-500 text-center py-2">Tidak ada opsi</div>
@@ -71,5 +101,23 @@
                 @endif
             </div>
         </div>
+
+        @if ($showChips)
+            <div x-show="selected && selected.length > 0" x-cloak class="flex flex-wrap gap-1 mt-1.5">
+                <template x-for="itemVal in (selected || [])" :key="itemVal">
+                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800/50">
+                        <span x-text="{{ \Illuminate\Support\Js::from($optionLabelsByValue) }}[itemVal] ?? itemVal"></span>
+                        <button
+                            type="button"
+                            @click="selected = selected.filter(v => String(v) !== String(itemVal))"
+                            class="hover:text-rose-600 dark:hover:text-rose-400 leading-none cursor-pointer"
+                            title="Hapus pilihan"
+                        >
+                            &times;
+                        </button>
+                    </span>
+                </template>
+            </div>
+        @endif
     </div>
 </div>

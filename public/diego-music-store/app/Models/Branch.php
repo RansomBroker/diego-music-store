@@ -75,6 +75,25 @@ class Branch extends Model
         'monthly_off_days_quota' => 'integer',
     ];
 
+    protected static function booted(): void
+    {
+        static::created(function (Branch $branch): void {
+            if (static::query()->whereKeyNot($branch->id)->exists()) {
+                return;
+            }
+
+            if (\Illuminate\Support\Facades\Schema::hasColumn('sale_categories', 'branch_id')) {
+                $claimed = SaleCategory::query()
+                    ->whereNull('branch_id')
+                    ->update(['branch_id' => (int) $branch->id]);
+
+                if ($claimed > 0) {
+                    SaleCategory::forgetBranchCache((int) $branch->id);
+                }
+            }
+        });
+    }
+
     /**
      * Resolve shift start & end times (HH:MM:SS) for the given date based on day-of-week schedules,
      * falling back to the branch's default shift_start_time / shift_end_time.
@@ -208,5 +227,13 @@ class Branch extends Model
     public function pricingTiers(): HasMany
     {
         return $this->hasMany(PricingTier::class);
+    }
+
+    /**
+     * Get the sale categories belonging to this branch.
+     */
+    public function saleCategories(): HasMany
+    {
+        return $this->hasMany(SaleCategory::class);
     }
 }

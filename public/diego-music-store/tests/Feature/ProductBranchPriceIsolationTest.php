@@ -285,4 +285,103 @@ class ProductBranchPriceIsolationTest extends TestCase
             @unlink($csvPath);
         }
     }
+
+    public function test_posting_purchase_in_branch_b_isolates_cost_price_hpp_and_tiers_from_branch_a(): void
+    {
+        $this->seed(\Database\Seeders\RoleAndPermissionSeeder::class);
+        $this->seed(\Database\Seeders\AccountSeeder::class);
+
+        [$branchA, $branchB] = $this->createTwoBranches();
+
+        $owner = \App\Models\User::factory()->create(['is_active' => true]);
+        $owner->assignRole('owner');
+        $owner->branches()->sync([$branchA->id, $branchB->id]);
+        $this->actingAs($owner);
+
+        $tierHppA = \App\Models\PricingTier::create([
+            'branch_id' => $branchA->id,
+            'name' => 'Transfer HPP',
+            'price_follows_hpp' => true,
+            'censor_prices' => true,
+        ]);
+        $tierHppB = \App\Models\PricingTier::create([
+            'branch_id' => $branchB->id,
+            'name' => 'Transfer HPP',
+            'price_follows_hpp' => true,
+            'censor_prices' => true,
+        ]);
+
+        session(['pos_active_branch_id' => $branchA->id]);
+        $product = app(CreateProduct::class)->execute([
+            'name' => 'Senar Shared Purchase',
+            'type' => 'physical',
+            'has_variants' => false,
+            'sku' => 'SHARED-PUR-01',
+            'price' => 150000,
+            'cost_price' => 90000,
+            'hpp' => 90000,
+            'branch_id' => $branchA->id,
+        ]);
+        $variant = $product->variants()->firstOrFail();
+
+        \App\Models\ProductTierPrice::create([
+            'product_variant_id' => $variant->id,
+            'pricing_tier_id' => $tierHppA->id,
+            'price' => 90000,
+        ]);
+
+        // Import same product into Branch B with Branch B's own pricing & zero stock
+        app(ImportProducts::class)->executeRows([
+            [
+                'kode_barang' => 'SHARED-PUR-01',
+                'nama_stok' => 'Senar Shared Purchase',
+                'kategori_barang' => 'Akustik',
+                'harga_beli' => 75000,
+                'netto' => 75000,
+                'disc' => 0,
+                'het' => 130000,
+                'harga_jual' => 130000,
+                'jlh_stok' => '0 PCS',
+            ],
+        ], $branchB->id);
+
+        $supplier = \App\Models\Supplier::create(['name' => 'Supplier Test', 'is_active' => true]);
+        $unit = \App\Models\Unit::create(['name' => 'Pcs', 'code' => 'PCS', 'conversion_factor' => 1, 'is_active' => true]);
+
+        // Post purchase in Branch B updating cost_price & HPP to 80.000
+        app(\App\Actions\Procurement\CreatePurchaseTransaction::class)->execute([
+            'transaction_date' => now()->format('Y-m-d'),
+            'supplier_id' => $supplier->id,
+            'branch_id' => $branchB->id,
+            'warehouse_id' => $branchB->id,
+            'purchase_type' => \App\Models\PurchaseTransaction::TYPE_TUNAI,
+            'status' => 'posted',
+            'items' => [
+                [
+                    'product_variant_id' => $variant->id,
+                    'qty_received' => 5,
+                    'qty_bonus' => 0,
+                    'unit_id' => $unit->id,
+                    'price' => 80000,
+                    'update_cost_price' => true,
+                    'discount_value' => 0,
+                    'tax_rate' => 0,
+                ],
+            ],
+        ]);
+
+        $variant = $variant->fresh(['branchPrices', 'branchStocks', 'tierPrices']);
+
+        // Branch B updated cleanly
+        $this->assertSame(80000, $variant->costPriceForBranch($branchB->id));
+        $this->assertSame(80000, $variant->hppForBranch($branchB->id));
+        $this->assertSame(80000, $variant->priceForTier($tierHppB->id, $branchB->id));
+
+        // Branch A & global master variant MUST remain completely untouched (90.000)
+        $this->assertSame(90000, $variant->costPriceForBranch($branchA->id));
+        $this->assertSame(90000, $variant->hppForBranch($branchA->id));
+        $this->assertSame(90000, $variant->priceForTier($tierHppA->id, $branchA->id));
+        $this->assertSame(90000, (int) $variant->cost_price);
+        $this->assertSame(90000, (int) $variant->hpp);
+    }
 }

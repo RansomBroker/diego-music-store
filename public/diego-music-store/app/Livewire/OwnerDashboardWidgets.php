@@ -69,8 +69,20 @@ class OwnerDashboardWidgets extends Component
             ->orderBy('category')
             ->pluck('category');
 
+        $allowedBranchIds = $branches->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $selectedBranchId = $this->branchId !== '' ? (int) $this->branchId : null;
+
         $saleCategories = class_exists(SaleCategory::class)
-            ? SaleCategory::pluck('name')
+            ? SaleCategory::query()
+                ->when(
+                    $selectedBranchId,
+                    fn ($q) => $q->where('branch_id', $selectedBranchId),
+                    fn ($q) => $allowedBranchIds !== [] ? $q->whereIn('branch_id', $allowedBranchIds) : $q
+                )
+                ->orderBy('name')
+                ->pluck('name')
+                ->unique()
+                ->values()
             : collect(['Retail', 'Grosir', 'Pro Project', 'Online']);
 
         return view('livewire.owner-dashboard-widgets', array_merge($dashboardData, [

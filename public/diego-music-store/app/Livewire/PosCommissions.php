@@ -95,7 +95,10 @@ class PosCommissions extends Component
             $this->rate = (float) $scheme->rate;
             $this->appliesTo = $scheme->applies_to;
             $this->targetProductId = $scheme->target_product_id;
-            $this->targetSaleCategoryId = $scheme->target_sale_category_id;
+            $schemeBranchId = $scheme->branch_id ?: $this->filterBranchId ?: BranchHelper::getActiveBranchId();
+            $this->targetSaleCategoryId = $scheme->target_sale_category_id
+                ? (SaleCategory::resolveIdForBranch((int) $scheme->target_sale_category_id, $schemeBranchId) ?? $scheme->target_sale_category_id)
+                : null;
             $this->targetEmployeeIds = $scheme->employees->pluck('id')->map(fn($v) => (int)$v)->toArray();
             if ($scheme->employee_id && !in_array($scheme->employee_id, $this->targetEmployeeIds)) {
                 $this->targetEmployeeIds[] = (int) $scheme->employee_id;
@@ -132,13 +135,18 @@ class PosCommissions extends Component
             $this->minMonthlySalesTarget = $cleaned !== '' ? (float) $cleaned : 0;
         }
 
+        $targetBranchId = $this->filterBranchId ?: BranchHelper::getActiveBranchId();
+
         $this->validate([
             'schemeName' => 'required|string|max:255',
             'calculationType' => 'required|in:percentage,fixed_amount',
             'rate' => 'required|numeric|min:0',
             'appliesTo' => 'required|in:all_sales,category,product',
             'targetProductId' => 'nullable|exists:products,id',
-            'targetSaleCategoryId' => 'nullable|exists:sale_categories,id',
+            'targetSaleCategoryId' => [
+                'nullable',
+                \Illuminate\Validation\Rule::exists('sale_categories', 'id')->when($targetBranchId, fn ($r) => $r->where('branch_id', $targetBranchId)),
+            ],
             'targetEmployeeIds' => 'nullable|array',
             'targetEmployeeIds.*' => 'exists:employees,id',
             'minMonthlySalesTarget' => 'nullable|numeric|min:0',
@@ -526,7 +534,7 @@ class PosCommissions extends Component
             ->when($targetBranchId, fn ($q) => $q->whereHas('variants.branchStocks', fn ($bs) => $bs->where('branch_id', $targetBranchId)))
             ->orderBy('name', 'asc')
             ->get();
-        $categories = SaleCategory::orderBy('name', 'asc')->get();
+        $categories = SaleCategory::forBranch($targetBranchId)->orderBy('name', 'asc')->get();
 
         // Management can review all staff; regular users only see their own recap.
         $employeesQuery = Employee::with(['user', 'branch'])

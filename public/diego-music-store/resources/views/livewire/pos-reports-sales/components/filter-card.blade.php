@@ -112,12 +112,17 @@
             <!-- Col 9: Kategori Penjualan -->
             <div>
                 <label class="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-1 block">Kategori Penjualan</label>
-                <x-pos.form.select model="selectedSaleCategory" :live="true" size="sm" icon="ph-tag">
-                    <option value="">Semua Kat. Penjualan</option>
-                    @foreach ($saleCategories as $sc)
-                        <option value="{{ $sc }}">{{ $sc }}</option>
-                    @endforeach
-                </x-pos.form.select>
+                <x-pos.form.multiselect
+                    model="selectedSaleCategories"
+                    :options="$saleCategories"
+                    size="sm"
+                    icon="ph-tag"
+                    placeholder="Semua Kat. Penjualan"
+                    :showChips="true"
+                    clearLabel="Semua (Tampilkan Semua)"
+                    defaultMethod="resetSaleCategoriesToDefault"
+                    defaultLabel="Reset ke Default"
+                />
             </div>
 
             <!-- Col 10: Kategori Barang -->

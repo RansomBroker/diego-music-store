@@ -30,6 +30,8 @@ class ReportHelper
         }
         if (!empty($filters['branchId'])) {
             $query->where('branch_id', $filters['branchId']);
+        } elseif (!empty($filters['branchIds']) && is_array($filters['branchIds'])) {
+            $query->whereIn('branch_id', array_map('intval', $filters['branchIds']));
         }
         if (!empty($filters['customerId'])) {
             $query->where('customer_id', $filters['customerId']);
@@ -51,8 +53,57 @@ class ReportHelper
         if (!empty($filters['cashierId'])) {
             $query->where('created_by', $filters['cashierId']);
         }
-        if (!empty($filters['saleCategory'])) {
-            $query->where('sale_category', $filters['saleCategory']);
+
+        $rawSaleCategories = [];
+        if (!empty($filters['saleCategories'])) {
+            $rawSaleCategories = is_array($filters['saleCategories']) ? $filters['saleCategories'] : [$filters['saleCategories']];
+        } elseif (!empty($filters['saleCategory'])) {
+            $rawSaleCategories = is_array($filters['saleCategory']) ? $filters['saleCategory'] : [$filters['saleCategory']];
+        }
+        $rawSaleCategories = array_values(array_filter(array_map(
+            fn ($v) => trim((string) $v),
+            $rawSaleCategories
+        ), fn ($v) => $v !== ''));
+
+        if ($rawSaleCategories !== []) {
+            $numericCategoryIds = array_values(array_unique(array_map(
+                'intval',
+                array_filter($rawSaleCategories, fn ($v) => ctype_digit($v))
+            )));
+            $normalizedNames = array_values(array_unique(array_map(
+                fn ($v) => mb_strtolower($v),
+                $rawSaleCategories
+            )));
+
+            $categoryQuery = \App\Models\SaleCategory::query();
+            if (!empty($filters['branchId'])) {
+                $categoryQuery->where('branch_id', (int) $filters['branchId']);
+            } elseif (!empty($filters['branchIds']) && is_array($filters['branchIds'])) {
+                $categoryQuery->whereIn('branch_id', array_map('intval', $filters['branchIds']));
+            }
+
+            $matchedIds = [];
+            if ($normalizedNames !== []) {
+                $placeholders = implode(', ', array_fill(0, count($normalizedNames), '?'));
+                $matchedIds = (clone $categoryQuery)
+                    ->whereRaw("LOWER(TRIM(name)) IN ({$placeholders})", $normalizedNames)
+                    ->pluck('id')
+                    ->map(fn ($id) => (int) $id)
+                    ->all();
+            }
+
+            $allCategoryIds = array_values(array_unique(array_merge($numericCategoryIds, $matchedIds)));
+
+            $query->where(function ($sub) use ($allCategoryIds, $normalizedNames) {
+                if ($allCategoryIds !== []) {
+                    $sub->whereIn('sale_category_id', $allCategoryIds);
+                }
+                if ($normalizedNames !== []) {
+                    $placeholders = implode(', ', array_fill(0, count($normalizedNames), '?'));
+                    $method = $allCategoryIds !== [] ? 'orWhereRaw' : 'whereRaw';
+                    $sub->{$method}("LOWER(TRIM(sale_category)) IN ({$placeholders})", $normalizedNames);
+                }
+            });
         }
         if (!empty($filters['productCategory'])) {
             $query->whereHas('items.variant.product', fn($pq) => $pq->where('category', $filters['productCategory']));

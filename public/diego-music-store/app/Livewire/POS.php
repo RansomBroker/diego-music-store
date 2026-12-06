@@ -201,7 +201,10 @@ class POS extends Component
                     
                     $this->selectedSalesRepId = $sale->sales_rep_id;
                     $this->selectedSalesRepName = $sale->salesRep->name ?? '';
-                    $this->saleCategory = $sale->sale_category;
+                    $resolvedCategoryName = $sale->sale_category_id
+                        ? (\App\Models\SaleCategory::resolveForBranch((int) $sale->sale_category_id, (int) $this->selectedBranchId)?->name ?? $sale->sale_category)
+                        : $sale->sale_category;
+                    $this->saleCategory = $resolvedCategoryName;
                     $this->discountValue = $sale->discount_amount;
                     $this->discountType = 'fixed';
                     $this->enableTax = $sale->tax_amount > 0;
@@ -546,10 +549,12 @@ class POS extends Component
             ->get();
     }
 
-    // Get all sale categories (default category placed first)
+    // Get all sale categories for active branch (default POS category placed first)
     public function getSaleCategoriesProperty()
     {
-        return cache()->remember('pos_sale_categories', 600, fn() => \App\Models\SaleCategory::orderByDesc('is_default')->orderBy('id')->get());
+        $branchId = $this->selectedBranchId ? (int) $this->selectedBranchId : null;
+
+        return \App\Models\SaleCategory::getCachedForBranch($branchId);
     }
 
     protected function getDefaultSaleCategoryName(): string

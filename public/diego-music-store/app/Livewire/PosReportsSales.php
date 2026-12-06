@@ -5,13 +5,15 @@ namespace App\Livewire;
 use Livewire\Component;
 use Livewire\WithPagination;
 use Illuminate\Pagination\LengthAwarePaginator;
+use App\Helpers\BranchHelper;
 use App\Helpers\PermissionHelper;
 use App\Helpers\ReportHelper;
 use App\Models\Branch;
 use App\Models\Customer;
-use App\Models\User;
-use App\Models\Sale;
 use App\Models\Product;
+use App\Models\Sale;
+use App\Models\SaleCategory;
+use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
@@ -28,7 +30,7 @@ class PosReportsSales extends Component
     public array $selectedPaymentMethod = [];
     public ?int $selectedSalesRepId = null;
     public ?int $selectedCashierId = null;
-    public ?string $selectedSaleCategory = null;
+    public array $selectedSaleCategories = [];
     public ?string $selectedProductCategory = null;
     public ?int $selectedProductId = null;
     public ?string $search = '';
@@ -50,11 +52,34 @@ class PosReportsSales extends Component
         if (in_array($propertyName, [
             'search', 'viewMode', 'dateFrom', 'dateTo', 'selectedBranchId',
             'selectedCustomerId', 'selectedPaymentMethod', 'selectedSalesRepId',
-            'selectedCashierId', 'selectedSaleCategory', 'selectedProductCategory',
+            'selectedCashierId', 'selectedSaleCategories', 'selectedProductCategory',
             'selectedProductId', 'perPage'
         ])) {
             $this->resetPage();
         }
+    }
+
+    public function updatedSelectedBranchId($value): void
+    {
+        $allowedBranchIds = BranchHelper::getAllowedBranchesQuery()
+            ->pluck('branches.id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        $requestedBranchId = (int) ($value ?: 0);
+        if ($requestedBranchId && in_array($requestedBranchId, $allowedBranchIds, true)) {
+            $this->applyDefaultSaleCategoriesForBranch($requestedBranchId);
+        } elseif ($value === '' || $value === null) {
+            if (BranchHelper::canAccessAllBranches() && count($allowedBranchIds) > 1) {
+                $this->selectedBranchId = null;
+                $this->applyDefaultSaleCategoriesForBranch(null, $allowedBranchIds);
+            } else {
+                $activeId = BranchHelper::getActiveBranchId();
+                $this->selectedBranchId = $activeId;
+                $this->applyDefaultSaleCategoriesForBranch($activeId);
+            }
+        }
+        $this->resetPage();
     }
 
     /**
@@ -69,9 +94,56 @@ class PosReportsSales extends Component
     {
         $this->dateFrom = Carbon::now()->startOfMonth()->format('Y-m-d');
         $this->dateTo = Carbon::now()->format('Y-m-d');
-        if (!$this->selectedBranchId) {
-            $this->selectedBranchId = \App\Helpers\BranchHelper::getActiveBranchId();
+        $allowedBranchIds = BranchHelper::getAllowedBranchesQuery()
+            ->pluck('branches.id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        if (! $this->selectedBranchId) {
+            $this->selectedBranchId = BranchHelper::getActiveBranchId();
         }
+
+        $this->applyDefaultSaleCategoriesForBranch($this->selectedBranchId, $allowedBranchIds);
+    }
+
+    public function applyDefaultSaleCategoriesForBranch(?int $branchId, ?array $allowedBranchIds = null): void
+    {
+        if ($branchId) {
+            $this->selectedSaleCategories = SaleCategory::forBranch($branchId)
+                ->where('show_in_sales_report_default', true)
+                ->orderBy('name')
+                ->pluck('name')
+                ->values()
+                ->all();
+
+            return;
+        }
+
+        $branchIds = $allowedBranchIds ?? BranchHelper::getAllowedBranchesQuery()
+            ->pluck('branches.id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        $this->selectedSaleCategories = SaleCategory::query()
+            ->when($branchIds !== [], fn ($q) => $q->whereIn('branch_id', $branchIds))
+            ->where('show_in_sales_report_default', true)
+            ->orderBy('name')
+            ->pluck('name')
+            ->unique(fn ($v) => mb_strtolower(trim((string) $v)))
+            ->values()
+            ->all();
+    }
+
+    public function resetSaleCategoriesToDefault(): void
+    {
+        $this->applyDefaultSaleCategoriesForBranch($this->selectedBranchId);
+        $this->resetPage();
+    }
+
+    public function clearSaleCategories(): void
+    {
+        $this->selectedSaleCategories = [];
+        $this->resetPage();
     }
 
     public function setQuickDateRange(string $preset)
@@ -99,12 +171,12 @@ class PosReportsSales extends Component
 
     public function resetFilters()
     {
-        $this->selectedBranchId = null;
+        $this->selectedBranchId = BranchHelper::getActiveBranchId();
         $this->selectedCustomerId = null;
         $this->selectedPaymentMethod = [];
         $this->selectedSalesRepId = null;
         $this->selectedCashierId = null;
-        $this->selectedSaleCategory = null;
+        $this->applyDefaultSaleCategoriesForBranch($this->selectedBranchId);
         $this->selectedProductCategory = null;
         $this->selectedProductId = null;
         $this->search = '';
@@ -115,15 +187,26 @@ class PosReportsSales extends Component
 
     public function render()
     {
-        $branches = \App\Helpers\BranchHelper::getAllowedBranchesQuery()->get();
-        $allowedBranchIds = \App\Helpers\BranchHelper::getAllowedBranchesQuery()->pluck('branches.id')->map(fn ($id) => (int) $id)->all();
+        $branches = BranchHelper::getAllowedBranchesQuery()->get();
+        $allowedBranchIds = BranchHelper::getAllowedBranchesQuery()->pluck('branches.id')->map(fn ($id) => (int) $id)->all();
+        $canViewAllAllowedBranches = BranchHelper::canAccessAllBranches() && count($allowedBranchIds) > 1;
+
         $requestedBranchId = (int) ($this->selectedBranchId ?? 0);
-        $activeBranchId = $requestedBranchId && in_array($requestedBranchId, $allowedBranchIds, true)
-            ? $requestedBranchId
-            : \App\Helpers\BranchHelper::getActiveBranchId();
-        abort_unless(in_array($activeBranchId, $allowedBranchIds, true), 403);
-        $this->selectedBranchId = $activeBranchId;
-        $currentBranch = Branch::findOrFail($activeBranchId);
+        if ($requestedBranchId > 0) {
+            abort_unless(in_array($requestedBranchId, $allowedBranchIds, true), 403);
+            $activeBranchId = $requestedBranchId;
+            $this->selectedBranchId = $activeBranchId;
+            $currentBranch = Branch::findOrFail($activeBranchId);
+        } elseif ($canViewAllAllowedBranches) {
+            $activeBranchId = null;
+            $this->selectedBranchId = null;
+            $currentBranch = null;
+        } else {
+            $activeBranchId = BranchHelper::getActiveBranchId();
+            abort_unless(in_array($activeBranchId, $allowedBranchIds, true), 403);
+            $this->selectedBranchId = $activeBranchId;
+            $currentBranch = Branch::findOrFail($activeBranchId);
+        }
 
         $selectedLogoUrl = !empty($currentBranch?->logo_path) ? Storage::url($currentBranch->logo_path) : null;
 
@@ -131,11 +214,12 @@ class PosReportsSales extends Component
             'dateFrom'        => $this->dateFrom,
             'dateTo'          => $this->dateTo,
             'branchId'        => $activeBranchId,
+            'branchIds'       => $activeBranchId ? null : $allowedBranchIds,
             'customerId'      => $this->selectedCustomerId,
             'paymentMethod'   => $this->selectedPaymentMethod,
             'salesRepId'      => $this->selectedSalesRepId,
             'cashierId'       => $this->selectedCashierId,
-            'saleCategory'    => $this->selectedSaleCategory,
+            'saleCategories'  => $this->selectedSaleCategories,
             'productCategory' => $this->selectedProductCategory,
             'productId'       => $this->selectedProductId,
             'search'          => $this->search,
@@ -186,23 +270,42 @@ class PosReportsSales extends Component
         // Filter Options Dropdowns
         $customers = Customer::orderBy('name')->get();
 
+        $branchScopeIds = $activeBranchId ? [$activeBranchId] : $allowedBranchIds;
+
         $salesUsers = User::whereHas('roles', fn($q) => $q->whereRaw('LOWER(name) IN (?, ?, ?) OR LOWER(name) LIKE ?', ['sales', 'owner', 'admin', '%sales%']))
-            ->orWhereIn('id', Sale::where('branch_id', $activeBranchId)->whereNotNull('sales_rep_id')->distinct()->pluck('sales_rep_id'))
+            ->orWhereIn('id', Sale::whereIn('branch_id', $branchScopeIds)->whereNotNull('sales_rep_id')->distinct()->pluck('sales_rep_id'))
             ->orderBy('name')->get();
 
         $cashierUsers = User::whereHas('roles', fn($q) => $q->whereIn('name', ['cashier', 'kasir', 'owner', 'admin']))
-            ->orWhereIn('id', Sale::where('branch_id', $activeBranchId)->whereNotNull('created_by')->distinct()->pluck('created_by'))
+            ->orWhereIn('id', Sale::whereIn('branch_id', $branchScopeIds)->whereNotNull('created_by')->distinct()->pluck('created_by'))
             ->orderBy('name')->get();
 
         $paymentMethods = \App\Models\PaymentMethod::where('is_active', true)->orderBy('name')->pluck('name');
-        $saleCategories = Sale::whereNotNull('sale_category')->where('sale_category', '!=', '')->distinct()->pluck('sale_category');
-        $productCategories = Product::whereHas('variants.branchStocks', fn ($bs) => $bs->where('branch_id', $activeBranchId))
+
+        $branchCategoryNames = SaleCategory::query()
+            ->when($activeBranchId, fn ($q) => $q->where('branch_id', $activeBranchId), fn ($q) => $q->whereIn('branch_id', $allowedBranchIds))
+            ->orderBy('name')
+            ->pluck('name');
+        $historicalCategoryNames = Sale::query()
+            ->whereIn('branch_id', $branchScopeIds)
+            ->whereNotNull('sale_category')
+            ->where('sale_category', '!=', '')
+            ->distinct()
+            ->pluck('sale_category');
+        $saleCategories = $branchCategoryNames
+            ->merge($historicalCategoryNames)
+            ->map(fn ($v) => trim((string) $v))
+            ->filter(fn ($v) => $v !== '')
+            ->unique(fn ($v) => mb_strtolower($v))
+            ->values();
+
+        $productCategories = Product::whereHas('variants.branchStocks', fn ($bs) => $bs->whereIn('branch_id', $branchScopeIds))
             ->whereNotNull('category')
             ->where('category', '!=', '')
             ->distinct()
             ->orderBy('category')
             ->pluck('category');
-        $products = Product::whereHas('variants.branchStocks', fn ($bs) => $bs->where('branch_id', $activeBranchId))
+        $products = Product::whereHas('variants.branchStocks', fn ($bs) => $bs->whereIn('branch_id', $branchScopeIds))
             ->orderBy('name')
             ->get();
 

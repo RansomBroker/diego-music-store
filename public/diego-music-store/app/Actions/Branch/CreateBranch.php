@@ -5,6 +5,7 @@ namespace App\Actions\Branch;
 use App\Models\Branch;
 use App\Models\PricingTier;
 use App\Models\ReceiptSetting;
+use App\Models\SaleCategory;
 use App\Models\ProductVariant;
 use App\Models\ProductBranchStock;
 use App\Models\User;
@@ -178,6 +179,35 @@ class CreateBranch
                 );
             }
             PricingTier::forgetBranchCache((int) $branch->id);
+
+            // 4c. Clone branch-isolated operational master data (SaleCategory incl. is_default & show_in_sales_report_default)
+            $templateCatBranchId = Branch::query()
+                ->where('id', '!=', $branch->id)
+                ->whereHas('saleCategories')
+                ->orderBy('id')
+                ->value('id');
+
+            $templateCategories = $templateCatBranchId
+                ? SaleCategory::query()->where('branch_id', $templateCatBranchId)->orderBy('id')->get()
+                : SaleCategory::query()->whereNull('branch_id')->orderBy('id')->get();
+
+            foreach ($templateCategories as $templateCategory) {
+                SaleCategory::firstOrCreate(
+                    [
+                        'branch_id' => $branch->id,
+                        'name' => $templateCategory->name,
+                    ],
+                    [
+                        'prefix' => $templateCategory->prefix,
+                        'start_alphabet' => $templateCategory->start_alphabet ?? 'A',
+                        'end_alphabet' => $templateCategory->end_alphabet ?? 'Z',
+                        'digit_length' => (int) ($templateCategory->digit_length ?? 4),
+                        'is_default' => (bool) $templateCategory->is_default,
+                        'show_in_sales_report_default' => (bool) ($templateCategory->show_in_sales_report_default ?? false),
+                    ]
+                );
+            }
+            SaleCategory::forgetBranchCache((int) $branch->id);
 
             if (! empty($data['regenerate_skus_on_save'])) {
                 $skuRegenerationResult = app(RegenerateBranchProductSkus::class)->execute(

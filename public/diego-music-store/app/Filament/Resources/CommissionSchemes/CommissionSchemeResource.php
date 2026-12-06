@@ -98,7 +98,33 @@ class CommissionSchemeResource extends Resource
                     ->nullable(),
                 Forms\Components\Select::make('target_sale_category_id')
                     ->label('Kategori Target')
-                    ->relationship('targetCategory', 'name')
+                    ->options(function ($get): array {
+                        $branchId = $get('branch_id') ? (int) $get('branch_id') : null;
+                        if (! $branchId && auth()->check()) {
+                            try {
+                                $branchId = \App\Helpers\BranchHelper::getActiveBranchId();
+                            } catch (\Throwable) {
+                                $branchId = null;
+                            }
+                        }
+
+                        return \App\Models\SaleCategory::forBranch($branchId)->orderBy('name')->pluck('name', 'id')->toArray();
+                    })
+                    ->formatStateUsing(function ($state, $get) {
+                        if (! $state) {
+                            return $state;
+                        }
+                        $branchId = $get('branch_id') ? (int) $get('branch_id') : null;
+                        if (! $branchId && auth()->check()) {
+                            try {
+                                $branchId = \App\Helpers\BranchHelper::getActiveBranchId();
+                            } catch (\Throwable) {
+                                $branchId = null;
+                            }
+                        }
+
+                        return \App\Models\SaleCategory::resolveIdForBranch((int) $state, $branchId) ?? $state;
+                    })
                     ->nullable(),
                 Forms\Components\TextInput::make('min_monthly_sales_target')
                     ->label('Minimal Omset Bulanan')

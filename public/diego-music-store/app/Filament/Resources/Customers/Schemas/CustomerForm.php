@@ -11,6 +11,7 @@ use App\Filament\Components\CreatableSelect;
 use App\Helpers\BranchHelper;
 use App\Models\CustomerLabel;
 use App\Models\PricingTier;
+use App\Models\SaleCategory;
 use Filament\Schemas\Schema;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Grid;
@@ -95,7 +96,30 @@ class CustomerForm
                             ->nullable(),
 
                         Select::make('sale_category_id')
-                            ->relationship('saleCategory', 'name')
+                            ->options(function (): array {
+                                $branchId = null;
+                                if (auth()->check()) {
+                                    try {
+                                        $branchId = BranchHelper::getActiveBranchId();
+                                    } catch (\Throwable) {
+                                        $branchId = null;
+                                    }
+                                }
+
+                                return SaleCategory::forBranch($branchId)->orderBy('name')->pluck('name', 'id')->toArray();
+                            })
+                            ->formatStateUsing(function ($state) {
+                                if (! $state || ! auth()->check()) {
+                                    return $state;
+                                }
+                                try {
+                                    $branchId = BranchHelper::getActiveBranchId();
+
+                                    return SaleCategory::resolveIdForBranch((int) $state, $branchId) ?? $state;
+                                } catch (\Throwable) {
+                                    return $state;
+                                }
+                            })
                             ->label('Kategori Penjualan Default')
                             ->placeholder('Pilih kategori penjualan...')
                             ->nullable(),

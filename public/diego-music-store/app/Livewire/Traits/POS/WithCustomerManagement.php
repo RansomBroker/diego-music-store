@@ -6,6 +6,7 @@ use App\Actions\Customer\CreateCustomer;
 use App\Helpers\PermissionHelper;
 use App\Models\Customer;
 use App\Models\PricingTier;
+use App\Models\SaleCategory;
 use Filament\Notifications\Notification;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
@@ -27,15 +28,18 @@ trait WithCustomerManagement
         if ($customer) {
             $this->customerPoints = $customer->loyalty_points;
             $this->customerPhone = $customer->phone ?? '';
+            $branchId = $this->selectedBranchId ? (int) $this->selectedBranchId : null;
             if ($customer->pricing_tier_id) {
-                $branchId = $this->selectedBranchId ? (int) $this->selectedBranchId : null;
                 $this->selectedPricingTierId = PricingTier::resolveIdForBranch((int) $customer->pricing_tier_id, $branchId)
                     ?? $this->getDefaultRetailPricingTierId();
             } else {
                 $this->selectedPricingTierId = $this->getDefaultRetailPricingTierId();
             }
-            if ($customer->saleCategory) {
-                $this->saleCategory = $customer->saleCategory->name;
+            $resolvedCustomerCategory = $customer->sale_category_id
+                ? (SaleCategory::resolveForBranch((int) $customer->sale_category_id, $branchId) ?? $customer->saleCategory)
+                : $customer->saleCategory;
+            if ($resolvedCustomerCategory) {
+                $this->saleCategory = $resolvedCustomerCategory->name;
                 $this->updatedSaleCategory();
             }
         } else {
@@ -91,7 +95,10 @@ trait WithCustomerManagement
                 'nullable',
                 Rule::exists('pricing_tiers', 'id')->when($branchId, fn ($r) => $r->where('branch_id', $branchId)),
             ],
-            'newCustomerSaleCategoryId' => 'nullable|exists:sale_categories,id',
+            'newCustomerSaleCategoryId' => [
+                'nullable',
+                Rule::exists('sale_categories', 'id')->when($branchId, fn ($r) => $r->where('branch_id', $branchId)),
+            ],
         ], [
             'newCustomerName.required' => 'Nama pelanggan wajib diisi.',
             'newCustomerEmail.email' => 'Format email tidak valid.',

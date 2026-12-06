@@ -28,6 +28,7 @@ class UpdateSaleCategory
             if ($isDefault) {
                 SaleCategory::query()
                     ->whereKeyNot($saleCategory->id)
+                    ->when($saleCategory->branch_id, fn ($q) => $q->where('branch_id', $saleCategory->branch_id))
                     ->where('is_default', true)
                     ->update(['is_default' => false]);
             }
