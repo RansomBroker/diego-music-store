@@ -2568,7 +2568,7 @@ tasks:
   title: Tampilkan Catatan per Item POS pada Struk & Dokumen Cetak
   summary: Menampilkan catatan per item (sale_items.notes) dari keranjang POS secara
     rapi di seluruh template struk/dokumen POS (thermal/browser, PDF, dan draft bill/invoice).
-  status: draft_prd
+  status: testing
   priority: medium
   entities:
   - SaleItem
@@ -2579,25 +2579,51 @@ tasks:
   - text: Verifikasi `CreatePOSSale`, `UpdatePOSSale`, dan `WithDraftTransactions`
       meneruskan & menyimpan catatan per item (`sale_items.notes`) dari keranjang
       POS tanpa terpotong atau hilang.
-    done: false
+    done: true
   - text: 'Catatan per item (`$item->notes`) ditampilkan rapi di bawah baris item
       terkait pada **seluruh template struk/dokumen POS**:'
-    done: false
+    done: true
   - text: Jika suatu item **tidak memiliki catatan** (`notes` null atau kosong/spasi),
       tidak ada baris kosong/label kosong yang tercetak (layout struk tetap rapat
       & rapi).
-    done: false
+    done: true
   - text: Teks catatan panjang ter-wrap rapi (`word-break` / multi-line) sehingga
       tidak merusak lebar kertas thermal 58mm/80mm maupun tabel PDF/A4, serta di-escape
       aman (anti-XSS).
-    done: false
+    done: true
   - text: Feature test lulus untuk cetak struk browser (`receipt`), PDF (`receipt-pdf`),
       dan draft (`receipt-draft`) dengan item yang memiliki catatan vs tanpa catatan.
-    done: false
-  revisions: []
-  test_evidence: []
+    done: true
+  revisions:
+  - author: ai
+    type: status_note
+    message: 'Mulai mengerjakan TASK-007: Menampilkan catatan per item (sale_items.notes)
+      pada struk dan dokumen cetak POS.'
+    created_at: '2026-12-06T08:40:00.825969+00:00'
+  test_evidence:
+  - changed_files:
+    - public/diego-music-store/app/Http/Controllers/POS/POSReceiptController.php
+    - public/diego-music-store/app/Helpers/ReceiptFormatterHelper.php
+    - public/diego-music-store/resources/views/pos/receipt.blade.php
+    - public/diego-music-store/resources/views/pos/receipt-pdf.blade.php
+    - public/diego-music-store/resources/views/pos/receipt-draft.blade.php
+    - public/diego-music-store/tests/Feature/PosReceiptItemNotesTest.php
+    test_summary: ./docker-artisan.sh test tests/Feature/PosReceiptItemNotesTest.php
+      tests/Feature/SalesQuotationWorkflowTest.php tests/Feature/FrontOfficePriceCensorIsolationTest.php
+      -> 13 passed (167 assertions).
+    impact_verified:
+    - path: Struk POS thermal/browser (/pos/receipt/{sale} - receipt.blade.php)
+      verified: true
+    - path: Struk PDF WhatsApp/cetak (receipt-pdf.blade.php)
+      verified: true
+    - path: Draft Bill / Large Bill / Invoice & invoice cetak (/pos/receipt-draft
+        & /pos/receipt/{sale}?format=invoice - receipt-draft.blade.php)
+      verified: true
+    - path: Direct Print ESC/POS raw-text (/pos/receipt/{sale}/raw-text - ReceiptFormatterHelper::formatThermalText)
+      verified: true
+    submitted_at: '2026-12-06T08:42:07.289525+00:00'
   created_at: '2026-12-05T12:20:59.298960+00:00'
-  updated_at: '2026-12-05T12:21:00.701712+00:00'
+  updated_at: '2026-12-06T08:42:07.289559+00:00'
 - id: TASK-008
   prd_id: PRD-008-perbaikan-info-struk-pos-tanggal-hapus-sku-metod
   epic_id: ''
@@ -3103,4 +3129,4 @@ tasks:
   test_evidence: []
   created_at: '2026-12-05T12:29:04.170322+00:00'
   updated_at: '2026-12-05T12:29:06.579443+00:00'
-updated_at: '2026-12-06T08:31:56.166576+00:00'
+updated_at: '2026-12-06T08:42:07.289765+00:00'

@@ -353,6 +353,11 @@
                         <span>-Rp {{ number_format($item->discount_amount, 0, ',', '.') }}</span>
                     </div>
                 @endif
+                @if (filled(trim((string) ($item->notes ?? ''))))
+                    <div style="font-size: 10px; font-style: italic; color: #555; white-space: normal; word-wrap: break-word; overflow-wrap: anywhere; margin-top: 2px;">
+                        Catatan: {{ trim((string) $item->notes) }}
+                    </div>
+                @endif
             </div>
         @endforeach
 
@@ -453,6 +458,11 @@
                                 {{ $item->variant->product->name }}
                                 @if ($item->variant->name)
                                     ({{ $item->variant->name }})
+                                @endif
+                                @if (filled(trim((string) ($item->notes ?? ''))))
+                                    <div style="font-size: 11px; font-style: italic; color: #475569; white-space: normal; word-wrap: break-word; overflow-wrap: anywhere; margin-top: 2px;">
+                                        Catatan: {{ trim((string) $item->notes) }}
+                                    </div>
                                 @endif
                             </td>
                             <td class="text-center">{{ $item->quantity }}</td>
@@ -601,6 +611,11 @@
                                 <div class="item-name">{{ $item->variant->product->name }}</div>
                                 @if ($item->variant->name)
                                     <div class="item-desc">Varian: {{ $item->variant->name }}</div>
+                                @endif
+                                @if (filled(trim((string) ($item->notes ?? ''))))
+                                    <div class="item-desc" style="font-style: italic; white-space: normal; word-wrap: break-word; overflow-wrap: anywhere; margin-top: 2px;">
+                                        Catatan: {{ trim((string) $item->notes) }}
+                                    </div>
                                 @endif
                             </td>
                             <td style="text-align: center;">{{ $item->quantity }}</td>

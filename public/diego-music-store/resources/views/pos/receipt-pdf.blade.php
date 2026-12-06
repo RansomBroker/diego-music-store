@@ -158,6 +158,13 @@
                         Rp {{ number_format($item->total_price, 0, ',', '.') }}
                     </td>
                 </tr>
+                @if (filled(trim((string) ($item->notes ?? ''))))
+                    <tr>
+                        <td colspan="2" style="font-size: 8.5px; color: #475569; font-style: italic; white-space: normal; word-wrap: break-word; overflow-wrap: anywhere; padding-bottom: 4px;">
+                            Catatan: {{ trim((string) $item->notes) }}
+                        </td>
+                    </tr>
+                @endif
             @endforeach
         </tbody>
     </table>

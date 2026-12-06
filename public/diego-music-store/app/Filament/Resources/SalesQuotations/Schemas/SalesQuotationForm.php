@@ -3,7 +3,6 @@
 namespace App\Filament\Resources\SalesQuotations\Schemas;
 
 use App\Helpers\BranchHelper;
-use App\Models\Customer;
 use App\Models\ProductVariant;
 use App\Models\SalesQuotation;
 use App\Models\Unit;
@@ -56,22 +55,14 @@ class SalesQuotationForm
                                     ->preload()
                                     ->live()
                                     ->afterStateUpdated(function ($state, callable $set): void {
-                                        $set('customer_id', null);
                                         $set('quotation_number', SalesQuotation::generateQuotationNumber($state ? (int) $state : null));
                                     }),
 
                                 Select::make('customer_id')
                                     ->label('Pelanggan Member (Opsional)')
-                                    ->options(function ($get): array {
-                                        $branchId = $get('branch_id') ?: BranchHelper::getActiveBranchId();
-
-                                        return Customer::query()
-                                            ->when($branchId, fn ($q) => $q->where('branch_id', $branchId))
-                                            ->orderBy('name')
-                                            ->pluck('name', 'id')
-                                            ->toArray();
-                                    })
+                                    ->relationship('customer', 'name')
                                     ->searchable()
+                                    ->preload()
                                     ->nullable()
                                     ->placeholder('Pilih member atau isi nama bebas')
                                     ->live()

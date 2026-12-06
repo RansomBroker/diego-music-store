@@ -109,6 +109,7 @@ class POSReceiptController extends Controller
                     'unit_price' => $item['price'],
                     'total_price' => ($item['price'] * $item['qty']) - ($item['discount_amount'] ?? 0),
                     'discount_amount' => $item['discount_amount'] ?? 0,
+                    'notes' => $item['notes'] ?? null,
                     'variant' => $variant,
                 ];
             }

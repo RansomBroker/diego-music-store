@@ -180,12 +180,10 @@ class SalesQuotationWorkflowTest extends TestCase
         ]);
 
         $this->customerA = Customer::create([
-            'branch_id' => $this->branchA->id,
             'name' => 'Sanggar Musik Alpha',
             'phone' => '081111222333',
         ]);
         $this->customerB = Customer::create([
-            'branch_id' => $this->branchB->id,
             'name' => 'Studio Beta',
             'phone' => '089999888777',
         ]);
@@ -473,13 +471,27 @@ class SalesQuotationWorkflowTest extends TestCase
         $this->assertSame('SQ-' . date('Ymd') . '-0001', $sqA->quotation_number);
         $this->assertSame('SQ-B' . $this->branchB->id . '-' . date('Ymd') . '-0001', $sqB->quotation_number);
 
-        // Branch B staff sees ONLY sqB / Studio Beta and NOT Sanggar Musik Alpha
+        $sqAOnly = app(CreateSalesQuotation::class)->execute([
+            'branch_id' => $this->branchA->id,
+            'customer_id' => null,
+            'customer_name' => 'Prospek Khusus Alpha',
+            'quotation_number' => 'SQ-ONLY-ALPHA-999',
+            'quotation_date' => now()->format('Y-m-d'),
+            'status' => 'approved',
+            'items' => [
+                ['product_variant_id' => $this->variantA->id, 'unit_id' => $this->unit->id, 'quantity' => 1, 'price' => 1500000],
+            ],
+        ]);
+
+        // Branch B staff sees ONLY sqB and NOT Branch A's quotations
         $this->actingAs($this->staffB);
         session(['pos_active_branch_id' => $this->branchB->id]);
 
         Livewire::test(PosSalesQuotations::class)
+            ->assertViewHas('quotations', fn ($quotations) => $quotations->pluck('id')->all() === [$sqB->id])
             ->assertSee('Studio Beta')
-            ->assertDontSee('Sanggar Musik Alpha');
+            ->assertDontSee('Prospek Khusus Alpha')
+            ->assertDontSee('SQ-ONLY-ALPHA-999');
 
         // Cross-branch conversion blocked by CreatePOSSale
         $this->expectException(\Exception::class);

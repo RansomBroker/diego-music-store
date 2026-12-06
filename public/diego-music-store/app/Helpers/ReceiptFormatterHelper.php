@@ -84,6 +84,13 @@ class ReceiptFormatterHelper
             if ((int) $item->discount_amount > 0) {
                 $lines[] = self::leftRight('  (Diskon Item)', '-Rp ' . number_format((int) $item->discount_amount, 0, ',', '.'), $width);
             }
+
+            $itemNotes = trim((string) ($item->notes ?? ''));
+            if ($itemNotes !== '') {
+                foreach (self::wrapLeft('  Catatan: ' . $itemNotes, $width) as $noteLine) {
+                    $lines[] = $noteLine;
+                }
+            }
         }
 
         $lines[] = $singleDivider;

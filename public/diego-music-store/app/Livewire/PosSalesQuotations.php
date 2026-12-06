@@ -194,7 +194,7 @@ class PosSalesQuotations extends Component
 
     public function selectCustomer(int $customerId): void
     {
-        $customer = Customer::where('branch_id', $this->resolveBranchId())->find($customerId);
+        $customer = Customer::find($customerId);
         if (! $customer) {
             return;
         }
@@ -524,9 +524,8 @@ class PosSalesQuotations extends Component
             ->latest('id')
             ->paginate($this->perPage);
 
-        // Customer search strictly scoped to active branch
+        // Customer search (shared master customers across branches)
         $searchedCustomers = Customer::query()
-            ->where('branch_id', $branchId)
             ->when(strlen(trim($this->customer_search)) >= 1, function ($q): void {
                 $term = '%' . trim($this->customer_search) . '%';
                 $q->where(fn ($sub) => $sub->where('name', 'like', $term)->orWhere('phone', 'like', $term));

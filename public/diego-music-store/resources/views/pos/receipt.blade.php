@@ -236,6 +236,11 @@
                         <span class="nowrap">-Rp {{ number_format($item->discount_amount, 0, ',', '.') }}</span>
                     </div>
                 @endif
+                @if (filled(trim((string) ($item->notes ?? ''))))
+                    <div class="muted" style="font-size: 10px; font-style: italic; white-space: normal; word-wrap: break-word; overflow-wrap: anywhere; margin-top: 2px;">
+                        Catatan: {{ trim((string) $item->notes) }}
+                    </div>
+                @endif
             </div>
         @endforeach
     </div>
