@@ -196,30 +196,51 @@ class CompleteStockTransfer
                 if (empty($destStock->branch_product_name)) {
                     $destStock->branch_product_name = $variant->product?->name;
                 }
-                if (!$destStock->hpp || $destStock->hpp == 0) {
-                    $destStock->hpp = (int) $unitCost;
+
+                $oldDestStock = (int) $destStock->stock;
+                $oldDestHpp = (int) $destStock->hpp;
+                $transferUnitCost = (int) round($unitCost);
+
+                if ($qtyReceived > 0 && $transferUnitCost > 0) {
+                    if ($oldDestStock > 0 && $oldDestHpp > 0) {
+                        $destStock->hpp = (int) round(
+                            (($oldDestStock * $oldDestHpp) + ($qtyReceived * $transferUnitCost))
+                            / ($oldDestStock + $qtyReceived)
+                        );
+                    } else {
+                        // Old stock depleted/zero: replace stale HPP with incoming transfer unit cost.
+                        $destStock->hpp = $transferUnitCost;
+                    }
+                } elseif (! $destStock->hpp || $destStock->hpp == 0) {
+                    $destStock->hpp = $transferUnitCost;
                 }
+
                 if ($qtyReceived > 0) {
                     $destStock->increment('stock', $qtyReceived);
                 }
                 $destStock->save();
 
-                // Ensure destination branch has its own isolated ProductBranchPrice row
-                // without overwriting existing destination branch prices.
+                // Ensure destination branch has isolated ProductBranchPrice and sync updated weighted HPP
+                // without overwriting existing destination selling price or cost_price.
+                $existingDestBranchPrice = ProductBranchPrice::where('product_variant_id', $variant->id)
+                    ->where('branch_id', $toBranch->id)
+                    ->first();
                 $sourcePricing = $variant->getBranchPricing($fromBranch->id);
-                ProductBranchPrice::firstOrCreate(
+                $resolvedDestHpp = (int) ($destStock->hpp ?: $transferUnitCost);
+
+                ProductBranchPrice::updateOrCreate(
                     [
                         'product_variant_id' => $variant->id,
                         'branch_id' => $toBranch->id,
                     ],
                     [
-                        'price' => $sourcePricing['price'],
-                        'cost_price' => $sourcePricing['cost_price'],
-                        'hpp' => (int) ($destStock->hpp ?: $unitCost),
-                        'discount_value' => $sourcePricing['discount_value'],
-                        'discount_type' => $sourcePricing['discount_type'],
-                        'tax_value' => $sourcePricing['tax_value'],
-                        'tax_type' => $sourcePricing['tax_type'],
+                        'price' => $existingDestBranchPrice ? (int) $existingDestBranchPrice->price : $sourcePricing['price'],
+                        'cost_price' => $existingDestBranchPrice ? (int) $existingDestBranchPrice->cost_price : $sourcePricing['cost_price'],
+                        'hpp' => $resolvedDestHpp,
+                        'discount_value' => $existingDestBranchPrice ? (float) $existingDestBranchPrice->discount_value : $sourcePricing['discount_value'],
+                        'discount_type' => $existingDestBranchPrice?->discount_type ?: $sourcePricing['discount_type'],
+                        'tax_value' => $existingDestBranchPrice ? (float) $existingDestBranchPrice->tax_value : $sourcePricing['tax_value'],
+                        'tax_type' => $existingDestBranchPrice?->tax_type ?: $sourcePricing['tax_type'],
                     ]
                 );
             }

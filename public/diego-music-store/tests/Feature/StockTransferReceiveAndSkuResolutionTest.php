@@ -191,5 +191,106 @@ class StockTransferReceiveAndSkuResolutionTest extends TestCase
         $this->assertEquals('match', $item4->discrepancy_status);
         $this->assertEquals(8, ProductBranchStock::where('branch_id', $this->cabang->id)->where('product_variant_id', $varRule4->id)->value('stock'));
     }
+
+    public function test_completing_transfer_computes_weighted_average_hpp_and_replaces_stale_hpp_when_old_stock_zero(): void
+    {
+        // Case A: Destination has 2 pcs @ 60.000, receives 8 pcs @ 75.000 => weighted HPP = (120.000 + 600.000)/10 = 72.000
+        $varWeighted = $this->makeVariant('Stand Weighted HPP', 'DMS-P-W001', 75000);
+        ProductBranchStock::create([
+            'product_variant_id' => $varWeighted->id,
+            'branch_id' => $this->pusat->id,
+            'branch_sku' => 'DMS-P-W001',
+            'branch_product_name' => 'Stand Weighted HPP',
+            'stock' => 20,
+            'hpp' => 75000,
+        ]);
+        ProductBranchStock::create([
+            'product_variant_id' => $varWeighted->id,
+            'branch_id' => $this->cabang->id,
+            'branch_sku' => 'DMS-P-W001',
+            'branch_product_name' => 'Stand Weighted HPP',
+            'stock' => 2,
+            'hpp' => 60000,
+        ]);
+        \App\Models\ProductBranchPrice::create([
+            'product_variant_id' => $varWeighted->id,
+            'branch_id' => $this->cabang->id,
+            'price' => 115000,
+            'cost_price' => 62000,
+            'hpp' => 60000,
+        ]);
+
+        // Case B: Destination had old stock that ran out (stock=0, stale hpp=63.865), receives 10 pcs @ 71.743 => HPP = 71.743
+        $varZeroOld = $this->makeVariant('Stand Zero Old Stock', 'DMS-P-D0708-T', 71743);
+        ProductBranchStock::create([
+            'product_variant_id' => $varZeroOld->id,
+            'branch_id' => $this->pusat->id,
+            'branch_sku' => 'DMS-P-D0708-T',
+            'branch_product_name' => 'Stand Zero Old Stock',
+            'stock' => 20,
+            'hpp' => 71743,
+        ]);
+        ProductBranchStock::create([
+            'product_variant_id' => $varZeroOld->id,
+            'branch_id' => $this->cabang->id,
+            'branch_sku' => 'DMS-P-D0708-T',
+            'branch_product_name' => 'Stand Zero Old Stock',
+            'stock' => 0,
+            'hpp' => 63865,
+        ]);
+        \App\Models\ProductBranchPrice::create([
+            'product_variant_id' => $varZeroOld->id,
+            'branch_id' => $this->cabang->id,
+            'price' => 110000,
+            'cost_price' => 67600,
+            'hpp' => 63865,
+        ]);
+
+        $transfer = StockTransfer::create([
+            'transfer_number' => 'TRF-HPP-00001',
+            'from_branch_id' => $this->pusat->id,
+            'to_branch_id' => $this->cabang->id,
+            'transfer_date' => now()->format('Y-m-d'),
+            'status' => 'IN_TRANSIT',
+            'total_qty' => 18,
+            'total_cost' => (8 * 75000) + (10 * 71743),
+        ]);
+
+        $itemA = StockTransferItem::create([
+            'stock_transfer_id' => $transfer->id,
+            'product_variant_id' => $varWeighted->id,
+            'qty' => 8,
+            'unit_cost' => 75000,
+            'total_cost' => 600000,
+        ]);
+        $itemB = StockTransferItem::create([
+            'stock_transfer_id' => $transfer->id,
+            'product_variant_id' => $varZeroOld->id,
+            'qty' => 10,
+            'unit_cost' => 71743,
+            'total_cost' => 717430,
+        ]);
+
+        app(CompleteStockTransfer::class)->execute($transfer, [
+            $itemA->id => ['qty_received' => 8],
+            $itemB->id => ['qty_received' => 10],
+        ], $this->user->id);
+
+        $stockA = ProductBranchStock::where('branch_id', $this->cabang->id)->where('product_variant_id', $varWeighted->id)->firstOrFail();
+        $priceA = \App\Models\ProductBranchPrice::where('branch_id', $this->cabang->id)->where('product_variant_id', $varWeighted->id)->firstOrFail();
+        $this->assertSame(10, (int) $stockA->stock);
+        $this->assertSame(72000, (int) $stockA->hpp);
+        $this->assertSame(72000, (int) $priceA->hpp);
+        $this->assertSame(115000, (int) $priceA->price);
+        $this->assertSame(62000, (int) $priceA->cost_price);
+
+        $stockB = ProductBranchStock::where('branch_id', $this->cabang->id)->where('product_variant_id', $varZeroOld->id)->firstOrFail();
+        $priceB = \App\Models\ProductBranchPrice::where('branch_id', $this->cabang->id)->where('product_variant_id', $varZeroOld->id)->firstOrFail();
+        $this->assertSame(10, (int) $stockB->stock);
+        $this->assertSame(71743, (int) $stockB->hpp);
+        $this->assertSame(71743, (int) $priceB->hpp);
+        $this->assertSame(110000, (int) $priceB->price);
+        $this->assertSame(67600, (int) $priceB->cost_price);
+    }
 }
 
