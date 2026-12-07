@@ -384,4 +384,134 @@ class ProductBranchPriceIsolationTest extends TestCase
         $this->assertSame(90000, (int) $variant->cost_price);
         $this->assertSame(90000, (int) $variant->hpp);
     }
+
+    public function test_restore_branch_prices_never_collides_prefix_rewritten_skus_with_unrelated_products(): void
+    {
+        [$branchA, $branchB] = $this->createTwoBranches();
+
+        // 1. Shared product DMS-P-1867 (SOFTCASE BASS BUSA) — has Diego cost_price=40.000 leaked into Branch B
+        $pShared1867 = app(CreateProduct::class)->execute([
+            'name' => 'SOFTCASE BASS BUSA',
+            'type' => 'physical',
+            'has_variants' => false,
+            'sku' => 'DMS-P-1867',
+            'price' => 100000,
+            'cost_price' => 40000,
+            'hpp' => 43731,
+            'branch_id' => $branchA->id,
+        ]);
+        $vShared1867 = $pShared1867->variants()->firstOrFail();
+        ProductBranchStock::create([
+            'product_variant_id' => $vShared1867->id,
+            'branch_id' => $branchB->id,
+            'stock' => 6,
+            'hpp' => 43731,
+            'branch_sku' => 'DMS-P-1867',
+            'branch_product_name' => 'SOFTCASE BASS BUSA',
+        ]);
+        ProductBranchPrice::create([
+            'product_variant_id' => $vShared1867->id,
+            'branch_id' => $branchB->id,
+            'price' => 100000,
+            'cost_price' => 40000,
+            'hpp' => 43731,
+        ]);
+
+        // 2. Unrelated new Branch B product using auto-SKU SG-1867 (SGS GUITARS SGC100 N)
+        $pSg1867 = app(CreateProduct::class)->execute([
+            'name' => 'SGS GUITARS SGC100 N',
+            'type' => 'physical',
+            'has_variants' => false,
+            'sku' => 'SG-1867',
+            'price' => 650000,
+            'cost_price' => 325000,
+            'hpp' => 347250,
+            'branch_id' => $branchB->id,
+        ]);
+        $vSg1867 = $pSg1867->variants()->firstOrFail();
+        ProductBranchStock::updateOrCreate(
+            ['product_variant_id' => $vSg1867->id, 'branch_id' => $branchB->id],
+            ['stock' => 23, 'hpp' => 347250, 'branch_sku' => 'SG-1867', 'branch_product_name' => 'SGS GUITARS SGC100 N']
+        );
+
+        // 3. Shared product DMS-P-1862 (NUX NAI24 SOUNDCARD) vs excluded SG-1862 (ONGKOS PASANG PREAMP)
+        $pShared1862 = app(CreateProduct::class)->execute([
+            'name' => 'NUX NAI24 SOUNDCARD',
+            'type' => 'physical',
+            'has_variants' => false,
+            'sku' => 'DMS-P-1862',
+            'price' => 3700000,
+            'cost_price' => 2775000,
+            'hpp' => 2789898,
+            'branch_id' => $branchA->id,
+        ]);
+        $vShared1862 = $pShared1862->variants()->firstOrFail();
+        ProductBranchStock::create([
+            'product_variant_id' => $vShared1862->id,
+            'branch_id' => $branchB->id,
+            'stock' => 1,
+            'hpp' => 2789898,
+            'branch_sku' => 'DMS-P-1862',
+            'branch_product_name' => 'NUX NAI24 SOUNDCARD',
+        ]);
+        ProductBranchPrice::create([
+            'product_variant_id' => $vShared1862->id,
+            'branch_id' => $branchB->id,
+            'price' => 3700000,
+            'cost_price' => 2775000,
+            'hpp' => 2789898,
+        ]);
+
+        $pSg1862 = app(CreateProduct::class)->execute([
+            'name' => 'ONGKOS PASANG PREAMP',
+            'type' => 'service',
+            'has_variants' => false,
+            'sku' => 'SG-1862',
+            'price' => 30000,
+            'cost_price' => 0,
+            'hpp' => 0,
+            'branch_id' => $branchB->id,
+        ]);
+        $vSg1862 = $pSg1862->variants()->firstOrFail();
+        ProductBranchStock::updateOrCreate(
+            ['product_variant_id' => $vSg1862->id, 'branch_id' => $branchB->id],
+            ['stock' => 0, 'hpp' => 0, 'branch_sku' => 'SG-1862', 'branch_product_name' => 'ONGKOS PASANG PREAMP']
+        );
+
+        $csvPath = tempnam(sys_get_temp_dir(), 'sg_collision_') . '.csv';
+        file_put_contents($csvPath, implode("\n", [
+            'No,Kode Barang,Nama Stok,Kategori Barang,Harga Beli,Netto,Disc,HET,Harga Jual Cash,Jlh.Stok',
+            '1,BRG1867,SOFTCASE BASS BUSA,TAS,43731,43731,0,100000,100000,6',
+            '2,BRG1862,NUX NAI24 SOUNDCARD,SOUNDCARD,2789898,2789898,0,3700000,3700000,1',
+            '3,BRG0776,ONGKOS PASANG PREAMP,ONGKOS,0,0,0,50000,50000,0',
+        ]));
+
+        try {
+            $applied = app(RestoreBranchPricesFromExcel::class)->execute(
+                $branchB->id,
+                $csvPath,
+                false,
+                ['SG-1862', 'DMS-P-D0708']
+            );
+
+            $this->assertSame(2, $applied['updated']);
+            $this->assertSame(1, $applied['excluded']);
+
+            // DMS-P-1867 & DMS-P-1862 restored in Branch B, Diego (Branch A) untouched
+            $this->assertSame(43731, $vShared1867->fresh()->costPriceForBranch($branchB->id));
+            $this->assertSame(40000, $vShared1867->fresh()->costPriceForBranch($branchA->id));
+            $this->assertSame(2789898, $vShared1862->fresh()->costPriceForBranch($branchB->id));
+            $this->assertSame(2775000, $vShared1862->fresh()->costPriceForBranch($branchA->id));
+
+            // Unrelated SG-1867 (SGS GUITARS SGC100 N) MUST stay untouched!
+            $this->assertSame(650000, $vSg1867->fresh()->priceForBranch($branchB->id));
+            $this->assertSame(325000, $vSg1867->fresh()->costPriceForBranch($branchB->id));
+            $this->assertSame(347250, $vSg1867->fresh()->hppForBranch($branchB->id));
+
+            // Excluded SG-1862 (ONGKOS PASANG PREAMP) MUST stay untouched!
+            $this->assertSame(30000, $vSg1862->fresh()->priceForBranch($branchB->id));
+        } finally {
+            @unlink($csvPath);
+        }
+    }
 }

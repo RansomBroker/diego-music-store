@@ -4,6 +4,7 @@ namespace App\Actions\StockTransfer;
 
 use App\Actions\Product\ReserveNextSku;
 use App\Models\Product;
+use App\Models\ProductBranchPrice;
 use App\Models\ProductBranchStock;
 use App\Models\ProductVariant;
 use App\Models\StockTransfer;
@@ -148,6 +149,23 @@ class ResolveStockTransferSkuConflict
                         'stock' => $oldQty,
                         'hpp' => $oldHpp,
                     ]);
+
+                    $sourcePricing = $variant->getBranchPricing($toBranchId);
+                    ProductBranchPrice::firstOrCreate(
+                        [
+                            'product_variant_id' => $separatedVariant->id,
+                            'branch_id' => $toBranchId,
+                        ],
+                        [
+                            'price' => $sourcePricing['price'],
+                            'cost_price' => $sourcePricing['cost_price'],
+                            'hpp' => $oldHpp ?: $sourcePricing['hpp'],
+                            'discount_value' => $sourcePricing['discount_value'],
+                            'discount_type' => $sourcePricing['discount_type'],
+                            'tax_value' => $sourcePricing['tax_value'],
+                            'tax_type' => $sourcePricing['tax_type'],
+                        ]
+                    );
 
                     // Reset stok varian Pusat di cabang penerima agar bersih diambil alih Pusat sebelum menerima transfer
                     $branchStock->update([

@@ -4,6 +4,7 @@ namespace App\Actions\StockTransfer;
 
 use App\Actions\Branch\EnsureBranchCoaAccounts;
 use App\Models\Account;
+use App\Models\ProductBranchPrice;
 use App\Models\StockTransfer;
 use App\Models\StockMovement;
 use App\Models\JournalEntry;
@@ -202,6 +203,25 @@ class CompleteStockTransfer
                     $destStock->increment('stock', $qtyReceived);
                 }
                 $destStock->save();
+
+                // Ensure destination branch has its own isolated ProductBranchPrice row
+                // without overwriting existing destination branch prices.
+                $sourcePricing = $variant->getBranchPricing($fromBranch->id);
+                ProductBranchPrice::firstOrCreate(
+                    [
+                        'product_variant_id' => $variant->id,
+                        'branch_id' => $toBranch->id,
+                    ],
+                    [
+                        'price' => $sourcePricing['price'],
+                        'cost_price' => $sourcePricing['cost_price'],
+                        'hpp' => (int) ($destStock->hpp ?: $unitCost),
+                        'discount_value' => $sourcePricing['discount_value'],
+                        'discount_type' => $sourcePricing['discount_type'],
+                        'tax_value' => $sourcePricing['tax_value'],
+                        'tax_type' => $sourcePricing['tax_type'],
+                    ]
+                );
             }
 
             // 4. Proses Jurnal Items (Pola Simetris 2 Buku Besar)

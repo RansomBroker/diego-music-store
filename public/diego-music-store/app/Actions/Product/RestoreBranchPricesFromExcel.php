@@ -123,12 +123,15 @@ class RestoreBranchPricesFromExcel
             }
 
             $formattedBranchSku = $this->formatSkuWithPrefix($excelSku, $prefix);
-            $bs = $byBranchSku[strtoupper($excelSku)]
-                ?? ($formattedBranchSku !== '' ? ($byBranchSku[$formattedBranchSku] ?? null) : null)
-                ?? $byVariantSku[strtoupper($excelSku)]
-                ?? ($formattedBranchSku !== '' ? ($byVariantSku[$formattedBranchSku] ?? null) : null)
-                ?? ($excelName !== '' ? ($byBranchName[mb_strtolower($excelName)] ?? null) : null)
-                ?? ($excelName !== '' ? ($byProductName[mb_strtolower($excelName)] ?? null) : null);
+            $bs = $this->resolveBranchStockMatch(
+                $excelSku,
+                $formattedBranchSku,
+                $excelName,
+                $byBranchSku,
+                $byVariantSku,
+                $byBranchName,
+                $byProductName
+            );
 
             if (! $bs || ! $bs->productVariant) {
                 $unmatched++;
@@ -139,7 +142,7 @@ class RestoreBranchPricesFromExcel
             $variant = $bs->productVariant;
             $matched++;
 
-            if ($this->isExcluded([$variant->sku, $bs->branch_sku, $excelSku, $formattedBranchSku], $excludedExact, $excludedCompact)) {
+            if ($this->isExcluded([$variant->sku, $bs->branch_sku, $excelSku], $excludedExact, $excludedCompact)) {
                 $excluded++;
                 $excludedItems[] = [
                     'sku' => (string) $variant->sku,
@@ -331,6 +334,65 @@ class RestoreBranchPricesFromExcel
         }
 
         return $prefix . '-' . $sku;
+    }
+
+    /**
+     * Resolve target branch stock safely so legacy prefix rewrites (e.g. BRG1867 -> SG-1867)
+     * never collide with an unrelated branch product bearing that auto-SKU.
+     *
+     * @param  array<string, ProductBranchStock>  $byBranchSku
+     * @param  array<string, ProductBranchStock>  $byVariantSku
+     * @param  array<string, ProductBranchStock>  $byBranchName
+     * @param  array<string, ProductBranchStock>  $byProductName
+     */
+    protected function resolveBranchStockMatch(
+        string $excelSku,
+        string $formattedBranchSku,
+        string $excelName,
+        array $byBranchSku,
+        array $byVariantSku,
+        array $byBranchName,
+        array $byProductName
+    ): ?ProductBranchStock {
+        $rawUpper = strtoupper($excelSku);
+        $normName = mb_strtolower(trim($excelName));
+
+        $exactCandidate = $byBranchSku[$rawUpper] ?? $byVariantSku[$rawUpper] ?? null;
+        if ($exactCandidate && $this->matchesProductName($exactCandidate, $normName)) {
+            return $exactCandidate;
+        }
+
+        if ($normName !== '') {
+            $nameCandidate = $byBranchName[$normName] ?? $byProductName[$normName] ?? null;
+            if ($nameCandidate) {
+                return $nameCandidate;
+            }
+        }
+
+        if ($formattedBranchSku !== '') {
+            $prefixedCandidate = $byBranchSku[$formattedBranchSku] ?? $byVariantSku[$formattedBranchSku] ?? null;
+            if ($prefixedCandidate && $this->matchesProductName($prefixedCandidate, $normName)) {
+                return $prefixedCandidate;
+            }
+        }
+
+        return $exactCandidate;
+    }
+
+    protected function matchesProductName(ProductBranchStock $bs, string $normName): bool
+    {
+        if ($normName === '') {
+            return true;
+        }
+
+        $branchName = mb_strtolower(trim((string) ($bs->branch_product_name ?? '')));
+        $productName = mb_strtolower(trim((string) ($bs->productVariant?->product?->name ?? '')));
+        $variantName = mb_strtolower(trim((string) ($bs->productVariant?->name ?? '')));
+        $combinedName = $variantName !== '' ? "{$productName} ({$variantName})" : $productName;
+
+        return $branchName === $normName
+            || $productName === $normName
+            || $combinedName === $normName;
     }
 
     protected function isExcluded(array $candidates, array $excludedExact, array $excludedCompact): bool

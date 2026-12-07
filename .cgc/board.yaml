@@ -1545,7 +1545,7 @@ tasks:
   summary: Isolasi penuh harga utama produk per cabang (product_branch_prices) meski
     SKU/varian sama, fix UpdateProduct & ImportProducts agar tidak menimpa harga cabang
     lain, + command pemulihan harga Soft Guitar dari DATA_BARANG_SOFT_GUITAR_CLEAN.xlsx.
-  status: done
+  status: testing
   priority: urgent
   entities:
   - ProductBranchPrice
@@ -1992,8 +1992,25 @@ tasks:
       surface: 'Export/Report: GenerateStockListReport'
       verified: true
     submitted_at: '2026-12-06T00:38:11.156825+00:00'
+  - changed_files:
+    - public/diego-music-store/app/Actions/Product/RestoreBranchPricesFromExcel.php
+    - public/diego-music-store/app/Actions/StockTransfer/CompleteStockTransfer.php
+    - public/diego-music-store/app/Actions/StockTransfer/ResolveStockTransferSkuConflict.php
+    - public/diego-music-store/app/Filament/Resources/PurchaseOrders/Schemas/PurchaseOrderForm.php
+    - public/diego-music-store/app/Livewire/PosBranchPerformance.php
+    - public/diego-music-store/tests/Feature/ProductBranchPriceIsolationTest.php
+    test_summary: '13 passed (172 assertions) across ProductBranchPriceIsolationTest
+      (5 passed), StrictBranchProductIsolationTest, PurchaseHppAfterShippingSyncTest,
+      StockTransferReceiveAndSkuResolutionTest, ImportProductsBranchSkuPrefixTest,
+      DuplicateProductBranchIsolationTest, PurchaseOrderDownPaymentTest; PHP syntax
+      checks passed; local dry-run verified BRG1862->DMS-P-1862 and BRG1867->DMS-P-1867
+      name-safe matching without touching SG-1867 or SG-1862. (Note: StockTransferTest
+      and InterBranchStockTransferDualJournalTest have 3 pre-existing failures unrelated
+      to these edits.)'
+    impact_verified: []
+    submitted_at: '2026-12-07T00:39:38.184228+00:00'
   created_at: '2026-12-05T11:15:54.841212+00:00'
-  updated_at: '2026-12-06T01:08:27.472576+00:00'
+  updated_at: '2026-12-07T00:39:38.184786+00:00'
 - id: TASK-005
   prd_id: PRD-005-autoformat-input-harga-rupiah-di-seluruh-form-ba
   epic_id: ''
@@ -3210,4 +3227,4 @@ tasks:
     submitted_at: '2026-12-06T09:26:33.225116+00:00'
   created_at: '2026-12-05T12:29:04.170322+00:00'
   updated_at: '2026-12-06T09:26:33.225147+00:00'
-updated_at: '2026-12-06T09:26:33.225345+00:00'
+updated_at: '2026-12-07T00:39:38.185292+00:00'

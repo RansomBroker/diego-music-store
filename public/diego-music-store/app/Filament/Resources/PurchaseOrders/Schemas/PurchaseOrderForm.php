@@ -309,7 +309,8 @@ class PurchaseOrderForm
                                                 if ($state) {
                                                     $variant = ProductVariant::find($state);
                                                     if ($variant) {
-                                                        $set('price', $variant->cost_price ?? 0);
+                                                        $branchId = (int) ($get('../../branch_id') ?: BranchHelper::getActiveBranchId());
+                                                        $set('price', $variant->costPriceForBranch($branchId));
                                                         $unitId = $variant->product?->unit_id;
                                                         $set('unit_id', $unitId);
 

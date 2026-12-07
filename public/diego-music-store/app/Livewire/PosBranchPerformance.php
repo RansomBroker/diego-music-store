@@ -98,7 +98,7 @@ class PosBranchPerformance extends Component
         $netOperatingIncome = $grossProfit - $totalOperationalExpenses;
 
         // Stock Valuation per branch (exclude service / ONGKOS non-inventory items)
-        $stockQuery = ProductBranchStock::with('productVariant.product')
+        $stockQuery = ProductBranchStock::with(['productVariant.product', 'productVariant.branchPrices'])
             ->whereHas('productVariant.product', function ($q) {
                 $q->where('type', '!=', 'service')
                     ->where(function ($sq) {
@@ -111,7 +111,7 @@ class PosBranchPerformance extends Component
         $totalStockItems = (int) $stockQuery->sum('stock');
         $totalStockValue = 0;
         foreach ($stockQuery->get() as $pbs) {
-            $cost = $pbs->productVariant?->cost_price ?: ($pbs->productVariant?->hpp ?: 0);
+            $cost = $pbs->productVariant?->costPriceForBranch($pbs->branch_id) ?: ($pbs->hpp ?: ($pbs->productVariant?->hppForBranch($pbs->branch_id) ?: 0));
             $totalStockValue += ($pbs->stock * $cost);
         }
 
@@ -155,7 +155,7 @@ class PosBranchPerformance extends Component
             $bNet = $bGross - $bExp;
 
             // Stock valuation (exclude service / ONGKOS non-inventory items)
-            $bStocks = ProductBranchStock::with('productVariant.product')
+            $bStocks = ProductBranchStock::with(['productVariant.product', 'productVariant.branchPrices'])
                 ->where('branch_id', $b->id)
                 ->whereHas('productVariant.product', function ($q) {
                     $q->where('type', '!=', 'service')
@@ -168,7 +168,8 @@ class PosBranchPerformance extends Component
             $bStockCount = $bStocks->sum('stock');
             $bStockVal = 0;
             foreach ($bStocks as $pbs) {
-                $bStockVal += ($pbs->stock * ($pbs->productVariant?->cost_price ?: ($pbs->productVariant?->hpp ?: 0)));
+                $bCost = $pbs->productVariant?->costPriceForBranch($b->id) ?: ($pbs->hpp ?: ($pbs->productVariant?->hppForBranch($b->id) ?: 0));
+                $bStockVal += ($pbs->stock * $bCost);
             }
 
             // AR Piutang
