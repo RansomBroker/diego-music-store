@@ -61,8 +61,6 @@ class CashTransactionResource extends Resource
     {
         return [
             'index' => ListCashTransactions::route('/'),
-            'create' => CreateCashTransaction::route('/create'),
-            'edit' => EditCashTransaction::route('/{record}/edit'),
         ];
     }
 

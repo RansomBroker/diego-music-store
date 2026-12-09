@@ -82,7 +82,7 @@
             <thead>
                 <tr>
                     <th style="width: 25px;" class="text-center">NO</th>
-                    <th>TGL</th>
+                    <th>TGL &amp; JAM</th>
                     <th>KATEGORI</th>
                     <th>NO INVOICE</th>
                     <th>PELANGGAN</th>
@@ -97,21 +97,22 @@
                     <th class="text-right">DISKON</th>
                     <th class="text-right">PPN</th>
                     <th class="text-right">SUBTOTAL</th>
+                    <th class="text-right">GRAND TOTAL</th>
                 </tr>
             </thead>
             <tbody>
                 @forelse ($reportData['items'] ?? [] as $idx => $item)
-                    <tr>
+                    <tr @if(!empty($item['is_first_item']) && !$loop->first) style="border-top: 2px solid #000 !important;" @endif>
                         @if (!empty($item['is_first_item']))
                             <td rowspan="{{ $item['rowspan'] }}" style="vertical-align: top; text-align: center;">{{ $idx + 1 }}</td>
-                            <td rowspan="{{ $item['rowspan'] }}" style="vertical-align: top;">{{ $item['invoice_date'] }}</td>
+                            <td rowspan="{{ $item['rowspan'] }}" style="vertical-align: top; white-space: nowrap;">{{ $item['invoice_date'] }}@if(!empty($item['invoice_time'])) {{ $item['invoice_time'] }}@endif</td>
                             <td rowspan="{{ $item['rowspan'] }}" style="vertical-align: top;">{{ $item['sale_category'] }}</td>
                             <td rowspan="{{ $item['rowspan'] }}" style="vertical-align: top;" class=" font-bold">{{ $item['invoice_number'] }}</td>
                             <td rowspan="{{ $item['rowspan'] }}" style="vertical-align: top;">{{ $item['customer_name'] }}</td>
                             <td rowspan="{{ $item['rowspan'] }}" style="vertical-align: top; font-style: italic;">{{ $item['notes'] }}</td>
                             <td rowspan="{{ $item['rowspan'] }}" style="vertical-align: top;">{{ $item['cashier_name'] }}</td>
                             <td rowspan="{{ $item['rowspan'] }}" style="vertical-align: top;">{{ $item['sales_rep_name'] }}</td>
-                            <td rowspan="{{ $item['rowspan'] }}" style="vertical-align: top;">{{ $item['payment_method'] }}</td>
+                            <td rowspan="{{ $item['rowspan'] }}" style="vertical-align: top; border-right: 2px solid #000;">{{ $item['payment_method'] }}</td>
                         @endif
                         <td class="">{{ $item['sku'] }}</td>
                         <td style="font-weight: bold;">{{ $item['product_name'] }}</td>
@@ -121,11 +122,14 @@
                         @if (!empty($item['is_first_item']))
                             <td rowspan="{{ $item['rowspan'] }}" style="vertical-align: top;" class="text-right ">{{ !empty($item['is_censored']) ? '****' : 'Rp ' . number_format($item['tax_amount'], 0, ',', '.') }}</td>
                         @endif
-                        <td class="text-right  font-bold">{{ !empty($item['is_censored']) ? '****' : 'Rp ' . number_format($item['subtotal'], 0, ',', '.') }}</td>
+                        <td class="text-right">{{ !empty($item['is_censored']) ? '****' : 'Rp ' . number_format($item['subtotal'], 0, ',', '.') }}</td>
+                        @if (!empty($item['is_first_item']))
+                            <td rowspan="{{ $item['rowspan'] }}" style="vertical-align: top; font-weight: bold; border-left: 2px solid #000;" class="text-right">{{ !empty($item['is_censored']) ? '****' : 'Rp ' . number_format($item['grand_total'] ?? $item['subtotal'], 0, ',', '.') }}</td>
+                        @endif
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="15" class="text-center" style="padding: 15px; font-style: italic;">Belum ada data penjualan harian pada periode ini.</td>
+                        <td colspan="17" class="text-center" style="padding: 15px; font-style: italic;">Belum ada data penjualan harian pada periode ini.</td>
                     </tr>
                 @endforelse
             </tbody>

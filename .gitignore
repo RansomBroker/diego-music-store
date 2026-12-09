@@ -27,3 +27,4 @@ Thumbs.db
 # Local AI/Code Graph Tools
 tools/codegraphcontext-laravel/
 DATA_BARANG_SOFT_GUITAR_CLEAN.xlsx
+.cgc/uat-evidence/

@@ -101,7 +101,8 @@ class VendorLedger extends Page implements HasForms
 
                             Select::make('branch_id')
                                 ->label('Filter Cabang')
-                                ->options(Branch::orderBy('name')->pluck('name', 'id'))
+                                ->options(fn () => \App\Helpers\BranchHelper::getAllowedBranchesQuery()->orderBy('name')->pluck('name', 'id'))
+                                ->default(fn () => \App\Helpers\BranchHelper::getActiveBranchId())
                                 ->placeholder('Semua Cabang (Konsolidasi)')
                                 ->searchable()
                                 ->live(),

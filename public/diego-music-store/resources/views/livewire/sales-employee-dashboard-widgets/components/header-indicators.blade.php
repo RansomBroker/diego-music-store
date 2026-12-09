@@ -23,7 +23,7 @@
             <div class="flex items-center gap-2 bg-slate-50 dark:bg-slate-800 p-1.5 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 shadow-sm">
                 <span class="text-xs font-bold text-slate-600 dark:text-slate-300 pl-2 flex items-center gap-1">
                     <i class="ph-bold ph-users text-primary"></i>
-                    <span>Pilih Staf:</span>
+                    <span>Pilih Sales:</span>
                 </span>
                 <select 
                     wire:model.live="selectedEmployeeId"

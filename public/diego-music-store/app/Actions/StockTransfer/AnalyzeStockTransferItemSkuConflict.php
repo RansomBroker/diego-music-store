@@ -12,36 +12,25 @@ class AnalyzeStockTransferItemSkuConflict
     public const RULE_2_CONFLICT = 'rule_2_conflict';
     public const RULE_3_AUTO_COPY = 'rule_3_auto_copy';
     public const RULE_4_EXACT = 'rule_4_exact';
+    public const RULE_5_DUPLICATE_NAME = 'rule_5_duplicate_name';
 
-    /**
-     * Analisa satu item transfer terhadap data produk/SKU di cabang penerima
-     * sesuai 4 Aturan Transfer Antar Cabang (PUSAT -> CABANG).
-     *
-     * @return array{
-     *     rule: string,
-     *     label: string,
-     *     description: string,
-     *     requires_action: bool,
-     *     allow_sync: bool,
-     *     allow_separate: bool,
-     *     source_sku: string,
-     *     source_name: string,
-     *     branch_sku: ?string,
-     *     branch_name: ?string,
-     *     branch_stock_id: ?int,
-     *     branch_variant_id: ?int,
-     *     branch_current_stock: int
-     * }
-     */
     public function execute(StockTransfer $transfer, StockTransferItem $item): array
     {
         $item->loadMissing('productVariant.product');
 
         $variant = $item->productVariant;
+        $fromBranchId = (int) $transfer->from_branch_id;
         $toBranchId = (int) $transfer->to_branch_id;
-        $sourceSku = strtoupper(trim((string) ($variant?->sku ?? '')));
-        $sourceName = trim((string) ($variant?->product?->name ?? ''));
-        $sourceFullName = $sourceName . ($variant?->name ? " ({$variant->name})" : '');
+
+        $originStock = $variant
+            ? ProductBranchStock::where('branch_id', $fromBranchId)
+                ->where('product_variant_id', $variant->id)
+                ->first()
+            : null;
+
+        $sourceSku = strtoupper(trim((string) ($originStock?->branch_sku ?: $variant?->sku ?? '')));
+        $sourceName = trim((string) ($originStock?->branch_product_name ?: $variant?->product?->name ?? ''));
+        $sourceFullName = $sourceName . ($variant?->name && $variant->name !== 'Default' ? " ({$variant->name})" : '');
 
         // 1. Cari stok di cabang penerima yang memakai SKU sama (prioritas branch_sku, lalu productVariant.sku)
         $matchingBranchStock = ProductBranchStock::with('productVariant.product')
@@ -56,7 +45,6 @@ class AnalyzeStockTransferItemSkuConflict
             })
             ->get()
             ->sortByDesc(function (ProductBranchStock $bs) use ($sourceSku, $variant) {
-                // Prioritaskan record dengan branch_sku yang bentrok dari varian lain agar konflik selalu terdeteksi
                 if ($sourceSku !== '' && strtoupper(trim((string) $bs->branch_sku)) === $sourceSku && (int) $bs->product_variant_id !== (int) $variant?->id) {
                     return 3;
                 }
@@ -67,8 +55,33 @@ class AnalyzeStockTransferItemSkuConflict
             })
             ->first();
 
-        // Aturan 3: Kode Produk Baru + Barang Baru -> Cabang Auto Copy
+        // 2. Jika SKU tidak ditemukan, cek Aturan 5: Nama Barang Sama/Mirip di cabang penerima tapi SKU Berbeda!
         if (! $matchingBranchStock) {
+            $duplicateNameStock = $this->findDuplicateByName($toBranchId, $sourceName, $sourceSku);
+            if ($duplicateNameStock) {
+                $dupSku = strtoupper(trim((string) ($duplicateNameStock->branch_sku ?: $duplicateNameStock->productVariant?->sku ?: '')));
+                $dupName = trim((string) ($duplicateNameStock->branch_product_name ?: $duplicateNameStock->productVariant?->product?->name ?: ''));
+
+                return [
+                    'rule' => self::RULE_5_DUPLICATE_NAME,
+                    'label' => 'Barang Duplikat (Nama Sama/Mirip, Beda SKU)',
+                    'description' => "Ditemukan barang bernama mirip di cabang penerima: \"{$dupName}\" dengan SKU {$dupSku} (SKU masuk: {$sourceSku}). Pilih samakan SKU (record produk tetap terpisah per cabang) atau Pisahkan jika barang berbeda.",
+                    'requires_action' => true,
+                    'allow_sync' => false,
+                    'allow_separate' => true,
+                    'allow_overwrite_incoming_sku' => true,
+                    'allow_overwrite_branch_sku' => true,
+                    'source_sku' => $sourceSku,
+                    'source_name' => $sourceFullName,
+                    'branch_sku' => $dupSku,
+                    'branch_name' => $dupName,
+                    'branch_stock_id' => $duplicateNameStock->id,
+                    'branch_variant_id' => $duplicateNameStock->product_variant_id,
+                    'branch_current_stock' => (int) $duplicateNameStock->stock,
+                ];
+            }
+
+            // Aturan 3: Kode Produk Baru + Barang Baru -> Cabang Auto Copy
             return [
                 'rule' => self::RULE_3_AUTO_COPY,
                 'label' => 'Barang Baru (Auto Copy)',
@@ -76,6 +89,8 @@ class AnalyzeStockTransferItemSkuConflict
                 'requires_action' => false,
                 'allow_sync' => false,
                 'allow_separate' => false,
+                'allow_overwrite_incoming_sku' => false,
+                'allow_overwrite_branch_sku' => false,
                 'source_sku' => $sourceSku,
                 'source_name' => $sourceFullName,
                 'branch_sku' => null,
@@ -90,8 +105,8 @@ class AnalyzeStockTransferItemSkuConflict
         $branchProductName = trim((string) ($matchingBranchStock->branch_product_name ?: $matchingBranchStock->productVariant?->product?->name ?: ''));
         $isSameVariant = (int) $matchingBranchStock->product_variant_id === (int) $variant?->id;
 
-        // Aturan 4: Kode Produk Sama + Nama & Barang Sama persis -> 100% Aman
-        if ($isSameVariant && $branchProductName === $sourceName) {
+        // Aturan 4: SKU sama & nama sama persis (termasuk bila record variant terpisah tapi branch_sku sudah disamakan) -> 100% Aman
+        if ($branchSku === $sourceSku && $branchProductName === $sourceName) {
             return [
                 'rule' => self::RULE_4_EXACT,
                 'label' => '100% Aman',
@@ -99,6 +114,8 @@ class AnalyzeStockTransferItemSkuConflict
                 'requires_action' => false,
                 'allow_sync' => false,
                 'allow_separate' => false,
+                'allow_overwrite_incoming_sku' => false,
+                'allow_overwrite_branch_sku' => false,
                 'source_sku' => $sourceSku,
                 'source_name' => $sourceFullName,
                 'branch_sku' => $branchSku,
@@ -113,7 +130,6 @@ class AnalyzeStockTransferItemSkuConflict
         $isSameProductDifferentName = $this->isLikelySameProduct($sourceName, $branchProductName);
 
         if ($isSameProductDifferentName) {
-            // Aturan 1: Kode Produk Sama + Barang Sama (hanya beda huruf/ejaan nama) -> Sinkronisasi (atau Pisahkan jika ternyata beda)
             return [
                 'rule' => self::RULE_1_SYNC,
                 'label' => 'Perlu Sinkronisasi (Beda Nama/Huruf)',
@@ -121,6 +137,8 @@ class AnalyzeStockTransferItemSkuConflict
                 'requires_action' => true,
                 'allow_sync' => true,
                 'allow_separate' => true,
+                'allow_overwrite_incoming_sku' => false,
+                'allow_overwrite_branch_sku' => false,
                 'source_sku' => $sourceSku,
                 'source_name' => $sourceFullName,
                 'branch_sku' => $branchSku,
@@ -131,7 +149,7 @@ class AnalyzeStockTransferItemSkuConflict
             ];
         }
 
-        // Aturan 2: Kode Produk Sama + Barang Berbeda -> Pusat ambil alih SKU, Cabang generate SKU baru untuk barang lama
+        // Aturan 2: Kode Produk Sama + Barang Berbeda
         return [
             'rule' => self::RULE_2_CONFLICT,
             'label' => 'Konflik SKU (Barang Berbeda)',
@@ -139,6 +157,8 @@ class AnalyzeStockTransferItemSkuConflict
             'requires_action' => true,
             'allow_sync' => false,
             'allow_separate' => true,
+            'allow_overwrite_incoming_sku' => false,
+            'allow_overwrite_branch_sku' => false,
             'source_sku' => $sourceSku,
             'source_name' => $sourceFullName,
             'branch_sku' => $branchSku,
@@ -149,15 +169,56 @@ class AnalyzeStockTransferItemSkuConflict
         ];
     }
 
+    private function findDuplicateByName(int $toBranchId, string $sourceName, string $sourceSku): ?ProductBranchStock
+    {
+        if (trim($sourceName) === '') {
+            return null;
+        }
+
+        $candidates = ProductBranchStock::with('productVariant.product')
+            ->where('branch_id', $toBranchId)
+            ->get();
+
+        $bestMatch = null;
+        $bestScore = 0.0;
+        $normSource = $this->normalizeName($sourceName);
+
+        foreach ($candidates as $bs) {
+            $candSku = strtoupper(trim((string) ($bs->branch_sku ?: $bs->productVariant?->sku ?: '')));
+            if ($candSku === $sourceSku) {
+                continue;
+            }
+            $candName = trim((string) ($bs->branch_product_name ?: $bs->productVariant?->product?->name ?: ''));
+            if ($candName === '') {
+                continue;
+            }
+            $normCand = $this->normalizeName($candName);
+            if ($normCand === $normSource) {
+                return $bs;
+            }
+            similar_text($normSource, $normCand, $percent);
+            if ($percent >= 78.0 && $percent > $bestScore) {
+                $bestScore = $percent;
+                $bestMatch = $bs;
+            }
+        }
+
+        return $bestMatch;
+    }
+
+    private function normalizeName(string $name): string
+    {
+        return mb_strtolower(preg_replace('/[^a-z0-9]+/i', '', $name) ?? $name);
+    }
+
     private function isLikelySameProduct(string $sourceName, string $branchName): bool
     {
         if ($sourceName === '' || $branchName === '') {
             return false;
         }
 
-        // Beda kapitalisasi / spasi berlebih saja
-        $normSource = mb_strtolower(preg_replace('/[^a-z0-9]+/i', '', $sourceName) ?? $sourceName);
-        $normBranch = mb_strtolower(preg_replace('/[^a-z0-9]+/i', '', $branchName) ?? $branchName);
+        $normSource = $this->normalizeName($sourceName);
+        $normBranch = $this->normalizeName($branchName);
 
         if ($normSource === $normBranch) {
             return true;
@@ -168,4 +229,3 @@ class AnalyzeStockTransferItemSkuConflict
         return $percent >= 65.0;
     }
 }
-

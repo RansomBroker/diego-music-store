@@ -127,7 +127,13 @@ class StockOpnameTasks extends Component
 
         $variant = $this->searchableVariants($assignment)
             ->whereKey((int) $validated['selectedVariantId'])
-            ->firstOrFail();
+            ->first();
+
+        if (! $variant) {
+            throw ValidationException::withMessages([
+                'selectedPhysicalQty' => 'Produk ini tidak termasuk dalam kategori tugas stok opname Anda.',
+            ]);
+        }
 
         DB::transaction(function () use ($assignment, $variant, $validated): void {
             $opname = StockOpname::query()
@@ -236,6 +242,37 @@ class StockOpnameTasks extends Component
         $this->resetValidation();
     }
 
+    public function exportExcel(?int $assignmentId = null)
+    {
+        $targetId = $assignmentId ?: $this->activeAssignmentId;
+        abort_unless($targetId, 404);
+        $assignment = $this->findMyAssignment((int) $targetId);
+
+        $payload = app(\App\Actions\StockOpname\BuildStockOpnameAssignmentExportData::class)
+            ->execute($assignment->period, $assignment->id, hideSystemStock: true);
+        $slug = \Illuminate\Support\Str::slug(($assignment->period?->name ?? 'opname') . '-' . ($assignment->preset?->name ?? 'lokasi'));
+
+        return \Maatwebsite\Excel\Facades\Excel::download(
+            new \App\Exports\StockOpnameAssignmentExport($payload['flat_rows'], $assignment->preset?->name ?? 'Stok Opname'),
+            "daftar-opname-{$slug}.xlsx"
+        );
+    }
+
+    public function exportPdf(?int $assignmentId = null)
+    {
+        $targetId = $assignmentId ?: $this->activeAssignmentId;
+        abort_unless($targetId, 404);
+        $assignment = $this->findMyAssignment((int) $targetId);
+
+        $payload = app(\App\Actions\StockOpname\BuildStockOpnameAssignmentExportData::class)
+            ->execute($assignment->period, $assignment->id, hideSystemStock: true);
+        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('reports.stock-opname-assignment-pdf', $payload)
+            ->setPaper('a4', 'portrait');
+        $slug = \Illuminate\Support\Str::slug(($assignment->period?->name ?? 'opname') . '-' . ($assignment->preset?->name ?? 'lokasi'));
+
+        return response()->streamDownload(fn () => print($pdf->output()), "daftar-opname-{$slug}.pdf");
+    }
+
     private function findMyAssignment(int $assignmentId): StockOpnameAssignment
     {
         $assignment = StockOpnameAssignment::query()
@@ -272,6 +309,9 @@ class StockOpnameTasks extends Component
 
     private function searchableVariants(StockOpnameAssignment $assignment)
     {
+        $effectiveCategories = $assignment->effectiveCategories();
+        $normalizedCategories = array_map(fn (string $cat) => mb_strtolower(trim($cat)), $effectiveCategories);
+
         return ProductVariant::query()
             ->select('product_variants.*')
             ->join('products', 'products.id', '=', 'product_variants.product_id')
@@ -280,6 +320,11 @@ class StockOpnameTasks extends Component
                     ->select('id', 'product_variant_id', 'branch_id', 'stock');
             }])
             ->where('products.type', 'physical')
+            ->whereHas('branchStocks', fn ($bs) => $bs->where('branch_id', $assignment->period->branch_id))
+            ->when($normalizedCategories !== [], function ($query) use ($normalizedCategories) {
+                $placeholders = implode(',', array_fill(0, count($normalizedCategories), '?'));
+                $query->whereRaw("LOWER(TRIM(products.category)) IN ({$placeholders})", $normalizedCategories);
+            })
             ->where(function ($query) use ($assignment) {
                 $query->where('product_variants.is_active', true)
                     ->orWhereHas('branchStocks', fn ($stock) => $stock
@@ -304,7 +349,7 @@ class StockOpnameTasks extends Component
             })
             ->orderBy('products.name')
             ->orderBy('product_variants.name')
-            ->limit(20);
+            ->limit($normalizedCategories !== [] ? 50 : 20);
     }
 
     private function dispatchToast(string $type, string $title, string $body): void
@@ -335,6 +380,7 @@ class StockOpnameTasks extends Component
             ->get();
 
         $activeAssignment = $this->activeAssignment();
+        $hasCategoryScope = $activeAssignment && $activeAssignment->effectiveCategories() !== [];
         $products = $activeAssignment
             && $activeAssignment->period->status === StockOpnamePeriod::STATUS_ACTIVE
             && in_array($activeAssignment->status, [
@@ -342,7 +388,7 @@ class StockOpnameTasks extends Component
                 StockOpnameAssignment::STATUS_IN_PROGRESS,
                 StockOpnameAssignment::STATUS_NEEDS_REVISION,
             ], true)
-            && mb_strlen(trim($this->search)) >= 2
+            && ($hasCategoryScope || mb_strlen(trim($this->search)) >= 2)
             ? $this->searchableVariants($activeAssignment)->get()
             : collect();
 

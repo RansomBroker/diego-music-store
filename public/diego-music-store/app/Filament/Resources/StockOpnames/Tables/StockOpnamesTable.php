@@ -47,7 +47,23 @@ class StockOpnamesTable
                     }),
             ])
             ->actions([
-                EditAction::make(),
+                EditAction::make()
+                    ->modalWidth('7xl')
+                    ->mutateRecordDataUsing(function (\Illuminate\Database\Eloquent\Model $record, array $data): array {
+                        $data['items'] = $record->items->map(fn ($item) => [
+                            'product_variant_id' => $item->product_variant_id,
+                            'system_qty' => $item->system_qty,
+                            'physical_qty' => $item->physical_qty,
+                            'difference' => $item->difference,
+                        ])->toArray();
+
+                        return $data;
+                    })
+                    ->using(fn (\Illuminate\Database\Eloquent\Model $record, array $data): \Illuminate\Database\Eloquent\Model => app(\App\Actions\StockOpname\UpdateStockOpname::class)->execute($record, $data))
+                    ->successNotificationTitle('Stok Opname berhasil diperbarui.'),
+                \Filament\Actions\DeleteAction::make()
+                    ->visible(fn ($record) => $record->status === 'draft' && \App\Filament\Resources\StockOpnames\StockOpnameResource::canDelete($record))
+                    ->successNotificationTitle('Draft Stok Opname berhasil dihapus.'),
                 Action::make('kartu_stok')
                     ->label('Kartu Stok')
                     ->icon('heroicon-o-queue-list')
@@ -62,6 +78,7 @@ class StockOpnamesTable
                 BulkActionGroup::make([
                     DeleteBulkAction::make(),
                 ]),
-            ]);
+            ])
+            ->defaultSort('id', 'desc');
     }
 }

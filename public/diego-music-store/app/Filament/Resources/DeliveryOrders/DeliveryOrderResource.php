@@ -65,8 +65,6 @@ class DeliveryOrderResource extends Resource
     {
         return [
             'index' => ListDeliveryOrders::route('/'),
-            'create' => CreateDeliveryOrder::route('/create'),
-            'edit' => EditDeliveryOrder::route('/{record}/edit'),
         ];
     }
 }

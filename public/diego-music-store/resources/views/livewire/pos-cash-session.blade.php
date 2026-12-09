@@ -54,4 +54,7 @@
 
     <!-- ================= SETOR / TRANSFER KAS MODAL ================= -->
     @include('livewire.pos-cash-session.components.transfer-modal')
+
+    <!-- ================= DOUBLE KONFIRMASI TUTUP SESI KASIR ================= -->
+    @include('livewire.pos-cash-session.components.close-confirm-modal')
 </div>

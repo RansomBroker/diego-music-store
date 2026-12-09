@@ -100,7 +100,8 @@ class ListPurchaseReturns extends ListRecords
                         ->label('Pilih Akun Kas / Bank Penerima Dana Refund')
                         ->placeholder('-- Pilih Akun Kas atau Rekening Bank --')
                         ->options(function () {
-                            $accounts = \App\Helpers\AccountHelper::cashAndBankQuery()
+                            $branchId = \App\Helpers\BranchHelper::getActiveBranchId();
+                            $accounts = \App\Helpers\AccountHelper::cashAndBankQuery($branchId)
                                 ->pluck('name', 'id')
                                 ->toArray();
 
@@ -108,6 +109,7 @@ class ListPurchaseReturns extends ListRecords
                                 $accounts = \App\Models\Account::where('is_header', false)
                                     ->where('is_active', true)
                                     ->where('classification', 'asset')
+                                    ->when($branchId, fn ($q) => $q->where(fn ($sub) => $sub->where('branch_id', $branchId)->orWhereNull('branch_id')))
                                     ->orderBy('code', 'asc')
                                     ->pluck('name', 'id')
                                     ->toArray();

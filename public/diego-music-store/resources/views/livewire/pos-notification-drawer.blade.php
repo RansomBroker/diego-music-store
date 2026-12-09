@@ -1,9 +1,13 @@
 @php
-    $defaultTab = ($incomingTransfers->isNotEmpty() && $productNotifications->isEmpty()) ? 'transfer' : 'produk';
+    $defaultTab = ($incomingTransfers->isNotEmpty() && $productNotifications->isEmpty())
+        ? 'transfer'
+        : (($productNotifications->isEmpty() && $taskNotifications->isNotEmpty()) ? 'tugas' : 'produk');
+    $shouldAutoOpenDrawer = $unreadCount > 0 && ! request()->filled('complete_task');
 @endphp
 
-<div x-data="{ open: {{ $unreadCount > 0 ? 'true' : 'false' }}, activeTab: '{{ $defaultTab }}' }"
+<div x-data="{ open: {{ $shouldAutoOpenDrawer ? 'true' : 'false' }}, activeTab: '{{ $defaultTab }}' }"
      @open-notifications.window="open = true"
+     @close-notifications.window="open = false"
      @keydown.escape.window="open = false"
      class="relative z-[100]"
      x-cloak
@@ -67,7 +71,7 @@
                             <button @click="activeTab = 'tugas'" 
                                     :class="activeTab === 'tugas' ? 'border-primary text-primary dark:border-blue-400 dark:text-blue-400' : 'border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'"
                                     class="pb-3 border-b-2 font-bold text-xs sm:text-sm flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap">
-                                <i class="ph-bold ph-clipboard-text text-base"></i> Tugas ({{ $taskNotifications->count() }})
+                                <i class="ph-bold ph-clipboard-text text-base"></i> Tugas &amp; Informasi ({{ $taskNotifications->count() }})
                             </button>
                         </div>
                         
@@ -149,19 +153,29 @@
                             @endforelse
                         </div>
 
-                        <!-- TAB: TUGAS -->
+                        <!-- TAB: TUGAS & INFORMASI -->
                         <div x-show="activeTab === 'tugas'" class="space-y-3" x-transition.opacity style="display: none;">
                             @forelse($taskNotifications as $notif)
+                                @php
+                                    $isAnnouncement = (bool) ($notif->data['is_announcement'] ?? (($notif->data['type'] ?? '') === 'informasi'));
+                                @endphp
                                 <div class="p-3.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-sm hover:shadow-md transition-shadow relative overflow-hidden group">
-                                    <div class="absolute left-0 top-0 bottom-0 w-1.5 bg-amber-500"></div>
+                                    <div class="absolute left-0 top-0 bottom-0 w-1.5 {{ $isAnnouncement ? 'bg-blue-500' : 'bg-amber-500' }}"></div>
                                     <div class="pl-2">
                                         <div class="flex items-start justify-between gap-2 mb-1">
-                                            <h4 class="text-sm font-bold text-slate-900 dark:text-white leading-tight">{{ $notif->data['title'] ?? 'Tugas Baru' }}</h4>
+                                            <div class="flex items-center gap-1.5 min-w-0">
+                                                @if($isAnnouncement)
+                                                    <span class="inline-flex items-center gap-1 text-[9px] font-black uppercase tracking-wider text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-900/40 px-1.5 py-0.5 rounded flex-shrink-0">
+                                                        <i class="ph-bold ph-megaphone"></i> Informasi
+                                                    </span>
+                                                @endif
+                                                <h4 class="text-sm font-bold text-slate-900 dark:text-white leading-tight truncate">{{ $notif->data['title'] ?? ($isAnnouncement ? 'Informasi' : 'Tugas Baru') }}</h4>
+                                            </div>
                                             <span class="text-[9px] font-extrabold text-slate-500 bg-slate-100 dark:bg-slate-700 px-2 py-0.5 rounded-full flex-shrink-0">{{ $notif->created_at->diffForHumans() }}</span>
                                         </div>
                                         <p class="text-xs text-slate-600 dark:text-slate-400 leading-snug mb-2">{{ $notif->data['message'] ?? '' }}</p>
                                         <div class="text-right mt-2">
-                                            @if(isset($notif->data['task_id']))
+                                            @if(!$isAnnouncement && isset($notif->data['task_id']))
                                                 <button wire:click="completeTask('{{ $notif->id }}', '{{ $notif->data['task_id'] }}')" class="text-[11px] font-black text-primary dark:text-blue-400 hover:underline cursor-pointer">Selesai &check;</button>
                                             @else
                                                 <button wire:click="markAsRead('{{ $notif->id }}')" class="text-[11px] font-black text-primary dark:text-blue-400 hover:underline cursor-pointer">Tandai Dibaca &check;</button>
@@ -172,7 +186,7 @@
                             @empty
                                 <div class="text-center py-10 opacity-60">
                                     <i class="ph-duotone ph-check-circle text-4xl text-slate-400 mb-2"></i>
-                                    <p class="text-xs font-bold text-slate-500">Tidak ada tugas baru.</p>
+                                    <p class="text-xs font-bold text-slate-500">Tidak ada tugas atau informasi baru.</p>
                                 </div>
                             @endforelse
                         </div>

@@ -67,6 +67,8 @@ class RoleAndPermissionSeeder extends Seeder
             'fo.customer_deposits.edit',
             'fo.daily_cash.view',
             'fo.daily_cash.create',
+            'fo.daily_cash.edit',
+            'fo.daily_cash.delete',
             'fo.customer_payments.view',
             'fo.customer_payments.create',
             'fo.service.view',

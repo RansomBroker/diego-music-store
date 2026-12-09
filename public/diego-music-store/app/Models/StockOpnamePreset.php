@@ -12,10 +12,12 @@ class StockOpnamePreset extends Model
         'branch_id',
         'name',
         'description',
+        'categories',
         'is_active',
     ];
 
     protected $casts = [
+        'categories' => 'array',
         'is_active' => 'boolean',
     ];
 

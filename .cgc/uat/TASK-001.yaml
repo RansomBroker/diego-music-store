@@ -1,0 +1,32 @@
+task_id: TASK-001
+title: UAT Sensor Harga Menyeluruh FO Sesuai Pricing Tier & Isolasi 2 Cabang (TASK-001)
+summary: Perbandingan visual & DB antara Staff TANPA fo.pos.view_censored_prices (tampil
+  ****) vs Owner DENGAN izin (tampil Rp 1.250.000) di Daftar Transaksi FO, Modal Detail,
+  Laporan Penjualan, dan BO Pricing Tiers + isolasi 2 cabang.
+script_file: .cgc/uat/TASK-001.mjs
+command: ''
+cwd: ''
+base_url: http://diego.localhost
+retention_policy: keep_and_delete
+flow_steps:
+- 'Seed PricingTier VIP Tersensor (censor_prices=true) & Retail Normal di Cabang #1
+  + cek isolasi 2 cabang + Sale [UAT-KEEP] & rollback [UAT-DEL]'
+- Login FO sebagai Staff TANPA izin fo.pos.view_censored_prices -> buka /pos/transactions
+  -> verifikasi VIP=**** & Retail=350.000
+- Buka Modal Detail transaksi VIP sebagai Staff -> verifikasi seluruh nominal di modal
+  tersensor ****
+- Buka /pos/reports/sales sebagai Staff -> verifikasi baris VIP tersensor **** & KPI
+  mengecualikan transaksi tersensor
+- Login FO sebagai Owner DENGAN izin fo.pos.view_censored_prices -> buka /pos/transactions
+  & Modal Detail -> verifikasi nominal VIP Rp 1.250.000 tampil penuh
+- Login BO -> buka /backoffice/pricing-tiers -> verifikasi Tier VIP Tersensor tampil
+  terisolasi di cabang aktif
+coa_checks:
+- 'Isolasi 2 Cabang PricingTier: Cabang #1 censor_prices=true tidak bocor ke Cabang
+  #2 (censor_prices=false)'
+- 'Staff TANPA fo.pos.view_censored_prices: Daftar Transaksi, Modal Detail & Laporan
+  Penjualan menyensor VIP jadi **** sementara Retail tetap Rp 350.000'
+- 'Owner DENGAN fo.pos.view_censored_prices: Transaksi VIP yang sama tampil penuh
+  Rp 1.250.000 di tabel & modal detail'
+- 'Rollback Sale [UAT-DEL]: Transaksi & jurnal bersih terhapus, stok kembali normal'
+updated_at: '2026-12-08T10:20:48.185409+00:00'

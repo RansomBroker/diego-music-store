@@ -140,6 +140,7 @@ class PostPurchaseTransaction
                     ->forBranch($destinationBranchId ? (int) $destinationBranchId : null)
                     ->where(function ($q) {
                         $q->where('pricing_mode', \App\Models\PricingTier::MODE_FOLLOW_HPP)
+                            ->orWhere('pricing_mode', \App\Models\PricingTier::MODE_BASE_PRICE_PERCENTAGE)
                             ->orWhere('price_follows_hpp', true);
                     })
                     ->get();
@@ -151,10 +152,19 @@ class PostPurchaseTransaction
                         'price' => 0,
                         'is_manual_override' => false,
                     ]);
-                    $tierPrice->update([
-                        'price' => $newHpp,
-                        'is_manual_override' => false,
-                    ]);
+                    if ($tier->isBasePricePercentageMode()) {
+                        if (! $tierPrice->is_manual_override) {
+                            $tierPrice->update([
+                                'price' => \App\Helpers\PricingTierHelper::calculatePrice($tier, (int) ($variant->price ?? 0), (int) $newHpp),
+                                'is_manual_override' => false,
+                            ]);
+                        }
+                    } else {
+                        $tierPrice->update([
+                            'price' => $newHpp,
+                            'is_manual_override' => false,
+                        ]);
+                    }
                 }
 
                 // Create StockMovement IN record

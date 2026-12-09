@@ -66,6 +66,18 @@
                                         <h2 class="mt-1 text-lg font-black text-slate-900 dark:text-white">{{ $assignment->preset->name }}</h2>
                                         <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">{{ $assignment->period->name }}</p>
                                         <p class="mt-1 text-xs text-slate-400">{{ $assignment->period->period?->translatedFormat('F Y') }}</p>
+                                        @php $assignedCats = $assignment->effectiveCategories(); @endphp
+                                        <div class="mt-2 flex flex-wrap gap-1.5">
+                                            @forelse ($assignedCats as $cat)
+                                                <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold bg-indigo-50 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-800/60">
+                                                    {{ $cat }}
+                                                </span>
+                                            @empty
+                                                <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300">
+                                                    Semua Kategori
+                                                </span>
+                                            @endforelse
+                                        </div>
                                     </div>
                                     <span class="shrink-0 rounded-full px-3 py-1 text-xs font-bold {{ $statusColors[$assignment->status] ?? 'bg-slate-100 text-slate-600' }}">
                                         {{ $statusLabels[$assignment->status] ?? ucfirst($assignment->status) }}
@@ -83,16 +95,24 @@
                                     <div class="text-sm text-slate-500 dark:text-slate-400">
                                         <span class="font-bold text-slate-800 dark:text-slate-100">{{ $countedItems }}</span> produk dihitung
                                     </div>
-                                    @if ($isEditable)
-                                        <x-pos.utility.button wire:click="startTask({{ $assignment->id }})" wire:loading.attr="disabled" class="!rounded-xl !px-4 !py-2">
-                                            <i class="ph-bold ph-clipboard-text mr-1"></i>
-                                            {{ $assignment->status === 'assigned' ? 'Mulai hitung' : ($assignment->status === 'needs_revision' ? 'Perbaiki hitungan' : 'Lanjutkan') }}
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <x-pos.utility.button variant="success" size="xs" icon="ph-file-xls" wire:click="exportExcel({{ $assignment->id }})" wire:loading.attr="disabled" title="Export Excel Daftar Opname">
+                                            Excel
                                         </x-pos.utility.button>
-                                    @elseif ($assignment->status === \App\Models\StockOpnameAssignment::STATUS_SUBMITTED)
-                                        <span class="text-xs font-semibold text-amber-700 dark:text-amber-300">Menunggu pemeriksaan owner</span>
-                                    @elseif ($assignment->status === \App\Models\StockOpnameAssignment::STATUS_COMPLETED)
-                                        <span class="text-xs font-semibold text-emerald-700 dark:text-emerald-300">Tugas disetujui</span>
-                                    @endif
+                                        <x-pos.utility.button variant="secondary" size="xs" icon="ph-file-pdf" wire:click="exportPdf({{ $assignment->id }})" wire:loading.attr="disabled" title="Export PDF Daftar Opname">
+                                            PDF
+                                        </x-pos.utility.button>
+                                        @if ($isEditable)
+                                            <x-pos.utility.button wire:click="startTask({{ $assignment->id }})" wire:loading.attr="disabled" class="!rounded-xl !px-4 !py-2">
+                                                <i class="ph-bold ph-clipboard-text mr-1"></i>
+                                                {{ $assignment->status === 'assigned' ? 'Mulai hitung' : ($assignment->status === 'needs_revision' ? 'Perbaiki hitungan' : 'Lanjutkan') }}
+                                            </x-pos.utility.button>
+                                        @elseif ($assignment->status === \App\Models\StockOpnameAssignment::STATUS_SUBMITTED)
+                                            <span class="text-xs font-semibold text-amber-700 dark:text-amber-300">Menunggu pemeriksaan owner</span>
+                                        @elseif ($assignment->status === \App\Models\StockOpnameAssignment::STATUS_COMPLETED)
+                                            <span class="text-xs font-semibold text-emerald-700 dark:text-emerald-300">Tugas disetujui</span>
+                                        @endif
+                                    </div>
                                 </div>
                             </article>
                         @empty
@@ -126,12 +146,29 @@
                             <h1 class="text-2xl font-black text-slate-900 dark:text-white leading-tight">
                                 Hitung: {{ $activeAssignment->preset->name }}
                             </h1>
+                            @php $activeCats = $activeAssignment->effectiveCategories(); @endphp
+                            @if (!empty($activeCats))
+                                <div class="mt-2 flex flex-wrap items-center gap-1.5">
+                                    <span class="text-xs font-bold text-slate-500 dark:text-slate-400 mr-1">Kategori Tugas:</span>
+                                    @foreach ($activeCats as $cat)
+                                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300">
+                                            {{ $cat }}
+                                        </span>
+                                    @endforeach
+                                </div>
+                            @endif
                             <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
                                 Cari produk berdasarkan nama, SKU, barcode, atau kategori. Hitung semua produk yang terdaftar pada stok cabang untuk lokasi ini; masukkan 0 jika produk tidak ada di lokasi tersebut.
                             </p>
                         </div>
 
-                        <div class="flex items-center gap-2 shrink-0 sm:pt-1">
+                        <div class="flex flex-wrap items-center gap-2 shrink-0 sm:pt-1">
+                            <x-pos.utility.button variant="success" size="sm" icon="ph-file-xls" wire:click="exportExcel" wire:loading.attr="disabled" class="!rounded-xl shadow-sm">
+                                Export Excel
+                            </x-pos.utility.button>
+                            <x-pos.utility.button variant="secondary" size="sm" icon="ph-file-pdf" wire:click="exportPdf" wire:loading.attr="disabled" class="!rounded-xl shadow-sm">
+                                Export PDF
+                            </x-pos.utility.button>
                             <x-pos.utility.button wire:click="submitTask" wire:loading.attr="disabled" class="!rounded-xl !px-4 !py-2.5 shadow-sm">
                                 <i class="ph-bold ph-paper-plane-tilt mr-1.5"></i> Kirim untuk review
                             </x-pos.utility.button>

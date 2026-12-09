@@ -153,7 +153,16 @@
                 <x-pos.form.input model="search" :live="true" placeholder="Cari invoice/pelanggan/barang..." icon="ph-magnifying-glass" size="sm" />
             </div>
 
-            <!-- Col 13: Actions (Reset) -->
+            <!-- Col 13: Urutan Transaksi -->
+            <div>
+                <label class="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-1 block">Urutan Transaksi</label>
+                <x-pos.form.select model="sortOrder" :live="true" size="sm" icon="ph-arrows-down-up">
+                    <option value="oldest">Terlama → Terbaru (Terbaru di Bawah)</option>
+                    <option value="newest">Terbaru → Terlama (Terbaru di Atas)</option>
+                </x-pos.form.select>
+            </div>
+
+            <!-- Col 14: Actions (Reset) -->
             <div>
                 <label class="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-1 block">Reset</label>
                 <x-pos.utility.button variant="danger" size="sm" icon="ph-arrow-counter-clockwise" class="w-full justify-center" wire:click="resetFilters">

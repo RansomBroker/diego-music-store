@@ -29,6 +29,7 @@ class BranchesTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->defaultSort('id', 'desc')
             ->columns([
                 ImageColumn::make('logo_path')
                     ->label('Logo')

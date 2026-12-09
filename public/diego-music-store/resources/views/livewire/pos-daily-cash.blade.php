@@ -43,4 +43,10 @@
 
     <!-- Modal: Setor / Transfer Kas -->
     @include('livewire.pos-daily-cash.components.transfer-modal')
+
+    <!-- Modal: Edit Transaksi Kas -->
+    @include('livewire.pos-daily-cash.components.edit-modal')
+
+    <!-- Modal: Konfirmasi Hapus Transaksi Kas -->
+    @include('livewire.pos-daily-cash.components.delete-modal')
 </div>

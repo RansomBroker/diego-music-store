@@ -20,7 +20,7 @@
             @if ($viewMode === 'detail')
                 <thead class="bg-slate-50 dark:bg-slate-800/40 border-b border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 font-medium">
                     <tr>
-                        <x-pos.table.th>Tanggal</x-pos.table.th>
+                        <x-pos.table.th>Tanggal &amp; Jam</x-pos.table.th>
                         <x-pos.table.th>Kategori Jual</x-pos.table.th>
                         <x-pos.table.th>No. Invoice</x-pos.table.th>
                         <x-pos.table.th>Pelanggan</x-pos.table.th>
@@ -35,19 +35,28 @@
                         <x-pos.table.th class="text-right">Diskon Item</x-pos.table.th>
                         <x-pos.table.th class="text-right">PPN / Pajak</x-pos.table.th>
                         <x-pos.table.th class="text-right">Subtotal</x-pos.table.th>
+                        <x-pos.table.th class="text-right">Grand Total</x-pos.table.th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
                     @forelse ($paginatedReportData['paginated_items'] ?? [] as $item)
-                        <x-pos.table.tr class="align-top">
+                        @php
+                            $invoiceRowBorder = (!empty($item['is_first_item']) && !$loop->first)
+                                ? '!border-t-2 !border-slate-400 dark:!border-slate-500'
+                                : '';
+                        @endphp
+                        <x-pos.table.tr class="align-top {{ $invoiceRowBorder }}">
                             @if (!empty($item['is_first_item']))
-                                <x-pos.table.td rowspan="{{ $item['rowspan'] }}" class=" font-bold text-slate-900 dark:text-white whitespace-nowrap bg-slate-50/40 dark:bg-slate-800/30 border-r border-slate-200 dark:border-slate-800 align-top">
+                                <x-pos.table.td rowspan="{{ $item['rowspan'] }}" class="font-bold text-slate-900 dark:text-white whitespace-nowrap bg-slate-50/40 dark:bg-slate-800/30 border-r border-slate-200 dark:border-slate-800 align-top">
                                     {{ $item['invoice_date'] }}
+                                    @if (!empty($item['invoice_time']))
+                                        <span class="ml-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400">{{ $item['invoice_time'] }}</span>
+                                    @endif
                                 </x-pos.table.td>
                                 <x-pos.table.td rowspan="{{ $item['rowspan'] }}" class="font-bold text-slate-900 dark:text-white whitespace-nowrap bg-slate-50/40 dark:bg-slate-800/30 border-r border-slate-200 dark:border-slate-800 align-top">
                                     <span class="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-bold text-slate-800 dark:text-slate-200">{{ $item['sale_category'] }}</span>
                                 </x-pos.table.td>
-                                <x-pos.table.td rowspan="{{ $item['rowspan'] }}" class=" font-bold text-primary dark:text-blue-400 whitespace-nowrap bg-slate-50/40 dark:bg-slate-800/30 border-r border-slate-200 dark:border-slate-800 align-top">
+                                <x-pos.table.td rowspan="{{ $item['rowspan'] }}" class="font-bold text-primary dark:text-blue-400 whitespace-nowrap bg-slate-50/40 dark:bg-slate-800/30 border-r border-slate-200 dark:border-slate-800 align-top">
                                     {{ $item['invoice_number'] }}
                                 </x-pos.table.td>
                                 <x-pos.table.td rowspan="{{ $item['rowspan'] }}" class="font-bold text-slate-900 dark:text-white whitespace-nowrap bg-slate-50/40 dark:bg-slate-800/30 border-r border-slate-200 dark:border-slate-800 align-top">
@@ -66,20 +75,25 @@
                                     {{ $item['payment_method'] }}
                                 </x-pos.table.td>
                             @endif
-                            <x-pos.table.td class=" font-bold text-slate-800 dark:text-slate-200 whitespace-nowrap">{{ $item['sku'] }}</x-pos.table.td>
+                            <x-pos.table.td class="font-bold text-slate-800 dark:text-slate-200 whitespace-nowrap">{{ $item['sku'] }}</x-pos.table.td>
                             <x-pos.table.td class="font-bold text-slate-900 dark:text-white whitespace-nowrap">{{ $item['product_name'] }}</x-pos.table.td>
                             <x-pos.table.td class="text-center font-bold text-slate-900 dark:text-white whitespace-nowrap">{{ $item['quantity'] }}</x-pos.table.td>
-                            <x-pos.table.td class="text-right  font-bold text-slate-900 dark:text-white whitespace-nowrap">{{ !empty($item['is_censored']) ? '****' : 'Rp ' . number_format($item['unit_price'], 0, ',', '.') }}</x-pos.table.td>
-                            <x-pos.table.td class="text-right  font-bold text-rose-600 dark:text-rose-400 whitespace-nowrap">{{ !empty($item['is_censored']) ? '****' : 'Rp ' . number_format($item['discount_amount'], 0, ',', '.') }}</x-pos.table.td>
+                            <x-pos.table.td class="text-right font-bold text-slate-900 dark:text-white whitespace-nowrap">{{ !empty($item['is_censored']) ? '****' : 'Rp ' . number_format($item['unit_price'], 0, ',', '.') }}</x-pos.table.td>
+                            <x-pos.table.td class="text-right font-bold text-rose-600 dark:text-rose-400 whitespace-nowrap">{{ !empty($item['is_censored']) ? '****' : 'Rp ' . number_format($item['discount_amount'], 0, ',', '.') }}</x-pos.table.td>
                             @if (!empty($item['is_first_item']))
-                                <x-pos.table.td rowspan="{{ $item['rowspan'] }}" class="text-right  font-bold text-blue-600 dark:text-blue-400 whitespace-nowrap bg-slate-50/40 dark:bg-slate-800/30 border-l border-slate-200 dark:border-slate-800 align-top">
+                                <x-pos.table.td rowspan="{{ $item['rowspan'] }}" class="text-right font-bold text-blue-600 dark:text-blue-400 whitespace-nowrap bg-slate-50/40 dark:bg-slate-800/30 border-l border-slate-200 dark:border-slate-800 align-top">
                                     {{ !empty($item['is_censored']) ? '****' : 'Rp ' . number_format($item['tax_amount'], 0, ',', '.') }}
                                 </x-pos.table.td>
                             @endif
-                            <x-pos.table.td class="text-right  font-bold text-emerald-600 dark:text-emerald-400 whitespace-nowrap">{{ !empty($item['is_censored']) ? '****' : 'Rp ' . number_format($item['subtotal'], 0, ',', '.') }}</x-pos.table.td>
+                            <x-pos.table.td class="text-right font-bold text-emerald-600 dark:text-emerald-400 whitespace-nowrap">{{ !empty($item['is_censored']) ? '****' : 'Rp ' . number_format($item['subtotal'], 0, ',', '.') }}</x-pos.table.td>
+                            @if (!empty($item['is_first_item']))
+                                <x-pos.table.td rowspan="{{ $item['rowspan'] }}" class="text-right font-extrabold text-emerald-700 dark:text-emerald-400 whitespace-nowrap bg-slate-50/40 dark:bg-slate-800/30 border-l border-slate-200 dark:border-slate-800 align-top">
+                                    {{ !empty($item['is_censored']) ? '****' : 'Rp ' . number_format($item['grand_total'] ?? $item['subtotal'], 0, ',', '.') }}
+                                </x-pos.table.td>
+                            @endif
                         </x-pos.table.tr>
                     @empty
-                        <x-pos.table.empty colspan="15" icon="ph-receipt" message="Belum ada transaksi penjualan harian pada periode ini." />
+                        <x-pos.table.empty colspan="16" icon="ph-receipt" message="Belum ada transaksi penjualan harian pada periode ini." />
                     @endforelse
                 </tbody>
             @elseif ($viewMode === 'per_day')
@@ -116,7 +130,7 @@
                 <thead class="bg-slate-50 dark:bg-slate-800/40 border-b border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 font-medium">
                     <tr>
                         <x-pos.table.th>No. Invoice</x-pos.table.th>
-                        <x-pos.table.th>Tanggal</x-pos.table.th>
+                        <x-pos.table.th>Tanggal &amp; Jam</x-pos.table.th>
                         <x-pos.table.th>Kategori Jual</x-pos.table.th>
                         <x-pos.table.th>Pelanggan</x-pos.table.th>
                         <x-pos.table.th>Kasir</x-pos.table.th>
@@ -133,7 +147,12 @@
                     @forelse ($paginatedReportData['paginated_items'] ?? [] as $nota)
                         <x-pos.table.tr>
                             <x-pos.table.td class=" font-bold text-primary dark:text-blue-400">{{ $nota['invoice_number'] }}</x-pos.table.td>
-                            <x-pos.table.td class=" font-bold text-slate-800 dark:text-slate-200">{{ $nota['date'] }}</x-pos.table.td>
+                            <x-pos.table.td class="font-bold text-slate-800 dark:text-slate-200 whitespace-nowrap">
+                                {{ $nota['date'] }}
+                                @if (!empty($nota['invoice_time']))
+                                    <span class="ml-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400">{{ $nota['invoice_time'] }}</span>
+                                @endif
+                            </x-pos.table.td>
                             <x-pos.table.td class="font-bold text-slate-900 dark:text-white"><span class="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-bold text-slate-800 dark:text-slate-200">{{ $nota['sale_category'] }}</span></x-pos.table.td>
                             <x-pos.table.td class="font-bold text-slate-900 dark:text-white">{{ $nota['customer_name'] }}</x-pos.table.td>
                             <x-pos.table.td class="font-bold text-slate-900 dark:text-white">{{ $nota['cashier_name'] }}</x-pos.table.td>
@@ -185,6 +204,6 @@
                 </tbody>
             @endif
         </x-pos.table>
-        <x-pos.table.footer :paginator="$paginatedReportData['paginated_items'] ?? null" />
+        <x-pos.table.footer :paginator="$paginatedReportData['paginated_items'] ?? null" :perPage="$perPage" :total="count($reportData['items'] ?? [])" perPageModel="perPage" />
     </x-pos.table.container>
 </div>

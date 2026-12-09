@@ -18,6 +18,7 @@ class StockOpnameAssignment extends Model
     protected $fillable = [
         'stock_opname_period_id',
         'stock_opname_preset_id',
+        'categories',
         'assigned_user_id',
         'stock_opname_id',
         'status',
@@ -31,6 +32,7 @@ class StockOpnameAssignment extends Model
     ];
 
     protected $casts = [
+        'categories' => 'array',
         'assigned_at' => 'datetime',
         'started_at' => 'datetime',
         'submitted_at' => 'datetime',
@@ -86,6 +88,9 @@ class StockOpnameAssignment extends Model
                 $assignment->status = $assignment->status ?: self::STATUS_ASSIGNED;
                 $assignment->assigned_at = $assignment->assigned_at ?: now();
                 $assignment->assigned_by = $assignment->assigned_by ?: auth()->id();
+                if (empty($assignment->categories) && ! empty($preset->categories)) {
+                    $assignment->categories = array_values(array_filter(array_map('trim', (array) $preset->categories)));
+                }
             }
         });
     }
@@ -118,5 +123,38 @@ class StockOpnameAssignment extends Model
     public function reviewer(): BelongsTo
     {
         return $this->belongsTo(User::class, 'reviewed_by');
+    }
+
+    /**
+     * Kembalikan daftar kategori efektif untuk penugasan ini (override assignment atau fallback preset).
+     * Array kosong berarti mencakup seluruh kategori produk fisik cabang.
+     *
+     * @return array<int, string>
+     */
+    public function effectiveCategories(): array
+    {
+        $raw = ! empty($this->categories) ? (array) $this->categories : (array) ($this->preset?->categories ?? []);
+
+        return array_values(array_unique(array_filter(array_map(
+            fn ($cat) => trim((string) $cat),
+            $raw
+        ), fn ($cat) => $cat !== '')));
+    }
+
+    public function isProductCategoryAllowed(?string $category): bool
+    {
+        $allowed = $this->effectiveCategories();
+        if ($allowed === []) {
+            return true;
+        }
+
+        $normalizedTarget = mb_strtolower(trim((string) $category));
+        foreach ($allowed as $cat) {
+            if (mb_strtolower(trim($cat)) === $normalizedTarget) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

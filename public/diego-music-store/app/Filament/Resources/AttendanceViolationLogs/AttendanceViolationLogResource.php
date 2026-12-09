@@ -81,6 +81,7 @@ class AttendanceViolationLogResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->defaultSort('id', 'desc')
             ->columns([
                 Tables\Columns\TextColumn::make('date')
                     ->label('Tanggal')
@@ -122,6 +123,10 @@ class AttendanceViolationLogResource extends Resource
                             'status' => 'approved',
                             'approved_by' => Auth::id(),
                         ]);
+                        \Filament\Notifications\Notification::make()
+                            ->title('Pelanggaran absensi berhasil disetujui.')
+                            ->success()
+                            ->send();
                     }),
                 Action::make('waive')
                     ->label('Waive')
@@ -134,6 +139,10 @@ class AttendanceViolationLogResource extends Resource
                             'status' => 'waived',
                             'approved_by' => Auth::id(),
                         ]);
+                        \Filament\Notifications\Notification::make()
+                            ->title('Pelanggaran absensi berhasil dibebaskan (waived).')
+                            ->success()
+                            ->send();
                     }),
             ])
             ->bulkActions([

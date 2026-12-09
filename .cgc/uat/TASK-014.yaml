@@ -1,0 +1,30 @@
+task_id: TASK-014
+title: 'UAT On-Point TASK-014: Copy Produk via UI (Edit Nama & Non-Aktif), Kolom Diskon
+  & Notifikasi Produk Tersedia'
+summary: Pengujian UI langsung di /backoffice/products (modal Copy Produk edit nama
+  -> default non-aktif -> switch Aktif -> Kolom Diskon 12% -> Delete [UAT-DEL]), isolasi
+  notifikasi 2 cabang, dan Drawer Notifikasi tab Produk di FO.
+script_file: .cgc/uat/TASK-014.mjs
+command: ''
+cwd: ''
+base_url: http://diego.localhost
+retention_policy: keep_and_delete
+flow_steps:
+- Buka /backoffice/products -> cari produk sumber [UAT-SRC] & klik 'Copy Produk' ->
+  edit Nama Produk Baru jadi [UAT-KEEP] & konfirmasi
+- Verifikasi produk [UAT-KEEP] muncul dengan status Aktif = OFF & Kolom Diskon = 12%
+  (tanpa notifikasi sebelum aktif)
+- Klik switch 'Aktif' (false -> true) pada baris [UAT-KEEP] -> verifikasi parent &
+  varian aktif + isolasi notifikasi 2 cabang
+- Uji Copy & Delete [UAT-DEL] melalui UI Backoffice -> verifikasi terhapus bersih
+  sementara [UAT-KEEP] tetap utuh
+- Buka Front Office -> buka Pusat Notifikasi tab 'Produk' -> verifikasi notifikasi
+  'Produk Tersedia' tampil nyata
+coa_checks:
+- 'Copy Produk via UI menghasilkan produk & varian default non-aktif (is_active=false)
+  + isolasi cabang (Branch #2 leak=false)'
+- 'Switch Aktif (false->true) mengirim notifikasi ''Produk Tersedia'' hanya ke Cabang
+  #1 (Cabang #2=0), sementara (true->false) 0 notifikasi'
+- Kolom Diskon ('12%') tampil sebelah kanan SKU via getBranchPricing($branchId) &
+  Delete [UAT-DEL] bersih dari DB
+updated_at: '2026-12-08T10:54:36.989482+00:00'

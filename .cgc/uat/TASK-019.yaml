@@ -1,0 +1,23 @@
+task_id: TASK-019
+title: 'UAT Dashboard Owner FO: Grafik Sales & Absensi Terpisah, Filter Pilih Sales,
+  Pareto 80/20 & Kategori (TASK-019)'
+summary: Verifikasi data backend GetOwnerDashboardData (Pareto & Kategori valid) dan
+  render live seluruh grafik & filter Pilih Sales di /pos/front-office tanpa error
+  JS.
+script_file: .cgc/uat/TASK-019.mjs
+command: ''
+cwd: ''
+base_url: http://diego.localhost
+retention_policy: read_only
+flow_steps:
+- Login Front Office sebagai owner & buka Dashboard Owner (/pos/front-office)
+- 'Verifikasi 2 grafik terpisah: Performa Sales & Kehadiran/Absensi Staf (canvas ter-render)'
+- Verifikasi grafik Pareto 80/20 & Penjualan per Kategori ter-render dengan data valid
+- Verifikasi dropdown filter 'Pilih Sales' tampil dan hanya memuat staf sales cabang
+  aktif
+coa_checks:
+- GetOwnerDashboardData menghasilkan data Pareto 80/20 & Per-Kategori valid (tidak
+  0/null)
+- Canvas grafik Performa Sales & Kehadiran/Absensi Staf terpisah di Dashboard Owner
+  FO
+updated_at: '2026-12-08T04:44:59.581130+00:00'

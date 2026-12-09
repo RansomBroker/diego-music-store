@@ -78,8 +78,9 @@ class GetOwnerDashboardData
         // 9. Grafik Waktu Pengunjung (Hourly Traffic Jam)
         $hourlyTrafficChart = $this->getHourlyTrafficChart($sales);
 
-        // 10. Grafik Performa Sales
+        // 10. Grafik Performa Sales (Khusus Staf Sales) & Grafik Absensi Seluruh Staf
         $salesPerformanceChart = $this->getSalesPerformanceChart($sales, $dateFrom, $dateTo, $branchId);
+        $staffAttendanceChart  = $this->getStaffAttendanceChart($dateFrom, $dateTo, $branchId);
 
         return [
             'filters' => [
@@ -99,6 +100,7 @@ class GetOwnerDashboardData
             'dailyTrafficChart'     => $dailyTrafficChart,
             'hourlyTrafficChart'    => $hourlyTrafficChart,
             'salesPerformanceChart' => $salesPerformanceChart,
+            'staffAttendanceChart'  => $staffAttendanceChart,
         ];
     }
 
@@ -355,8 +357,9 @@ class GetOwnerDashboardData
         foreach ($sales as $sale) {
             foreach ($sale->items as $item) {
                 $pName = $item->variant?->product?->name ?? 'Produk Unnamed';
-                $hpp = $item->variant?->hpp ?: $item->variant?->cost_price ?: 0;
-                $profit = ($item->unit_price - $hpp) * $item->quantity;
+                $hpp = $item->variant ? (float) $item->variant->hppForBranch($sale->branch_id) : 0.0;
+                $lineTotal = (float) ($item->total_price ?? (($item->unit_price * $item->quantity) - ($item->discount_amount ?? 0)));
+                $profit = $lineTotal - ($hpp * $item->quantity);
 
                 if (!isset($productStats[$pName])) {
                     $productStats[$pName] = [
@@ -366,7 +369,7 @@ class GetOwnerDashboardData
                         'total_qty'   => 0,
                     ];
                 }
-                $productStats[$pName]['total_value'] += $item->subtotal;
+                $productStats[$pName]['total_value'] += $lineTotal;
                 $productStats[$pName]['total_profit'] += $profit;
                 $productStats[$pName]['total_qty'] += $item->quantity;
             }
@@ -445,8 +448,9 @@ class GetOwnerDashboardData
         foreach ($sales as $sale) {
             foreach ($sale->items as $item) {
                 $cat = $item->variant?->product?->category ?: 'Umum';
-                $hpp = $item->variant?->hpp ?: $item->variant?->cost_price ?: 0;
-                $profit = ($item->unit_price - $hpp) * $item->quantity;
+                $hpp = $item->variant ? (float) $item->variant->hppForBranch($sale->branch_id) : 0.0;
+                $lineTotal = (float) ($item->total_price ?? (($item->unit_price * $item->quantity) - ($item->discount_amount ?? 0)));
+                $profit = $lineTotal - ($hpp * $item->quantity);
 
                 if (!isset($catData[$cat])) {
                     $catData[$cat] = [
@@ -454,17 +458,31 @@ class GetOwnerDashboardData
                         'profit'  => 0.0,
                     ];
                 }
-                $catData[$cat]['revenue'] += $item->subtotal;
+                $catData[$cat]['revenue'] += $lineTotal;
                 $catData[$cat]['profit'] += $profit;
             }
         }
 
-        ksort($catData);
+        // Urutkan dari omzet terbesar ke terkecil, ambil Top 10 + agregasi 'Lainnya'
+        uasort($catData, fn (array $a, array $b) => $b['revenue'] <=> $a['revenue']);
+
+        if (count($catData) > 10) {
+            $top10 = array_slice($catData, 0, 10, true);
+            $rest = array_slice($catData, 10, null, true);
+            $top10['Lainnya'] = [
+                'revenue' => array_sum(array_column($rest, 'revenue')),
+                'profit'  => array_sum(array_column($rest, 'profit')),
+            ];
+            $catData = $top10;
+        }
+
+        $revenues = array_column($catData, 'revenue');
 
         return [
-            'labels'   => array_keys($catData),
-            'revenues' => array_column($catData, 'revenue'),
-            'profits'  => array_column($catData, 'profit'),
+            'labels'        => array_keys($catData),
+            'revenues'      => $revenues,
+            'profits'       => array_column($catData, 'profit'),
+            'total_revenue' => array_sum($revenues),
         ];
     }
 
@@ -572,52 +590,104 @@ class GetOwnerDashboardData
     }
 
     /**
-     * 10. Sales Employee Performance Chart.
+     * 10. Sales Employee Performance Chart (strictly sales staff only).
      */
     private function getSalesPerformanceChart($sales, Carbon $dateFrom, Carbon $dateTo, ?int $branchId): array
     {
-        $salesStaff = Employee::with(['user'])
+        $allStaff = Employee::with(['user.roles', 'commissionSchemes'])
             ->where('is_active', true)
             ->withActiveUser(excludeOwners: true)
             ->when($branchId, fn($q) => $q->where('branch_id', $branchId))
+            ->orderBy('name')
             ->get();
+
+        $salesQueueUserIds = \App\Models\SalesQueueMember::query()
+            ->when($branchId, fn ($q) => $q->where('branch_id', $branchId))
+            ->pluck('user_id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
 
         $labels = [];
         $achievedSales = [];
         $targetSales   = [];
-        $attendancePercents = [];
 
-        $totalDaysInPeriod = max(1, $dateFrom->diffInDays($dateTo) + 1);
-
-        foreach ($salesStaff as $emp) {
+        foreach ($allStaff as $emp) {
             $empSales = (float) SalesCommissionLog::where('employee_id', $emp->id)
                 ->whereBetween('date', [$dateFrom->format('Y-m-d'), $dateTo->format('Y-m-d')])
                 ->sum('sale_amount');
 
-            // Fallback sum from Sale model if no log entry
             if ($empSales <= 0 && $emp->user_id) {
                 $empSales = (float) $sales->where('sales_rep_id', $emp->user_id)->sum('grand_total');
             }
 
-            $target = 25000000.0; // Default target
-            $hadirCount = EmployeeAttendance::where('employee_id', $emp->id)
-                ->whereBetween('date', [$dateFrom->format('Y-m-d'), $dateTo->format('Y-m-d')])
-                ->where('status', 'hadir')
-                ->count();
+            $hasSalesRole = $emp->user && $emp->user->roles->contains(
+                fn ($r) => str_contains(strtolower((string) $r->name), 'sales')
+            );
+            $inSalesQueue = $emp->user_id && in_array((int) $emp->user_id, $salesQueueUserIds, true);
+            $hasCommissionScheme = $emp->commissionSchemes->isNotEmpty();
 
-            $attPercent = min(100, round(($hadirCount / $totalDaysInPeriod) * 100, 1));
+            if (! $hasSalesRole && ! $inSalesQueue && ! $hasCommissionScheme && $empSales <= 0) {
+                continue;
+            }
+
+            $labels[]        = $emp->name;
+            $achievedSales[] = $empSales;
+            $targetSales[]   = 25000000.0;
+        }
+
+        return [
+            'labels'         => $labels,
+            'achieved_sales' => $achievedSales,
+            'target_sales'   => $targetSales,
+        ];
+    }
+
+    /**
+     * 11. Staff Attendance Percentage Chart (all active staff in branch: sales & non-sales).
+     */
+    private function getStaffAttendanceChart(Carbon $dateFrom, Carbon $dateTo, ?int $branchId): array
+    {
+        $allStaff = Employee::with(['user'])
+            ->where('is_active', true)
+            ->withActiveUser(excludeOwners: true)
+            ->when($branchId, fn($q) => $q->where('branch_id', $branchId))
+            ->orderBy('name')
+            ->get();
+
+        $totalDaysInPeriod = max(1, (int) $dateFrom->diffInDays($dateTo) + 1);
+
+        $labels = [];
+        $attendancePercents = [];
+        $hadirCounts = [];
+        $lateCounts = [];
+        $leaveCounts = [];
+
+        foreach ($allStaff as $emp) {
+            $records = EmployeeAttendance::where('employee_id', $emp->id)
+                ->whereDate('date', '>=', $dateFrom->format('Y-m-d'))
+                ->whereDate('date', '<=', $dateTo->format('Y-m-d'))
+                ->get(['status', 'late_minutes']);
+
+            $hadir = $records->filter(fn ($r) => in_array(strtolower((string) $r->status), ['hadir', 'present', 'terlambat', 'late'], true))->count();
+            $late  = $records->filter(fn ($r) => (int) ($r->late_minutes ?? 0) > 0 || in_array(strtolower((string) $r->status), ['terlambat', 'late'], true))->count();
+            $leave = $records->filter(fn ($r) => in_array(strtolower((string) $r->status), ['izin', 'sakit', 'off_day', 'cuti', 'leave'], true))->count();
+
+            $attPercent = min(100.0, round(($hadir / $totalDaysInPeriod) * 100, 1));
 
             $labels[]             = $emp->name;
-            $achievedSales[]      = $empSales;
-            $targetSales[]        = $target;
             $attendancePercents[] = $attPercent;
+            $hadirCounts[]        = $hadir;
+            $lateCounts[]         = $late;
+            $leaveCounts[]        = $leave;
         }
 
         return [
             'labels'              => $labels,
-            'achieved_sales'      => $achievedSales,
-            'target_sales'        => $targetSales,
             'attendance_percents' => $attendancePercents,
+            'hadir_counts'        => $hadirCounts,
+            'late_counts'         => $lateCounts,
+            'leave_counts'        => $leaveCounts,
+            'total_days'          => $totalDaysInPeriod,
         ];
     }
 }

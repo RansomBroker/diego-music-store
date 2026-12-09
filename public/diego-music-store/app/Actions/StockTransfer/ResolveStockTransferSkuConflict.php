@@ -26,22 +26,127 @@ class ResolveStockTransferSkuConflict
      *
      * @return array{action: string, resolved_branch_sku: ?string, note: string}
      */
-    public function execute(StockTransfer $transfer, StockTransferItem $item, string $action): array
+    public function execute(StockTransfer $transfer, StockTransferItem $item, string $action, ?string $customProductName = null): array
     {
-        if (! in_array($action, ['sync', 'separate'], true)) {
+        if (! in_array($action, ['sync', 'separate', 'overwrite_incoming_sku', 'overwrite_branch_sku', 'keep_separate'], true)) {
             throw new InvalidArgumentException("Aksi resolusi SKU tidak valid: {$action}");
         }
 
-        return DB::transaction(function () use ($transfer, $item, $action): array {
+        return DB::transaction(function () use ($transfer, $item, $action, $customProductName): array {
             $analysis = $this->analyzer->execute($transfer, $item);
             $variant = $item->productVariant()->with('product')->firstOrFail();
+            $fromBranchId = (int) $transfer->from_branch_id;
             $toBranchId = (int) $transfer->to_branch_id;
-            $sourceSku = strtoupper(trim((string) $variant->sku));
-            $sourceName = trim((string) $variant->product->name);
+            $sourceSku = strtoupper(trim((string) ($analysis['source_sku'] ?: $variant->sku)));
+            $sourceName = trim((string) ($customProductName ?: $variant->product->name));
 
             $branchStock = $analysis['branch_stock_id']
                 ? ProductBranchStock::with('productVariant.product')->find($analysis['branch_stock_id'])
                 : null;
+
+            // Aturan 5A: Timpa dengan SKU Barang Masuk (record produk/varian tetap terpisah, hanya branch_sku cabang penerima disamakan)
+            if ($action === 'overwrite_incoming_sku') {
+                if (! $branchStock) {
+                    throw new InvalidArgumentException('Data produk eksisting cabang penerima tidak ditemukan.');
+                }
+
+                $conflictInDest = ProductBranchStock::where('branch_id', $toBranchId)
+                    ->where('id', '!=', $branchStock->id)
+                    ->whereRaw('UPPER(TRIM(branch_sku)) = ?', [$sourceSku])
+                    ->exists();
+                if ($conflictInDest) {
+                    throw new InvalidArgumentException("SKU {$sourceSku} sudah digunakan oleh produk lain di cabang penerima.");
+                }
+
+                $finalName = trim((string) ($customProductName ?: ($branchStock->branch_product_name ?: $sourceName)));
+                $oldDestSku = $analysis['branch_sku'] ?: $branchStock->branch_sku;
+
+                $branchStock->update([
+                    'branch_sku' => $sourceSku,
+                    'branch_product_name' => $finalName,
+                ]);
+
+                $note = "SKU cabang penerima ditimpa mengikuti barang masuk: {$oldDestSku} → {$sourceSku} ({$finalName}); record produk tetap terpisah per cabang.";
+
+                $item->update([
+                    'sku_rule_detected' => $analysis['rule'],
+                    'sku_resolution_action' => 'overwritten_incoming_sku',
+                    'resolved_branch_sku' => $sourceSku,
+                    'resolved_destination_variant_id' => $branchStock->product_variant_id,
+                    'resolution_note' => $note,
+                ]);
+
+                return [
+                    'action' => 'overwritten_incoming_sku',
+                    'resolved_branch_sku' => $sourceSku,
+                    'note' => $note,
+                ];
+            }
+
+            // Aturan 5B: Timpa dengan SKU Barang Asal Cabang (record produk/varian tetap terpisah, branch_sku cabang pengirim disamakan ke SKU cabang penerima)
+            if ($action === 'overwrite_branch_sku') {
+                if (! $branchStock) {
+                    throw new InvalidArgumentException('Data produk eksisting cabang penerima tidak ditemukan.');
+                }
+
+                $destSku = strtoupper(trim((string) ($analysis['branch_sku'] ?: $branchStock->branch_sku ?: $branchStock->productVariant?->sku)));
+                $originStock = ProductBranchStock::where('branch_id', $fromBranchId)
+                    ->where('product_variant_id', $variant->id)
+                    ->first();
+
+                $conflictInOrigin = ProductBranchStock::where('branch_id', $fromBranchId)
+                    ->when($originStock, fn ($q) => $q->where('id', '!=', $originStock->id))
+                    ->whereRaw('UPPER(TRIM(branch_sku)) = ?', [$destSku])
+                    ->exists();
+                if ($conflictInOrigin) {
+                    throw new InvalidArgumentException("SKU {$destSku} sudah digunakan oleh produk lain di cabang pengirim.");
+                }
+
+                $finalName = trim((string) ($customProductName ?: ($branchStock->branch_product_name ?: $sourceName)));
+                if ($originStock) {
+                    $originStock->update([
+                        'branch_sku' => $destSku,
+                        'branch_product_name' => $customProductName ? $finalName : ($originStock->branch_product_name ?: $sourceName),
+                    ]);
+                }
+                if ($customProductName) {
+                    $branchStock->update(['branch_product_name' => $finalName]);
+                }
+
+                $note = "SKU cabang pengirim ditimpa mengikuti barang cabang penerima: {$sourceSku} → {$destSku} ({$finalName}); record produk tetap terpisah per cabang.";
+
+                $item->update([
+                    'sku_rule_detected' => $analysis['rule'],
+                    'sku_resolution_action' => 'overwritten_branch_sku',
+                    'resolved_branch_sku' => $destSku,
+                    'resolved_destination_variant_id' => $branchStock->product_variant_id,
+                    'resolution_note' => $note,
+                ]);
+
+                return [
+                    'action' => 'overwritten_branch_sku',
+                    'resolved_branch_sku' => $destSku,
+                    'note' => $note,
+                ];
+            }
+
+            // Aturan 5C: Tetap Buat Barang Baru / Pisahkan (tidak menimpa produk eksisting cabang penerima)
+            if ($action === 'keep_separate') {
+                $note = "Dipisahkan sebagai barang baru (Auto Copy) dengan SKU {$sourceSku} ({$sourceName}).";
+                $item->update([
+                    'sku_rule_detected' => $analysis['rule'],
+                    'sku_resolution_action' => 'auto_copied',
+                    'resolved_branch_sku' => $sourceSku,
+                    'resolved_destination_variant_id' => null,
+                    'resolution_note' => $note,
+                ]);
+
+                return [
+                    'action' => 'auto_copied',
+                    'resolved_branch_sku' => $sourceSku,
+                    'note' => $note,
+                ];
+            }
 
             if ($action === 'sync') {
                 if ($branchStock) {

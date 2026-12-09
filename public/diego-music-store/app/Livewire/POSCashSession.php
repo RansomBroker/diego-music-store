@@ -50,6 +50,7 @@ class POSCashSession extends Component
 
     // Supervisor confirmation state for cash discrepancy
     public $showSupervisorModal = false;
+    public bool $showCloseConfirmModal = false;
     public $supervisorEmail = '';
     public $supervisorPassword = '';
 
@@ -297,6 +298,31 @@ class POSCashSession extends Component
     public function confirmCloseSession()
     {
         abort_unless(PermissionHelper::can(Auth::user(), 'fo.cash_session.close'), 403);
+        $this->checkActiveSession();
+        $this->validate([
+            'actualCash' => 'required|integer|min:0',
+        ], [
+            'actualCash.required' => 'Jumlah kas fisik wajib diisi.',
+            'actualCash.integer' => 'Kas fisik harus berupa angka.',
+            'actualCash.min' => 'Kas fisik tidak boleh negatif.',
+        ]);
+
+        // Double confirmation: remind cashier to record Setor Kas before actually closing session
+        $this->showCloseConfirmModal = true;
+    }
+
+    public function openTransferFromCloseConfirm(): void
+    {
+        $this->showCloseConfirmModal = false;
+        $this->openTransferModal();
+    }
+
+    public function proceedCloseSession()
+    {
+        abort_unless(PermissionHelper::can(Auth::user(), 'fo.cash_session.close'), 403);
+        $this->showCloseConfirmModal = false;
+        $this->checkActiveSession();
+
         $this->validate([
             'actualCash' => 'required|integer|min:0',
         ], [
@@ -308,7 +334,7 @@ class POSCashSession extends Component
         $discrepancy = $this->actualCash - $this->expectedCash;
 
         if ($discrepancy !== 0) {
-            // Require supervisor validation
+            // Require manager/owner validation
             $this->supervisorAction = 'close';
             $this->supervisorEmail = '';
             $this->supervisorPassword = '';

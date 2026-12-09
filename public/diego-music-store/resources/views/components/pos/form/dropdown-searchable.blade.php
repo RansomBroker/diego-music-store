@@ -17,7 +17,11 @@
     'allowCustomText' => false,
     'customAction' => null,
     'customLabel' => 'Gunakan nama ini',
+    'customBadgeLabel' => 'Prospek / Non-Member',
     'isCustomSelected' => false,
+    'secondaryAction' => null,
+    'secondaryLabel' => null,
+    'selectedMeta' => null,
 ])
 
 @php
@@ -102,13 +106,21 @@
                             @endif
                         </div>
                         @php
-                            $itemPrice = $item->default_variant?->price ?? $item->price ?? $item['price'] ?? null;
+                            $itemPrice = $item->branch_price ?? $item->default_variant?->price ?? $item->price ?? $item['price'] ?? null;
+                            $itemStock = $item->branch_stock ?? (is_array($item) ? ($item['branch_stock'] ?? null) : null);
                         @endphp
-                        @if ($itemPrice !== null && $itemPrice > 0)
-                            <div class="text-xs text-primary dark:text-blue-400 font-semibold ">
-                                Rp {{ number_format($itemPrice, 0, ',', '.') }}
-                            </div>
-                        @endif
+                        <div class="flex flex-col items-end gap-0.5 shrink-0 ml-2">
+                            @if ($itemPrice !== null && $itemPrice > 0)
+                                <div class="text-xs text-primary dark:text-blue-400 font-semibold">
+                                    Rp {{ number_format($itemPrice, 0, ',', '.') }}
+                                </div>
+                            @endif
+                            @if ($itemStock !== null)
+                                <span class="px-1.5 py-0.5 rounded text-[10px] font-bold {{ (int) $itemStock > 0 ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300' : 'bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300' }}">
+                                    {{ (int) $itemStock > 0 ? 'Stok: ' . number_format((int) $itemStock, 0, ',', '.') : 'Stok: 0 (Habis)' }}
+                                </span>
+                            @endif
+                        </div>
                     </button>
                 @endforeach
             @elseif ($slot->isNotEmpty())
@@ -127,9 +139,24 @@
                     @click="open = false"
                     class="w-full text-left px-4 py-2.5 bg-blue-50/70 dark:bg-blue-950/30 hover:bg-blue-100 dark:hover:bg-blue-900/40 text-xs sm:text-sm font-bold text-primary dark:text-blue-400 flex items-center gap-2 transition cursor-pointer"
                 >
-                    <i class="ph-bold ph-user-plus text-base shrink-0"></i>
+                    <i class="ph-bold ph-user-circle text-base shrink-0"></i>
                     <span>
                         {{ $customLabel }}: "<span x-text="$wire.{{ $searchModel }}?.trim()"></span>"
+                    </span>
+                </button>
+            @endif
+
+            @if ($secondaryAction && $secondaryLabel)
+                <button
+                    type="button"
+                    x-show="$wire.{{ $searchModel }} && $wire.{{ $searchModel }}.trim().length > 0"
+                    wire:click="{{ $secondaryAction }}"
+                    @click="open = false"
+                    class="w-full text-left px-4 py-2.5 bg-emerald-50/70 dark:bg-emerald-950/30 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 text-xs sm:text-sm font-bold text-emerald-700 dark:text-emerald-400 flex items-center gap-2 transition cursor-pointer"
+                >
+                    <i class="ph-bold ph-user-plus text-base shrink-0"></i>
+                    <span>
+                        {{ $secondaryLabel }}: "<span x-text="$wire.{{ $searchModel }}?.trim()"></span>"
                     </span>
                 </button>
             @endif
@@ -144,7 +171,10 @@
                 <span>
                     {{ $selectedLabel }}: <strong class="text-slate-900 dark:text-white font-bold">{{ $selectedName }}</strong>
                     @if ($isCustomSelected)
-                        <span class="ml-1 px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 text-[10px] font-bold">Prospek / Non-Member</span>
+                        <span class="ml-1 px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 text-[10px] font-bold">{{ $customBadgeLabel }}</span>
+                    @endif
+                    @if ($selectedMeta !== null && $selectedMeta !== '')
+                        <span class="ml-1 px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-[10px] font-bold">{{ $selectedMeta }}</span>
                     @endif
                 </span>
             </div>

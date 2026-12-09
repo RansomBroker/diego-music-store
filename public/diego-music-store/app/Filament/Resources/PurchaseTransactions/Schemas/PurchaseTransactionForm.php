@@ -52,8 +52,8 @@ class PurchaseTransactionForm
 
                                 Select::make('po_id')
                                     ->label('Rujukan Purchase Order (PO)')
-                                    ->options(fn () =>
-                                        PurchaseOrder::where('branch_id', BranchHelper::getActiveBranchId())
+                                    ->options(fn ($get) =>
+                                        PurchaseOrder::where('branch_id', (int) ($get('branch_id') ?: BranchHelper::getActiveBranchId()))
                                             ->whereIn('status', ['approved', 'closed'])
                                             ->get()
                                             ->pluck('po_number', 'id')
@@ -104,6 +104,7 @@ class PurchaseTransactionForm
                                                         'qty_base' => intval(round($item->quantity * $factor)),
                                                         'unit_id' => $item->unit_id ?? $item->productVariant?->product?->unit_id,
                                                         'price' => $item->price,
+                                                        'selling_price' => $item->productVariant?->priceForBranch((int) $po->branch_id) ?? 0,
                                                         'update_cost_price' => false,
                                                         'discount_value' => $item->discount_value,
                                                         'tax_rate' => $item->tax_rate,
@@ -135,15 +136,17 @@ class PurchaseTransactionForm
 
                                 Select::make('branch_id')
                                     ->label('Cabang Pembelian')
-                                    ->relationship('branch', 'name')
+                                    ->options(fn () => BranchHelper::getAllowedBranchesQuery()->orderBy('name')->pluck('name', 'id'))
                                     ->default(fn () => BranchHelper::getActiveBranchId())
+                                    ->live()
                                     ->required()
                                     ->searchable()
                                     ->preload(),
 
                                 Select::make('warehouse_id')
                                     ->label('Gudang Penerima')
-                                    ->relationship('warehouse', 'name')
+                                    ->options(fn () => BranchHelper::getAllowedBranchesQuery()->orderBy('name')->pluck('name', 'id'))
+                                    ->default(fn () => BranchHelper::getActiveBranchId())
                                     ->required()
                                     ->searchable()
                                     ->preload(),
@@ -405,7 +408,7 @@ class PurchaseTransactionForm
                                 ->hiddenLabel()
                                 ->content(fn () => view('backoffice.purchase-transactions.items-table-header'))
                                 ->extraAttributes([
-                                    'style' => 'min-width: 1800px;'
+                                    'style' => 'min-width: 1980px;'
                                 ]),
 
                             Repeater::make('items')
@@ -418,34 +421,83 @@ class PurchaseTransactionForm
                                             ->placeholder('Pilih Produk / Varian')
                                             ->required()
                                             ->searchable()
-                                            ->getSearchResultsUsing(function (string $search): array {
+                                            ->getSearchResultsUsing(function (string $search, $get): array {
+                                                $branchId = (int) ($get('../../branch_id') ?: BranchHelper::getActiveBranchId());
+
                                                 return ProductVariant::query()
                                                     ->join('products', 'products.id', '=', 'product_variants.product_id')
-                                                    ->where('products.name', 'like', "%{$search}%")
-                                                    ->orWhere('product_variants.name', 'like', "%{$search}%")
-                                                    ->orWhere('product_variants.sku', 'like', "%{$search}%")
-                                                    ->select('product_variants.id', 'products.name as product_name', 'product_variants.name as variant_name', 'product_variants.sku')
+                                                    ->join('product_branch_stocks as pbs', function ($join) use ($branchId) {
+                                                        $join->on('pbs.product_variant_id', '=', 'product_variants.id')
+                                                            ->where('pbs.branch_id', '=', $branchId);
+                                                    })
+                                                    ->where(function ($q) use ($search) {
+                                                        $q->where('products.name', 'like', "%{$search}%")
+                                                            ->orWhere('pbs.branch_product_name', 'like', "%{$search}%")
+                                                            ->orWhere('product_variants.name', 'like', "%{$search}%")
+                                                            ->orWhere('product_variants.sku', 'like', "%{$search}%")
+                                                            ->orWhere('pbs.branch_sku', 'like', "%{$search}%");
+                                                    })
+                                                    ->select(
+                                                        'product_variants.id',
+                                                        'products.name as product_name',
+                                                        'product_variants.name as variant_name',
+                                                        'product_variants.sku',
+                                                        'pbs.branch_sku',
+                                                        'pbs.branch_product_name'
+                                                    )
                                                     ->limit(50)
                                                     ->get()
-                                                    ->mapWithKeys(fn ($v) => [
-                                                        $v->id => "[{$v->sku}] {$v->product_name}" . ($v->variant_name ? " - {$v->variant_name}" : "")
-                                                     ])
+                                                    ->mapWithKeys(function ($v) {
+                                                        $sku = filled($v->branch_sku) ? $v->branch_sku : $v->sku;
+                                                        $pName = filled($v->branch_product_name) ? $v->branch_product_name : $v->product_name;
+
+                                                        return [
+                                                            $v->id => "[{$sku}] {$pName}" . ($v->variant_name ? " - {$v->variant_name}" : ''),
+                                                        ];
+                                                    })
                                                     ->toArray();
                                             })
-                                            ->getOptionLabelUsing(fn ($value): ?string => 
-                                                ($v = ProductVariant::find($value)) 
-                                                    ? "[{$v->sku}] {$v->product->name}" . ($v->name ? " - {$v->name}" : "") 
-                                                    : null
-                                            )
-                                            ->options(function (): array {
+                                            ->getOptionLabelUsing(function ($value, $get): ?string {
+                                                $v = ProductVariant::with('product')->find($value);
+                                                if (! $v) {
+                                                    return null;
+                                                }
+                                                $branchId = (int) ($get('../../branch_id') ?: BranchHelper::getActiveBranchId());
+                                                $bs = \App\Models\ProductBranchStock::where('product_variant_id', $v->id)
+                                                    ->where('branch_id', $branchId)
+                                                    ->first();
+                                                $sku = filled($bs?->branch_sku) ? $bs->branch_sku : $v->sku;
+                                                $pName = filled($bs?->branch_product_name) ? $bs->branch_product_name : ($v->product?->name ?? '');
+
+                                                return "[{$sku}] {$pName}" . ($v->name ? " - {$v->name}" : '');
+                                            })
+                                            ->options(function ($get): array {
+                                                $branchId = (int) ($get('../../branch_id') ?: BranchHelper::getActiveBranchId());
+
                                                 return ProductVariant::query()
                                                     ->join('products', 'products.id', '=', 'product_variants.product_id')
-                                                    ->select('product_variants.id', 'products.name as product_name', 'product_variants.name as variant_name', 'product_variants.sku')
+                                                    ->join('product_branch_stocks as pbs', function ($join) use ($branchId) {
+                                                        $join->on('pbs.product_variant_id', '=', 'product_variants.id')
+                                                            ->where('pbs.branch_id', '=', $branchId);
+                                                    })
+                                                    ->select(
+                                                        'product_variants.id',
+                                                        'products.name as product_name',
+                                                        'product_variants.name as variant_name',
+                                                        'product_variants.sku',
+                                                        'pbs.branch_sku',
+                                                        'pbs.branch_product_name'
+                                                    )
                                                     ->limit(50)
                                                     ->get()
-                                                    ->mapWithKeys(fn ($v) => [
-                                                        $v->id => "[{$v->sku}] {$v->product_name}" . ($v->variant_name ? " - {$v->variant_name}" : "")
-                                                    ])
+                                                    ->mapWithKeys(function ($v) {
+                                                        $sku = filled($v->branch_sku) ? $v->branch_sku : $v->sku;
+                                                        $pName = filled($v->branch_product_name) ? $v->branch_product_name : $v->product_name;
+
+                                                        return [
+                                                            $v->id => "[{$sku}] {$pName}" . ($v->variant_name ? " - {$v->variant_name}" : ''),
+                                                        ];
+                                                    })
                                                     ->toArray();
                                             })
                                             ->live()
@@ -455,6 +507,7 @@ class PurchaseTransactionForm
                                                     if ($variant) {
                                                         $branchId = (int) ($get('../../branch_id') ?: BranchHelper::getActiveBranchId());
                                                         $set('price', $variant->costPriceForBranch($branchId));
+                                                        $set('selling_price', $variant->priceForBranch($branchId));
                                                         $unitId = $variant->product?->unit_id;
                                                         $set('unit_id', $unitId);
 
@@ -474,48 +527,15 @@ class PurchaseTransactionForm
                                             ->hiddenLabel()
                                             ->placeholder('Satuan')
                                             ->required()
-                                            ->options(function ($get) {
-                                                $variantId = $get('product_variant_id');
-                                                if (!$variantId) {
-                                                    return [];
-                                                }
-                                                $variant = ProductVariant::find($variantId);
-                                                if (!$variant || !$variant->product) {
-                                                    return [];
-                                                }
-                                                $productUnit = $variant->product->unit;
-                                                if (!$productUnit) {
-                                                    return [];
-                                                }
-                                                
-                                                $baseUnitId = $productUnit->base_unit_id ?: $productUnit->id;
-                                                
-                                                $units = Unit::query()
-                                                    ->where(function ($query) use ($baseUnitId) {
-                                                        $query->where('id', $baseUnitId)
-                                                              ->orWhere('base_unit_id', $baseUnitId);
-                                                    })
-                                                    ->where('is_active', true)
-                                                    ->get();
-                                                    
-                                                return $units->mapWithKeys(function ($unit) {
-                                                    $label = $unit->name;
-                                                    if ($unit->base_unit_id) {
-                                                        $label .= " (isi {$unit->conversion_factor})";
-                                                    }
-                                                    return [$unit->id => $label];
-                                                })->toArray();
-                                            })
+                                            ->options(fn ($get): array => \App\Helpers\UnitHelper::getOptionsForVariant(
+                                                $get('product_variant_id') ? (int) $get('product_variant_id') : null,
+                                                $get('unit_id') ? (int) $get('unit_id') : null,
+                                            ))
+                                            ->getOptionLabelUsing(fn ($value): ?string => $value ? \App\Helpers\UnitHelper::formatLabel(Unit::find($value)) : null)
                                             ->live()
                                             ->afterStateUpdated(function ($state, $get, $set) {
                                                 $qty = floatval($get('qty_received') ?? 0) + floatval($get('qty_bonus') ?? 0);
-                                                if ($state && $qty) {
-                                                    $unit = Unit::find($state);
-                                                    if ($unit) {
-                                                        $factor = $unit->conversion_factor ?? 1;
-                                                        $set('qty_base', round($qty * $factor, 2));
-                                                    }
-                                                }
+                                                $set('qty_base', \App\Helpers\UnitHelper::calculateQtyBase($qty, $state ? (int) $state : null));
                                             })
                                             ->dehydrated(),
 
@@ -612,20 +632,30 @@ class PurchaseTransactionForm
                                             ->rupiah()
                                             ->required()
                                             ->reactive()
-                                            ->readOnly(fn ($get) => !$get('update_cost_price'))
+                                            ->readOnly(fn ($get) => !$get('update_cost_price')),
+
+                                        TextInput::make('selling_price')
+                                            ->hiddenLabel()
+                                            ->placeholder('Harga Jual Dasar')
+                                            ->rupiah()
+                                            ->default(0)
+                                            ->readOnly(fn ($get) => ! $get('update_cost_price'))
                                             ->suffixAction(
                                                 \Filament\Actions\Action::make('view_pricing_tiers')
                                                     ->icon('heroicon-m-information-circle')
                                                     ->color('info')
-                                                    ->tooltip('Lihat & Update Harga Pricing Tiers')
+                                                    ->tooltip(fn ($get) => $get('update_cost_price')
+                                                        ? 'Lihat & Update Harga Pricing Tiers'
+                                                        : 'Lihat Harga Pricing Tiers (Aktifkan Update Master untuk mengedit)')
                                                     ->modalHeading('Detail Perbandingan & Update Pricing Tiers')
-                                                    ->modalWidth('3xl')
+                                                    ->modalWidth('5xl')
                                                     ->modalSubmitActionLabel('Simpan Harga Tier')
                                                     ->modalCancelActionLabel('Tutup')
-                                                    ->modalSubmitAction(fn ($get) => empty($get('product_variant_id')) ? false : null)
+                                                    ->modalSubmitAction(fn ($get) => (empty($get('product_variant_id')) || ! $get('update_cost_price')) ? false : null)
                                                     ->modalContent(fn ($get) => view('backoffice.purchase-transactions.pricing-tiers-comparison', [
                                                         'variantId' => $get('product_variant_id'),
                                                         'newPrice' => (int) round(FormatHelper::parseRupiah($get('price'))),
+                                                        'sellingPrice' => (int) round(FormatHelper::parseRupiah($get('selling_price'))),
                                                         'branchId' => (int) ($get('../../branch_id') ?: BranchHelper::getActiveBranchId()),
                                                     ]))
                                                     ->fillForm(function ($get): array {
@@ -668,36 +698,48 @@ class PurchaseTransactionForm
 
                                                         return ['tier_prices' => $rows];
                                                     })
-                                                    ->form(fn ($get): array => empty($get('product_variant_id')) ? [] : [
-                                                        Repeater::make('tier_prices')
-                                                            ->label('Daftar Harga Pricing Tiers')
-                                                            ->helperText('Pricing tier dengan status sensor harga tidak ditampilkan. Perubahan akan langsung memperbarui master harga tier varian ini.')
-                                                            ->addable(false)
-                                                            ->deletable(false)
-                                                            ->reorderable(false)
-                                                            ->schema([
-                                                                Hidden::make('pricing_tier_id'),
-                                                                Grid::make(3)
-                                                                    ->schema([
-                                                                        TextInput::make('tier_name')
-                                                                            ->label('Pricing Tier')
-                                                                            ->disabled()
-                                                                            ->dehydrated(false),
-                                                                        TextInput::make('previous_price_formatted')
-                                                                            ->label('Harga Sebelumnya')
-                                                                            ->disabled()
-                                                                            ->dehydrated(false),
-                                                                        TextInput::make('new_price')
-                                                                            ->label('Harga Baru')
-                                                                            ->rupiah()
-                                                                            ->minValue(0)
-                                                                            ->required(),
-                                                                    ]),
-                                                            ]),
-                                                    ])
+                                                    ->form(function ($get): array {
+                                                        if (empty($get('product_variant_id'))) {
+                                                            return [];
+                                                        }
+
+                                                        $canEditMaster = (bool) $get('update_cost_price');
+
+                                                        return [
+                                                            Repeater::make('tier_prices')
+                                                                ->label('Daftar Harga Pricing Tiers')
+                                                                ->helperText($canEditMaster
+                                                                    ? 'Pricing tier dengan status sensor harga tidak ditampilkan. Perubahan akan langsung memperbarui master harga tier varian ini.'
+                                                                    : 'Mode Lihat Saja — aktifkan toggle "Update Master?" terlebih dahulu untuk mengubah harga Pricing Tiers.')
+                                                                ->addable(false)
+                                                                ->deletable(false)
+                                                                ->reorderable(false)
+                                                                ->schema([
+                                                                    Hidden::make('pricing_tier_id'),
+                                                                    Grid::make(3)
+                                                                        ->schema([
+                                                                            TextInput::make('tier_name')
+                                                                                ->label('Pricing Tier')
+                                                                                ->disabled()
+                                                                                ->dehydrated(false),
+                                                                            TextInput::make('previous_price_formatted')
+                                                                                ->label('Harga Sebelumnya')
+                                                                                ->disabled()
+                                                                                ->dehydrated(false),
+                                                                            TextInput::make('new_price')
+                                                                                ->label('Harga Baru')
+                                                                                ->rupiah()
+                                                                                ->minValue(0)
+                                                                                ->required($canEditMaster)
+                                                                                ->disabled(! $canEditMaster)
+                                                                                ->dehydrated($canEditMaster),
+                                                                        ]),
+                                                                ]),
+                                                        ];
+                                                    })
                                                     ->action(function (array $data, $get): void {
                                                         $variantId = $get('product_variant_id');
-                                                        if (empty($variantId)) {
+                                                        if (empty($variantId) || ! $get('update_cost_price')) {
                                                             return;
                                                         }
 
@@ -749,14 +791,64 @@ class PurchaseTransactionForm
                                 ])
                                 ->minItems(1)
                                 ->extraAttributes([
-                                    'style' => 'min-width: 1800px;'
+                                    'style' => 'min-width: 1980px;'
                                 ]),
                         ])
                         ->extraAttributes([
                             'class' => 'overflow-x-auto pb-4 pt-items-table-container',
                             'style' => 'width: 100%;',
-                            'x-data' => '{}',
-                            'x-on:scroll' => "\$el.querySelectorAll('[data-frozen-header]').forEach(function(el){ el.style.transform = 'translateX(' + \$el.scrollLeft + 'px)'; })",
+                            'x-data' => "{
+                                _obs: null,
+                                _syncFn: null,
+                                positionPanel(panel) {
+                                    if (!panel || panel.style.display === 'none') return;
+                                    const ctn = panel.closest('.fi-select-input-ctn');
+                                    const btn = ctn ? ctn.querySelector('.fi-select-input-btn') : null;
+                                    if (!btn) return;
+                                    const rect = btn.getBoundingClientRect();
+                                    const panelHeight = Math.min(panel.scrollHeight || 240, 260);
+                                    const spaceBelow = window.innerHeight - rect.bottom;
+                                    const openUp = spaceBelow < panelHeight + 16 && rect.top > panelHeight + 16;
+                                    const topVal = (openUp ? Math.max(8, rect.top - panelHeight - 4) : (rect.bottom + 4)) + 'px';
+                                    const leftVal = rect.left + 'px';
+                                    const widthVal = Math.max(rect.width, 320) + 'px';
+                                    if (panel.style.position === 'fixed' && panel.style.top === topVal && panel.style.left === leftVal && panel.style.width === widthVal && panel.style.zIndex === '9999') return;
+                                    panel.style.position = 'fixed';
+                                    panel.style.left = leftVal;
+                                    panel.style.width = widthVal;
+                                    panel.style.top = topVal;
+                                    panel.style.right = 'auto';
+                                    panel.style.bottom = 'auto';
+                                    panel.style.zIndex = '9999';
+                                },
+                                syncPanels() {
+                                    \$el.querySelectorAll('.fi-dropdown-panel').forEach((p) => {
+                                        if (p.style.display && p.style.display !== 'none') this.positionPanel(p);
+                                    });
+                                },
+                                init() {
+                                    this._obs = new MutationObserver((mutations) => {
+                                        for (const m of mutations) {
+                                            const t = m.target;
+                                            if (t instanceof HTMLElement && t.classList.contains('fi-dropdown-panel') && t.style.display && t.style.display !== 'none') {
+                                                requestAnimationFrame(() => this.positionPanel(t));
+                                            }
+                                        }
+                                    });
+                                    this._obs.observe(\$el, { attributes: true, attributeFilter: ['style'], subtree: true });
+                                    this._syncFn = () => this.syncPanels();
+                                    window.addEventListener('scroll', this._syncFn, true);
+                                    window.addEventListener('resize', this._syncFn);
+                                },
+                                destroy() {
+                                    if (this._obs) this._obs.disconnect();
+                                    if (this._syncFn) {
+                                        window.removeEventListener('scroll', this._syncFn, true);
+                                        window.removeEventListener('resize', this._syncFn);
+                                    }
+                                }
+                            }",
+                            'x-on:scroll' => "\$el.querySelectorAll('[data-frozen-header]').forEach(function(el){ el.style.transform = 'translateX(' + \$el.scrollLeft + 'px)'; }); syncPanels();",
                         ]),
                     ])
                     ->columnSpanFull(),

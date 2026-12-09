@@ -106,7 +106,7 @@ class SettleCustomerDeposit
                 'branch_id' => $deposit->branch_id,
                 'entry_no' => $journalNo,
                 'date' => now()->toDateString(),
-                'description' => "Pelunasan Pesanan/Deposit {$deposit->deposit_number} - Pelanggan: {$customer->name} ({$deposit->product_name})",
+                'description' => "Pelunasan Pesanan/Deposit {$deposit->deposit_number} - Pelanggan: {$deposit->display_customer_name} ({$deposit->product_name})",
                 'reference_type' => 'CustomerDepositSettlement',
                 'reference_id' => $deposit->id,
                 'status' => 'posted',
@@ -219,7 +219,7 @@ class SettleCustomerDeposit
             ]);
 
             // 4. Decrement Customer deposit balance since it's now utilized
-            if ($depositAmount > 0 && \Illuminate\Support\Facades\Schema::hasColumn('customers', 'deposit_balance')) {
+            if ($customer && $depositAmount > 0 && \Illuminate\Support\Facades\Schema::hasColumn('customers', 'deposit_balance')) {
                 $customer->decrement('deposit_balance', min($customer->deposit_balance, $depositAmount));
             }
 

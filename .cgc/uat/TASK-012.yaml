@@ -1,0 +1,33 @@
+task_id: TASK-012
+title: 'UAT On-Point + Full UI CRUD TASK-012: Pengumuman Global, Tab Tugas & Informasi
+  & Modal Kamera'
+summary: 'Verifikasi lengkap TASK-012: (1) Tab Tugas & Informasi dengan isi nyata,
+  (2) Modal Kamera z-index 120 menutupi sidebar & navbar tanpa premature markAsRead,
+  (3) Full UI CRUD (Create, Edit, Delete) Pengumuman Global dengan screenshot di setiap
+  langkah.'
+script_file: .cgc/uat/TASK-012.mjs
+command: ''
+cwd: ''
+base_url: http://diego.localhost
+retention_policy: keep_and_delete
+flow_steps:
+- Seed Pengumuman Global & Tugas Karyawan dari owner lain -> buka Drawer tab Tugas
+  & Informasi (2) & verifikasi kedua kartu tampil nyata
+- Klik 'Selesai ✓' pada Tugas di Drawer -> verifikasi Drawer tertutup, Modal Kamera
+  z-index 120 menutupi layar penuh (sidebar+navbar) & notifikasi masih unread
+- 'CRUD UI CREATE: Klik ''Buat Informasi'' -> isi form (tanpa pilih karyawan) -> klik
+  ''Kirim Informasi'' -> verifikasi tampil di tabel & DB'
+- 'CRUD UI EDIT: Klik Edit pada [UAT-KEEP] -> ubah judul & isi -> klik ''Simpan Perubahan''
+  -> verifikasi terupdate di tabel & DB'
+- 'CRUD UI DELETE: Buat [UAT-DEL] via UI -> klik Hapus -> konfirmasi ''Ya, Hapus''
+  -> verifikasi hilang dari tabel & DB sementara [UAT-KEEP] tetap utuh'
+coa_checks:
+- Notifikasi Pengumuman & Tugas masuk ke tab Tugas & Informasi (count >= 2) untuk
+  penerima cabang aktif
+- 'Fix Bug Kamera Notifikasi: Drawer tertutup, Modal Kamera z-index >= 120 menutupi
+  sidebar & navbar, tanpa galeri, notifikasi tetap unread'
+- 'CRUD UI Create & Edit Pengumuman Global [UAT-KEEP]: tersimpan (type=announcement,
+  employee_id=null) & terupdate di DB + menolak CompleteEmployeeTask'
+- 'CRUD UI Delete Pengumuman [UAT-DEL]: bersih terhapus dari tabel & DB sementara
+  [UAT-KEEP] tetap utuh'
+updated_at: '2026-12-08T07:02:35.555024+00:00'

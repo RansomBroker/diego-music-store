@@ -1,0 +1,28 @@
+task_id: TASK-003
+title: UAT Mode Harga Pricing Tier Berbasis HPP (+%), Override Manual & Reset Harga
+  (TASK-003)
+summary: Verifikasi rumus persentase berbasis HPP (HPP 1.000.000 + 10% = 1.100.000,
+  bukan Harga Jual Dasar 1.500.000), badge HPP + 10% di BO Pricing Tiers, serta nominal
+  & tombol Reset Harga di Modal Edit Produk.
+script_file: .cgc/uat/TASK-003.mjs
+command: ''
+cwd: ''
+base_url: http://diego.localhost
+retention_policy: keep_and_delete
+flow_steps:
+- 'Seed PricingTier [UAT-KEEP] mode HPP +10% di Cabang #1 & produk uji (HPP Rp 1.000.000,
+  Harga Jual Dasar Rp 1.500.000) + rollback [UAT-DEL]'
+- Verifikasi kalkulasi otomatis = Rp 1.100.000 (HPP +10%), override manual Rp 1.200.000,
+  dan Reset Harga kembali ke HPP +10%
+- Login BO -> buka /backoffice/pricing-tiers -> verifikasi badge 'HPP + 10%' tampil
+  (bukan 'Harga Jual Dasar + 10%')
+- 'Buka Modal Edit produk [UAT-KEEP] di /backoffice/products -> verifikasi nominal
+  Rp 1.100.000, teks ''Otomatis: HPP + 10%'' & tombol Reset Harga'
+coa_checks:
+- Rumus Persentase Pricing Tier merujuk HPP (HPP Rp 1.000.000 + 10% = Rp 1.100.000,
+  bukan Harga Jual Dasar Rp 1.500.000)
+- Isolasi 2 Cabang PricingTier & Override Manual per Produk + Reset Harga kembali
+  ke HPP + X%
+- Cleanup [UAT-DEL] PricingTier bersih terhapus & [UAT-KEEP] tetap utuh untuk cek
+  manual
+updated_at: '2026-12-08T10:30:51.578264+00:00'

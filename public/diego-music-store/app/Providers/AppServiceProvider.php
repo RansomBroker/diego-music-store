@@ -31,6 +31,17 @@ class AppServiceProvider extends ServiceProvider
             'pos-page'
         );
 
+        // Standardisasi Toast Notification untuk seluruh Modal CRUD Backoffice Filament
+        \Filament\Actions\CreateAction::configureUsing(
+            fn (\Filament\Actions\CreateAction $action) => $action->successNotificationTitle('Data berhasil disimpan.')
+        );
+        \Filament\Actions\EditAction::configureUsing(
+            fn (\Filament\Actions\EditAction $action) => $action->successNotificationTitle('Perubahan berhasil disimpan.')
+        );
+        \Filament\Actions\DeleteAction::configureUsing(
+            fn (\Filament\Actions\DeleteAction $action) => $action->successNotificationTitle('Data berhasil dihapus.')
+        );
+
         \Filament\Forms\Components\TextInput::macro('rupiah', function (
             string|bool|null $prefix = 'Rp',
             int $precision = 0,

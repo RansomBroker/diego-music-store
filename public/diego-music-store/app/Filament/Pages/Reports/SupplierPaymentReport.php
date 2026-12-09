@@ -61,7 +61,13 @@ class SupplierPaymentReport extends Page implements HasForms
 
     public function openPaymentDetailModal(int $id): void
     {
-        $pay = \App\Models\SupplierPayment::with(['supplier', 'branch', 'account', 'items.purchaseTransaction'])->find($id);
+        $allowedBranchIds = \App\Helpers\BranchHelper::getAllowedBranchesQuery()->pluck('branches.id')->map(fn ($bid) => (int) $bid)->all();
+        $selectedBranchId = ! empty($this->data['branch_id']) ? (int) $this->data['branch_id'] : \App\Helpers\BranchHelper::getActiveBranchId();
+
+        $pay = \App\Models\SupplierPayment::with(['supplier', 'branch', 'account', 'items.purchaseTransaction'])
+            ->whereIn('branch_id', $allowedBranchIds)
+            ->when($selectedBranchId, fn ($q) => $q->where('branch_id', $selectedBranchId))
+            ->find($id);
         if (!$pay) {
             return;
         }
@@ -141,8 +147,8 @@ class SupplierPaymentReport extends Page implements HasForms
 
                             Select::make('branch_id')
                                 ->label('Filter Cabang')
-                                ->options(Branch::orderBy('name')->pluck('name', 'id'))
-                                ->placeholder('Semua Cabang (Konsolidasi)')
+                                ->options(fn () => \App\Helpers\BranchHelper::getAllowedBranchesQuery()->orderBy('name')->pluck('name', 'id'))
+                                ->default(fn () => \App\Helpers\BranchHelper::getActiveBranchId())
                                 ->searchable()
                                 ->live(),
 
@@ -155,7 +161,7 @@ class SupplierPaymentReport extends Page implements HasForms
 
                             Select::make('account_id')
                                 ->label('Akun Pembayaran (Kas/Bank)')
-                                ->options(fn () => \App\Helpers\AccountHelper::cashAndBankQuery()
+                                ->options(fn ($get) => \App\Helpers\AccountHelper::cashAndBankQuery((int) ($get('branch_id') ?: \App\Helpers\BranchHelper::getActiveBranchId()))
                                     ->get()
                                     ->mapWithKeys(fn ($acc) => [$acc->id => "{$acc->code} - {$acc->name}"])
                                 )

@@ -1,0 +1,27 @@
+task_id: TASK-007
+title: UAT Catatan per Item POS pada Struk, Invoice, Draft & Thermal ESC/POS (TASK-007)
+summary: Verifikasi persistensi sale_items.notes via Create/UpdatePOSSale, tampilan
+  Struk Thermal, Invoice, Draft Bill/Large/Invoice, Raw ESC/POS Text (hanya cetak
+  item bernote, anti-XSS), POS Cart UI, serta Jurnal COA & rollback [UAT-DEL].
+script_file: .cgc/uat/TASK-007.mjs
+command: ''
+cwd: ''
+base_url: http://diego.localhost
+retention_policy: keep_and_delete
+flow_steps:
+- Create & Update Penjualan POS [UAT-KEEP] dengan 2 item (1 dengan catatan + karakter
+  tag, 1 spasi kosong) & rollback [UAT-DEL]
+- Verifikasi tampilan Daftar Transaksi & Modal Detail Transaksi [UAT-KEEP] di /pos/transactions
+- 'Verifikasi Struk Thermal (/pos/receipt/{sale}): Catatan tampil tepat 1x (tanpa
+  baris kosong item #2) & XSS aman'
+- Verifikasi Format Invoice (/pos/receipt/{sale}?format=invoice), Draft Bill/Large/Invoice
+  & Raw ESC/POS Text
+- Buka POS Kasir (/pos), tambahkan produk ke keranjang & isi kolom catatan per item
+  untuk bukti visual UI kasir
+coa_checks:
+- Persistensi sale_items.notes via CreatePOSSale & UpdatePOSSale (item bernote vs
+  item tanpa note)
+- Jurnal Penjualan & HPP [UAT-KEEP] balanced (Kas/Pendapatan + HPP/Persediaan) & stok
+  turun 20->19
+- 'Rollback Penjualan POS [UAT-DEL]: Sale & Jurnal bersih terhapus, stok kembali 18->19'
+updated_at: '2026-12-08T10:48:42.321265+00:00'

@@ -90,13 +90,16 @@ class CompleteStockTransfer
                     $qtyReceived = $qtySent;
                 }
 
-                // Evaluasi 4 Aturan Transfer SKU (Pusat -> Cabang)
+                // Evaluasi Aturan Transfer SKU (Aturan 1–5)
                 $analysis = $analyzer->execute($transfer, $item);
                 $chosenResolution = $itemInput['resolution'] ?? null;
+                $customProductName = isset($itemInput['resolved_name']) && trim((string) $itemInput['resolved_name']) !== ''
+                    ? trim((string) $itemInput['resolved_name'])
+                    : null;
 
                 if ($analysis['requires_action'] && empty($item->sku_resolution_action)) {
-                    if (in_array($chosenResolution, ['sync', 'separate'], true)) {
-                        $resolver->execute($transfer, $item, $chosenResolution);
+                    if (in_array($chosenResolution, ['sync', 'separate', 'overwrite_incoming_sku', 'overwrite_branch_sku', 'keep_separate'], true)) {
+                        $resolver->execute($transfer, $item, $chosenResolution, $customProductName);
                         $item->refresh();
                     } elseif ($itemInput !== null) {
                         throw new Exception("Produk [{$variant->sku}] {$variant->product->name} memerlukan tindakan ({$analysis['label']}) sebelum diterima.");
@@ -108,6 +111,9 @@ class CompleteStockTransfer
                     $item->update([
                         'sku_rule_detected' => $analysis['rule'],
                         'sku_resolution_action' => $defaultAction,
+                        'resolved_destination_variant_id' => $analysis['rule'] === AnalyzeStockTransferItemSkuConflict::RULE_4_EXACT
+                            ? ($analysis['branch_variant_id'] ?? null)
+                            : null,
                         'resolution_note' => $analysis['description'],
                     ]);
                 }
@@ -151,10 +157,16 @@ class CompleteStockTransfer
                     'total_cost' => $originLineTotal,
                 ]);
 
+                // Tentukan varian target di cabang penerima (mendukung record produk terpisah antar cabang dengan branch_sku sama)
+                $destVariantId = (int) ($item->resolved_destination_variant_id ?: $variant->id);
+                $destVariant = $destVariantId === (int) $variant->id
+                    ? $variant
+                    : (\App\Models\ProductVariant::with('product')->find($destVariantId) ?? $variant);
+
                 // Penambahan Stok Cabang Tujuan (sebesar qty diterima fisik)
                 if ($qtyReceived > 0) {
                     StockMovement::create([
-                        'product_variant_id' => $variant->id,
+                        'product_variant_id' => $destVariant->id,
                         'branch_id' => $toBranch->id,
                         'type' => 'in',
                         'quantity' => $qtyReceived,
@@ -179,22 +191,22 @@ class CompleteStockTransfer
                 );
                 $originStock->decrement('stock', $qtySent);
 
-                // Tambah ke tujuan (Auto Copy metadata SKU & Nama dari Pusat jika baru)
-                $destStock = $variant->branchStocks()->firstOrCreate(
+                // Tambah ke tujuan (Auto Copy metadata SKU & Nama jika baru, atau update varian eksisting cabang penerima)
+                $destStock = $destVariant->branchStocks()->firstOrCreate(
                     ['branch_id' => $toBranch->id],
                     [
                         'stock' => 0,
                         'hpp' => (int) $unitCost,
-                        'branch_sku' => $variant->sku,
-                        'branch_product_name' => $variant->product?->name,
+                        'branch_sku' => $originStock->branch_sku ?: $destVariant->sku,
+                        'branch_product_name' => $customProductName ?: ($destVariant->product?->name ?: $variant->product?->name),
                     ]
                 );
 
                 if (empty($destStock->branch_sku)) {
-                    $destStock->branch_sku = $variant->sku;
+                    $destStock->branch_sku = $originStock->branch_sku ?: $destVariant->sku;
                 }
                 if (empty($destStock->branch_product_name)) {
-                    $destStock->branch_product_name = $variant->product?->name;
+                    $destStock->branch_product_name = $customProductName ?: ($destVariant->product?->name ?: $variant->product?->name);
                 }
 
                 $oldDestStock = (int) $destStock->stock;
@@ -222,7 +234,7 @@ class CompleteStockTransfer
 
                 // Ensure destination branch has isolated ProductBranchPrice and sync updated weighted HPP
                 // without overwriting existing destination selling price or cost_price.
-                $existingDestBranchPrice = ProductBranchPrice::where('product_variant_id', $variant->id)
+                $existingDestBranchPrice = ProductBranchPrice::where('product_variant_id', $destVariant->id)
                     ->where('branch_id', $toBranch->id)
                     ->first();
                 $sourcePricing = $variant->getBranchPricing($fromBranch->id);
@@ -230,7 +242,7 @@ class CompleteStockTransfer
 
                 ProductBranchPrice::updateOrCreate(
                     [
-                        'product_variant_id' => $variant->id,
+                        'product_variant_id' => $destVariant->id,
                         'branch_id' => $toBranch->id,
                     ],
                     [

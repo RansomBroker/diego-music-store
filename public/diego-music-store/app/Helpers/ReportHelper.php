@@ -140,7 +140,8 @@ class ReportHelper
 
         static::applySalesFilters($query, $filters);
 
-        $sales = $query->latest('invoice_date')->latest('id')->get();
+        $sortDir = (($filters['sortOrder'] ?? 'newest') === 'oldest') ? 'asc' : 'desc';
+        $sales = $query->orderBy('invoice_date', $sortDir)->orderBy('created_at', $sortDir)->orderBy('id', $sortDir)->get();
         $user = Auth::user();
 
         $nonCensoredSales = $sales->filter(fn (Sale $sale) => ! PriceCensorHelper::isSaleCensored($sale, $user))->values();
@@ -503,7 +504,8 @@ class ReportHelper
 
         static::applySalesFilters($query, $filters);
 
-        $sales = $query->latest('invoice_date')->latest('id')->get();
+        $sortDir = (($filters['sortOrder'] ?? 'newest') === 'oldest') ? 'asc' : 'desc';
+        $sales = $query->orderBy('invoice_date', $sortDir)->orderBy('created_at', $sortDir)->orderBy('id', $sortDir)->get();
         $user = Auth::user();
 
         $detailItems = [];
@@ -552,6 +554,7 @@ class ReportHelper
                 $detailItems[] = [
                     'sale_id'          => $sale->id,
                     'invoice_date'     => $sale->invoice_date->format('d/m/Y'),
+                    'invoice_time'     => $sale->created_at ? $sale->created_at->format('H:i') : '',
                     'sale_category'    => $sale->sale_category ?? 'Retail',
                     'invoice_number'   => $sale->invoice_number,
                     'customer_name'    => $sale->customer->name ?? 'Pelanggan Umum',
@@ -565,6 +568,7 @@ class ReportHelper
                     'discount_amount'  => $discount,
                     'tax_amount'       => floatval($sale->tax_amount),
                     'subtotal'         => $subtotal,
+                    'grand_total'      => floatval($sale->grand_total),
                     'notes'            => $item->notes ?: ($sale->notes ?? '-'),
                     'is_first_item'    => ($idx === 0),
                     'rowspan'          => $itemCount,
@@ -671,7 +675,8 @@ class ReportHelper
 
         static::applySalesFilters($query, $filters);
 
-        $sales = $query->latest('invoice_date')->latest('id')->get();
+        $sortDir = (($filters['sortOrder'] ?? 'newest') === 'oldest') ? 'asc' : 'desc';
+        $sales = $query->orderBy('invoice_date', $sortDir)->orderBy('created_at', $sortDir)->orderBy('id', $sortDir)->get();
         $user = Auth::user();
 
         $items = [];
@@ -701,6 +706,7 @@ class ReportHelper
                 'sale_id'         => $sale->id,
                 'invoice_number'  => $sale->invoice_number,
                 'date'            => $sale->invoice_date->format('d/m/Y'),
+                'invoice_time'    => $sale->created_at ? $sale->created_at->format('H:i') : '',
                 'sale_category'   => $sale->sale_category ?? 'Retail',
                 'customer_name'   => $sale->customer->name ?? 'Pelanggan Umum',
                 'cashier_name'    => $sale->creator->name ?? 'Kasir',

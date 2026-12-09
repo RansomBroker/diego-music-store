@@ -29,6 +29,7 @@ class ProductsTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->defaultSort('id', 'desc')
             ->columns([
                 ImageColumn::make('product.image_path')
                     ->label('Foto')
@@ -101,8 +102,39 @@ class ProductsTable
                     ->toggleable(),
 
                 TextColumn::make('sku')
-                    ->getStateUsing(fn ($record) => $record->sku ?? '-')
+                    ->getStateUsing(function ($record) {
+                        $branchId = auth()->check() ? BranchHelper::getActiveBranchId() : null;
+                        $branchSku = $branchId
+                            ? $record->branchStocks->firstWhere('branch_id', $branchId)?->branch_sku
+                            : null;
+
+                        return filled($branchSku) ? $branchSku : ($record->sku ?? '-');
+                    })
                     ->label('SKU'),
+
+                TextColumn::make('branch_discount')
+                    ->label('Diskon')
+                    ->badge()
+                    ->color(function ($record): string {
+                        $branchId = auth()->check() ? BranchHelper::getActiveBranchId() : null;
+                        $pricing = $record->getBranchPricing($branchId);
+
+                        return ((float) ($pricing['discount_value'] ?? 0) > 0) ? 'warning' : 'gray';
+                    })
+                    ->getStateUsing(function ($record): string {
+                        $branchId = auth()->check() ? BranchHelper::getActiveBranchId() : null;
+                        $pricing = $record->getBranchPricing($branchId);
+                        $val = (float) ($pricing['discount_value'] ?? 0);
+                        if ($val <= 0) {
+                            return '-';
+                        }
+                        if (($pricing['discount_type'] ?? 'fixed') === 'percent') {
+                            return rtrim(rtrim(number_format($val, 2, '.', ''), '0'), '.') . '%';
+                        }
+
+                        return FormatHelper::rupiah((int) round($val));
+                    })
+                    ->alignCenter(),
 
                 TextColumn::make('price')
                     ->getStateUsing(function ($record) {
@@ -113,7 +145,13 @@ class ProductsTable
                     ->label('Harga Jual Dasar'),
 
                 ToggleColumn::make('is_active')
-                    ->label('Aktif'),
+                    ->label('Aktif')
+                    ->updateStateUsing(function ($record, $state): bool {
+                        $branchId = auth()->check() ? BranchHelper::getActiveBranchId() : null;
+                        app(\App\Actions\Product\ToggleProductVariantActive::class)->execute($record, (bool) $state, $branchId);
+
+                        return (bool) $state;
+                    }),
 
                 TextColumn::make('created_at')
                     ->dateTime()
@@ -325,16 +363,27 @@ class ProductsTable
                     ->visible(fn () => PermissionHelper::canAccessBackofficeFeature(auth()->user(), 'bo.products.create'))
                     ->requiresConfirmation()
                     ->modalHeading('Copy Produk')
-                    ->modalDescription('Apakah Anda yakin ingin menyalin produk ini? Semua varian dan harga tingkatan akan disalin dengan SKU dan Barcode baru.')
-                    ->action(function ($record) {
+                    ->modalDescription('Semua varian dan harga tingkatan akan disalin dengan SKU & Barcode baru dalam status Non-Aktif. Anda dapat langsung mengubah nama produk di bawah ini.')
+                    ->form([
+                        \Filament\Forms\Components\TextInput::make('name')
+                            ->label('Nama Produk Baru')
+                            ->required()
+                            ->maxLength(255)
+                            ->default(fn ($record) => ($record->product?->name ?? $record->name) . ' - Copy'),
+                    ])
+                    ->action(function ($record, array $data) {
                         abort_unless(PermissionHelper::canAccessBackofficeFeature(auth()->user(), 'bo.products.create'), 403);
                         if ($record->product) {
                             $duplicateAction = app(DuplicateProduct::class);
-                            $newProduct = $duplicateAction->execute($record->product, BranchHelper::getActiveBranchId());
+                            $newProduct = $duplicateAction->execute(
+                                $record->product,
+                                BranchHelper::getActiveBranchId(),
+                                $data['name'] ?? null
+                            );
 
                             Notification::make()
-                                ->title('Produk Berhasil Disalin')
-                                ->body('Produk baru: ' . $newProduct->name)
+                                ->title('Produk Berhasil Disalin (Non-Aktif)')
+                                ->body('Produk baru: ' . $newProduct->name . ' — aktifkan switch untuk menerbitkan notifikasi Produk Tersedia.')
                                 ->success()
                                 ->send();
                         }

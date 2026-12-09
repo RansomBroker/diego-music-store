@@ -10,7 +10,7 @@
 
         <!-- Row 1: Pilih Pelanggan & Tanggal -->
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <!-- Searchable Customer Dropdown Component -->
+            <!-- Searchable Customer Dropdown Component (Ref. Penawaran SQ: 1x Pakai + Quick Add Master) -->
             <x-pos.form.dropdown-searchable
                 label="Pelanggan"
                 required
@@ -22,11 +22,18 @@
                 :selectedName="$customer_name"
                 selectAction="selectCustomer"
                 clearAction="clearSelectedCustomer"
-                errorField="customer_id"
+                errorField="customer_name"
                 selectedLabel="Pelanggan terpilih"
                 changeLabel="Ganti Pelanggan"
                 icon="ph-user"
                 :minChars="0"
+                :allowCustomText="true"
+                customAction="useCustomCustomerName"
+                customLabel="Gunakan nama ini (1x Pakai)"
+                customBadgeLabel="1x Pakai"
+                :isCustomSelected="!$customer_id && !empty($customer_name)"
+                secondaryAction="quickCreateCustomer"
+                secondaryLabel="Simpan ke Master Pelanggan"
             />
 
             <x-pos.form.input
@@ -66,6 +73,7 @@
                 errorField="product_name"
                 selectedLabel="Produk terpilih"
                 changeLabel="Ganti Produk"
+                :selectedMeta="$selected_product_stock !== null ? ($selected_product_stock > 0 ? 'Stok Cabang: ' . number_format($selected_product_stock, 0, ',', '.') : 'Stok Cabang: 0 (Habis)') : null"
                 :minChars="0"
             />
         @else

@@ -5,6 +5,7 @@
     :subtitle="$completingTaskTitle ? 'Tugas: ' . $completingTaskTitle : 'Foto kamera langsung wajib dilampirkan (galeri diblokir)'"
     icon="ph-camera"
     maxWidth="lg"
+    zIndex="z-[120]"
 >
     <div
         x-data="{
@@ -75,8 +76,12 @@
                 if (!this.hasCameraPermission || !this.$refs.taskCameraVideo) return;
 
                 const video = this.$refs.taskCameraVideo;
-                const srcWidth = video.videoWidth || 1280;
-                const srcHeight = video.videoHeight || 720;
+                if (video.readyState < 2 || !video.videoWidth || !video.videoHeight) {
+                    this.cameraError = 'Kamera belum siap menampilkan gambar. Tunggu sebentar lalu coba ambil foto lagi.';
+                    return;
+                }
+                const srcWidth = video.videoWidth;
+                const srcHeight = video.videoHeight;
                 const maxWidth = 1280;
                 const scale = srcWidth > maxWidth ? (maxWidth / srcWidth) : 1;
 
@@ -240,8 +245,7 @@
                 size="sm"
                 icon="ph-paper-plane-tilt"
                 ::disabled="!snapshotDataUrl"
-                @click="stopCamera()"
-                wire:click="submitTaskCompletion"
+                @click="if (!snapshotDataUrl) return; $wire.submitTaskCompletion()"
             >
                 Kirim &amp; Selesaikan Tugas
             </x-pos.utility.button>

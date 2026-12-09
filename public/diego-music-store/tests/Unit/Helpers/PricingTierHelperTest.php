@@ -27,10 +27,11 @@ class PricingTierHelperTest extends TestCase
 
         $this->assertSame(100000, PricingTierHelper::calculatePrice($manual, 100000, 75000));
         $this->assertSame(75000, PricingTierHelper::calculatePrice($hpp, 100000, 75000));
-        $this->assertSame(100000, PricingTierHelper::calculatePrice($base, 100000, 75000));
-        $this->assertSame(105500, PricingTierHelper::calculatePrice($pct, 100000, 75000));
-        $this->assertSame(101000, PricingTierHelper::calculatePrice($pctWhole, 100000, 75000));
-        $this->assertSame(0, PricingTierHelper::calculatePrice($pct, 0, 0));
+        // Legacy follow_base_price resolves to follow_hpp
+        $this->assertSame(75000, PricingTierHelper::calculatePrice($base, 100000, 75000));
+        $this->assertSame(79125, PricingTierHelper::calculatePrice($pct, 100000, 75000));
+        $this->assertSame(75750, PricingTierHelper::calculatePrice($pctWhole, 100000, 75000));
+        $this->assertSame(0, PricingTierHelper::calculatePrice($pct, 100000, 0));
     }
 
     public function test_resolve_effective_price_respects_manual_override_on_percentage_tier(): void
@@ -44,8 +45,8 @@ class PricingTierHelperTest extends TestCase
         $nonOverrideRow = new ProductTierPrice(['price' => 105000, 'is_manual_override' => false]);
         $overrideRow = new ProductTierPrice(['price' => 118000, 'is_manual_override' => true]);
 
-        // Without manual override, effective price dynamically follows +10% of current basePrice
-        $this->assertSame(110000, PricingTierHelper::resolveEffectivePrice($pctTier, 100000, 70000, $nonOverrideRow));
+        // Without manual override, effective price dynamically follows +10% of current HPP (70,000 -> 77,000)
+        $this->assertSame(77000, PricingTierHelper::resolveEffectivePrice($pctTier, 100000, 70000, $nonOverrideRow));
         // With manual override, custom nominal stays intact
         $this->assertSame(118000, PricingTierHelper::resolveEffectivePrice($pctTier, 100000, 70000, $overrideRow));
     }
@@ -59,12 +60,12 @@ class PricingTierHelperTest extends TestCase
 
         $this->assertSame('Manual', PricingTierHelper::modeLabel($manual));
         $this->assertSame('Ikuti HPP', PricingTierHelper::modeLabel($hpp));
-        $this->assertSame('Ikuti Harga Jual Dasar', PricingTierHelper::modeLabel($base));
-        $this->assertSame('Harga Jual Dasar + 2.5%', PricingTierHelper::modeLabel($pct));
+        $this->assertSame('Ikuti HPP', PricingTierHelper::modeLabel($base));
+        $this->assertSame('HPP + 2.5%', PricingTierHelper::modeLabel($pct));
 
         $this->assertSame('gray', PricingTierHelper::modeBadgeColor($manual));
         $this->assertSame('warning', PricingTierHelper::modeBadgeColor($hpp));
-        $this->assertSame('info', PricingTierHelper::modeBadgeColor($base));
+        $this->assertSame('warning', PricingTierHelper::modeBadgeColor($base));
         $this->assertSame('success', PricingTierHelper::modeBadgeColor($pct));
     }
 }

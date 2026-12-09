@@ -76,7 +76,7 @@ class PricingTierForm
                     ->suffix('%')
                     ->required(fn (Get $get): bool => $get('pricing_mode') === PricingTier::MODE_BASE_PRICE_PERCENTAGE)
                     ->visible(fn (Get $get): bool => $get('pricing_mode') === PricingTier::MODE_BASE_PRICE_PERCENTAGE)
-                    ->helperText('Otomatis menghitung harga tier = round(Harga Jual Dasar × (1 + % / 100)). Tetap bisa di-override manual per produk.'),
+                    ->helperText('Otomatis menghitung harga tier = round(HPP × (1 + % / 100)). Tetap bisa di-override manual per produk.'),
 
                 Toggle::make('censor_prices')
                     ->label('Sensor Harga di Front Office')

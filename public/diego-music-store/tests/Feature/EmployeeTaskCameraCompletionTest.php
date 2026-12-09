@@ -231,4 +231,87 @@ class EmployeeTaskCameraCompletionTest extends TestCase
         $this->expectException(HttpException::class);
         app(CompleteEmployeeTask::class)->execute($taskA, $this->makeValidJpegDataUrl(), $this->branchB->id);
     }
+
+    public function test_global_announcement_without_selecting_employee_notifies_branch_users_and_drawer_uses_tugas_dan_informasi(): void
+    {
+        $this->actingAs($this->owner);
+        session(['pos_active_branch_id' => $this->branchA->id]);
+
+        Livewire::test(PosEmployeeTasks::class)
+            ->call('openModal', EmployeeTask::TYPE_ANNOUNCEMENT)
+            ->assertSet('taskType', EmployeeTask::TYPE_ANNOUNCEMENT)
+            ->set('title', 'Briefing Pagi Cabang Alpha')
+            ->set('description', 'Semua karyawan harap berkumpul pukul 08:45.')
+            ->call('saveTask')
+            ->assertHasNoErrors()
+            ->assertSet('showModal', false);
+
+        $announcement = EmployeeTask::where('title', 'Briefing Pagi Cabang Alpha')->firstOrFail();
+        $this->assertSame(EmployeeTask::TYPE_ANNOUNCEMENT, $announcement->type);
+        $this->assertNull($announcement->employee_id);
+        $this->assertSame($this->branchA->id, (int) $announcement->branch_id);
+
+        // Karyawan Cabang A menerima notifikasi Informasi di tab "Tugas & Informasi"
+        $this->assertSame(1, $this->empUserA->unreadNotifications()->count());
+        $notifA = $this->empUserA->unreadNotifications()->first();
+        $this->assertSame('informasi', $notifA->data['type']);
+        $this->assertTrue((bool) $notifA->data['is_announcement']);
+
+        // Karyawan Cabang B TIDAK menerima notifikasi Cabang A (isolasi cabang)
+        $this->assertSame(0, $this->empUserB->unreadNotifications()->count());
+
+        // Cek render PosNotificationDrawer untuk empUserA
+        $this->actingAs($this->empUserA);
+        session(['pos_active_branch_id' => $this->branchA->id]);
+
+        Livewire::test(PosNotificationDrawer::class)
+            ->assertSee('Tugas & Informasi (1)')
+            ->assertSee('Briefing Pagi Cabang Alpha')
+            ->assertSee('Tandai Dibaca')
+            ->call('markAsRead', $notifA->id);
+
+        $this->assertSame(0, $this->empUserA->fresh()->unreadNotifications()->count());
+
+        // Pengumuman tidak boleh bisa diselesaikan lewat kamera
+        $this->expectException(InvalidArgumentException::class);
+        app(CompleteEmployeeTask::class)->execute($announcement, $this->makeValidJpegDataUrl(), $this->branchA->id);
+    }
+
+    public function test_clicking_complete_task_in_drawer_does_not_mark_notification_read_until_valid_photo_submitted(): void
+    {
+        Storage::fake('public');
+
+        $task = EmployeeTask::create([
+            'owner_id' => $this->owner->id,
+            'employee_id' => $this->employeeA->id,
+            'branch_id' => $this->branchA->id,
+            'type' => EmployeeTask::TYPE_TASK,
+            'title' => 'Cek Stok Senar Gitar',
+            'status' => 'pending',
+        ]);
+
+        $this->actingAs($this->empUserA);
+        session(['pos_active_branch_id' => $this->branchA->id]);
+        Notification::send($this->empUserA, new NewEmployeeTaskNotification($task));
+        $notifId = $this->empUserA->unreadNotifications()->firstOrFail()->id;
+
+        // Klik "Selesai" di drawer -> redirect ke kamera, NOTIFIKASI TETAP UNREAD & STATUS TETAP PENDING
+        Livewire::test(PosNotificationDrawer::class)
+            ->call('completeTask', $notifId, $task->id)
+            ->assertRedirect('/pos/employee-tasks?complete_task=' . $task->id);
+
+        $this->assertSame(1, $this->empUserA->fresh()->unreadNotifications()->count());
+        $this->assertSame('pending', $task->fresh()->status);
+
+        // Setelah foto valid benar-benar dikirim -> baru status completed & notifikasi otomatis marked as read
+        Livewire::withQueryParams(['complete_task' => $task->id])
+            ->test(PosEmployeeTasks::class)
+            ->assertSet('showCameraModal', true)
+            ->set('completionPhotoDataUrl', $this->makeValidJpegDataUrl())
+            ->call('submitTaskCompletion')
+            ->assertHasNoErrors();
+
+        $this->assertSame('completed', $task->fresh()->status);
+        $this->assertSame(0, $this->empUserA->fresh()->unreadNotifications()->count());
+    }
 }

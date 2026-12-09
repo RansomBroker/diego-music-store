@@ -52,7 +52,7 @@ class UpdateProductVariantTierPrices
                     continue;
                 }
 
-                $newPrice = max(0, (int) round((float) ($row['new_price'] ?? 0)));
+                $newPrice = max(0, (int) round(\App\Helpers\FormatHelper::parseRupiah($row['new_price'] ?? 0)));
                 $isOverride = $tier->isBasePricePercentageMode()
                     && $newPrice !== PricingTierHelper::calculatePrice($tier, $basePrice, $hpp);
 

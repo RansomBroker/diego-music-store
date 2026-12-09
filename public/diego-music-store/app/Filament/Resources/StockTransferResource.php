@@ -403,16 +403,70 @@ class StockTransferResource extends Resource
                     ->button()
                     ->size('xs'),
 
+                Action::make('print_delivery_note')
+                    ->label('Surat Jalan')
+                    ->icon('heroicon-o-printer')
+                    ->color('gray')
+                    ->size('xs')
+                    ->visible(fn (StockTransfer $record): bool => $record->status !== 'CANCELLED')
+                    ->modalHeading('Konfirmasi Tanda Tangan Surat Jalan')
+                    ->modalDescription('Periksa atau edit nama penandatangan di bawah ini sebelum mencetak PDF Surat Jalan.')
+                    ->modalSubmitActionLabel('Cetak PDF Surat Jalan')
+                    ->fillForm(function (StockTransfer $record): array {
+                        $defaults = \App\Actions\StockTransfer\GenerateStockTransferDeliveryNotePdf::resolveDefaultSigners($record);
+
+                        return [
+                            'sj_manager_name' => $defaults['manager'],
+                            'sj_warehouse_name' => $defaults['warehouse'],
+                            'sj_driver_name' => $defaults['driver'],
+                            'sj_receiver_name' => $defaults['receiver'],
+                        ];
+                    })
+                    ->form([
+                        TextInput::make('sj_manager_name')
+                            ->label('Manager Toko (Pengirim)')
+                            ->placeholder('Nama Manager Toko')
+                            ->maxLength(150),
+                        TextInput::make('sj_warehouse_name')
+                            ->label('Bag. Gudang')
+                            ->placeholder('Nama Petugas Gudang')
+                            ->maxLength(150),
+                        TextInput::make('sj_driver_name')
+                            ->label('Supir')
+                            ->placeholder('Nama Supir / Kurir')
+                            ->maxLength(150),
+                        TextInput::make('sj_receiver_name')
+                            ->label('Penerima (Cabang Tujuan)')
+                            ->placeholder('Nama Penerima Cabang Tujuan')
+                            ->maxLength(150),
+                    ])
+                    ->action(function (StockTransfer $record, array $data) {
+                        $record->update([
+                            'sj_manager_name' => trim((string) ($data['sj_manager_name'] ?? '')) ?: null,
+                            'sj_warehouse_name' => trim((string) ($data['sj_warehouse_name'] ?? '')) ?: null,
+                            'sj_driver_name' => trim((string) ($data['sj_driver_name'] ?? '')) ?: null,
+                            'sj_receiver_name' => trim((string) ($data['sj_receiver_name'] ?? '')) ?: null,
+                        ]);
+
+                        $generated = app(\App\Actions\StockTransfer\GenerateStockTransferDeliveryNotePdf::class)->execute($record->fresh());
+
+                        return response()->streamDownload(
+                            fn () => print($generated['pdf']->output()),
+                            $generated['filename'],
+                            ['Content-Type' => 'application/pdf']
+                        );
+                    }),
+
                 ViewAction::make()
                     ->label('Lihat')
                     ->size('xs')
-                    ->modalWidth('5xl')
+                    ->modalWidth('7xl')
                     ->modalHeading(fn (StockTransfer $record): string => "Detail Transfer {$record->transfer_number}"),
 
                 EditAction::make()
                     ->label('Edit')
                     ->size('xs')
-                    ->modalWidth('5xl')
+                    ->modalWidth('7xl')
                     ->modalHeading(fn (StockTransfer $record): string => "Edit Transfer {$record->transfer_number}")
                     ->visible(fn (StockTransfer $record): bool => static::isOriginBranch($record) && static::canEdit($record))
                     ->before(function (StockTransfer $record): void {
@@ -670,7 +724,7 @@ class StockTransferResource extends Resource
 
                 return static::isDestinationBranch($record);
             })
-            ->modalWidth('5xl')
+            ->modalWidth('7xl')
             ->modalHeading('Terima Barang Transfer Antar Cabang')
             ->modalSubmitActionLabel('Konfirmasi Terima Barang')
             ->modalCancelActionLabel('Batal')
@@ -694,6 +748,8 @@ class StockTransferResource extends Resource
                         'branch_sku' => $analysis['branch_sku'],
                         'allow_sync' => $analysis['allow_sync'],
                         'allow_separate' => $analysis['allow_separate'],
+                        'allow_overwrite_incoming_sku' => $analysis['allow_overwrite_incoming_sku'] ?? false,
+                        'allow_overwrite_branch_sku' => $analysis['allow_overwrite_branch_sku'] ?? false,
                         'requires_action' => $analysis['requires_action'],
                         'resolution' => null,
                     ];
@@ -722,12 +778,54 @@ class StockTransferResource extends Resource
                         Hidden::make('branch_sku'),
                         Hidden::make('allow_sync'),
                         Hidden::make('allow_separate'),
+                        Hidden::make('allow_overwrite_incoming_sku'),
+                        Hidden::make('allow_overwrite_branch_sku'),
                         Hidden::make('requires_action'),
 
                         TextInput::make('product_name')
-                            ->label('Nama Barang')
-                            ->disabled()
-                            ->dehydrated(false)
+                            ->label(fn (Get $get): string => $get('requires_action') ? 'Nama Barang (Bisa Diedit)' : 'Nama Barang')
+                            ->disabled(fn (Get $get): bool => ! (bool) $get('requires_action'))
+                            ->dehydrated(fn (Get $get): bool => (bool) $get('requires_action'))
+                            ->columnSpan(3),
+
+                        Select::make('resolution')
+                            ->label('Aksi Resolusi SKU')
+                            ->native(false)
+                            ->placeholder(function (Get $get): string {
+                                if ($get('requires_action')) {
+                                    return '-- Pilih Tindakan SKU --';
+                                }
+
+                                return match ($get('sku_rule')) {
+                                    AnalyzeStockTransferItemSkuConflict::RULE_3_AUTO_COPY => 'Otomatis: Auto Copy',
+                                    AnalyzeStockTransferItemSkuConflict::RULE_4_EXACT => 'Otomatis: 100% Aman',
+                                    default => 'Otomatis',
+                                };
+                            })
+                            ->options(function (Get $get): array {
+                                $opts = [];
+                                if ($get('allow_overwrite_incoming_sku')) {
+                                    $opts['overwrite_incoming_sku'] = 'Timpa dengan SKU Barang Masuk (' . ($get('sku') ?: '-') . ')';
+                                }
+                                if ($get('allow_overwrite_branch_sku')) {
+                                    $opts['overwrite_branch_sku'] = 'Timpa dengan SKU Barang Asal Cabang (' . ($get('branch_sku') ?: '-') . ')';
+                                }
+                                if ($get('allow_sync')) {
+                                    $opts['sync'] = 'Sinkronisasi (Samakan dengan Pusat)';
+                                }
+                                if ($get('allow_separate')) {
+                                    if ($get('sku_rule') === AnalyzeStockTransferItemSkuConflict::RULE_5_DUPLICATE_NAME) {
+                                        $opts['keep_separate'] = 'Pisahkan (Buat Barang Baru)';
+                                    } else {
+                                        $opts['separate'] = 'Pisahkan (Generate SKU Baru Cabang)';
+                                    }
+                                }
+
+                                return $opts;
+                            })
+                            ->disabled(fn (Get $get): bool => ! (bool) $get('requires_action'))
+                            ->dehydrated(fn (Get $get): bool => (bool) $get('requires_action'))
+                            ->required(fn (Get $get): bool => (bool) $get('requires_action'))
                             ->columnSpan(4),
 
                         TextInput::make('sku')
@@ -737,28 +835,28 @@ class StockTransferResource extends Resource
                             ->columnSpan(2),
 
                         TextInput::make('qty_sent')
-                            ->label('Qty Dikirim')
+                            ->label('Kirim')
                             ->numeric()
                             ->disabled()
                             ->dehydrated(false)
-                            ->columnSpan(2),
+                            ->columnSpan(1),
 
                         TextInput::make('qty_received')
-                            ->label('Qty Diterima')
+                            ->label('Terima')
                             ->numeric()
                             ->minValue(0)
                             ->required()
-                            ->placeholder('Isi manual')
+                            ->placeholder('Qty')
                             ->live()
-                            ->columnSpan(2),
+                            ->columnSpan(1),
 
                         Placeholder::make('discrepancy_preview')
-                            ->label('Status Qty')
+                            ->label('Status')
                             ->content(fn (Get $get) => view('backoffice.stock-transfers.receive-discrepancy-badge', [
                                 'qtySent' => $get('qty_sent'),
                                 'qtyReceived' => $get('qty_received'),
                             ]))
-                            ->columnSpan(2),
+                            ->columnSpan(1),
 
                         Placeholder::make('sku_rule_info')
                             ->hiddenLabel()
@@ -769,32 +867,6 @@ class StockTransferResource extends Resource
                                 'branchName' => $get('branch_name'),
                                 'branchSku' => $get('branch_sku'),
                             ]))
-                            ->columnSpanFull(),
-
-                        ToggleButtons::make('resolution')
-                            ->label('Tindakan Aturan SKU')
-                            ->inline()
-                            ->options(function (Get $get): array {
-                                $opts = [];
-                                if ($get('allow_sync')) {
-                                    $opts['sync'] = 'Sinkronisasi (Samakan dengan Pusat)';
-                                }
-                                if ($get('allow_separate')) {
-                                    $opts['separate'] = 'Pisahkan (Pusat Ambil Alih SKU & Generate SKU Baru Cabang)';
-                                }
-
-                                return $opts;
-                            })
-                            ->colors([
-                                'sync' => 'success',
-                                'separate' => 'danger',
-                            ])
-                            ->icons([
-                                'sync' => 'heroicon-o-arrow-path',
-                                'separate' => 'heroicon-o-arrows-pointing-out',
-                            ])
-                            ->visible(fn (Get $get): bool => (bool) $get('requires_action'))
-                            ->required(fn (Get $get): bool => (bool) $get('requires_action'))
                             ->columnSpanFull(),
                     ])
                     ->columns(12),
@@ -809,6 +881,7 @@ class StockTransferResource extends Resource
                             $receivedItems[$itemId] = [
                                 'qty_received' => $row['qty_received'] ?? null,
                                 'resolution' => $row['resolution'] ?? null,
+                                'resolved_name' => $row['product_name'] ?? null,
                             ];
                         }
                     }

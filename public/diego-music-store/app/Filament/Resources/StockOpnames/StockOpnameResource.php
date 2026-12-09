@@ -59,8 +59,6 @@ class StockOpnameResource extends Resource
     {
         return [
             'index' => ListStockOpnames::route('/'),
-            'create' => CreateStockOpname::route('/create'),
-            'edit' => EditStockOpname::route('/{record}/edit'),
         ];
     }
 

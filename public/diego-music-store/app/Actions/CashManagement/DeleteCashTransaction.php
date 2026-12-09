@@ -20,7 +20,7 @@ class DeleteCashTransaction
      */
     public function execute(CashTransaction $cashTransaction): void
     {
-        PermissionHelper::enforceActionPermission(Auth::user(), 'bo.cash_transactions.delete');
+        PermissionHelper::enforceActionPermission(Auth::user(), ['fo.daily_cash.delete', 'bo.cash_transactions.delete']);
         abort_unless(Auth::check(), 403);
 
         $allowedBranchIds = BranchHelper::getAllowedBranchesQuery()

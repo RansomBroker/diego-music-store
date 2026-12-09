@@ -1,0 +1,27 @@
+task_id: TASK-016
+title: 'UAT On-Point TASK-016: Deteksi & Resolusi Barang Duplikat (Nama Sama, Beda
+  SKU) Transfer Antar Cabang'
+summary: Pengujian live UI modal Terima Barang (Rule 5 Barang Duplikat, edit Nama
+  Barang, 3 opsi resolusi SKU), verifikasi isolasi record 2 cabang, Rule 4 follow-up
+  100% Aman, rollback [UAT-DEL], & Surat Jalan 4 TTD.
+script_file: .cgc/uat/TASK-016.mjs
+command: ''
+cwd: ''
+base_url: http://diego.localhost
+retention_policy: keep_and_delete
+flow_steps:
+- Login BO Cabang Penerima & buka modal Terima Barang Transfer [UAT-KEEP] -> cek badge
+  Barang Duplikat, edit Nama Produk & pilih Timpa SKU Barang Masuk
+- 'Konfirmasi Terima Barang via UI -> cek stok masuk ke varian eksisting Cabang #2,
+  harga Cabang #2 terjaga & dual jurnal seimbang'
+- 'Cek daftar Transfer BO (COMPLETED) & Tabel Produk BO Cabang #2 memprioritaskan
+  branch_sku hasil penyamaan'
+- Verifikasi Opsi Timpa SKU Cabang, Pisahkan, Transfer Ulang Rule 4 (100% Aman), Rollback
+  [UAT-DEL] & Surat Jalan 4 TTD
+coa_checks:
+- Deteksi UI Rule 5 (Barang Duplikat), Edit Nama Produk & Resolusi Timpa SKU Barang
+  Masuk pada Transfer [UAT-KEEP]
+- Opsi Resolusi Lengkap (Timpa SKU Asal Cabang, Pisahkan) & Transfer Ulang 100% Aman
+  (Rule 4)
+- Mutasi Stok & Dual Jurnal Seimbang 2 Cabang [UAT-KEEP] serta Rollback [UAT-DEL]
+updated_at: '2026-12-08T11:12:17.528036+00:00'

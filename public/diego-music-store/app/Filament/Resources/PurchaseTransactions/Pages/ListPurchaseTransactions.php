@@ -76,7 +76,7 @@ class ListPurchaseTransactions extends ListRecords
                 ->modalFooterActions([])
                 ->modalContent(fn () => view('filament.components.supplier-debt-import-modal')),
             CreateAction::make()
-                ->modalWidth('7xl')
+                ->modalWidth(Width::Full)
                 ->using(fn (array $data): Model => app(CreatePurchaseTransactionAction::class)->execute($data)),
         ];
     }

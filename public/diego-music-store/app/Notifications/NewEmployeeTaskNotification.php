@@ -38,11 +38,24 @@ class NewEmployeeTaskNotification extends Notification
      */
     public function toArray(object $notifiable): array
     {
+        if ($this->task->isAnnouncement()) {
+            return [
+                'type' => 'informasi',
+                'title' => 'Informasi: ' . $this->task->title,
+                'message' => $this->task->description,
+                'task_id' => $this->task->id,
+                'branch_id' => $this->task->branch_id,
+                'is_announcement' => true,
+            ];
+        }
+
         return [
             'type' => 'tugas',
             'title' => 'Tugas Baru: ' . $this->task->title,
             'message' => $this->task->description,
             'task_id' => $this->task->id,
+            'branch_id' => $this->task->branch_id,
+            'is_announcement' => false,
         ];
     }
 }

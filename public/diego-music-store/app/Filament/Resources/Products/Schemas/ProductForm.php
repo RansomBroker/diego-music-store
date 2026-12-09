@@ -735,7 +735,7 @@ class ProductForm
                     ->link()
                     ->size('xs')
                     ->color('warning')
-                    ->tooltip("Kembalikan nominal ke Harga Jual Dasar + {$pctText}%")
+                    ->tooltip("Kembalikan nominal ke HPP + {$pctText}%")
                     ->action(function ($get, $set) use ($tier): void {
                         $basePrice = (int) round(FormatHelper::parseRupiah($get('price')));
                         $hpp = (int) round(FormatHelper::parseRupiah($get('hpp')));
@@ -750,8 +750,8 @@ class ProductForm
                             $isOverride = filter_var($get('tier_price_overrides.' . $tier->id), FILTER_VALIDATE_BOOLEAN);
 
                             return $isOverride
-                                ? "Override manual aktif (rumus default: +{$pctText}%)"
-                                : "Otomatis: Harga Jual Dasar + {$pctText}% (dapat diubah manual)";
+                                ? "Override manual aktif (rumus default: HPP + {$pctText}%)"
+                                : "Otomatis: HPP + {$pctText}% (dapat diubah manual)";
                         }),
                         $resetAction,
                     ];

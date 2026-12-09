@@ -90,28 +90,65 @@ class StockOpnamePeriodForm
                         ->relationship('assignments')
                         ->schema([
                             Select::make('stock_opname_preset_id')
-                                ->label('Lokasi')
+                                ->label('Lokasi & Preset')
                                 ->options(function ($get) {
                                     $branchId = $get('../../branch_id') ?: ($get('branch_id') ?: BranchHelper::getActiveBranchId());
                                     return StockOpnamePreset::query()
                                         ->where('is_active', true)
                                         ->when($branchId, fn ($query) => $query->where('branch_id', $branchId))
                                         ->orderBy('name')
-                                        ->pluck('name', 'id')
+                                        ->get()
+                                        ->mapWithKeys(function (StockOpnamePreset $preset): array {
+                                            $cats = ! empty($preset->categories) ? ' [' . implode(', ', $preset->categories) . ']' : '';
+                                            return [$preset->id => $preset->name . $cats];
+                                        })
                                         ->all();
                                 })
                                 ->required()
                                 ->searchable()
-                                ->live(),
+                                ->live()
+                                ->afterStateUpdated(function ($state, callable $set): void {
+                                    if (! $state) {
+                                        $set('categories', []);
+                                        return;
+                                    }
+                                    $preset = StockOpnamePreset::find($state);
+                                    $set('categories', $preset?->categories ?? []);
+                                }),
+
+                            Select::make('categories')
+                                ->label('Kategori Barang')
+                                ->multiple()
+                                ->searchable()
+                                ->preload()
+                                ->options(function ($get): array {
+                                    $branchId = (int) ($get('../../branch_id') ?: ($get('branch_id') ?: BranchHelper::getActiveBranchId()));
+                                    return \App\Models\Product::query()
+                                        ->where('type', 'physical')
+                                        ->whereNotNull('category')
+                                        ->where('category', '!=', '')
+                                        ->when($branchId > 0, fn ($q) => $q->whereHas('variants.branchStocks', fn ($bs) => $bs->where('branch_id', $branchId)))
+                                        ->distinct()
+                                        ->orderBy('category')
+                                        ->pluck('category', 'category')
+                                        ->all();
+                                })
+                                ->helperText('Otomatis mengikuti preset. Kosongkan untuk semua kategori.'),
 
                             Select::make('assigned_user_id')
                                 ->label('Karyawan')
-                                ->options(fn () => User::query()
-                                    ->where('is_active', true)
-                                    ->whereHas('employee', fn ($query) => $query->where('is_active', true))
-                                    ->orderBy('name')
-                                    ->pluck('name', 'id')
-                                    ->all())
+                                ->options(function ($get): array {
+                                    $branchId = (int) ($get('../../branch_id') ?: ($get('branch_id') ?: BranchHelper::getActiveBranchId()));
+                                    return User::query()
+                                        ->where('is_active', true)
+                                        ->where(function ($q) use ($branchId) {
+                                            $q->whereHas('employee', fn ($eq) => $eq->where('is_active', true)->when($branchId > 0, fn ($bq) => $bq->where('branch_id', $branchId)))
+                                              ->when($branchId > 0, fn ($uq) => $uq->orWhereHas('branches', fn ($bq) => $bq->where('branches.id', $branchId)));
+                                        })
+                                        ->orderBy('name')
+                                        ->pluck('name', 'id')
+                                        ->all();
+                                })
                                 ->required()
                                 ->searchable(),
 

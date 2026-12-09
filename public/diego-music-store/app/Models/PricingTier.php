@@ -25,8 +25,7 @@ class PricingTier extends Model
     public const PRICING_MODES = [
         self::MODE_MANUAL => 'Manual (Isi per Produk)',
         self::MODE_FOLLOW_HPP => 'Mengikuti Harga HPP',
-        self::MODE_FOLLOW_BASE_PRICE => 'Mengikuti Harga Jual Dasar',
-        self::MODE_BASE_PRICE_PERCENTAGE => 'Berdasarkan Persentase Harga Jual Dasar (+%)',
+        self::MODE_BASE_PRICE_PERCENTAGE => 'Berdasarkan Persentase HPP (+%)',
     ];
 
     protected $fillable = [
@@ -74,6 +73,10 @@ class PricingTier extends Model
 
         static::saving(function (PricingTier $tier): void {
             $validModes = array_keys(self::PRICING_MODES);
+
+            if ($tier->pricing_mode === self::MODE_FOLLOW_BASE_PRICE) {
+                $tier->pricing_mode = self::MODE_FOLLOW_HPP;
+            }
 
             if ($tier->isDirty('pricing_mode') && filled($tier->pricing_mode)) {
                 $mode = in_array($tier->pricing_mode, $validModes, true) ? $tier->pricing_mode : self::MODE_MANUAL;
@@ -188,6 +191,10 @@ class PricingTier extends Model
      */
     public function resolvedPricingMode(): string
     {
+        if ($this->pricing_mode === self::MODE_FOLLOW_BASE_PRICE) {
+            return self::MODE_FOLLOW_HPP;
+        }
+
         if (! empty($this->pricing_mode) && array_key_exists($this->pricing_mode, self::PRICING_MODES)) {
             return $this->pricing_mode;
         }

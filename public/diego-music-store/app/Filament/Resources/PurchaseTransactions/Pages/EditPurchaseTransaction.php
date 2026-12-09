@@ -69,6 +69,7 @@ class EditPurchaseTransaction extends EditRecord
                 'qty_bonus' => $item->qty_bonus ?? 0,
                 'unit_id' => $item->unit_id,
                 'price' => $item->price,
+                'selling_price' => $item->selling_price ?? $item->productVariant?->priceForBranch((int) $pt->branch_id) ?? 0,
                 'update_cost_price' => (bool)$item->update_cost_price,
                 'discount_type' => $item->discount_type ?? 'fixed',
                 'discount_value' => $item->discount_value ?? 0,

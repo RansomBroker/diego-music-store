@@ -93,7 +93,10 @@ class CashTransactionsTable
                     ->modalSubmitAction(false)
                     ->modalCancelActionLabel('Tutup'),
 
-                EditAction::make(),
+                EditAction::make()
+                    ->modalWidth('4xl')
+                    ->using(fn (\Illuminate\Database\Eloquent\Model $record, array $data): \Illuminate\Database\Eloquent\Model => app(\App\Actions\CashManagement\UpdateCashTransaction::class)->execute($record, $data))
+                    ->successNotificationTitle('Transaksi Kas & Bank & jurnal terkait berhasil diperbarui.'),
 
                 Action::make('lihat_jurnal')
                     ->label('Jurnal')
@@ -135,6 +138,7 @@ class CashTransactionsTable
                             }
                         }),
                 ]),
-            ]);
+            ])
+            ->defaultSort('id', 'desc');
     }
 }

@@ -228,7 +228,7 @@
         <table>
             <tr>
                 <td class="text-left" style="color: #475569;">Disetujui Oleh:</td>
-                <td class="text-right bold">{{ $session->closedBy?->name ?? 'Supervisor' }}</td>
+                <td class="text-right bold">{{ $approverName ?: ($approverRoleLabel ?? 'Manager Toko') }}</td>
             </tr>
         </table>
     @endif
@@ -237,14 +237,14 @@
     <table class="signatures">
         <tr>
             <td class="sig-box">
-                <div>Kasir</div>
+                <div>{{ $cashierRoleLabel ?? 'Kasir' }}</div>
                 <div class="sig-line"></div>
                 <div class="bold">{{ $session->user?->name }}</div>
             </td>
             <td class="sig-box">
-                <div>Supervisor</div>
+                <div>{{ $approverRoleLabel ?? 'Manager Toko' }}</div>
                 <div class="sig-line"></div>
-                <div class="bold">{{ $session->closedBy ? $session->closedBy->name : '________________' }}</div>
+                <div class="bold">{{ $approverName ?: '________________' }}</div>
             </td>
         </tr>
     </table>

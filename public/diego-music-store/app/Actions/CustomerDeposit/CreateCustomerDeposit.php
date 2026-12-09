@@ -30,8 +30,13 @@ class CreateCustomerDeposit
             $user = $user ?: Auth::user();
             $userId = $user?->id;
 
-            $customerId = $data['customer_id'] ?? null;
-            $customer = Customer::findOrFail($customerId);
+            $customerId = ! empty($data['customer_id']) ? (int) $data['customer_id'] : null;
+            $customer = $customerId ? Customer::findOrFail($customerId) : null;
+            $customerName = $customer ? $customer->name : trim((string) ($data['customer_name'] ?? ''));
+
+            if (! $customer && $customerName === '') {
+                throw new InvalidArgumentException('Pelanggan atau nama pelanggan 1x pakai wajib diisi.');
+            }
 
             $branchId = $activeBranchId;
 
@@ -70,7 +75,8 @@ class CreateCustomerDeposit
             // Create Deposit record
             $deposit = CustomerDeposit::create([
                 'deposit_number' => CustomerDeposit::generateDepositNumber(),
-                'customer_id' => $customer->id,
+                'customer_id' => $customer?->id,
+                'customer_name' => $customerName,
                 'branch_id' => $branchId,
                 'user_id' => $userId ?: 1,
                 'deposit_date' => $data['deposit_date'] ?? now()->toDateString(),
@@ -126,7 +132,7 @@ class CreateCustomerDeposit
                     'branch_id' => $branchId,
                     'entry_no' => $journalNo,
                     'date' => $deposit->deposit_date,
-                    'description' => "Penerimaan Deposit {$deposit->deposit_number} - Pelanggan: {$customer->name} ({$deposit->product_name})",
+                    'description' => "Penerimaan Deposit {$deposit->deposit_number} - Pelanggan: {$customerName} ({$deposit->product_name})",
                     'reference_type' => 'CustomerDeposit',
                     'reference_id' => $deposit->id,
                     'status' => 'posted',
@@ -152,14 +158,14 @@ class CreateCustomerDeposit
                     'account_id' => $penitipanDanaAcc->id,
                     'debit' => 0,
                     'credit' => $depositAmount,
-                    'notes' => "Titipan Dana Pelanggan {$customer->name} ({$deposit->deposit_number})",
+                    'notes' => "Titipan Dana Pelanggan {$customerName} ({$deposit->deposit_number})",
                 ]);
 
                 $deposit->update(['deposit_journal_entry_id' => $journalEntry->id]);
             }
 
             // Update customer deposit balance
-            if (\Illuminate\Support\Facades\Schema::hasColumn('customers', 'deposit_balance')) {
+            if ($customer && \Illuminate\Support\Facades\Schema::hasColumn('customers', 'deposit_balance')) {
                 $customer->increment('deposit_balance', $depositAmount);
             }
 

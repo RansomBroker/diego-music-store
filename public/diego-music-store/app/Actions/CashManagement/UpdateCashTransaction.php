@@ -15,7 +15,7 @@ class UpdateCashTransaction
 {
     public function execute(CashTransaction $cashTransaction, array $data): CashTransaction
     {
-        \App\Helpers\PermissionHelper::enforceActionPermission(Auth::user(), ['fo.daily_cash.create', 'bo.cash_transactions.edit']);
+        \App\Helpers\PermissionHelper::enforceActionPermission(Auth::user(), ['fo.daily_cash.create', 'fo.daily_cash.edit', 'bo.cash_transactions.edit']);
         $allowedBranchIds = \App\Helpers\BranchHelper::getAllowedBranchesQuery()
             ->pluck('branches.id')->map(fn ($id) => (int) $id)->all();
         $targetBranchId = (int) ($data['branch_id'] ?? $cashTransaction->branch_id);

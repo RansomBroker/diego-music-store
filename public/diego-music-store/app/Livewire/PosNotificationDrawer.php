@@ -21,12 +21,24 @@ class PosNotificationDrawer extends Component
 
     public function completeTask($notificationId, $taskId)
     {
-        $this->markAsRead($notificationId);
-
         $task = EmployeeTask::find($taskId);
-        if ($task && in_array($task->status, ['pending', 'rejected'], true)) {
+        if (! $task) {
+            $this->markAsRead($notificationId);
+            return;
+        }
+
+        // Announcements never require camera completion; simply mark as read.
+        if ($task->isAnnouncement()) {
+            $this->markAsRead($notificationId);
+            return;
+        }
+
+        // Do NOT mark task notification as read before live camera photo proof is actually submitted.
+        if (in_array($task->status, ['pending', 'rejected'], true)) {
             return $this->redirect('/pos/employee-tasks?complete_task=' . $task->id);
         }
+
+        $this->markAsRead($notificationId);
     }
 
     public function markAllAsRead()

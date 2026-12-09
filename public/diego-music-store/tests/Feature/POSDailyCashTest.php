@@ -453,4 +453,224 @@ class POSDailyCashTest extends TestCase
         $this->assertContains($bankBca->code, $transferCodes);
         $this->assertNotContains($advanceAcc->code, $transferCodes);
     }
+
+    /** @test */
+    public function it_can_edit_and_delete_cash_transaction_from_fo_and_updates_journal_and_expected_cash()
+    {
+        $secondExpense = Account::create([
+            'branch_id' => $this->branch->id,
+            'code' => '611101099',
+            'name' => 'BEBAN LISTRIK CABANG A',
+            'classification' => 'Expense',
+            'is_header' => false,
+            'is_active' => true,
+        ]);
+
+        $session = CashSession::create([
+            'user_id' => $this->user->id,
+            'branch_id' => $this->branch->id,
+            'status' => 'open',
+            'opened_at' => now(),
+            'opening_cash' => 500000,
+            'expected_cash' => 500000,
+        ]);
+
+        $tx = app(\App\Actions\CashManagement\CreateCashTransaction::class)->execute([
+            'branch_id' => $this->branch->id,
+            'cash_session_id' => $session->id,
+            'type' => 'out',
+            'transaction_date' => now()->toDateString(),
+            'source_account_id' => $this->cashAccount->id,
+            'destination_account_id' => $this->expenseAccount->id,
+            'amount' => 50000,
+            'notes' => 'Beli galon awal',
+            'status' => 'posted',
+        ]);
+
+        $journalId = $tx->journal_entry_id;
+        $this->assertNotNull($journalId);
+
+        // 1. Edit transaksi kas keluar: nominal 50k -> 120k, ganti akun beban & catatan
+        Livewire::test('App\Livewire\POSDailyCash')
+            ->call('openEditModal', $tx->id)
+            ->assertSet('showEditModal', true)
+            ->assertSet('editingTransactionId', $tx->id)
+            ->assertSet('editAmount', 50000)
+            ->set('editAmount', 120000)
+            ->set('editAccountId', (string) $secondExpense->id)
+            ->set('editNotes', 'Bayar token listrik toko')
+            ->call('updateTransaction')
+            ->assertSet('showEditModal', false)
+            ->assertSet('expectedCash', 380000); // 500k - 120k
+
+        $this->assertDatabaseHas('cash_transactions', [
+            'id' => $tx->id,
+            'destination_account_id' => $secondExpense->id,
+            'amount' => 120000,
+            'notes' => 'Bayar token listrik toko',
+        ]);
+        $this->assertDatabaseHas('journal_items', [
+            'journal_entry_id' => $journalId,
+            'account_id' => $secondExpense->id,
+            'debit' => 120000,
+            'credit' => 0,
+        ]);
+        $this->assertDatabaseMissing('journal_items', [
+            'journal_entry_id' => $journalId,
+            'account_id' => $this->expenseAccount->id,
+        ]);
+
+        // 2. Edit melebihi saldo kas tersedia (380k + 120k = 500k) -> ditolak, modal tetap terbuka
+        Livewire::test('App\Livewire\POSDailyCash')
+            ->call('openEditModal', $tx->id)
+            ->set('editAmount', 600000)
+            ->call('updateTransaction')
+            ->assertSet('showEditModal', true);
+
+        // 3. Hapus transaksi via modal konfirmasi -> jurnal ikut terhapus & expectedCash kembali 500k
+        Livewire::test('App\Livewire\POSDailyCash')
+            ->call('confirmDelete', $tx->id)
+            ->assertSet('showDeleteModal', true)
+            ->assertSet('deletingTransactionId', $tx->id)
+            ->call('deleteTransaction')
+            ->assertSet('showDeleteModal', false)
+            ->assertSet('expectedCash', 500000);
+
+        $this->assertDatabaseMissing('cash_transactions', ['id' => $tx->id]);
+        $this->assertDatabaseMissing('journal_entries', ['id' => $journalId]);
+        $this->assertDatabaseMissing('journal_items', ['journal_entry_id' => $journalId]);
+    }
+
+    /** @test */
+    public function it_isolates_edit_delete_and_accounts_between_two_branches()
+    {
+        $branchB = Branch::create([
+            'name' => 'Cabang B Isolasi',
+            'address' => 'Jl. Cabang B',
+            'phone' => '789',
+            'is_active' => true,
+        ]);
+        $this->user->branches()->attach($branchB);
+
+        $branchBExpense = Account::create([
+            'branch_id' => $branchB->id,
+            'code' => '611101888',
+            'name' => 'BEBAN KHUSUS CABANG B',
+            'classification' => 'Expense',
+            'is_header' => false,
+            'is_active' => true,
+        ]);
+
+        $txBranchA = CashTransaction::create([
+            'transaction_no' => 'CSH-BRA-001',
+            'branch_id' => $this->branch->id,
+            'type' => 'out',
+            'transaction_date' => now()->toDateString(),
+            'source_account_id' => $this->cashAccount->id,
+            'destination_account_id' => $this->expenseAccount->id,
+            'amount' => 30000,
+            'notes' => 'Transaksi Cabang A',
+            'status' => 'posted',
+            'created_by' => $this->user->id,
+        ]);
+
+        $txBranchB = CashTransaction::create([
+            'transaction_no' => 'CSH-BRB-001',
+            'branch_id' => $branchB->id,
+            'type' => 'out',
+            'transaction_date' => now()->toDateString(),
+            'source_account_id' => $this->cashAccount->id,
+            'destination_account_id' => $branchBExpense->id,
+            'amount' => 45000,
+            'notes' => 'Transaksi Cabang B',
+            'status' => 'posted',
+            'created_by' => $this->user->id,
+        ]);
+
+        // 1. Mencoba edit transaksi Cabang A dengan akun milik Cabang B -> ditolak validasi
+        Livewire::test('App\Livewire\POSDailyCash')
+            ->set('selectedBranchId', $this->branch->id)
+            ->call('openEditModal', $txBranchA->id)
+            ->set('editAccountId', (string) $branchBExpense->id)
+            ->call('updateTransaction')
+            ->assertHasErrors(['editAccountId']);
+
+        // 2. Mencoba buka edit transaksi Cabang B saat berada di Cabang A -> 404
+        $this->expectException(\Illuminate\Database\Eloquent\ModelNotFoundException::class);
+        Livewire::test('App\Livewire\POSDailyCash')
+            ->set('selectedBranchId', $this->branch->id)
+            ->call('openEditModal', $txBranchB->id);
+    }
+
+    /** @test */
+    public function it_enforces_edit_and_delete_permissions_for_non_owner_and_renders_portal_ignore_on_modal()
+    {
+        $permissions = [
+            'fo.access',
+            'fo.daily_cash.view',
+            'fo.daily_cash.create',
+            'fo.daily_cash.edit',
+            'fo.daily_cash.delete',
+        ];
+        foreach ($permissions as $perm) {
+            \Spatie\Permission\Models\Permission::firstOrCreate(['name' => $perm, 'guard_name' => 'web']);
+        }
+
+        $cashierRole = \Spatie\Permission\Models\Role::firstOrCreate(['name' => 'kasir_terbatas', 'guard_name' => 'web']);
+        $cashierRole->syncPermissions(['fo.access', 'fo.daily_cash.view', 'fo.daily_cash.create']);
+
+        $cashier = User::factory()->create(['is_active' => true]);
+        $cashier->assignRole($cashierRole);
+        $cashier->branches()->attach($this->branch);
+
+        $tx = CashTransaction::create([
+            'transaction_no' => 'CSH-PERM-001',
+            'branch_id' => $this->branch->id,
+            'type' => 'out',
+            'transaction_date' => now()->toDateString(),
+            'source_account_id' => $this->cashAccount->id,
+            'destination_account_id' => $this->expenseAccount->id,
+            'amount' => 25000,
+            'notes' => 'Uji permission',
+            'status' => 'posted',
+            'created_by' => $cashier->id,
+        ]);
+
+        $this->actingAs($cashier);
+
+        // Tanpa izin edit/delete -> 403, sekaligus cek atribut anti-tutup modal pada dropdown teleported
+        Livewire::test('App\Livewire\POSDailyCash')
+            ->assertSeeHtml('data-pos-modal-ignore')
+            ->assertSeeHtml("closest('[data-pos-modal-ignore]')")
+            ->call('openEditModal', $tx->id)
+            ->assertForbidden();
+
+        Livewire::test('App\Livewire\POSDailyCash')
+            ->call('confirmDelete', $tx->id)
+            ->assertForbidden();
+
+        // Setelah diberi izin edit & delete -> berhasil
+        $cashierRole->givePermissionTo(['fo.daily_cash.edit', 'fo.daily_cash.delete']);
+        app(\Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();
+
+        Livewire::test('App\Livewire\POSDailyCash')
+            ->call('openEditModal', $tx->id)
+            ->set('editAmount', 30000)
+            ->set('editNotes', 'Uji permission updated')
+            ->call('updateTransaction')
+            ->assertSet('showEditModal', false);
+
+        $this->assertDatabaseHas('cash_transactions', [
+            'id' => $tx->id,
+            'amount' => 30000,
+            'notes' => 'Uji permission updated',
+        ]);
+
+        Livewire::test('App\Livewire\POSDailyCash')
+            ->call('confirmDelete', $tx->id)
+            ->call('deleteTransaction')
+            ->assertSet('showDeleteModal', false);
+
+        $this->assertDatabaseMissing('cash_transactions', ['id' => $tx->id]);
+    }
 }

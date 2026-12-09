@@ -27,6 +27,10 @@ class StockTransfer extends Model
         'completed_at',
         'received_by',
         'cancelled_at',
+        'sj_manager_name',
+        'sj_warehouse_name',
+        'sj_driver_name',
+        'sj_receiver_name',
     ];
 
     protected $casts = [

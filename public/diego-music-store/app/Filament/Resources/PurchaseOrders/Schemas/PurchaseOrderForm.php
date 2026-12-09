@@ -49,8 +49,9 @@ class PurchaseOrderForm
 
                                 Select::make('branch_id')
                                     ->label('Cabang Pemesan')
-                                    ->relationship('branch', 'name')
+                                    ->options(fn () => BranchHelper::getAllowedBranchesQuery()->orderBy('name')->pluck('name', 'id'))
                                     ->default(fn () => BranchHelper::getActiveBranchId())
+                                    ->live()
                                     ->required()
                                     ->searchable()
                                     ->preload(),
@@ -274,34 +275,83 @@ class PurchaseOrderForm
                                             ->placeholder('Pilih Produk / Varian')
                                             ->required()
                                             ->searchable()
-                                            ->getSearchResultsUsing(function (string $search): array {
+                                            ->getSearchResultsUsing(function (string $search, $get): array {
+                                                $branchId = (int) ($get('../../branch_id') ?: BranchHelper::getActiveBranchId());
+
                                                 return ProductVariant::query()
                                                     ->join('products', 'products.id', '=', 'product_variants.product_id')
-                                                    ->where('products.name', 'like', "%{$search}%")
-                                                    ->orWhere('product_variants.name', 'like', "%{$search}%")
-                                                    ->orWhere('product_variants.sku', 'like', "%{$search}%")
-                                                    ->select('product_variants.id', 'products.name as product_name', 'product_variants.name as variant_name', 'product_variants.sku')
+                                                    ->join('product_branch_stocks as pbs', function ($join) use ($branchId) {
+                                                        $join->on('pbs.product_variant_id', '=', 'product_variants.id')
+                                                            ->where('pbs.branch_id', '=', $branchId);
+                                                    })
+                                                    ->where(function ($q) use ($search) {
+                                                        $q->where('products.name', 'like', "%{$search}%")
+                                                            ->orWhere('pbs.branch_product_name', 'like', "%{$search}%")
+                                                            ->orWhere('product_variants.name', 'like', "%{$search}%")
+                                                            ->orWhere('product_variants.sku', 'like', "%{$search}%")
+                                                            ->orWhere('pbs.branch_sku', 'like', "%{$search}%");
+                                                    })
+                                                    ->select(
+                                                        'product_variants.id',
+                                                        'products.name as product_name',
+                                                        'product_variants.name as variant_name',
+                                                        'product_variants.sku',
+                                                        'pbs.branch_sku',
+                                                        'pbs.branch_product_name'
+                                                    )
                                                     ->limit(50)
                                                     ->get()
-                                                    ->mapWithKeys(fn ($v) => [
-                                                        $v->id => "[{$v->sku}] {$v->product_name}" . ($v->variant_name ? " - {$v->variant_name}" : "")
-                                                    ])
+                                                    ->mapWithKeys(function ($v) {
+                                                        $sku = filled($v->branch_sku) ? $v->branch_sku : $v->sku;
+                                                        $pName = filled($v->branch_product_name) ? $v->branch_product_name : $v->product_name;
+
+                                                        return [
+                                                            $v->id => "[{$sku}] {$pName}" . ($v->variant_name ? " - {$v->variant_name}" : ''),
+                                                        ];
+                                                    })
                                                     ->toArray();
                                             })
-                                            ->getOptionLabelUsing(fn ($value): ?string => 
-                                                ($v = ProductVariant::find($value)) 
-                                                    ? "[{$v->sku}] {$v->product->name}" . ($v->name ? " - {$v->name}" : "") 
-                                                    : null
-                                            )
-                                            ->options(function (): array {
+                                            ->getOptionLabelUsing(function ($value, $get): ?string {
+                                                $v = ProductVariant::with('product')->find($value);
+                                                if (! $v) {
+                                                    return null;
+                                                }
+                                                $branchId = (int) ($get('../../branch_id') ?: BranchHelper::getActiveBranchId());
+                                                $bs = \App\Models\ProductBranchStock::where('product_variant_id', $v->id)
+                                                    ->where('branch_id', $branchId)
+                                                    ->first();
+                                                $sku = filled($bs?->branch_sku) ? $bs->branch_sku : $v->sku;
+                                                $pName = filled($bs?->branch_product_name) ? $bs->branch_product_name : ($v->product?->name ?? '');
+
+                                                return "[{$sku}] {$pName}" . ($v->name ? " - {$v->name}" : '');
+                                            })
+                                            ->options(function ($get): array {
+                                                $branchId = (int) ($get('../../branch_id') ?: BranchHelper::getActiveBranchId());
+
                                                 return ProductVariant::query()
                                                     ->join('products', 'products.id', '=', 'product_variants.product_id')
-                                                    ->select('product_variants.id', 'products.name as product_name', 'product_variants.name as variant_name', 'product_variants.sku')
+                                                    ->join('product_branch_stocks as pbs', function ($join) use ($branchId) {
+                                                        $join->on('pbs.product_variant_id', '=', 'product_variants.id')
+                                                            ->where('pbs.branch_id', '=', $branchId);
+                                                    })
+                                                    ->select(
+                                                        'product_variants.id',
+                                                        'products.name as product_name',
+                                                        'product_variants.name as variant_name',
+                                                        'product_variants.sku',
+                                                        'pbs.branch_sku',
+                                                        'pbs.branch_product_name'
+                                                    )
                                                     ->limit(50)
                                                     ->get()
-                                                    ->mapWithKeys(fn ($v) => [
-                                                        $v->id => "[{$v->sku}] {$v->product_name}" . ($v->variant_name ? " - {$v->variant_name}" : "")
-                                                    ])
+                                                    ->mapWithKeys(function ($v) {
+                                                        $sku = filled($v->branch_sku) ? $v->branch_sku : $v->sku;
+                                                        $pName = filled($v->branch_product_name) ? $v->branch_product_name : $v->product_name;
+
+                                                        return [
+                                                            $v->id => "[{$sku}] {$pName}" . ($v->variant_name ? " - {$v->variant_name}" : ''),
+                                                        ];
+                                                    })
                                                     ->toArray();
                                             })
                                             ->live()
@@ -330,48 +380,15 @@ class PurchaseOrderForm
                                             ->hiddenLabel()
                                             ->placeholder('Satuan')
                                             ->required()
-                                            ->options(function ($get) {
-                                                $variantId = $get('product_variant_id');
-                                                if (!$variantId) {
-                                                    return [];
-                                                }
-                                                $variant = ProductVariant::find($variantId);
-                                                if (!$variant || !$variant->product) {
-                                                    return [];
-                                                }
-                                                $productUnit = $variant->product->unit;
-                                                if (!$productUnit) {
-                                                    return [];
-                                                }
-                                                
-                                                $baseUnitId = $productUnit->base_unit_id ?: $productUnit->id;
-                                                
-                                                $units = Unit::query()
-                                                    ->where(function ($query) use ($baseUnitId) {
-                                                        $query->where('id', $baseUnitId)
-                                                              ->orWhere('base_unit_id', $baseUnitId);
-                                                    })
-                                                    ->where('is_active', true)
-                                                    ->get();
-                                                    
-                                                return $units->mapWithKeys(function ($unit) {
-                                                    $label = $unit->name;
-                                                    if ($unit->base_unit_id) {
-                                                        $label .= " (isi {$unit->conversion_factor})";
-                                                    }
-                                                    return [$unit->id => $label];
-                                                })->toArray();
-                                            })
+                                            ->options(fn ($get): array => \App\Helpers\UnitHelper::getOptionsForVariant(
+                                                $get('product_variant_id') ? (int) $get('product_variant_id') : null,
+                                                $get('unit_id') ? (int) $get('unit_id') : null,
+                                            ))
+                                            ->getOptionLabelUsing(fn ($value): ?string => $value ? \App\Helpers\UnitHelper::formatLabel(Unit::find($value)) : null)
                                             ->live()
                                             ->afterStateUpdated(function ($state, $get, $set) {
                                                 $qty = floatval($get('quantity') ?? 1);
-                                                if ($state && $qty) {
-                                                    $unit = Unit::find($state);
-                                                    if ($unit) {
-                                                        $factor = $unit->conversion_factor ?? 1;
-                                                        $set('qty_base', round($qty * $factor, 2));
-                                                    }
-                                                }
+                                                $set('qty_base', \App\Helpers\UnitHelper::calculateQtyBase($qty, $state ? (int) $state : null));
                                             }),
 
                                         TextInput::make('quantity')

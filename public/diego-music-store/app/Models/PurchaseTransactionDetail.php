@@ -17,6 +17,7 @@ class PurchaseTransactionDetail extends Model
         'qty_received',
         'unit_id',
         'price',
+        'selling_price',
         'discount',
         'discount_type',
         'discount_value',

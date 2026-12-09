@@ -21,6 +21,7 @@ class StockTransferItem extends Model
         'sku_rule_detected',
         'sku_resolution_action',
         'resolved_branch_sku',
+        'resolved_destination_variant_id',
         'resolution_note',
         'unit_cost',
         'total_cost',

@@ -35,8 +35,6 @@ class SupplierPaymentResource extends Resource
     {
         return [
             'index' => ListSupplierPayments::route('/'),
-            'create' => CreateSupplierPayment::route('/create'),
-            'edit' => EditSupplierPayment::route('/{record}/edit'),
         ];
     }
     public static function getEloquentQuery(): \Illuminate\Database\Eloquent\Builder

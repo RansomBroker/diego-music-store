@@ -31,8 +31,18 @@ class UpdateCustomerDeposit
             $user = $user ?: Auth::user();
             $userId = $user?->id ?: $deposit->user_id;
 
-            $customerId = $data['customer_id'] ?? $deposit->customer_id;
-            $customer = Customer::findOrFail($customerId);
+            $hasCustomerIdKey = array_key_exists('customer_id', $data);
+            $customerId = $hasCustomerIdKey
+                ? (! empty($data['customer_id']) ? (int) $data['customer_id'] : null)
+                : $deposit->customer_id;
+            $customer = $customerId ? Customer::findOrFail($customerId) : null;
+            $customerName = $customer
+                ? $customer->name
+                : trim((string) ($data['customer_name'] ?? $deposit->customer_name ?? ''));
+
+            if (! $customer && $customerName === '') {
+                throw new InvalidArgumentException('Pelanggan atau nama pelanggan 1x pakai wajib diisi.');
+            }
 
             $productType = $data['product_type'] ?? $deposit->product_type;
             $productId = null;
@@ -68,7 +78,8 @@ class UpdateCustomerDeposit
 
             // Update deposit attributes
             $deposit->update([
-                'customer_id' => $customer->id,
+                'customer_id' => $customer?->id,
+                'customer_name' => $customerName,
                 'deposit_date' => $data['deposit_date'] ?? $deposit->deposit_date,
                 'product_type' => $productType,
                 'product_id' => $productId,
@@ -104,7 +115,7 @@ class UpdateCustomerDeposit
                 if ($journalEntry) {
                     if ($newDepositAmount > 0) {
                         $journalEntry->update([
-                            'description' => "Penerimaan Deposit {$deposit->deposit_number} - Pelanggan: {$customer->name} ({$deposit->product_name})",
+                            'description' => "Penerimaan Deposit {$deposit->deposit_number} - Pelanggan: {$customerName} ({$deposit->product_name})",
                         ]);
                         // Delete old items and re-create
                         $journalEntry->items()->delete();
@@ -137,7 +148,7 @@ class UpdateCustomerDeposit
                             'account_id' => $penitipanDanaAcc->id,
                             'debit' => 0,
                             'credit' => $newDepositAmount,
-                            'notes' => "Titipan Dana Pelanggan {$customer->name} ({$deposit->deposit_number})",
+                            'notes' => "Titipan Dana Pelanggan {$customerName} ({$deposit->deposit_number})",
                         ]);
                     } else {
                         // Deposit amount reduced to 0 -> remove journal items or delete entry
@@ -153,7 +164,7 @@ class UpdateCustomerDeposit
                     'branch_id' => $deposit->branch_id,
                     'entry_no' => $journalNo,
                     'date' => $deposit->deposit_date,
-                    'description' => "Penerimaan Deposit {$deposit->deposit_number} - Pelanggan: {$customer->name} ({$deposit->product_name})",
+                    'description' => "Penerimaan Deposit {$deposit->deposit_number} - Pelanggan: {$customerName} ({$deposit->product_name})",
                     'reference_type' => 'CustomerDeposit',
                     'reference_id' => $deposit->id,
                     'status' => 'posted',
@@ -190,14 +201,14 @@ class UpdateCustomerDeposit
                     'account_id' => $penitipanDanaAcc->id,
                     'debit' => 0,
                     'credit' => $newDepositAmount,
-                    'notes' => "Titipan Dana Pelanggan {$customer->name} ({$deposit->deposit_number})",
+                    'notes' => "Titipan Dana Pelanggan {$customerName} ({$deposit->deposit_number})",
                 ]);
 
                 $deposit->update(['deposit_journal_entry_id' => $journalEntry->id]);
             }
 
             // Update customer deposit balance difference
-            if (\Illuminate\Support\Facades\Schema::hasColumn('customers', 'deposit_balance')) {
+            if ($customer && \Illuminate\Support\Facades\Schema::hasColumn('customers', 'deposit_balance')) {
                 $diff = $newDepositAmount - $oldDepositAmount;
                 if ($diff > 0) {
                     $customer->increment('deposit_balance', $diff);

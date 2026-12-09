@@ -19,6 +19,7 @@ class InventoryMutationsTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->defaultSort('id', 'desc')
             ->columns([
                 TextColumn::make('mutation_number')
                     ->label('Nomor Mutasi')

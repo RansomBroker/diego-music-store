@@ -24,6 +24,10 @@ class CompleteEmployeeTask
         $user = Auth::user();
         abort_unless($user !== null, 403);
 
+        if ($task->isAnnouncement()) {
+            throw new InvalidArgumentException('Informasi/Pengumuman tidak memerlukan penyelesaian tugas.');
+        }
+
         $task->loadMissing(['employee', 'branch']);
 
         $isAssignedEmployee = $task->employee && (int) $task->employee->user_id === (int) $user->id;
@@ -68,6 +72,15 @@ class CompleteEmployeeTask
                 'completion_photo_path' => $relativePath,
                 'completed_at' => now(),
             ]);
+
+            // Mark linked unread task notification(s) as read only AFTER valid photo proof is saved
+            $user = Auth::user();
+            if ($user) {
+                $user->unreadNotifications()
+                    ->get()
+                    ->filter(fn ($n) => (int) ($n->data['task_id'] ?? 0) === (int) $lockedTask->id)
+                    ->each->markAsRead();
+            }
 
             return $lockedTask->fresh(['employee', 'branch', 'owner']);
         });

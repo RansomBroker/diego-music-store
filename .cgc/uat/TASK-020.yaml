@@ -1,0 +1,24 @@
+task_id: TASK-020
+title: UAT Double Konfirmasi Setor Kas Sebelum Tutup Sesi & Z-Report Manager Toko
+  (TASK-020)
+summary: Verifikasi modal double konfirmasi setor kas di /pos/session sebelum tutup
+  shift, serta verifikasi Z-Report HTML & PDF menggunakan label Manager Toko (tanpa
+  Supervisor).
+script_file: .cgc/uat/TASK-020.mjs
+command: ''
+cwd: ''
+base_url: http://diego.localhost
+retention_policy: read_only
+flow_steps:
+- Login Front Office & buka halaman Sesi Kasir (/pos/session)
+- Klik tombol Tutup Sesi -> verifikasi Modal Double Konfirmasi ('Sudah Setor Kas?')
+  muncul terlebih dahulu
+- Klik 'Ya, Lanjutkan Tutup Sesi' -> verifikasi form tutup kasir terbuka (tanpa menutup
+  sesi produksi)
+- Buka Z-Report HTML & PDF sesi terakhir -> verifikasi label 'Manager Toko' tampil
+  & 200 application/pdf
+coa_checks:
+- Modal Double Konfirmasi Setor Kas muncul sebelum form Tutup Sesi Kasir (TASK-020)
+- Z-Report HTML & PDF menampilkan label 'Manager Toko' dan bebas label 'Supervisor'
+  hardcode
+updated_at: '2026-12-08T04:45:23.087689+00:00'

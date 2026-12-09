@@ -44,10 +44,10 @@ Satu file presentasi data (Livewire Component, Controller, Form Resource, View H
 ---
 
 ## 4. Integrasi Alur Kerja & Workflow
-Patuhi alur kerja di `workflow.md`:
-1. Pahami status task di `.workspace_ai/execution/tasks/`.
+Patuhi alur kerja Control Center Sky CGC (`.cgc/`):
+1. Pahami status task & PRD di Control Center (`.cgc/board.yaml` / MCP `get_prd_spec`).
 2. Gunakan wrapper script Docker (`./docker-artisan.sh` dan `./docker-composer.sh`) agar permission file tetap konsisten.
-3. Selalu perbarui status task dan dokumentasi setelah implementasi selesai.
+3. Selalu perbarui status task dan evidence setelah implementasi selesai.
 
 ---
 

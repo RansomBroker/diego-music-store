@@ -34,7 +34,8 @@ class PosReportsSales extends Component
     public ?string $selectedProductCategory = null;
     public ?int $selectedProductId = null;
     public ?string $search = '';
-    public int $perPage = 15;
+    public string $sortOrder = 'oldest'; // 'oldest' (terbaru di bawah) | 'newest' (terbaru di atas)
+    public int $perPage = 10;
 
     public function updatingPerPage(): void
     {
@@ -53,7 +54,7 @@ class PosReportsSales extends Component
             'search', 'viewMode', 'dateFrom', 'dateTo', 'selectedBranchId',
             'selectedCustomerId', 'selectedPaymentMethod', 'selectedSalesRepId',
             'selectedCashierId', 'selectedSaleCategories', 'selectedProductCategory',
-            'selectedProductId', 'perPage'
+            'selectedProductId', 'sortOrder', 'perPage'
         ])) {
             $this->resetPage();
         }
@@ -92,8 +93,9 @@ class PosReportsSales extends Component
 
     public function mount()
     {
-        $this->dateFrom = Carbon::now()->startOfMonth()->format('Y-m-d');
-        $this->dateTo = Carbon::now()->format('Y-m-d');
+        $this->dateFrom = Carbon::today()->format('Y-m-d');
+        $this->dateTo = Carbon::today()->format('Y-m-d');
+        $this->sortOrder = 'oldest';
         $allowedBranchIds = BranchHelper::getAllowedBranchesQuery()
             ->pluck('branches.id')
             ->map(fn ($id) => (int) $id)
@@ -180,8 +182,9 @@ class PosReportsSales extends Component
         $this->selectedProductCategory = null;
         $this->selectedProductId = null;
         $this->search = '';
-        $this->dateFrom = Carbon::now()->startOfMonth()->format('Y-m-d');
-        $this->dateTo = Carbon::now()->format('Y-m-d');
+        $this->sortOrder = 'oldest';
+        $this->dateFrom = Carbon::today()->format('Y-m-d');
+        $this->dateTo = Carbon::today()->format('Y-m-d');
         $this->resetPage();
     }
 
@@ -223,6 +226,7 @@ class PosReportsSales extends Component
             'productCategory' => $this->selectedProductCategory,
             'productId'       => $this->selectedProductId,
             'search'          => $this->search,
+            'sortOrder'       => $this->sortOrder,
         ];
 
         $reportData = match ($this->viewMode) {
@@ -235,33 +239,78 @@ class PosReportsSales extends Component
         $summaryData = ReportHelper::getSalesReport($filters);
 
         // Paginate reportData items
+        // Pada mode 'detail', pagination dilakukan per invoice (sale_id) agar 10 data = 10 transaksi/invoice
+        // dan baris multi-item (rowspan) tidak pernah terpotong antar halaman.
         $rawItems = $reportData['items'] ?? [];
-        $totalItems = count($rawItems);
 
-        if ($this->perPage > 0) {
-            $currentPage = (int) $this->getPage('page');
-            $currentPageItems = array_slice($rawItems, max(0, ($currentPage - 1) * $this->perPage), $this->perPage);
-            $paginatedItems = new LengthAwarePaginator(
-                $currentPageItems,
-                $totalItems,
-                $this->perPage,
-                $currentPage,
-                [
-                    'path' => LengthAwarePaginator::resolveCurrentPath(),
-                    'pageName' => 'page',
-                ]
-            );
+        if ($this->viewMode === 'detail') {
+            $groupedInvoices = [];
+            foreach ($rawItems as $item) {
+                $key = (string) ($item['sale_id'] ?? $item['invoice_number'] ?? uniqid('inv_', true));
+                $groupedInvoices[$key][] = $item;
+            }
+            $invoiceList = array_values($groupedInvoices);
+            $totalUnits = count($invoiceList);
+
+            if ($this->perPage > 0) {
+                $currentPage = (int) $this->getPage('page');
+                $slicedInvoices = array_slice($invoiceList, max(0, ($currentPage - 1) * $this->perPage), $this->perPage);
+                $currentPageItems = [];
+                foreach ($slicedInvoices as $invItems) {
+                    foreach ($invItems as $invItem) {
+                        $currentPageItems[] = $invItem;
+                    }
+                }
+                $paginatedItems = new LengthAwarePaginator(
+                    $currentPageItems,
+                    $totalUnits,
+                    $this->perPage,
+                    $currentPage,
+                    [
+                        'path' => LengthAwarePaginator::resolveCurrentPath(),
+                        'pageName' => 'page',
+                    ]
+                );
+            } else {
+                $paginatedItems = new LengthAwarePaginator(
+                    $rawItems,
+                    $totalUnits,
+                    max(1, $totalUnits),
+                    1,
+                    [
+                        'path' => LengthAwarePaginator::resolveCurrentPath(),
+                        'pageName' => 'page',
+                    ]
+                );
+            }
         } else {
-            $paginatedItems = new LengthAwarePaginator(
-                $rawItems,
-                $totalItems,
-                max(1, $totalItems),
-                1,
-                [
-                    'path' => LengthAwarePaginator::resolveCurrentPath(),
-                    'pageName' => 'page',
-                ]
-            );
+            $totalItems = count($rawItems);
+
+            if ($this->perPage > 0) {
+                $currentPage = (int) $this->getPage('page');
+                $currentPageItems = array_slice($rawItems, max(0, ($currentPage - 1) * $this->perPage), $this->perPage);
+                $paginatedItems = new LengthAwarePaginator(
+                    $currentPageItems,
+                    $totalItems,
+                    $this->perPage,
+                    $currentPage,
+                    [
+                        'path' => LengthAwarePaginator::resolveCurrentPath(),
+                        'pageName' => 'page',
+                    ]
+                );
+            } else {
+                $paginatedItems = new LengthAwarePaginator(
+                    $rawItems,
+                    $totalItems,
+                    max(1, $totalItems),
+                    1,
+                    [
+                        'path' => LengthAwarePaginator::resolveCurrentPath(),
+                        'pageName' => 'page',
+                    ]
+                );
+            }
         }
 
         $paginatedReportData = $reportData;

@@ -13,6 +13,7 @@ class CustomerDeposit extends Model
     protected $fillable = [
         'deposit_number',
         'customer_id',
+        'customer_name',
         'branch_id',
         'user_id',
         'deposit_date',
@@ -89,6 +90,11 @@ class CustomerDeposit extends Model
             ->first();
 
         return $pm ? (int) $pm->id : null;
+    }
+
+    public function getDisplayCustomerNameAttribute(): string
+    {
+        return $this->customer?->name ?: ($this->customer_name ?: 'Pelanggan Umum');
     }
 
     /**

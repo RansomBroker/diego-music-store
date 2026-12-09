@@ -91,7 +91,8 @@ class SupplierPaymentsTable
 
                         return $data;
                     })
-                    ->using(fn (Model $record, array $data): Model => app(UpdateSupplierPaymentAction::class)->execute($record, $data)),
+                    ->using(fn (Model $record, array $data): Model => app(UpdateSupplierPaymentAction::class)->execute($record, $data))
+                    ->successNotificationTitle('Pelunasan Hutang Supplier berhasil diperbarui.'),
 
                 ViewAction::make()
                     ->modalWidth('7xl')
@@ -123,7 +124,8 @@ class SupplierPaymentsTable
                     }),
 
                 DeleteAction::make()
-                    ->visible(fn ($record) => $record->status === 'draft' && \App\Filament\Resources\SupplierPayments\SupplierPaymentResource::canDelete($record)),
+                    ->visible(fn ($record) => $record->status === 'draft' && \App\Filament\Resources\SupplierPayments\SupplierPaymentResource::canDelete($record))
+                    ->successNotificationTitle('Draft Pelunasan Hutang berhasil dihapus.'),
 
                 Action::make('lihat_jurnal')
                     ->label('Jurnal')
@@ -138,6 +140,7 @@ class SupplierPaymentsTable
                 BulkActionGroup::make([
                     DeleteBulkAction::make(),
                 ]),
-            ]);
+            ])
+            ->defaultSort('id', 'desc');
     }
 }

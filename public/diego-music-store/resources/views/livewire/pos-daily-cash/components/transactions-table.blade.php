@@ -56,6 +56,9 @@
                     <x-pos.table.th>Kategori / Akun Kontra</x-pos.table.th>
                     <x-pos.table.th>Catatan / Keterangan</x-pos.table.th>
                     <x-pos.table.th class="text-right">Nominal</x-pos.table.th>
+                    @if($canEditDailyCash || $canDeleteDailyCash)
+                        <x-pos.table.th class="text-right">Aksi</x-pos.table.th>
+                    @endif
                 </tr>
             </thead>
             <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
@@ -108,9 +111,21 @@
                         <x-pos.table.td class="whitespace-nowrap text-right font-bold text-sm {{ $tx->type === 'in' ? 'text-emerald-600 dark:text-emerald-450' : ($tx->type === 'transfer' ? 'text-blue-600 dark:text-blue-400' : 'text-rose-600 dark:text-rose-450') }}">
                             {{ $tx->type === 'in' ? '+' : '-' }}Rp {{ number_format($tx->amount, 0, ',', '.') }}
                         </x-pos.table.td>
+                        @if($canEditDailyCash || $canDeleteDailyCash)
+                            <x-pos.table.td class="whitespace-nowrap text-right">
+                                <x-pos.table.actions
+                                    :showEdit="$canEditDailyCash"
+                                    :showDelete="$canDeleteDailyCash"
+                                    editAction="openEditModal({{ $tx->id }})"
+                                    deleteAction="confirmDelete({{ $tx->id }})"
+                                    editTitle="Edit Transaksi"
+                                    deleteTitle="Hapus Transaksi"
+                                />
+                            </x-pos.table.td>
+                        @endif
                     </x-pos.table.tr>
                 @empty
-                    <x-pos.table.empty colspan="7" icon="ph-receipt-x" message="Tidak ada transaksi kas harian untuk filter ini." />
+                    <x-pos.table.empty colspan="{{ ($canEditDailyCash || $canDeleteDailyCash) ? 8 : 7 }}" icon="ph-receipt-x" message="Tidak ada transaksi kas harian untuk filter ini." />
                 @endforelse
             </tbody>
         </x-pos.table>

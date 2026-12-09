@@ -66,9 +66,20 @@ class DeliveryOrdersTable
             ])
             ->actions([
                 EditAction::make()
+                    ->modalWidth('7xl')
                     ->disabled(fn (Model $record): bool => 
                         in_array($record->status, ['shipped', 'delivered', 'cancelled'])
-                    ),
+                    )
+                    ->mutateRecordDataUsing(function (Model $record, array $data): array {
+                        $data['items'] = $record->items->map(fn ($item) => [
+                            'product_variant_id' => $item->product_variant_id,
+                            'quantity' => $item->quantity,
+                        ])->toArray();
+
+                        return $data;
+                    })
+                    ->using(fn (Model $record, array $data): Model => app(\App\Actions\DeliveryOrder\UpdateDeliveryOrder::class)->execute($record, $data))
+                    ->successNotificationTitle('Surat Jalan (DO) berhasil diperbarui.'),
                 Action::make('kartu_stok')
                     ->label('Kartu Stok')
                     ->icon('heroicon-o-queue-list')
@@ -81,12 +92,14 @@ class DeliveryOrdersTable
                 DeleteAction::make()
                     ->disabled(fn (Model $record): bool => 
                         in_array($record->status, ['shipped', 'delivered', 'cancelled'])
-                    ),
+                    )
+                    ->successNotificationTitle('Surat Jalan (DO) berhasil dihapus.'),
             ])
             ->bulkActions([
                 BulkActionGroup::make([
                     DeleteBulkAction::make(),
                 ]),
-            ]);
+            ])
+            ->defaultSort('id', 'desc');
     }
 }

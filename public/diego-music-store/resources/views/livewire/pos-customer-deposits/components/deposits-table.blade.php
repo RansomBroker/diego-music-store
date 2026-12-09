@@ -44,7 +44,10 @@
                     <!-- Customer -->
                     <x-pos.table.td>
                         <div class="flex flex-col">
-                            <span class="font-bold text-slate-800 dark:text-slate-200">{{ $deposit->customer?->name ?? '-' }}</span>
+                            <span class="font-bold text-slate-800 dark:text-slate-200">{{ $deposit->display_customer_name }}</span>
+                            @if (!$deposit->customer_id)
+                                <span class="inline-block w-fit mt-0.5 px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 text-[10px] font-bold">1x Pakai</span>
+                            @endif
                             <span class="text-[11px] text-slate-400">{{ $deposit->customer?->phone ?? '-' }}</span>
                         </div>
                     </x-pos.table.td>

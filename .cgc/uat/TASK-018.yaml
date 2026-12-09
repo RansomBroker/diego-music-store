@@ -1,0 +1,28 @@
+task_id: TASK-018
+title: 'UAT On-Point TASK-018: Kolom & Update Langsung Harga Jual Dasar (Per Cabang)
+  Transaksi Pembelian BO'
+summary: Pengujian live UI Create, Post, & Edit Transaksi Pembelian BO (auto-fill
+  & edit Harga Jual Dasar Rp 1.500.000 -> 1.750.000 -> 1.800.000), isolasi 2 cabang,
+  eksklusif 1 cabang, Jurnal COA, dan rollback [UAT-DEL].
+script_file: .cgc/uat/TASK-018.mjs
+command: ''
+cwd: ''
+base_url: http://diego.localhost
+retention_policy: keep_and_delete
+flow_steps:
+- 'Login BO Cabang #1 -> buka modal New Transaksi Pembelian, pilih UAT-018-SHARED
+  -> cek auto-fill Harga Jual Dasar (1.500.000), ubah ke 1.750.000, Create & Post
+  via UI'
+- Klik Edit di tabel BO -> verifikasi Harga Jual Dasar ter-hydrate 1.750.000, ubah
+  ke 1.800.000 & Save changes
+- 'Cek Tabel Produk BO Cabang #1 tampil Rp 1.800.000 + verifikasi Cabang #2 tetap
+  Rp 1.650.000 & Jurnal COA seimbang Rp 3.000.000'
+- Uji sinkronisasi produk eksklusif 1 cabang (UAT-018-EXCL), rollback [UAT-DEL] &
+  Laporan Pembelian/AP BO zero error
+coa_checks:
+- Jurnal Pembelian [UAT-KEEP] Balanced (Rp 3.000.000) memakai harga beli, bukan selling_price
+- 'Isolasi 2 Cabang (Shared SKU): Cabang #1 -> Rp 1.800.000 (Create -> Edit UI), Cabang
+  #2 tetap Rp 1.650.000'
+- 'Eksklusif 1 Cabang & Rollback [UAT-DEL]: product_variants.price tersinkron & stok/jurnal
+  kembali bersih'
+updated_at: '2026-12-08T12:04:01.040958+00:00'

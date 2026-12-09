@@ -11,10 +11,14 @@ class EmployeeTask extends Model
 {
     use HasFactory;
 
+    public const TYPE_TASK = 'task';
+    public const TYPE_ANNOUNCEMENT = 'announcement';
+
     protected $fillable = [
         'owner_id',
         'employee_id',
         'branch_id',
+        'type',
         'title',
         'description',
         'status',
@@ -39,6 +43,11 @@ class EmployeeTask extends Model
     public function branch(): BelongsTo
     {
         return $this->belongsTo(Branch::class, 'branch_id');
+    }
+
+    public function isAnnouncement(): bool
+    {
+        return ($this->type ?? self::TYPE_TASK) === self::TYPE_ANNOUNCEMENT;
     }
 
     public function getCompletionPhotoUrlAttribute(): ?string

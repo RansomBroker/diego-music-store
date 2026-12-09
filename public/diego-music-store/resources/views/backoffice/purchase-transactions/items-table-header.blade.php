@@ -1,6 +1,6 @@
 @php
-    $cols = "minmax(280px, 3fr) 140px 100px 110px 110px 120px 160px 120px 180px 160px";
-    $minWidth = 1800;
+    $cols = "minmax(280px, 3fr) 140px 100px 110px 110px 120px 160px 160px 120px 180px 160px";
+    $minWidth = 1980;
 @endphp
 
 <style>
@@ -114,6 +114,16 @@
     .dark .pt-items-header-row > :nth-child(1)::after {
         background-color: #18181b !important;
     }
+
+    /* Pastikan dropdown pilih produk selalu berada paling atas & tidak terpotong */
+    .pt-items-table-container .fi-fo-repeater-item:focus-within,
+    .pt-items-table-container .fi-repeater-item:focus-within {
+        z-index: 60 !important;
+    }
+
+    .pt-items-table-container .fi-dropdown-panel {
+        z-index: 9999 !important;
+    }
 </style>
 
 <div class="pt-items-header-row pb-2 font-semibold text-gray-700 dark:text-gray-300 border-b border-gray-200 dark:border-gray-700 mb-2" style="display: grid; grid-template-columns: {{ $cols }}; gap: 1rem; align-items: center; width: 100%; min-width: {{ $minWidth }}px; padding-left: 2.5rem; padding-right: 1rem; position: relative;">
@@ -124,6 +134,7 @@
     <div>Qty Bonus</div>
     <div>Qty Terkecil</div>
     <div>Harga Beli</div>
+    <div>Harga Jual Dasar</div>
     <div>Update Master?</div>
     <div>Diskon Item</div>
     <div>Subtotal</div>

@@ -8,8 +8,11 @@ use App\Models\CashSession;
 use App\Models\CashTransaction;
 use App\Models\Account;
 use App\Actions\CashManagement\CreateCashTransaction;
+use App\Actions\CashManagement\DeleteCashTransaction;
+use App\Actions\CashManagement\UpdateCashTransaction;
 use App\Helpers\PermissionHelper;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
 use Filament\Notifications\Notification;
 use Livewire\WithPagination;
 
@@ -111,6 +114,25 @@ class POSDailyCash extends Component
     public $showInModal = false;
     public $showOutModal = false;
     public $showTransferModal = false;
+    public $showEditModal = false;
+    public $showDeleteModal = false;
+
+    // Edit Form State
+    public ?int $editingTransactionId = null;
+    public string $editTransactionNo = '';
+    public string $editType = 'out';
+    public $editAmount = 0;
+    public $editAccountId = '';
+    public string $editSourceAccountLabel = '';
+    public string $editDestinationAccountLabel = '';
+    public string $editNotes = '';
+
+    // Delete Confirmation State
+    public ?int $deletingTransactionId = null;
+    public string $deletingTransactionNo = '';
+    public string $deletingTransactionType = '';
+    public int $deletingTransactionAmount = 0;
+    public string $deletingTransactionStatus = '';
 
     // Inflow Form State
     public $inAmount = 0;
@@ -277,7 +299,7 @@ class POSDailyCash extends Component
 
     public function updated($propertyName)
     {
-        if (in_array($propertyName, ['inAmount', 'outAmount', 'transferAmount'])) {
+        if (in_array($propertyName, ['inAmount', 'outAmount', 'transferAmount', 'editAmount'])) {
             $this->$propertyName = \App\Helpers\FormatHelper::parseRupiah($this->$propertyName);
         }
     }
@@ -501,6 +523,203 @@ class POSDailyCash extends Component
         }
     }
 
+    public function openEditModal(int $transactionId): void
+    {
+        abort_unless(PermissionHelper::can(Auth::user(), ['fo.daily_cash.edit', 'bo.cash_transactions.edit']), 403);
+        $branchId = $this->resolveAuthorizedBranchId();
+
+        $tx = CashTransaction::query()
+            ->with(['sourceAccount', 'destinationAccount'])
+            ->where('branch_id', $branchId)
+            ->findOrFail($transactionId);
+
+        $this->loadAccounts();
+        $this->resetValidation();
+
+        $this->editingTransactionId = (int) $tx->id;
+        $this->editTransactionNo = (string) $tx->transaction_no;
+        $this->editType = (string) $tx->type;
+        $this->editAmount = (int) $tx->amount;
+        $this->editNotes = (string) ($tx->notes ?? '');
+
+        if ($tx->type === 'in') {
+            $this->editAccountId = (string) ($tx->source_account_id ?? '');
+            $this->editSourceAccountLabel = '';
+            $this->editDestinationAccountLabel = '';
+        } elseif ($tx->type === 'out') {
+            $this->editAccountId = (string) ($tx->destination_account_id ?? '');
+            $this->editSourceAccountLabel = '';
+            $this->editDestinationAccountLabel = '';
+        } else {
+            $this->editAccountId = '';
+            $this->editSourceAccountLabel = $tx->sourceAccount
+                ? "{$tx->sourceAccount->name} ({$tx->sourceAccount->code})"
+                : '-';
+            $this->editDestinationAccountLabel = $tx->destinationAccount
+                ? "{$tx->destinationAccount->name} ({$tx->destinationAccount->code})"
+                : '-';
+        }
+
+        $this->showEditModal = true;
+    }
+
+    public function updateTransaction(): void
+    {
+        abort_unless(PermissionHelper::can(Auth::user(), ['fo.daily_cash.edit', 'bo.cash_transactions.edit']), 403);
+        $branchId = $this->resolveAuthorizedBranchId();
+        $this->checkActiveSession();
+
+        $tx = CashTransaction::query()
+            ->with(['destinationAccount'])
+            ->where('branch_id', $branchId)
+            ->findOrFail((int) $this->editingTransactionId);
+
+        $rules = [
+            'editAmount' => 'required|integer|min:1',
+            'editNotes' => $tx->type === 'transfer' ? 'nullable|string|max:255' : 'required|string|max:255',
+        ];
+        $messages = [
+            'editAmount.required' => 'Nominal wajib diisi.',
+            'editAmount.integer' => 'Nominal harus berupa angka.',
+            'editAmount.min' => 'Nominal harus lebih dari 0.',
+            'editNotes.required' => 'Catatan wajib diisi.',
+        ];
+
+        if (in_array($tx->type, ['in', 'out'], true)) {
+            $rules['editAccountId'] = [
+                'required',
+                Rule::exists('accounts', 'id')->where(function ($q) use ($branchId) {
+                    $q->where('is_header', false)
+                        ->where(function ($sub) use ($branchId) {
+                            $sub->where('branch_id', $branchId)->orWhereNull('branch_id');
+                        });
+                }),
+            ];
+            $messages['editAccountId.required'] = $tx->type === 'in'
+                ? 'Sumber pemasukan kas wajib dipilih.'
+                : 'Kategori pengeluaran wajib dipilih.';
+            $messages['editAccountId.exists'] = 'Akun kategori tidak valid untuk cabang ini.';
+        }
+
+        $this->validate($rules, $messages);
+
+        try {
+            if (
+                in_array($tx->type, ['out', 'transfer'], true)
+                && $this->activeSession
+                && (int) $tx->cash_session_id === (int) $this->activeSession->id
+            ) {
+                $availableCash = (int) $this->expectedCash + (int) $tx->amount;
+                if ((int) $this->editAmount > $availableCash) {
+                    throw new \Exception('Kas di laci tidak mencukupi untuk nominal transaksi ini.');
+                }
+            }
+
+            $notes = trim((string) $this->editNotes);
+            if ($tx->type === 'transfer' && $notes === '') {
+                $notes = 'Setor kas ke ' . ($tx->destinationAccount?->name ?? 'Kas Tujuan');
+            }
+
+            $payload = [
+                'branch_id' => $branchId,
+                'amount' => (int) $this->editAmount,
+                'notes' => $notes,
+            ];
+
+            if ($tx->type === 'in') {
+                $payload['source_account_id'] = (int) $this->editAccountId;
+            } elseif ($tx->type === 'out') {
+                $payload['destination_account_id'] = (int) $this->editAccountId;
+            }
+
+            app(UpdateCashTransaction::class)->execute($tx, $payload);
+
+            Notification::make()
+                ->title('Transaksi Kas Diperbarui')
+                ->body("Transaksi {$tx->transaction_no} dan jurnal terkait berhasil diperbarui.")
+                ->success()
+                ->send();
+
+            $this->dispatch('toast', [
+                'type' => 'success',
+                'message' => "Transaksi {$tx->transaction_no} berhasil diperbarui",
+            ]);
+
+            $this->showEditModal = false;
+            $this->editingTransactionId = null;
+            $this->checkActiveSession();
+        } catch (\Exception $e) {
+            Notification::make()
+                ->title('Gagal Memperbarui Transaksi Kas')
+                ->body($e->getMessage())
+                ->danger()
+                ->send();
+
+            $this->dispatch('toast', [
+                'type' => 'error',
+                'message' => 'Gagal Memperbarui Transaksi Kas: ' . $e->getMessage(),
+            ]);
+        }
+    }
+
+    public function confirmDelete(int $transactionId): void
+    {
+        abort_unless(PermissionHelper::can(Auth::user(), ['fo.daily_cash.delete', 'bo.cash_transactions.delete']), 403);
+        $branchId = $this->resolveAuthorizedBranchId();
+
+        $tx = CashTransaction::query()
+            ->where('branch_id', $branchId)
+            ->findOrFail($transactionId);
+
+        $this->deletingTransactionId = (int) $tx->id;
+        $this->deletingTransactionNo = (string) $tx->transaction_no;
+        $this->deletingTransactionType = (string) $tx->type;
+        $this->deletingTransactionAmount = (int) $tx->amount;
+        $this->deletingTransactionStatus = (string) $tx->status;
+        $this->showDeleteModal = true;
+    }
+
+    public function deleteTransaction(): void
+    {
+        abort_unless(PermissionHelper::can(Auth::user(), ['fo.daily_cash.delete', 'bo.cash_transactions.delete']), 403);
+        $branchId = $this->resolveAuthorizedBranchId();
+
+        try {
+            $tx = CashTransaction::query()
+                ->where('branch_id', $branchId)
+                ->findOrFail((int) $this->deletingTransactionId);
+
+            $txNo = $tx->transaction_no;
+            app(DeleteCashTransaction::class)->execute($tx);
+
+            Notification::make()
+                ->title('Transaksi Kas Dihapus')
+                ->body("Transaksi {$txNo} beserta jurnal terkait berhasil dihapus.")
+                ->success()
+                ->send();
+
+            $this->dispatch('toast', [
+                'type' => 'success',
+                'message' => "Transaksi {$txNo} berhasil dihapus",
+            ]);
+
+            $this->showDeleteModal = false;
+            $this->deletingTransactionId = null;
+            $this->checkActiveSession();
+        } catch (\Exception $e) {
+            Notification::make()
+                ->title('Gagal Menghapus Transaksi Kas')
+                ->body($e->getMessage())
+                ->danger()
+                ->send();
+
+            $this->dispatch('toast', [
+                'type' => 'error',
+                'message' => 'Gagal Menghapus Transaksi Kas: ' . $e->getMessage(),
+            ]);
+        }
+    }
+
     public function render()
     {
         $branchId = $this->resolveAuthorizedBranchId();
@@ -600,6 +819,8 @@ class POSDailyCash extends Component
                 'net' => $filteredNet,
             ],
             'selectedLogoUrl' => $selectedLogoUrl,
+            'canEditDailyCash' => PermissionHelper::can(Auth::user(), ['fo.daily_cash.edit', 'bo.cash_transactions.edit']),
+            'canDeleteDailyCash' => PermissionHelper::can(Auth::user(), ['fo.daily_cash.delete', 'bo.cash_transactions.delete']),
         ])->layout('layouts.pos');
     }
 }

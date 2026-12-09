@@ -40,11 +40,19 @@ class SupplierPaymentForm
 
                                 Select::make('branch_id')
                                     ->label('Cabang')
-                                    ->relationship('branch', 'name')
+                                    ->options(fn () => BranchHelper::getAllowedBranchesQuery()->orderBy('name')->pluck('name', 'id'))
                                     ->default(fn () => BranchHelper::getActiveBranchId())
                                     ->required()
                                     ->searchable()
                                     ->preload()
+                                    ->live()
+                                    ->afterStateUpdated(function ($state, callable $set, $get) {
+                                        $set('account_id', null);
+                                        $supplierId = $get('supplier_id');
+                                        if ($supplierId && $state) {
+                                            $set('items', self::buildUnpaidItems((int) $supplierId, (int) $state));
+                                        }
+                                    })
                                     ->disabled(fn ($record) => $record !== null && $record->status !== 'draft'),
 
                                 DatePicker::make('payment_date')
@@ -73,7 +81,7 @@ class SupplierPaymentForm
 
                                 Select::make('account_id')
                                     ->label('Akun Kas / Bank')
-                                    ->options(fn () => AccountHelper::cashAndBankQuery(BranchHelper::getActiveBranchId())
+                                    ->options(fn ($get) => AccountHelper::cashAndBankQuery((int) ($get('branch_id') ?: BranchHelper::getActiveBranchId()))
                                         ->get()
                                         ->mapWithKeys(fn ($acc) => [$acc->id => "{$acc->code} - {$acc->name}"])
                                     )

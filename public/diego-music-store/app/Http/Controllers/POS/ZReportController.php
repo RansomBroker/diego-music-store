@@ -10,11 +10,27 @@ use Illuminate\Support\Facades\Auth;
 
 class ZReportController extends Controller
 {
+    protected function resolveRoleLabel(?\App\Models\User $user, string $fallback): string
+    {
+        if (! $user) {
+            return $fallback;
+        }
+
+        $roleName = (string) ($user->roles->first()?->name ?? '');
+        $normalized = strtolower(trim($roleName));
+        if ($normalized === '' || $normalized === 'supervisor') {
+            return $fallback;
+        }
+
+        return ucwords(str_replace(['_', '-'], ' ', $roleName));
+    }
+
     /**
      * Prepare data for Z-Report calculations.
      */
     protected function getReportData(CashSession $cashSession): array
     {
+        $cashSession->loadMissing(['user.roles', 'closedBy.roles', 'branch.manager.roles']);
         $sales = $cashSession->sales()->where('status', 'completed')->get();
 
         $cashSalesCount = 0;
@@ -52,6 +68,11 @@ class ZReportController extends Controller
             $difference = $cashSession->difference;
         }
 
+        $approverUser = $cashSession->closedBy ?: $cashSession->branch?->manager;
+        $approverRoleLabel = $this->resolveRoleLabel($approverUser, 'Manager Toko');
+        $approverName = $approverUser?->name;
+        $cashierRoleLabel = $this->resolveRoleLabel($cashSession->user, 'Kasir');
+
         return [
             'session' => $cashSession,
             'isOpen' => $isOpen,
@@ -68,6 +89,9 @@ class ZReportController extends Controller
             'nonCashBreakdown' => $nonCashBreakdown,
             'totalSalesCount' => $totalSalesCount,
             'totalSalesSum' => $totalSalesSum,
+            'cashierRoleLabel' => $cashierRoleLabel,
+            'approverRoleLabel' => $approverRoleLabel,
+            'approverName' => $approverName,
         ];
     }
 

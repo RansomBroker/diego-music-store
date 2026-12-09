@@ -12,6 +12,7 @@
     'subtitle' => '',
     'icon'     => '',
     'maxWidth' => '2xl',
+    'zIndex'   => 'z-50',
 ])
 
 @php
@@ -29,14 +30,18 @@
         '8xl'  => 'max-w-[92vw]',
         'full' => 'max-w-full',
     ][$maxWidth] ?? 'max-w-2xl';
+    $zIndexValue = 50;
+    if (preg_match('/(\d+)/', (string) $zIndex, $m)) {
+        $zIndexValue = (int) $m[1];
+    }
 @endphp
 
 <div
     x-data="{ show: @entangle($attributes->wire('model')) }"
     x-show="show"
     x-on:keydown.escape.window="show = false"
-    class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/75"
-    style="display: none;"
+    class="fixed inset-0 {{ $zIndex }} flex items-center justify-center p-4 bg-slate-900/75"
+    style="display: none; z-index: {{ $zIndexValue }};"
     x-transition:enter="transition ease-out duration-300"
     x-transition:enter-start="opacity-0"
     x-transition:enter-end="opacity-100"
@@ -53,7 +58,7 @@
         x-transition:leave="transition ease-in duration-200"
         x-transition:leave-start="opacity-100 translate-y-0 sm:scale-100"
         x-transition:leave-end="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
-        @click.outside="show = false"
+        @click.outside="if (!$event.target.closest('[data-pos-modal-ignore]')) show = false"
         class="bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700 w-full {{ $maxWidthClass }} shadow-2xl shadow-slate-900/20 transition-colors overflow-hidden flex flex-col max-h-[90vh]"
     >
         <!-- Modal Header -->

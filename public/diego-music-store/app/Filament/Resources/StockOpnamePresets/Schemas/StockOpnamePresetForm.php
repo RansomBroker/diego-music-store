@@ -52,6 +52,26 @@ class StockOpnamePresetForm
                     )
                 ),
 
+            Select::make('categories')
+                ->label('Kategori Barang')
+                ->multiple()
+                ->searchable()
+                ->preload()
+                ->options(function ($get, $record): array {
+                    $branchId = (int) ($get('branch_id') ?: ($record?->branch_id ?: BranchHelper::getActiveBranchId()));
+
+                    return \App\Models\Product::query()
+                        ->where('type', 'physical')
+                        ->whereNotNull('category')
+                        ->where('category', '!=', '')
+                        ->when($branchId > 0, fn ($q) => $q->whereHas('variants.branchStocks', fn ($bs) => $bs->where('branch_id', $branchId)))
+                        ->distinct()
+                        ->orderBy('category')
+                        ->pluck('category', 'category')
+                        ->all();
+                })
+                ->helperText('Pilih satu atau lebih kategori barang untuk lokasi ini. Kosongkan jika mencakup semua kategori.'),
+
             Textarea::make('description')
                 ->label('Keterangan')
                 ->rows(2)

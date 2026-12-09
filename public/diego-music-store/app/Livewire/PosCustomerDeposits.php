@@ -44,6 +44,7 @@ class PosCustomerDeposits extends Component
     public string $customer_name = '';
     public string $product_type = 'existing'; // 'existing' | 'manual'
     public ?int $product_id = null;
+    public ?int $selected_product_stock = null;
     public string $product_search = '';
     public bool $showProductDropdown = false;
     public string $product_name = '';
@@ -221,7 +222,38 @@ class PosCustomerDeposits extends Component
             $this->customer_name = $customer->name;
             $this->customer_search = $customer->name;
             $this->showCustomerDropdown = false;
+            $this->resetErrorBag(['customer_id', 'customer_name']);
         }
+    }
+
+    public function useCustomCustomerName(): void
+    {
+        $typed = trim($this->customer_search);
+        if ($typed === '') {
+            return;
+        }
+        $this->customer_id = null;
+        $this->customer_name = $typed;
+        $this->customer_search = $typed;
+        $this->showCustomerDropdown = false;
+        $this->resetErrorBag(['customer_id', 'customer_name']);
+    }
+
+    public function quickCreateCustomer(): void
+    {
+        $typed = trim($this->customer_search);
+        if ($typed === '') {
+            return;
+        }
+        $customer = app(\App\Actions\Customer\CreateCustomer::class)->execute([
+            'name' => $typed,
+        ]);
+        $this->customer_id = $customer->id;
+        $this->customer_name = $customer->name;
+        $this->customer_search = $customer->name;
+        $this->showCustomerDropdown = false;
+        $this->resetErrorBag(['customer_id', 'customer_name']);
+        $this->dispatch('toast', type: 'success', title: 'Pelanggan Ditambahkan', body: "Pelanggan \"{$customer->name}\" berhasil disimpan ke master.");
     }
 
     public function updatedProductType($value): void
@@ -244,6 +276,7 @@ class PosCustomerDeposits extends Component
     public function clearSelectedProduct(): void
     {
         $this->product_id = null;
+        $this->selected_product_stock = null;
         $this->product_name = '';
         $this->product_search = '';
         $this->showProductDropdown = true;
@@ -253,17 +286,24 @@ class PosCustomerDeposits extends Component
 
     public function selectProduct(int $productId): void
     {
-        $product = Product::with('variants')->find($productId);
+        $activeBranchId = \App\Helpers\BranchHelper::getActiveBranchId();
+        $product = Product::with([
+            'variants.branchStocks' => fn ($q) => $q->where('branch_id', $activeBranchId),
+        ])->find($productId);
         if ($product) {
             $this->product_id = $product->id;
             $this->product_name = $product->name;
             $this->product_search = $product->name;
             $this->showProductDropdown = false;
+            $this->selected_product_stock = (int) $product->variants->sum(fn ($v) => (int) $v->branchStocks->sum('stock'));
 
-            // Pick price from default variant if available
+            // Pick branch-scoped selling price from default variant if available
             $variant = $product->default_variant;
-            if ($variant && $variant->price > 0) {
-                $this->price = floatval($variant->price);
+            if ($variant) {
+                $branchPrice = $activeBranchId ? (float) $variant->priceForBranch($activeBranchId) : (float) $variant->price;
+                if ($branchPrice > 0) {
+                    $this->price = $branchPrice;
+                }
             }
             $this->recalculate();
         }
@@ -295,7 +335,7 @@ class PosCustomerDeposits extends Component
         abort_unless(PermissionHelper::can(Auth::user(), 'fo.customer_deposits.create'), 403);
         $this->reset([
             'editingDepositId', 'isEditMode', 'customer_id', 'customer_search', 'customer_name', 'showCustomerDropdown',
-            'product_type', 'product_id', 'product_search', 'product_name',
+            'product_type', 'product_id', 'selected_product_stock', 'product_search', 'product_name',
             'price', 'qty', 'total_amount', 'deposit_amount', 'remaining_amount',
             'payment_reference', 'notes', 'showProductDropdown'
         ]);
@@ -322,11 +362,19 @@ class PosCustomerDeposits extends Component
         $this->isEditMode = true;
         $this->editingDepositId = $deposit->id;
         $this->customer_id = $deposit->customer_id;
-        $this->customer_name = $deposit->customer?->name ?? '';
-        $this->customer_search = $deposit->customer?->name ?? '';
+        $this->customer_name = $deposit->display_customer_name;
+        $this->customer_search = $deposit->display_customer_name;
         $this->showCustomerDropdown = false;
         $this->product_type = $deposit->product_type;
         $this->product_id = $deposit->product_id;
+        $this->selected_product_stock = null;
+        if ($deposit->product_id) {
+            $activeBranchId = \App\Helpers\BranchHelper::getActiveBranchId();
+            $this->selected_product_stock = (int) \App\Models\ProductBranchStock::query()
+                ->where('branch_id', $activeBranchId)
+                ->whereHas('productVariant', fn ($q) => $q->where('product_id', $deposit->product_id))
+                ->sum('stock');
+        }
         $this->product_name = $deposit->product_name;
         $this->product_search = $deposit->product_name;
         $this->price = floatval($deposit->price);
@@ -348,15 +396,20 @@ class PosCustomerDeposits extends Component
         UpdateCustomerDeposit $updateAction
     ): void {
         abort_unless(PermissionHelper::can(Auth::user(), ($this->isEditMode && $this->editingDepositId) ? 'fo.customer_deposits.edit' : 'fo.customer_deposits.create'), 403);
+        if (! $this->customer_id && trim($this->customer_name) === '' && trim($this->customer_search) !== '') {
+            $this->customer_name = trim($this->customer_search);
+        }
+
         $this->validate([
-            'customer_id' => 'required|exists:customers,id',
+            'customer_id' => 'nullable|exists:customers,id',
+            'customer_name' => 'required_without:customer_id|string|max:255',
             'product_name' => 'required|string|max:255',
             'price' => 'required|numeric|min:0',
             'qty' => 'required|integer|min:1',
             'deposit_amount' => 'required|numeric|min:0',
             'deposit_date' => 'required|date',
         ], [
-            'customer_id.required' => 'Pelanggan wajib dipilih.',
+            'customer_name.required_without' => 'Pelanggan wajib dipilih atau ketik nama pelanggan 1x pakai.',
             'product_name.required' => 'Nama produk/barang pesanan wajib diisi.',
             'price.required' => 'Harga satuan wajib diisi.',
             'qty.min' => 'Jumlah minimal 1.',
@@ -372,6 +425,7 @@ class PosCustomerDeposits extends Component
         try {
             $data = [
                 'customer_id' => $this->customer_id,
+                'customer_name' => trim($this->customer_name),
                 'deposit_date' => $this->deposit_date,
                 'product_type' => $this->product_type,
                 'product_id' => $this->product_type === 'existing' ? $this->product_id : null,
@@ -490,6 +544,7 @@ class PosCustomerDeposits extends Component
                 $q->where(function ($sub) use ($term) {
                     $sub->where('deposit_number', 'like', $term)
                         ->orWhere('product_name', 'like', $term)
+                        ->orWhere('customer_name', 'like', $term)
                         ->orWhereHas('customer', fn($c) => $c->where('name', 'like', $term)->orWhere('phone', 'like', $term));
                 });
             })
@@ -521,11 +576,13 @@ class PosCustomerDeposits extends Component
             ->orderBy('code')
             ->get();
 
-        // Catalog products for search dropdown: strictly scoped to active branch
+        // Catalog products for search dropdown: strictly scoped to active branch with branch stock & price
         $catalogProducts = [];
         if ($this->product_type === 'existing') {
             $productQuery = Product::with([
-                'variants' => fn ($vq) => $vq->whereHas('branchStocks', fn ($bs) => $bs->where('branch_id', $activeBranchId)),
+                'variants' => fn ($vq) => $vq
+                    ->whereHas('branchStocks', fn ($bs) => $bs->where('branch_id', $activeBranchId))
+                    ->with(['branchStocks' => fn ($bs) => $bs->where('branch_id', $activeBranchId)]),
             ])
                 ->where('is_active', true)
                 ->whereHas('variants.branchStocks', fn ($bs) => $bs->where('branch_id', $activeBranchId));
@@ -536,7 +593,13 @@ class PosCustomerDeposits extends Component
                       ->orWhereHas('variants', fn($v) => $v->where('sku', 'like', $term)->orWhere('barcode', 'like', $term));
                 });
             }
-            $catalogProducts = $productQuery->orderBy('name')->limit(15)->get();
+            $catalogProducts = $productQuery->orderBy('name')->limit(15)->get()->map(function (Product $p) use ($activeBranchId) {
+                $p->branch_stock = (int) $p->variants->sum(fn ($v) => (int) $v->branchStocks->sum('stock'));
+                $defVar = $p->variants->first();
+                $p->branch_price = $defVar ? (float) $defVar->priceForBranch($activeBranchId) : 0.0;
+
+                return $p;
+            });
         }
 
         // Customer search dropdown: filtered if search term provided, otherwise initial 15 customers

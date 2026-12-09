@@ -17,7 +17,7 @@
                 </div>
                 <div class="flex justify-between">
                     <span class="text-slate-500">Pelanggan:</span>
-                    <span class="font-bold text-slate-800 dark:text-slate-200">{{ $settlingDeposit->customer?->name }}</span>
+                    <span class="font-bold text-slate-800 dark:text-slate-200">{{ $settlingDeposit->display_customer_name }}</span>
                 </div>
                 <div class="flex justify-between">
                     <span class="text-slate-500">Barang Pesanan:</span>

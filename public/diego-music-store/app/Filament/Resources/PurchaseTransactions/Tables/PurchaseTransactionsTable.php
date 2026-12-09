@@ -25,6 +25,7 @@ class PurchaseTransactionsTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->defaultSort('id', 'desc')
             ->columns([
                 TextColumn::make('transaction_no')
                     ->label('No. Transaksi')
@@ -98,28 +99,9 @@ class PurchaseTransactionsTable
             ])
             ->actions([
                 EditAction::make()
-                    ->modalWidth('7xl')
+                    ->modalWidth(Width::Full)
                     ->visible(fn ($record) => in_array($record->status, ['draft', 'posted'], true) && PurchaseTransactionResource::canEdit($record))
-                    ->mutateRecordDataUsing(function (Model $record, array $data): array {
-                        $data['discount_type'] = $record->discount_type ?? 'fixed';
-                        $data['discount_value'] = $record->discount_value ?? 0;
-                        $data['items'] = [];
-                        foreach ($record->details as $item) {
-                            $data['items'][] = [
-                                'product_variant_id' => $item->product_variant_id,
-                                'qty_po' => $item->qty_po,
-                                'qty_received' => $item->qty_received,
-                                'qty_bonus' => $item->qty_bonus ?? 0,
-                                'unit_id' => $item->unit_id,
-                                'price' => $item->price,
-                                'update_cost_price' => (bool)$item->update_cost_price,
-                                'discount_type' => $item->discount_type ?? 'fixed',
-                                'discount_value' => $item->discount_value ?? 0,
-                                'tax_rate' => $item->tax_rate,
-                            ];
-                        }
-                        return $data;
-                    })
+                    ->mutateRecordDataUsing(fn (Model $record, array $data): array => static::mapRecordDataWithItems($record, $data))
                     ->using(function (Model $record, array $data): Model {
                         abort_unless(PurchaseTransactionResource::canEdit($record), 403);
                         try {
@@ -136,28 +118,9 @@ class PurchaseTransactionsTable
                     }),
 
                 ViewAction::make()
-                    ->modalWidth('7xl')
+                    ->modalWidth(Width::Full)
                     ->visible(fn ($record) => $record->status !== 'draft')
-                    ->mutateRecordDataUsing(function (Model $record, array $data): array {
-                        $data['discount_type'] = $record->discount_type ?? 'fixed';
-                        $data['discount_value'] = $record->discount_value ?? 0;
-                        $data['items'] = [];
-                        foreach ($record->details as $item) {
-                            $data['items'][] = [
-                                'product_variant_id' => $item->product_variant_id,
-                                'qty_po' => $item->qty_po,
-                                'qty_received' => $item->qty_received,
-                                'qty_bonus' => $item->qty_bonus ?? 0,
-                                'unit_id' => $item->unit_id,
-                                'price' => $item->price,
-                                'update_cost_price' => (bool)$item->update_cost_price,
-                                'discount_type' => $item->discount_type ?? 'fixed',
-                                'discount_value' => $item->discount_value ?? 0,
-                                'tax_rate' => $item->tax_rate,
-                            ];
-                        }
-                        return $data;
-                    }),
+                    ->mutateRecordDataUsing(fn (Model $record, array $data): array => static::mapRecordDataWithItems($record, $data)),
 
                 DeleteAction::make()
                     ->visible(fn ($record) => in_array($record->status, ['draft', 'posted'], true) && PurchaseTransactionResource::canDelete($record))
@@ -190,6 +153,10 @@ class PurchaseTransactionsTable
                     ->action(function ($record) {
                         abort_unless(PurchaseTransactionResource::canEdit($record), 403);
                         app(PostPurchaseTransaction::class)->execute($record);
+                        \Filament\Notifications\Notification::make()
+                            ->title('Transaksi pembelian berhasil diposting.')
+                            ->success()
+                            ->send();
                     }),
 
                 Action::make('kartu_stok')
@@ -229,5 +196,33 @@ class PurchaseTransactionsTable
                         }),
                 ]),
             ]);
+    }
+
+    /**
+     * Hydrate PurchaseTransaction details including branch-scoped selling_price for Edit/View modals.
+     */
+    private static function mapRecordDataWithItems(Model $record, array $data): array
+    {
+        $data['discount_type'] = $record->discount_type ?? 'fixed';
+        $data['discount_value'] = $record->discount_value ?? 0;
+        $data['items'] = [];
+
+        foreach ($record->details as $item) {
+            $data['items'][] = [
+                'product_variant_id' => $item->product_variant_id,
+                'qty_po' => $item->qty_po,
+                'qty_received' => $item->qty_received,
+                'qty_bonus' => $item->qty_bonus ?? 0,
+                'unit_id' => $item->unit_id,
+                'price' => $item->price,
+                'selling_price' => $item->selling_price ?? $item->productVariant?->priceForBranch((int) $record->branch_id) ?? 0,
+                'update_cost_price' => (bool) $item->update_cost_price,
+                'discount_type' => $item->discount_type ?? 'fixed',
+                'discount_value' => $item->discount_value ?? 0,
+                'tax_rate' => $item->tax_rate,
+            ];
+        }
+
+        return $data;
     }
 }

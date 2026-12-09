@@ -85,16 +85,9 @@ class PricingTierModesAndProductPriceResetTest extends TestCase
                 'censor_prices' => true,
             ])
             ->assertHasNoActionErrors()
-            ->callAction('create', data: [
-                'branch_id' => $this->branchA->id,
-                'name' => 'Harga Dasar Auto',
-                'pricing_mode' => PricingTier::MODE_FOLLOW_BASE_PRICE,
-                'censor_prices' => false,
-            ])
-            ->assertHasNoActionErrors()
-            ->assertSee('Harga Jual Dasar + 5%')
+            ->assertSee('HPP + 5%')
             ->assertSee('Ikuti HPP')
-            ->assertSee('Ikuti Harga Jual Dasar')
+            ->assertDontSee('Ikuti Harga Jual Dasar')
             ->assertTableColumnExists('pricing_mode')
             ->assertTableColumnDoesNotExist('price_follows_hpp');
 
@@ -163,8 +156,8 @@ class PricingTierModesAndProductPriceResetTest extends TestCase
             ->assertTableActionDataSet([
                 "tier_prices.{$manualTier->id}" => 950000,
                 "tier_prices.{$hppTier->id}" => 700000,
-                "tier_prices.{$baseTier->id}" => 1000000,
-                "tier_prices.{$pctTier->id}" => 1050000,
+                "tier_prices.{$baseTier->id}" => 700000,
+                "tier_prices.{$pctTier->id}" => 735000,
                 "tier_price_overrides.{$pctTier->id}" => false,
             ]);
 
@@ -193,14 +186,15 @@ class PricingTierModesAndProductPriceResetTest extends TestCase
             'hpp' => 120000,
         ]);
         $otherVariant = $otherProduct->variants()->firstOrFail();
-        $this->assertSame(210000, $otherVariant->priceForTier($pctTier->id, $this->branchA->id));
+        // HPP 120,000 + 5% = 126,000
+        $this->assertSame(126000, $otherVariant->priceForTier($pctTier->id, $this->branchA->id));
 
-        // Update master percentage from 5% to 10%: non-overridden follows +10%, overridden stays at 1.125.000
+        // Update master percentage from 5% to 10%: non-overridden follows HPP +10% (132,000), overridden stays at 1.125.000
         $pctTier->update(['percentage_markup' => 10]);
-        $this->assertSame(220000, $otherVariant->fresh('tierPrices')->priceForTier($pctTier->id, $this->branchA->id));
+        $this->assertSame(132000, $otherVariant->fresh('tierPrices')->priceForTier($pctTier->id, $this->branchA->id));
         $this->assertSame(1125000, $variant->fresh('tierPrices')->priceForTier($pctTier->id, $this->branchA->id));
 
-        // Open Edit modal on overridden product and click "Reset Harga" below the percentage tier field
+        // Open Edit modal on overridden product and click "Reset Harga" below the percentage tier field (HPP 700,000 + 10% = 770,000)
         Livewire::test(ListProducts::class)
             ->mountTableAction('edit', $variant)
             ->assertTableActionDataSet([
@@ -212,7 +206,7 @@ class PricingTierModesAndProductPriceResetTest extends TestCase
                     ->schemaComponent("tier_prices.{$pctTier->id}")
             )
             ->assertTableActionDataSet([
-                "tier_prices.{$pctTier->id}" => 1100000,
+                "tier_prices.{$pctTier->id}" => 770000,
                 "tier_price_overrides.{$pctTier->id}" => false,
             ])
             ->callMountedTableAction()
@@ -221,7 +215,7 @@ class PricingTierModesAndProductPriceResetTest extends TestCase
         $this->assertDatabaseHas('product_tier_prices', [
             'product_variant_id' => $variant->id,
             'pricing_tier_id' => $pctTier->id,
-            'price' => 1100000,
+            'price' => 770000,
             'is_manual_override' => false,
         ]);
     }
@@ -266,11 +260,12 @@ class PricingTierModesAndProductPriceResetTest extends TestCase
         $brownVariant = $multiProduct->variants()->where('name', 'Coklat')->firstOrFail();
 
         $this->assertSame(125000, $blackVariant->priceForTier($pctTier->id, $this->branchA->id));
-        $this->assertSame(110000, $brownVariant->priceForTier($pctTier->id, $this->branchA->id));
+        // HPP 60,000 + 10% = 66,000
+        $this->assertSame(66000, $brownVariant->priceForTier($pctTier->id, $this->branchA->id));
         $this->assertTrue((bool) ProductTierPrice::where('product_variant_id', $blackVariant->id)->where('pricing_tier_id', $pctTier->id)->value('is_manual_override'));
         $this->assertFalse((bool) ProductTierPrice::where('product_variant_id', $brownVariant->id)->where('pricing_tier_id', $pctTier->id)->value('is_manual_override'));
 
-        // Service product
+        // Service product (HPP = 0 -> default HPP +10% = 0, can be overridden manually, and Reset Harga returns to 0)
         $serviceProduct = app(CreateProduct::class)->execute([
             'branch_id' => $this->branchA->id,
             'name' => 'Setup & Fret Polish',
@@ -281,12 +276,12 @@ class PricingTierModesAndProductPriceResetTest extends TestCase
         ]);
         $serviceVariant = $serviceProduct->variants()->firstOrFail();
 
-        $this->assertSame(330000, $serviceVariant->priceForTier($pctTier->id, $this->branchA->id));
+        $this->assertSame(0, $serviceVariant->priceForTier($pctTier->id, $this->branchA->id));
 
         Livewire::test(ListProducts::class)
             ->mountTableAction('edit', $serviceVariant)
             ->assertTableActionDataSet([
-                "tier_prices.{$pctTier->id}" => 330000,
+                "tier_prices.{$pctTier->id}" => 0,
             ])
             ->set("mountedActions.0.data.tier_prices.{$pctTier->id}", 315000)
             ->callMountedTableAction()
@@ -307,7 +302,7 @@ class PricingTierModesAndProductPriceResetTest extends TestCase
                     ->schemaComponent("tier_prices.{$pctTier->id}")
             )
             ->assertTableActionDataSet([
-                "tier_prices.{$pctTier->id}" => 330000,
+                "tier_prices.{$pctTier->id}" => 0,
                 "tier_price_overrides.{$pctTier->id}" => false,
             ])
             ->callMountedTableAction()
@@ -316,7 +311,7 @@ class PricingTierModesAndProductPriceResetTest extends TestCase
         $this->assertDatabaseHas('product_tier_prices', [
             'product_variant_id' => $serviceVariant->id,
             'pricing_tier_id' => $pctTier->id,
-            'price' => 330000,
+            'price' => 0,
             'is_manual_override' => false,
         ]);
     }
@@ -333,7 +328,7 @@ class PricingTierModesAndProductPriceResetTest extends TestCase
         $tierB = PricingTier::create([
             'branch_id' => $this->branchB->id,
             'name' => 'Grosir',
-            'pricing_mode' => PricingTier::MODE_FOLLOW_BASE_PRICE,
+            'pricing_mode' => PricingTier::MODE_MANUAL,
             'percentage_markup' => 0,
         ]);
 
@@ -355,9 +350,9 @@ class PricingTierModesAndProductPriceResetTest extends TestCase
         ProductBranchPrice::create(['product_variant_id' => $variant->id, 'branch_id' => $this->branchA->id, 'price' => 4000000, 'cost_price' => 3000000, 'hpp' => 3000000]);
         ProductBranchPrice::create(['product_variant_id' => $variant->id, 'branch_id' => $this->branchB->id, 'price' => 4200000, 'cost_price' => 3100000, 'hpp' => 3100000]);
 
-        // Branch A computes +5% of 4,000,000 = 4,200,000; Branch B follows base price = 4,200,000; changing Branch A % only affects Branch A
+        // Branch A computes HPP + 10% (3,000,000 * 1.10 = 3,300,000); Branch B follows base price = 4,200,000; changing Branch A % only affects Branch A
         $tierA->update(['percentage_markup' => 10]);
-        $this->assertSame(4400000, $variant->fresh()->priceForTier($tierA->id, $this->branchA->id));
+        $this->assertSame(3300000, $variant->fresh()->priceForTier($tierA->id, $this->branchA->id));
         $this->assertSame(4200000, $variant->fresh()->priceForTier($tierB->id, $this->branchB->id));
 
         // CreateBranch clones pricing_mode & percentage_markup isolated for the new branch

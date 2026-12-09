@@ -27,6 +27,7 @@ class JournalEntriesTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->defaultSort('id', 'desc')
             ->columns([
                 TextColumn::make('entry_no')
                     ->label('No. Jurnal')
@@ -130,6 +131,10 @@ class JournalEntriesTable
                     ->action(function ($record) {
                         abort_unless(\App\Filament\Resources\JournalEntries\JournalEntryResource::canEdit($record), 403);
                         app(PostJournalEntry::class)->execute($record);
+                        \Filament\Notifications\Notification::make()
+                            ->title('Jurnal umum berhasil diposting.')
+                            ->success()
+                            ->send();
                     }),
 
                 DeleteAction::make()

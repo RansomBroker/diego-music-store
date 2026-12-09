@@ -14,6 +14,10 @@ Route::get('/backoffice/inventory-mutations/{inventoryMutation}/print', [App\Htt
     ->middleware('auth')
     ->name('backoffice.inventory-mutations.print');
 
+Route::get('/backoffice/stock-transfers/{stockTransfer}/delivery-note', [App\Http\Controllers\BackOffice\StockTransferPdfController::class, 'deliveryNote'])
+    ->middleware('auth')
+    ->name('backoffice.stock-transfers.delivery-note');
+
 Route::get('/backoffice/sales-invoices/{salesInvoice}/print', [App\Http\Controllers\BackOffice\SalesInvoicePrintController::class, 'show'])
     ->middleware('auth')
     ->name('backoffice.sales-invoices.print');

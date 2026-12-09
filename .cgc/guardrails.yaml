@@ -1,0 +1,891 @@
+version: 1
+project_brief: 'diego-music-store-project (laravel, filament, livewire, blade). Arsitektur
+  multi-cabang ketat: seluruh master operasional, harga, stok, setting, dropdown form,
+  query, dan cache wajib terisolasi per branch_id. Seluruh dokumen cetak/PDF penjualan
+  (Struk, Tagihan, Invoice, Penawaran/SQ) wajib memakai konfigurasi & template terpusat
+  dari ReceiptSetting. UI Front Office wajib menggunakan komponen existing (<x-pos.table.td>,
+  <x-pos.table.th>, <x-pos.utility.button>) agar konsisten. Pola kode menggunakan
+  Action Pattern (app/Actions/<Domain>/).'
+suggested_brief: 'diego-music-store-project (laravel, filament, livewire, blade).
+  Arsitektur multi-cabang ketat: seluruh master operasional, harga, stok, setting,
+  dropdown form, query, dan cache wajib terisolasi per branch_id. Seluruh dokumen
+  cetak/PDF penjualan (Struk, Tagihan, Invoice, Penawaran/SQ) wajib memakai konfigurasi
+  & template terpusat dari ReceiptSetting. UI Front Office wajib menggunakan komponen
+  existing (<x-pos.utility.button>, <x-pos.table.td>, <x-pos.table.th>) agar konsisten.
+  Pola kode menggunakan Action Pattern (app/Actions/<Domain>/).'
+guardrails:
+- id: GR-AUTO-MULTI-BRANCH
+  title: Isolasi Ketat Multi-Cabang (Query, Dropdown, Setting & Cache)
+  category: data_isolation
+  priority: critical
+  rule: Setiap query daftar, dropdown pilihan produk/kategori/tier (termasuk PO, Pembelian,
+    Transfer, & POS), validasi unique/exists, cache key, dan provisioning cabang baru
+    wajib ter-scope ke branch_id cabang aktif/terpilih. Wajib sertakan test 2 cabang
+    (Cabang A vs Cabang B).
+  triggers:
+    keywords:
+    - branch
+    - cabang
+    - po
+    - purchase
+    - pembelian
+    - produk
+    - product
+    - pos
+    - kasir
+    - laporan
+    - report
+    - tier
+    - kategori
+    - struk
+    - setting
+    - transfer
+    - dropdown
+    - select
+    - cache
+    paths:
+    - app/Actions/*
+    - app/Filament/*
+    - app/Livewire/*
+    entities:
+    - Branch
+    - ProductBranchStock
+    - ProductBranchPrice
+    - PricingTier
+    - SaleCategory
+  required_refs:
+  - app/Helpers/BranchHelper.php
+  - app/Models/Branch.php
+  - app/Models/ProductBranchStock.php
+  status: active
+  source: auto_detected
+  enforcement: checklist
+  rationale: Terdeteksi model Branch & BranchHelper — mencegah data/dropdown/setting
+    antar cabang bocor atau saling menimpa.
+  user_modified: false
+  created_at: '2026-12-07T13:35:23.007469+00:00'
+  updated_at: '2026-12-07T13:35:23.645733+00:00'
+- id: GR-AUTO-BRANCH-PRICING
+  title: Harga Jual, Harga Beli & HPP Produk Wajib Per Cabang
+  category: data_isolation
+  priority: critical
+  rule: Dilarang membaca/menulis harga utama langsung dari kolom global product_variants
+    (price/cost_price/hpp) untuk shared SKU. Wajib gunakan ProductVariant::getBranchPricing($branchId),
+    priceForBranch($branchId), costPriceForBranch($branchId), dan hppForBranch($branchId).
+  triggers:
+    keywords:
+    - harga
+    - price
+    - cost_price
+    - harga beli
+    - hpp
+    - diskon
+    - pajak
+    - katalog
+    - catalog
+    - barcode
+    - po
+    - pembelian
+    - purchase
+    - pos
+    - valuasi
+    paths:
+    - app/Actions/Product/*
+    - app/Actions/Procurement/*
+    - app/Actions/StockTransfer/*
+    - app/Filament/Resources/Products/*
+    - app/Filament/Resources/Purchase*
+    - app/Livewire/*
+    entities:
+    - ProductBranchPrice
+    - ProductVariant
+    - ProductBranchStock
+  required_refs:
+  - app/Models/ProductBranchPrice.php
+  - app/Models/ProductVariant.php
+  status: active
+  source: auto_detected
+  enforcement: checklist
+  rationale: Terdeteksi tabel/model ProductBranchPrice untuk isolasi harga shared
+    SKU lintas cabang.
+  user_modified: false
+  created_at: '2026-12-07T13:35:23.007469+00:00'
+  updated_at: '2026-12-07T13:35:24.047378+00:00'
+- id: GR-AUTO-PRINT-TEMPLATE
+  title: Template Dokumen Cetak & PDF Wajib Ikut ReceiptSetting
+  category: domain_contract
+  priority: critical
+  rule: Semua dokumen cetak/PDF (Struk POS, Invoice, Tagihan, Surat Penawaran / Sales
+    Quotation, Kwitansi) wajib membaca konfigurasi header, footer, logo, info bank,
+    dan kategori dari ReceiptSetting per branch_id — dilarang membuat template header/footer
+    hardcode terpisah.
+  triggers:
+    keywords:
+    - pdf
+    - cetak
+    - print
+    - struk
+    - receipt
+    - tagihan
+    - invoice
+    - penawaran
+    - quotation
+    - sq
+    - kwitansi
+    - template
+    - dokumen
+    paths:
+    - resources/views/pdfs/*
+    - resources/views/*receipt*
+    - app/Http/Controllers/*Receipt*
+    - app/Http/Controllers/*Pdf*
+    - app/Filament/Resources/ReceiptSettings/*
+    entities:
+    - ReceiptSetting
+    - Sale
+    - SalesQuotation
+  required_refs:
+  - app/Models/ReceiptSetting.php
+  status: active
+  source: auto_detected
+  enforcement: checklist
+  rationale: Terdeteksi model ReceiptSetting sebagai pengaturan template cetak — menjaga
+    tampilan Struk, Tagihan, dan Penawaran selalu konsisten.
+  user_modified: false
+  created_at: '2026-12-07T13:35:23.007469+00:00'
+  updated_at: '2026-12-07T13:35:24.810406+00:00'
+- id: GR-AUTO-UI-FINANCIAL-AMOUNT
+  title: Gunakan Existing UI Components Area FINANCIAL-AMOUNT
+  category: ui_component
+  priority: high
+  rule: 'Saat membuat atau mengubah tampilan di area FINANCIAL-AMOUNT, WAJIB pakai
+    komponen existing: <x-financial-amount> — dilarang membuat tombol/card/modal HTML
+    mentah dengan styling sembarangan. Acuan halaman saudara: resources/views/reports/cash-book-report-pdf.blade.php,
+    resources/views/reports/bank-ledger-pdf.blade.php, resources/views/reports/stock-opname-report-pdf.blade.php.'
+  triggers:
+    keywords:
+    - financial-amount
+    - ui
+    - component
+    - komponen
+    - halaman
+    - page
+    - button
+    - modal
+    - form
+    paths:
+    - resources/views/*financial-amount*
+    - src/pages/*
+    entities: []
+  required_refs:
+  - <x-financial-amount>
+  - resources/views/reports/cash-book-report-pdf.blade.php
+  - resources/views/reports/bank-ledger-pdf.blade.php
+  - resources/views/reports/stock-opname-report-pdf.blade.php
+  status: active
+  source: auto_detected
+  enforcement: warn
+  rationale: Terdeteksi 1 komponen reusable yang sudah aktif dipakai di area FINANCIAL-AMOUNT.
+  user_modified: false
+  created_at: '2026-12-07T13:35:23.007469+00:00'
+  updated_at: '2026-12-07T13:35:25.594414+00:00'
+- id: GR-AUTO-UI-MONEY-INPUT
+  title: Gunakan Existing UI Components Area MONEY-INPUT
+  category: ui_component
+  priority: high
+  rule: 'Saat membuat atau mengubah tampilan di area MONEY-INPUT, WAJIB pakai komponen
+    existing: <x-money-input> — dilarang membuat tombol/card/modal HTML mentah dengan
+    styling sembarangan. Acuan halaman saudara: resources/views/livewire/pos/payment-modal.blade.php,
+    resources/views/livewire/pos-cash-session/components/transfer-modal.blade.php,
+    resources/views/livewire/pos-cash-session/components/active-session-view.blade.php.'
+  triggers:
+    keywords:
+    - money-input
+    - ui
+    - component
+    - komponen
+    - halaman
+    - page
+    - button
+    - modal
+    - form
+    paths:
+    - resources/views/*money-input*
+    - src/pages/*
+    entities: []
+  required_refs:
+  - <x-money-input>
+  - resources/views/livewire/pos/payment-modal.blade.php
+  - resources/views/livewire/pos-cash-session/components/transfer-modal.blade.php
+  - resources/views/livewire/pos-cash-session/components/active-session-view.blade.php
+  status: active
+  source: auto_detected
+  enforcement: warn
+  rationale: Terdeteksi 1 komponen reusable yang sudah aktif dipakai di area MONEY-INPUT.
+  user_modified: false
+  created_at: '2026-12-07T13:35:23.007469+00:00'
+  updated_at: '2026-12-07T13:35:25.843631+00:00'
+- id: GR-AUTO-UI-POS
+  title: Gunakan Existing UI Components Area POS
+  category: ui_component
+  priority: high
+  rule: 'Saat membuat atau mengubah tampilan di area POS, WAJIB pakai komponen existing:
+    <x-pos.table.td>, <x-pos.table.th>, <x-pos.utility.button>, <x-pos.form.input>,
+    <x-pos.utility.pill>, <x-pos.modal> — dilarang membuat tombol/card/modal HTML
+    mentah dengan styling sembarangan. Acuan halaman saudara: resources/views/livewire/pos-payroll-management/components/payroll-table.blade.php,
+    resources/views/livewire/pos-cash-session/components/history-table.blade.php,
+    resources/views/livewire/pos-cash-session/components/transactions-modal.blade.php.'
+  triggers:
+    keywords:
+    - pos
+    - front office
+    - fo
+    - kasir
+    - katalog
+    - penawaran
+    - quotation
+    - sq
+    - transaksi
+    - laporan
+    - button
+    - tombol
+    - modal
+    - ui
+    - table
+    - tabel
+    paths:
+    - resources/views/livewire/pos*
+    - resources/views/livewire/pos-*/*
+    - resources/views/filament/pages/pos/*
+    entities: []
+  required_refs:
+  - <x-pos.table.td>
+  - <x-pos.table.th>
+  - <x-pos.utility.button>
+  - <x-pos.form.input>
+  - <x-pos.utility.pill>
+  - <x-pos.modal>
+  - resources/views/livewire/pos-payroll-management/components/payroll-table.blade.php
+  - resources/views/livewire/pos-cash-session/components/history-table.blade.php
+  - resources/views/livewire/pos-cash-session/components/transactions-modal.blade.php
+  status: active
+  source: auto_detected
+  enforcement: warn
+  rationale: Terdeteksi 20 komponen reusable yang sudah aktif dipakai di area POS.
+  user_modified: false
+  created_at: '2026-12-07T13:35:23.007469+00:00'
+  updated_at: '2026-12-07T13:35:26.490147+00:00'
+- id: GR-AUTO-ACTION-PATTERN
+  title: Action Pattern untuk Seluruh Logika Bisnis
+  category: architecture
+  priority: normal
+  rule: Isolasi seluruh logika bisnis ke Action Class di app/Actions/<Domain>/ dengan
+    method execute() dan DB::transaction() untuk operasi multi-tabel. Jangan menumpuk
+    logika bisnis di Livewire, Controller, atau Model.
+  triggers:
+    keywords:
+    - action
+    - create
+    - update
+    - delete
+    - post
+    - proses
+    - transaksi
+    - fitur
+    - logika
+    paths:
+    - app/Actions/*
+    - app/Livewire/*
+    - app/Http/Controllers/*
+    - app/Filament/*
+    entities: []
+  required_refs:
+  - app/Actions/
+  status: active
+  source: auto_detected
+  enforcement: checklist
+  rationale: Terdeteksi struktur app/Actions/<Domain>/ sebagai arsitektur utama proyek.
+  user_modified: false
+  created_at: '2026-12-07T13:35:23.007469+00:00'
+  updated_at: '2026-12-07T13:35:27.053510+00:00'
+- id: GR-AUTO-FILAMENT-VIEW
+  title: Kustomisasi Tampilan Filament Wajib Pakai Blade View
+  category: ui_component
+  priority: high
+  rule: Dilarang menulis raw HTML string di dalam file PHP Filament (Resource/Form/Table/Modal).
+    Letakkan markup di Blade view terpisah (resources/views/) dan panggil via view(...).
+  triggers:
+    keywords:
+    - filament
+    - backoffice
+    - resource
+    - table
+    - form
+    - modal
+    - widget
+    - infolist
+    paths:
+    - app/Filament/*
+    entities: []
+  required_refs:
+  - resources/views/
+  status: active
+  source: auto_detected
+  enforcement: warn
+  rationale: Terdeteksi modul Backoffice Filament — menjaga kode PHP bersih dan konsisten
+    dengan standar Blade.
+  user_modified: false
+  created_at: '2026-12-07T13:35:23.007469+00:00'
+  updated_at: '2026-12-07T13:35:27.431473+00:00'
+- id: GR-ACCOUNTING-COA-DYNAMIC
+  title: Resolusi Akun COA Dinamis (Tanpa Hardcode Nama/ID Akun) & Jurnal Terisolasi
+    Cabang
+  category: domain_contract
+  priority: critical
+  rule: 'Dilarang keras lookup akun COA berdasarkan nama string mentah (Account::where(''name'',
+    ...)) atau hardcode account_id angka. Wajib resolve akun per branch_id berurutan
+    via: (1) FK/setting entitas (Branch/PaymentMethod/Product/Supplier/EnsureBranchCoaAccounts),
+    (2) AccountHelper::findByCode($code, $branchId), atau (3) classification/account_subtype
+    dengan is_header=false. Setiap jurnal wajib balanced (debit == credit), ter-scope
+    branch_id, dan menghormati MonthlyClosing.'
+  triggers:
+    keywords:
+    - akuntansi
+    - accounting
+    - jurnal
+    - journal
+    - coa
+    - akun
+    - account
+    - debit
+    - kredit
+    - credit
+    - neraca
+    - laba rugi
+    - buku besar
+    - tutup buku
+    - closing
+    - kas
+    - bank
+    - hutang
+    - piutang
+    - persediaan
+    - hpp
+    paths:
+    - app/Actions/Accounting/*
+    - app/Actions/Procurement/*
+    - app/Actions/Sales/*
+    - app/Actions/StockTransfer/*
+    - app/Helpers/AccountHelper.php
+    - app/Filament/Pages/Reports/*
+    entities:
+    - Account
+    - JournalEntry
+    - JournalItem
+    - MonthlyClosing
+    - PaymentMethod
+    - CashTransaction
+    - PurchaseTransaction
+    - Sale
+    - StockTransfer
+  required_refs:
+  - app/Helpers/AccountHelper.php
+  - app/Models/Account.php
+  - app/Actions/Branch/EnsureBranchCoaAccounts.php
+  status: active
+  source: user
+  enforcement: checklist
+  rationale: Nama akun COA sering diubah oleh user/akuntan dan ID akun berbeda antar
+    cabang; lookup berbasis nama atau ID hardcode rawan bikin jurnal gagal atau salah
+    pos saat fitur diubah.
+  user_modified: true
+  created_at: '2026-12-07T13:52:48.121641+00:00'
+  updated_at: '2026-12-07T13:54:00.320549+00:00'
+ui_components:
+- tag: <x-pos.utility.button>
+  name: pos.utility.button
+  path: resources/views/components/pos/utility/button.blade.php
+  stack: blade
+  area: pos
+  props:
+  - type
+  - variant
+  - size
+  - icon
+  - disabled
+  - href
+  - target
+  usage_count: 303
+  sample_views:
+  - resources/views/livewire/pos-reports-stock-prices.blade.php
+  - resources/views/livewire/pos-reports-sales.blade.php
+  - resources/views/livewire/pos-receipt-settings.blade.php
+  - resources/views/livewire/pos-sales-quotations.blade.php
+  pinned: true
+- tag: <x-pos.table.td>
+  name: pos.table.td
+  path: resources/views/components/pos/table/td.blade.php
+  stack: blade
+  area: pos
+  props: []
+  usage_count: 408
+  sample_views:
+  - resources/views/livewire/pos-payroll-management/components/payroll-table.blade.php
+  - resources/views/livewire/pos-cash-session/components/history-table.blade.php
+  - resources/views/livewire/pos-cash-session/components/transactions-modal.blade.php
+  - resources/views/livewire/pos-attendance-violations/components/logs-table.blade.php
+  pinned: true
+- tag: <x-pos.table.th>
+  name: pos.table.th
+  path: resources/views/components/pos/table/th.blade.php
+  stack: blade
+  area: pos
+  props:
+  - sortable
+  - field
+  - sortField
+  - sortDirection
+  usage_count: 398
+  sample_views:
+  - resources/views/livewire/pos-payroll-management/components/payroll-table.blade.php
+  - resources/views/livewire/pos-cash-session/components/history-table.blade.php
+  - resources/views/livewire/pos-cash-session/components/transactions-modal.blade.php
+  - resources/views/livewire/pos-attendance-violations/components/logs-table.blade.php
+  pinned: true
+- tag: <x-financial-amount>
+  name: financial-amount
+  path: resources/views/components/financial-amount.blade.php
+  stack: blade
+  area: financial-amount
+  props:
+  - amount
+  - rupiah
+  - zeroAsDash
+  - pdf
+  usage_count: 256
+  sample_views:
+  - resources/views/reports/cash-book-report-pdf.blade.php
+  - resources/views/reports/bank-ledger-pdf.blade.php
+  - resources/views/reports/stock-opname-report-pdf.blade.php
+  - resources/views/reports/accounts-payable-report-pdf.blade.php
+  pinned: false
+- tag: <x-pos.form.input>
+  name: pos.form.input
+  path: resources/views/components/pos/form/input.blade.php
+  stack: blade
+  area: pos
+  props:
+  - label
+  - labelClass
+  - type
+  - placeholder
+  - icon
+  - prefix
+  - suffix
+  - model
+  - required
+  - live
+  - debounce
+  - size
+  usage_count: 117
+  sample_views:
+  - resources/views/livewire/pos-sales-quotations.blade.php
+  - resources/views/livewire/pos-employee-tasks.blade.php
+  - resources/views/livewire/pos/profile-modal.blade.php
+  - resources/views/livewire/pos-payroll-management/components/edit-item-modal.blade.php
+  pinned: false
+- tag: <x-pos.utility.pill>
+  name: pos.utility.pill
+  path: resources/views/components/pos/utility/pill.blade.php
+  stack: blade
+  area: pos
+  props:
+  - variant
+  - size
+  usage_count: 63
+  sample_views:
+  - resources/views/livewire/pos-payroll-management/components/payroll-table.blade.php
+  - resources/views/livewire/pos-attendance-violations/components/logs-table.blade.php
+  - resources/views/livewire/pos-attendance-violations/components/rules-table.blade.php
+  - resources/views/livewire/pos-attendance-violations/components/recap-table.blade.php
+  pinned: false
+- tag: <x-pos.modal>
+  name: pos.modal
+  path: resources/views/components/pos/modal.blade.php
+  stack: blade
+  area: pos
+  props:
+  - title
+  - subtitle
+  - icon
+  - maxWidth
+  usage_count: 55
+  sample_views:
+  - resources/views/livewire/pos-sales-quotations.blade.php
+  - resources/views/livewire/stock-opname-tasks.blade.php
+  - resources/views/livewire/pos-employee-tasks.blade.php
+  - resources/views/livewire/stock-opname-review.blade.php
+  pinned: true
+- tag: <x-pos.table.footer>
+  name: pos.table.footer
+  path: resources/views/components/pos/table/footer.blade.php
+  stack: blade
+  area: pos
+  props:
+  - paginator
+  - perPageModel
+  - perPage
+  - showPerPage
+  - total
+  usage_count: 53
+  sample_views:
+  - resources/views/livewire/pos-payroll-management/components/payroll-table.blade.php
+  - resources/views/livewire/pos-payroll-management/components/preview-modal.blade.php
+  - resources/views/livewire/pos-cash-session/components/history-table.blade.php
+  - resources/views/livewire/pos-cash-session/components/transactions-modal.blade.php
+  pinned: true
+- tag: <x-pos.table.container>
+  name: pos.table.container
+  path: resources/views/components/pos/table/container.blade.php
+  stack: blade
+  area: pos
+  props: []
+  usage_count: 52
+  sample_views:
+  - resources/views/livewire/pos-payroll-management/components/payroll-table.blade.php
+  - resources/views/livewire/pos-cash-session/components/history-table.blade.php
+  - resources/views/livewire/pos-cash-session/components/transactions-modal.blade.php
+  - resources/views/livewire/pos-attendance-violations/components/logs-table.blade.php
+  pinned: true
+- tag: <x-pos.table>
+  name: pos.table
+  path: resources/views/components/pos/table/index.blade.php
+  stack: blade
+  area: pos
+  props: []
+  usage_count: 52
+  sample_views:
+  - resources/views/livewire/pos-payroll-management/components/payroll-table.blade.php
+  - resources/views/livewire/pos-cash-session/components/history-table.blade.php
+  - resources/views/livewire/pos-cash-session/components/transactions-modal.blade.php
+  - resources/views/livewire/pos-attendance-violations/components/logs-table.blade.php
+  pinned: true
+- tag: <x-pos.table.tr>
+  name: pos.table.tr
+  path: resources/views/components/pos/table/tr.blade.php
+  stack: blade
+  area: pos
+  props: []
+  usage_count: 47
+  sample_views:
+  - resources/views/livewire/pos-payroll-management/components/payroll-table.blade.php
+  - resources/views/livewire/pos-cash-session/components/history-table.blade.php
+  - resources/views/livewire/pos-cash-session/components/transactions-modal.blade.php
+  - resources/views/livewire/pos-attendance-violations/components/recap-table.blade.php
+  pinned: false
+- tag: <x-pos.table.empty>
+  name: pos.table.empty
+  path: resources/views/components/pos/table/empty.blade.php
+  stack: blade
+  area: pos
+  props:
+  - colspan
+  - icon
+  - message
+  usage_count: 46
+  sample_views:
+  - resources/views/livewire/pos-cash-session/components/history-table.blade.php
+  - resources/views/livewire/pos-cash-session/components/transactions-modal.blade.php
+  - resources/views/livewire/pos-attendance-violations/components/logs-table.blade.php
+  - resources/views/livewire/pos-attendance-violations/components/rules-table.blade.php
+  pinned: false
+- tag: <x-pos.toast>
+  name: pos.toast
+  path: resources/views/components/pos/toast.blade.php
+  stack: blade
+  area: pos
+  props: []
+  usage_count: 45
+  sample_views:
+  - resources/views/livewire/pos-reports-stock-prices.blade.php
+  - resources/views/livewire/pos-store-profile.blade.php
+  - resources/views/livewire/pos-customers.blade.php
+  - resources/views/livewire/pos-reports-sales.blade.php
+  pinned: false
+- tag: <x-pos.navbar>
+  name: pos.navbar
+  path: resources/views/components/pos/navbar.blade.php
+  stack: blade
+  area: pos
+  props:
+  - pageTitle
+  - showBack
+  - backUrl
+  - backLabel
+  - activeSessionInfo
+  - todaySalesTotal
+  - branches
+  - selectedBranchId
+  - showBranchSelector
+  - showCloseSession
+  - showSidebarToggle
+  - showNotifications
+  usage_count: 44
+  sample_views:
+  - resources/views/livewire/pos-reports-stock-prices.blade.php
+  - resources/views/livewire/pos-store-profile.blade.php
+  - resources/views/livewire/pos-customers.blade.php
+  - resources/views/livewire/pos-reports-sales.blade.php
+  pinned: false
+- tag: <x-pos.form.select>
+  name: pos.form.select
+  path: resources/views/components/pos/form/select.blade.php
+  stack: blade
+  area: pos
+  props:
+  - label
+  - icon
+  - model
+  - required
+  - live
+  - placeholder
+  - options
+  - size
+  - rounded
+  usage_count: 32
+  sample_views:
+  - resources/views/livewire/pos-reports-ar-settlement/components/filter-card.blade.php
+  - resources/views/livewire/pos-service-management/components/update-modal.blade.php
+  - resources/views/livewire/pos-service-management/components/filter-bar.blade.php
+  - resources/views/livewire/pos-customer-deposits/components/toolbar.blade.php
+  pinned: false
+- tag: <x-pos.form.dropdown>
+  name: pos.form.dropdown
+  path: resources/views/components/pos/form/dropdown.blade.php
+  stack: blade
+  area: pos
+  props:
+  - label
+  - labelClass
+  - icon
+  - model
+  - required
+  - live
+  - placeholder
+  - options
+  - size
+  - rounded
+  usage_count: 23
+  sample_views:
+  - resources/views/livewire/pos-payroll-management/components/payroll-table.blade.php
+  - resources/views/livewire/pos-attendance-violations/components/rule-modal.blade.php
+  - resources/views/livewire/pos-attendance-violations/components/logs-table.blade.php
+  - resources/views/livewire/pos-attendance-violations/components/header-filter.blade.php
+  pinned: false
+- tag: <x-money-input>
+  name: money-input
+  path: resources/views/components/money-input.blade.php
+  stack: blade
+  area: money-input
+  props:
+  - value
+  usage_count: 17
+  sample_views:
+  - resources/views/livewire/pos/payment-modal.blade.php
+  - resources/views/livewire/pos-cash-session/components/transfer-modal.blade.php
+  - resources/views/livewire/pos-cash-session/components/active-session-view.blade.php
+  - resources/views/livewire/pos-cash-session/components/open-session-form.blade.php
+  pinned: false
+- tag: <x-pos.form.searchable-select>
+  name: pos.form.searchable-select
+  path: resources/views/components/pos/form/searchable-select.blade.php
+  stack: blade
+  area: pos
+  props:
+  - model
+  - options
+  - live
+  - placeholder
+  - searchPlaceholder
+  - icon
+  - accent
+  usage_count: 6
+  sample_views:
+  - resources/views/livewire/pos-daily-cash/components/inflow-modal.blade.php
+  - resources/views/livewire/pos-daily-cash/components/toolbar-filters.blade.php
+  - resources/views/livewire/pos-daily-cash/components/outflow-modal.blade.php
+  pinned: true
+- tag: <x-pos.form.multiselect>
+  name: pos.form.multiselect
+  path: resources/views/components/pos/form/multiselect.blade.php
+  stack: blade
+  area: pos
+  props:
+  - label
+  - icon
+  - model
+  - options
+  - size
+  - rounded
+  - showChips
+  - clearLabel
+  - defaultMethod
+  - defaultLabel
+  usage_count: 5
+  sample_views:
+  - resources/views/livewire/pos-employee-tasks.blade.php
+  - resources/views/livewire/pos-reports/components/filter-bar.blade.php
+  - resources/views/livewire/pos-transactions/components/toolbar-filters.blade.php
+  - resources/views/livewire/pos-reports-sales/components/filter-card.blade.php
+  pinned: false
+- tag: <x-pos.form.toggle>
+  name: pos.form.toggle
+  path: resources/views/components/pos/form/toggle.blade.php
+  stack: blade
+  area: pos
+  props:
+  - label
+  - sublabel
+  - model
+  usage_count: 5
+  sample_views:
+  - resources/views/livewire/pos-attendance-violations/components/rule-modal.blade.php
+  - resources/views/livewire/pos-employees/components/employee-modal.blade.php
+  - resources/views/livewire/pos-customers/components/customer-modal.blade.php
+  - resources/views/livewire/pos-kpi-performance/components/template-modal.blade.php
+  pinned: false
+- tag: <x-pos.form.dropdown-searchable>
+  name: pos.form.dropdown-searchable
+  path: resources/views/components/pos/form/dropdown-searchable.blade.php
+  stack: blade
+  area: pos
+  props:
+  - label
+  - required
+  - searchModel
+  - openModel
+  - placeholder
+  - items
+  - selectedId
+  - selectedName
+  - selectAction
+  - clearAction
+  - errorField
+  - selectedLabel
+  usage_count: 3
+  sample_views:
+  - resources/views/livewire/pos-customer-deposits/components/deposit-modal.blade.php
+  - resources/views/livewire/pos-sales-quotations/components/form-modal.blade.php
+  pinned: false
+- tag: <x-pos.product-card>
+  name: pos.product-card
+  path: resources/views/components/pos/product-card.blade.php
+  stack: blade
+  area: pos
+  props:
+  - variant
+  - selectedBranchId
+  - selectedPricingTierId
+  - qtyInCart
+  - clickAction
+  usage_count: 2
+  sample_views:
+  - resources/views/livewire/pos-barcode-print/components/product-modal.blade.php
+  - resources/views/filament/pages/pos/components/product-search-modal.blade.php
+  pinned: false
+- tag: <x-pos.form.textarea>
+  name: pos.form.textarea
+  path: resources/views/components/pos/form/textarea.blade.php
+  stack: blade
+  area: pos
+  props:
+  - label
+  - labelClass
+  - placeholder
+  - model
+  - required
+  - live
+  - debounce
+  - rounded
+  - rows
+  usage_count: 1
+  sample_views:
+  - resources/views/livewire/pos-employee-tasks.blade.php
+  pinned: false
+- tag: <x-pos.product-list-item>
+  name: pos.product-list-item
+  path: resources/views/components/pos/product-list-item.blade.php
+  stack: blade
+  area: pos
+  props:
+  - variant
+  - selectedBranchId
+  - selectedPricingTierId
+  - qtyInCart
+  - clickAction
+  usage_count: 1
+  sample_views:
+  - resources/views/filament/pages/pos/components/product-search-modal.blade.php
+  pinned: false
+- tag: <x-pos.table.actions>
+  name: pos.table.actions
+  path: resources/views/components/pos/table/actions.blade.php
+  stack: blade
+  area: pos
+  props:
+  - editAction
+  - deleteAction
+  - editTitle
+  - deleteTitle
+  - showEdit
+  - showDelete
+  usage_count: 1
+  sample_views:
+  - resources/views/livewire/pos-users/components/users-table.blade.php
+  pinned: true
+- tag: <x-pos.utility.confirm-modal>
+  name: pos.utility.confirm-modal
+  path: resources/views/components/pos/utility/confirm-modal.blade.php
+  stack: blade
+  area: pos
+  props: []
+  usage_count: 1
+  sample_views:
+  - resources/views/filament/pages/pos/pos.blade.php
+  pinned: false
+- tag: <x-pos.report-print-footer>
+  name: pos.report-print-footer
+  path: resources/views/components/pos/report-print-footer.blade.php
+  stack: blade
+  area: pos
+  props: []
+  usage_count: 0
+  sample_views: []
+  pinned: false
+- tag: <x-pos.report-print-header>
+  name: pos.report-print-header
+  path: resources/views/components/pos/report-print-header.blade.php
+  stack: blade
+  area: pos
+  props:
+  - title
+  - branch
+  - dateFrom
+  - dateTo
+  usage_count: 0
+  sample_views: []
+  pinned: false
+- tag: <x-pos.utility.cart-item>
+  name: pos.utility.cart-item
+  path: resources/views/components/pos/utility/cart-item.blade.php
+  stack: blade
+  area: pos
+  props:
+  - id
+  - item
+  - pricingTiers
+  usage_count: 0
+  sample_views: []
+  pinned: false
+scanned_at: '2026-12-07T13:53:54.840255+00:00'
+updated_at: '2026-12-08T01:38:20.071935+00:00'

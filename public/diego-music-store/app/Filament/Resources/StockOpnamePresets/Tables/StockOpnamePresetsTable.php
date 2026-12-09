@@ -16,8 +16,14 @@ class StockOpnamePresetsTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->defaultSort('id', 'desc')
             ->columns([
                 TextColumn::make('name')->label('Lokasi')->searchable()->sortable(),
+                TextColumn::make('categories')
+                    ->label('Kategori Barang')
+                    ->badge()
+                    ->color('info')
+                    ->placeholder('Semua Kategori'),
                 TextColumn::make('branch.name')->label('Cabang')->sortable(),
                 TextColumn::make('description')->label('Keterangan')->limit(50)->placeholder('-'),
                 IconColumn::make('is_active')->label('Aktif')->boolean(),

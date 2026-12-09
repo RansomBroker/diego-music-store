@@ -8,6 +8,9 @@
     ])->find($variantId) : null;
     $newPrice = intval($newPrice ?? 0);
     $currentCostPrice = $variant ? $variant->costPriceForBranch($resolvedBranchId) : 0;
+    $displaySellingPrice = isset($sellingPrice) && intval($sellingPrice) > 0
+        ? intval($sellingPrice)
+        : ($variant ? $variant->priceForBranch($resolvedBranchId) : 0);
 @endphp
 
 @if ($variant)
@@ -16,7 +19,7 @@
         <p class="text-base font-bold text-gray-800 dark:text-gray-100 mt-0.5">
             [{{ $variant->sku }}] {{ $variant->product->name }}{{ $variant->name ? ' - ' . $variant->name : '' }}
         </p>
-        <div class="grid grid-cols-2 gap-4 mt-3 pt-3 border-t border-gray-200/60 dark:border-gray-700/60">
+        <div class="grid grid-cols-3 gap-4 mt-3 pt-3 border-t border-gray-200/60 dark:border-gray-700/60">
             <div>
                 <span class="text-xs text-gray-500 dark:text-gray-400 block">Harga Beli Saat Ini (Cabang)</span>
                 <span class="text-sm font-semibold text-gray-800 dark:text-gray-200">
@@ -27,6 +30,12 @@
                 <span class="text-xs text-gray-500 dark:text-gray-400 block">Harga Beli Baru (Transaksi)</span>
                 <span class="text-sm font-semibold text-primary-600 dark:text-primary-400">
                     {{ \App\Helpers\FormatHelper::rupiah($newPrice) }}
+                </span>
+            </div>
+            <div>
+                <span class="text-xs text-gray-500 dark:text-gray-400 block">Harga Jual Dasar (Cabang)</span>
+                <span class="text-sm font-semibold text-emerald-600 dark:text-emerald-400">
+                    {{ \App\Helpers\FormatHelper::rupiah($displaySellingPrice) }}
                 </span>
             </div>
         </div>

@@ -318,20 +318,20 @@
             <div class="divider"></div>
             <div class="grid">
                 <span>Disetujui Oleh:</span>
-                <span class="bold">{{ $session->closedBy?->name ?? 'Supervisor' }}</span>
+                <span class="bold">{{ $approverName ?: ($approverRoleLabel ?? 'Manager Toko') }}</span>
             </div>
         @endif
 
         <div class="signatures">
             <div class="sig-box">
-                <span>Kasir</span>
+                <span>{{ $cashierRoleLabel ?? 'Kasir' }}</span>
                 <div class="sig-line"></div>
                 <span>{{ $session->user->name }}</span>
             </div>
             <div class="sig-box">
-                <span>Supervisor</span>
+                <span>{{ $approverRoleLabel ?? 'Manager Toko' }}</span>
                 <div class="sig-line"></div>
-                <span>{{ $session->closedBy ? $session->closedBy->name : '________________' }}</span>
+                <span>{{ $approverName ?: '________________' }}</span>
             </div>
         </div>
 

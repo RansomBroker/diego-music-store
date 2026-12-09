@@ -29,13 +29,15 @@
         <!-- Source/Kontra Akun (Searchable Dropdown Teleported) -->
         <div>
             <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">Sumber Pemasukan Kas (Pendapatan / Modal)</label>
-            <x-pos.form.searchable-select
-                model="inSourceAccountId"
-                :options="$inflowOptions"
-                placeholder="-- Pilih Akun Pemasukan --"
-                searchPlaceholder="Cari nama atau kode akun..."
-                accent="emerald"
-            />
+            <div wire:key="inflow-account-select-{{ $selectedBranchId }}-{{ count($inflowOptions) }}">
+                <x-pos.form.searchable-select
+                    model="inSourceAccountId"
+                    :options="$inflowOptions"
+                    placeholder="-- Pilih Akun Pemasukan --"
+                    searchPlaceholder="Cari nama atau kode akun..."
+                    accent="emerald"
+                />
+            </div>
             @error('inSourceAccountId') <span class="text-xs text-rose-500 font-semibold mt-1 block">{{ $message }}</span> @enderror
         </div>
 

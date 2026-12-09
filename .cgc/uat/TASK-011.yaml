@@ -1,0 +1,24 @@
+task_id: TASK-011
+title: Alur Bisnis Kas Harian FO (Create, Edit, Delete) + Verifikasi COA & Jurnal
+summary: Uji end-to-end Kas Masuk [UAT-KEEP] (Create -> COA -> Edit -> COA, dibiarkan
+  di DB lokal) dan Kas Keluar [UAT-DEL] (Create -> COA -> Hapus -> Rollback Jurnal).
+script_file: .cgc/uat/TASK-011.mjs
+command: ''
+cwd: ''
+base_url: http://diego.localhost
+retention_policy: keep_and_delete
+flow_steps:
+- Setup user UAT sementara & sesi kasir aktif
+- Login Front Office & buka Kas Harian FO
+- Create Kas Masuk [UAT-KEEP] Rp 100.000 (verifikasi searchable-select tidak menutup
+  modal) + cek Jurnal COA
+- Edit Kas Masuk [UAT-KEEP] ke Rp 150.000 & ganti akun kontra + cek Jurnal terupdate
+  1:1 (DIBIARKAN di DB)
+- Create Kas Keluar [UAT-DEL] Rp 25.000 + cek Jurnal beban COA
+- Hapus Kas Keluar [UAT-DEL] via UI + cek Rollback Jurnal & [UAT-KEEP] tetap utuh
+coa_checks:
+- Jurnal Kas Masuk [UAT-KEEP] Awal Rp 100.000 balanced & branch-scoped
+- Update Jurnal Kas Masuk [UAT-KEEP] Setelah Edit Rp 150.000 (tanpa duplikat)
+- Jurnal Kas Keluar [UAT-DEL] Sebelum Hapus Rp 25.000 balanced
+- Rollback Jurnal [UAT-DEL] bersih terhapus & [UAT-KEEP] tetap utuh
+updated_at: '2026-12-08T04:15:42.808680+00:00'

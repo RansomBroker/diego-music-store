@@ -292,5 +292,118 @@ class StockTransferReceiveAndSkuResolutionTest extends TestCase
         $this->assertSame(110000, (int) $priceB->price);
         $this->assertSame(67600, (int) $priceB->cost_price);
     }
+
+    public function test_rule_5_duplicate_name_different_sku_supports_overwrite_incoming_sku_and_custom_name_keeping_records_separate(): void
+    {
+        $prodOrigin = Product::create(['name' => 'YAMAHA F310 NATURAL', 'type' => 'physical', 'is_active' => true]);
+        $varOrigin = ProductVariant::create([
+            'product_id' => $prodOrigin->id,
+            'sku' => 'DMS-P-9100',
+            'name' => 'Default',
+            'price' => 1700000,
+            'cost_price' => 1100000,
+            'hpp' => 1100000,
+            'is_active' => true,
+        ]);
+        ProductBranchStock::create([
+            'branch_id' => $this->pusat->id,
+            'product_variant_id' => $varOrigin->id,
+            'branch_sku' => 'DMS-P-9100',
+            'branch_product_name' => 'YAMAHA F310 NATURAL',
+            'stock' => 10,
+            'hpp' => 1100000,
+        ]);
+
+        // Cabang penerima punya produk terpisah dengan nama mirip tapi SKU beda
+        $prodDest = Product::create(['name' => 'Yamaha F310 Natural', 'type' => 'physical', 'is_active' => true]);
+        $varDest = ProductVariant::create([
+            'product_id' => $prodDest->id,
+            'sku' => 'SG-0999',
+            'name' => 'Default',
+            'price' => 1850000,
+            'cost_price' => 1200000,
+            'hpp' => 1200000,
+            'is_active' => true,
+        ]);
+        ProductBranchStock::create([
+            'branch_id' => $this->cabang->id,
+            'product_variant_id' => $varDest->id,
+            'branch_sku' => 'SG-0999',
+            'branch_product_name' => 'Yamaha F310 Natural',
+            'stock' => 2,
+            'hpp' => 1200000,
+        ]);
+
+        $transfer = StockTransfer::create([
+            'transfer_number' => 'TRF-DUP-001',
+            'from_branch_id' => $this->pusat->id,
+            'to_branch_id' => $this->cabang->id,
+            'transfer_date' => now()->toDateString(),
+            'status' => 'IN_TRANSIT',
+            'total_qty' => 2,
+            'total_cost' => 2200000,
+        ]);
+        $item = StockTransferItem::create([
+            'stock_transfer_id' => $transfer->id,
+            'product_variant_id' => $varOrigin->id,
+            'qty' => 2,
+            'unit_cost' => 1100000,
+            'total_cost' => 2200000,
+        ]);
+
+        // 1. Analyzer mendeteksi Rule 5 (Barang Duplikat: Nama Sama, Beda SKU)
+        $analysis = app(AnalyzeStockTransferItemSkuConflict::class)->execute($transfer, $item);
+        $this->assertSame(AnalyzeStockTransferItemSkuConflict::RULE_5_DUPLICATE_NAME, $analysis['rule']);
+        $this->assertTrue($analysis['requires_action']);
+        $this->assertTrue($analysis['allow_overwrite_incoming_sku']);
+        $this->assertTrue($analysis['allow_overwrite_branch_sku']);
+
+        // 2. Selesaikan dengan "Timpa dengan SKU Barang Masuk" + nama custom rapi
+        app(CompleteStockTransfer::class)->execute($transfer, [
+            $item->id => [
+                'qty_received' => 2,
+                'resolution' => 'overwrite_incoming_sku',
+                'resolved_name' => 'YAMAHA F310 NATURAL (RAPI)',
+            ],
+        ], $this->user->id);
+
+        // Record produk/varian tetap terpisah, TIDAK membuat baris baru untuk varOrigin di Cabang B
+        $this->assertDatabaseMissing('product_branch_stocks', [
+            'branch_id' => $this->cabang->id,
+            'product_variant_id' => $varOrigin->id,
+        ]);
+
+        // Stok masuk ke varDest (2 + 2 = 4), branch_sku disamakan ke DMS-P-9100, nama ikut custom input
+        $destStock = ProductBranchStock::where('branch_id', $this->cabang->id)
+            ->where('product_variant_id', $varDest->id)
+            ->firstOrFail();
+        $this->assertSame(4, (int) $destStock->stock);
+        $this->assertSame('DMS-P-9100', $destStock->branch_sku);
+        $this->assertSame('YAMAHA F310 NATURAL (RAPI)', $destStock->branch_product_name);
+        $this->assertSame(1150000, (int) $destStock->hpp); // weighted avg (2*1.2M + 2*1.1M)/4
+
+        // 3. Transfer berikutnya setelah SKU sama -> otomatis RULE_4_EXACT (meski variant ID berbeda!)
+        $destStock->update(['branch_product_name' => 'YAMAHA F310 NATURAL']);
+        $transfer2 = StockTransfer::create([
+            'transfer_number' => 'TRF-DUP-002',
+            'from_branch_id' => $this->pusat->id,
+            'to_branch_id' => $this->cabang->id,
+            'transfer_date' => now()->toDateString(),
+            'status' => 'IN_TRANSIT',
+            'total_qty' => 1,
+            'total_cost' => 1100000,
+        ]);
+        $item2 = StockTransferItem::create([
+            'stock_transfer_id' => $transfer2->id,
+            'product_variant_id' => $varOrigin->id,
+            'qty' => 1,
+            'unit_cost' => 1100000,
+            'total_cost' => 1100000,
+        ]);
+
+        $analysis2 = app(AnalyzeStockTransferItemSkuConflict::class)->execute($transfer2, $item2);
+        $this->assertSame(AnalyzeStockTransferItemSkuConflict::RULE_4_EXACT, $analysis2['rule']);
+        $this->assertFalse($analysis2['requires_action']);
+    }
 }
 

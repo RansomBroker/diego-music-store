@@ -95,6 +95,8 @@ return [
                             'permissions' => [
                                 'fo.daily_cash.view' => 'Tampil & Lihat',
                                 'fo.daily_cash.create' => 'Input Kas Masuk / Keluar',
+                                'fo.daily_cash.edit' => 'Ubah Transaksi Kas',
+                                'fo.daily_cash.delete' => 'Hapus Transaksi Kas',
                             ],
                         ],
                         'fo_customer_payments' => [

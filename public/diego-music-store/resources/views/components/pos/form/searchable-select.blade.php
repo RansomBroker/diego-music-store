@@ -110,9 +110,11 @@
 
     <template x-teleport="body">
         <div
+            data-pos-modal-ignore
             x-show="open"
             x-cloak
             :style="dropdownStyle"
+            @click.stop
             @click.outside="if (!$refs.trigger.contains($event.target)) close()"
             class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-2xl overflow-hidden"
         >

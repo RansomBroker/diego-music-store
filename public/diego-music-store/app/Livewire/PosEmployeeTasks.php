@@ -3,6 +3,8 @@
 namespace App\Livewire;
 
 use App\Actions\Employee\CompleteEmployeeTask;
+use App\Actions\Employee\CreateEmployeeTask;
+use App\Actions\Employee\UpdateEmployeeTask;
 use App\Helpers\BranchHelper;
 use App\Helpers\PermissionHelper;
 use App\Models\Branch;
@@ -23,6 +25,7 @@ class PosEmployeeTasks extends Component
     // ── Table State ──────────────────────────────────────────
     public string $search = '';
     public string $statusFilter = '';
+    public string $typeFilter = '';
 
     // ── Form State ──────────────────────────────────────────
     public bool $showModal = false;
@@ -32,6 +35,7 @@ class PosEmployeeTasks extends Component
     public $taskId = null;
     public $deletingId = null;
 
+    public string $taskType = EmployeeTask::TYPE_TASK;
     public string $title = '';
     public string $description = '';
     public array $employee_ids = [];
@@ -49,12 +53,21 @@ class PosEmployeeTasks extends Component
     public bool $showPhotoPreviewModal = false;
     public ?int $previewTaskId = null;
 
-    protected $rules = [
-        'title' => 'required|string|max:255',
-        'description' => 'nullable|string',
-        'employee_ids' => 'required|array|min:1',
-        'employee_ids.*' => 'exists:employees,id',
-    ];
+    protected function rules(): array
+    {
+        $rules = [
+            'taskType' => 'required|in:task,announcement',
+            'title' => 'required|string|max:255',
+            'description' => 'nullable|string',
+        ];
+
+        if ($this->taskType === EmployeeTask::TYPE_TASK) {
+            $rules['employee_ids'] = 'required|array|min:1';
+            $rules['employee_ids.*'] = 'exists:employees,id';
+        }
+
+        return $rules;
+    }
 
     public function boot(): void
     {
@@ -70,7 +83,7 @@ class PosEmployeeTasks extends Component
 
         if ($completeTaskId = request()->query('complete_task')) {
             $task = $this->findAuthorizedTask((int) $completeTaskId);
-            if ($task && in_array($task->status, ['pending', 'rejected'], true)) {
+            if ($task && ! $task->isAnnouncement() && in_array($task->status, ['pending', 'rejected'], true)) {
                 $this->openCompletionCameraModal($task->id);
             }
         }
@@ -116,12 +129,20 @@ class PosEmployeeTasks extends Component
         $this->resetPage();
     }
 
-    public function openModal()
+    public function updatingTypeFilter()
+    {
+        $this->resetPage();
+    }
+
+    public function openModal(string $defaultType = EmployeeTask::TYPE_TASK)
     {
         abort_unless(PermissionHelper::can(auth()->user(), 'fo.employee_tasks.create'), 403);
         $this->resetValidation();
         $this->isEdit = false;
         $this->taskId = null;
+        $this->taskType = in_array($defaultType, [EmployeeTask::TYPE_TASK, EmployeeTask::TYPE_ANNOUNCEMENT], true)
+            ? $defaultType
+            : EmployeeTask::TYPE_TASK;
         $this->title = '';
         $this->description = '';
         $this->employee_ids = [];
@@ -141,9 +162,10 @@ class PosEmployeeTasks extends Component
         if ($task) {
             $this->isEdit = true;
             $this->taskId = $task->id;
+            $this->taskType = $task->isAnnouncement() ? EmployeeTask::TYPE_ANNOUNCEMENT : EmployeeTask::TYPE_TASK;
             $this->title = $task->title;
             $this->description = (string) ($task->description ?? '');
-            $this->employee_ids = [$task->employee_id];
+            $this->employee_ids = $task->employee_id ? [$task->employee_id] : [];
             $this->showModal = true;
         }
     }
@@ -153,52 +175,38 @@ class PosEmployeeTasks extends Component
         abort_unless(PermissionHelper::can(auth()->user(), ($this->isEdit && $this->taskId) ? 'fo.employee_tasks.edit' : 'fo.employee_tasks.create'), 403);
         $this->validate();
 
-        $owner = auth()->user();
         $activeBranchId = $this->resolveActiveBranchId();
 
         if ($this->isEdit && $this->taskId) {
-            // Edit existing task scoped by active branch
             $task = $this->findAuthorizedTask((int) $this->taskId);
             if ($task) {
-                $employeeId = count($this->employee_ids) > 0 ? $this->employee_ids[0] : $task->employee_id;
-                $employee = Employee::when($activeBranchId, fn ($q) => $q->where('branch_id', $activeBranchId))->findOrFail($employeeId);
-
-                $task->update([
+                app(UpdateEmployeeTask::class)->execute($task, [
                     'title' => $this->title,
                     'description' => $this->description,
-                    'employee_id' => $employee->id,
-                    'branch_id' => $employee->branch_id ?: $activeBranchId,
+                    'employee_id' => count($this->employee_ids) > 0 ? $this->employee_ids[0] : $task->employee_id,
+                    'branch_id' => $activeBranchId,
                 ]);
 
                 FilamentNotification::make()
                     ->title('Berhasil')
-                    ->body('Tugas berhasil diperbarui.')
+                    ->body($task->isAnnouncement() ? 'Informasi berhasil diperbarui.' : 'Tugas berhasil diperbarui.')
                     ->success()
                     ->send();
             }
         } else {
-            // Create new tasks scoped to branch employees
-            foreach ($this->employee_ids as $employeeId) {
-                $employee = Employee::when($activeBranchId, fn ($q) => $q->where('branch_id', $activeBranchId))->findOrFail($employeeId);
-
-                $task = EmployeeTask::create([
-                    'owner_id' => $owner->id,
-                    'employee_id' => $employee->id,
-                    'branch_id' => $employee->branch_id ?: $activeBranchId,
-                    'title' => $this->title,
-                    'description' => $this->description,
-                    'status' => 'pending',
-                ]);
-
-                // Dispatch notification to employee's user account
-                if ($task->employee && $task->employee->user) {
-                    Notification::send($task->employee->user, new NewEmployeeTaskNotification($task));
-                }
-            }
+            app(CreateEmployeeTask::class)->execute([
+                'type' => $this->taskType,
+                'title' => $this->title,
+                'description' => $this->description,
+                'employee_ids' => $this->employee_ids,
+                'branch_id' => $activeBranchId,
+            ]);
 
             FilamentNotification::make()
                 ->title('Berhasil')
-                ->body('Tugas berhasil dibuat dan dikirim ke karyawan.')
+                ->body($this->taskType === EmployeeTask::TYPE_ANNOUNCEMENT
+                    ? 'Informasi global berhasil dibuat dan dikirim ke notifikasi karyawan.'
+                    : 'Tugas berhasil dibuat dan dikirim ke karyawan.')
                 ->success()
                 ->send();
         }
@@ -212,7 +220,10 @@ class PosEmployeeTasks extends Component
         $task = $this->findAuthorizedTask((int) $id);
         if ($task && $task->status === 'completed') {
             $task->update(['status' => 'approved']);
-            
+            if ($this->previewTaskId === (int) $id) {
+                $this->closePhotoPreviewModal();
+            }
+
             FilamentNotification::make()
                 ->title('Tugas Disetujui')
                 ->success()
@@ -226,7 +237,10 @@ class PosEmployeeTasks extends Component
         $task = $this->findAuthorizedTask((int) $id);
         if ($task && ($task->status === 'completed' || $task->status === 'pending')) {
             $task->update(['status' => 'rejected']);
-            
+            if ($this->previewTaskId === (int) $id) {
+                $this->closePhotoPreviewModal();
+            }
+
             // Re-send notification so they fix it
             if ($task->employee && $task->employee->user) {
                 Notification::send($task->employee->user, new NewEmployeeTaskNotification($task));
@@ -251,14 +265,15 @@ class PosEmployeeTasks extends Component
     {
         $task = $this->findAuthorizedTask($id);
         abort_unless(
-            ($task && $task->employee && (int) $task->employee->user_id === (int) auth()->id())
-            || PermissionHelper::can(auth()->user(), 'fo.employee_tasks.edit'),
+            $task && $task->employee && (int) $task->employee->user_id === (int) auth()->id(),
             403
         );
 
-        if (! $task || ! in_array($task->status, ['pending', 'rejected'], true)) {
+        if (! $task || $task->isAnnouncement() || ! in_array($task->status, ['pending', 'rejected'], true)) {
             return;
         }
+
+        $this->dispatch('close-notifications');
 
         $activeBranchId = $this->resolveActiveBranchId();
         $branch = $task->branch ?: ($activeBranchId ? Branch::find($activeBranchId) : null);
@@ -381,16 +396,28 @@ class PosEmployeeTasks extends Component
                         });
                 });
             })
+            ->when($this->typeFilter, function ($q) {
+                $q->where('type', $this->typeFilter);
+            })
             ->when($this->statusFilter, function ($q) {
                 $q->where('status', $this->statusFilter);
             });
 
         if (PermissionHelper::can($user, ['fo.employee_tasks.create', 'fo.employee_tasks.edit', 'fo.employee_tasks.delete'])) {
-            $query->where('owner_id', $user->id);
+            $query->where(function ($sub) use ($user) {
+                $sub->where('owner_id', $user->id)
+                    ->orWhere('type', EmployeeTask::TYPE_ANNOUNCEMENT)
+                    ->orWhereHas('employee', function ($q) use ($user) {
+                        $q->where('user_id', $user->id);
+                    });
+            });
         } else {
-            // Employee view (sees own tasks strictly in active branch)
-            $query->whereHas('employee', function ($q) use ($user) {
-                $q->where('user_id', $user->id);
+            // Employee view (sees own tasks OR global announcements strictly in active branch)
+            $query->where(function ($sub) use ($user) {
+                $sub->where('type', EmployeeTask::TYPE_ANNOUNCEMENT)
+                    ->orWhereHas('employee', function ($q) use ($user) {
+                        $q->where('user_id', $user->id);
+                    });
             });
         }
 

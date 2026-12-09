@@ -29,13 +29,15 @@
         <!-- Destination/Kontra Akun (Searchable Dropdown Teleported) -->
         <div>
             <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">Kategori Pengeluaran (Beban)</label>
-            <x-pos.form.searchable-select
-                model="outDestinationAccountId"
-                :options="$outflowOptions"
-                placeholder="-- Pilih Akun Beban --"
-                searchPlaceholder="Cari nama atau kode beban..."
-                accent="rose"
-            />
+            <div wire:key="outflow-account-select-{{ $selectedBranchId }}-{{ count($outflowOptions) }}">
+                <x-pos.form.searchable-select
+                    model="outDestinationAccountId"
+                    :options="$outflowOptions"
+                    placeholder="-- Pilih Akun Beban --"
+                    searchPlaceholder="Cari nama atau kode beban..."
+                    accent="rose"
+                />
+            </div>
             @error('outDestinationAccountId') <span class="text-xs text-rose-500 font-semibold mt-1 block">{{ $message }}</span> @enderror
         </div>
 

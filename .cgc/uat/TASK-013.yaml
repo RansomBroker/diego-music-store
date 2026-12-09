@@ -1,0 +1,24 @@
+task_id: TASK-013
+title: Alur Bisnis Sales Quotation -> PDF Penawaran -> POS Checkout -> Jurnal & Struk
+  (TASK-013, 006, 007, 008)
+summary: Uji pembuatan SQ customer bebas, PDF Penawaran (TASK-013), konversi ke POS
+  + catatan per item (TASK-007), Jurnal Penjualan/HPP COA, Struk POS (TASK-008), dan
+  rollback [UAT-DEL].
+script_file: .cgc/uat/TASK-013.mjs
+command: ''
+cwd: ''
+base_url: http://diego.localhost
+retention_policy: keep_and_delete
+flow_steps:
+- Buat Sales Quotation [UAT-KEEP] untuk customer bebas & verifikasi tampil di /pos/sales-quotations
+- Verifikasi PDF Penawaran (TASK-013) selaras ReceiptSetting (200 application/pdf)
+- Konversi SQ ke Penjualan POS + catatan item (TASK-007) -> cek Jurnal Penjualan/HPP
+  COA & stok
+- Buka Struk POS /pos/receipt/{sale} -> verifikasi catatan item & info struk bersih
+  tanpa SKU mentah (TASK-008)
+- Buat & hapus Penjualan POS [UAT-DEL] -> verifikasi rollback stok & Jurnal COA
+coa_checks:
+- Jurnal Penjualan & HPP POS [UAT-KEEP] balanced (Rp 2.500.000) & stok turun 10->8
+- Konversi SQ -> POS menutup status SQ menjadi closed & tautkan sales_quotation_id
+- 'Rollback Penjualan POS [UAT-DEL]: Sale & jurnal terhapus, stok kembali 7->8'
+updated_at: '2026-12-08T04:39:21.053940+00:00'

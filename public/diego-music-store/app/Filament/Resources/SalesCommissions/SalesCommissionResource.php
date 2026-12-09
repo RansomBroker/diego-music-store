@@ -42,6 +42,7 @@ class SalesCommissionResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->defaultSort('id', 'desc')
             ->columns([
                 Tables\Columns\TextColumn::make('date')
                     ->label('Tanggal')
@@ -86,6 +87,10 @@ class SalesCommissionResource extends Resource
                             'status' => 'approved',
                             'approved_by' => auth()->id(),
                         ]);
+                        \Filament\Notifications\Notification::make()
+                            ->title('Komisi sales berhasil disetujui.')
+                            ->success()
+                            ->send();
                     })
                     ->visible(fn (SalesCommissionLog $record) => $record->status === 'pending' && static::canViewAny()),
             ])
@@ -102,6 +107,10 @@ class SalesCommissionResource extends Resource
                                 'status' => 'approved',
                                 'approved_by' => auth()->id(),
                             ]);
+                            \Filament\Notifications\Notification::make()
+                                ->title('Komisi sales terpilih berhasil disetujui.')
+                                ->success()
+                                ->send();
                         }),
                 ]),
             ]);

@@ -21,6 +21,7 @@ class StockOpnamePeriodsTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->defaultSort('id', 'desc')
             ->columns([
                 TextColumn::make('name')->label('Periode')->searchable()->sortable(),
                 TextColumn::make('branch.name')->label('Cabang')->sortable(),
@@ -93,6 +94,35 @@ class StockOpnamePeriodsTable
                                 ->danger()
                                 ->send();
                         }
+                    }),
+
+                Action::make('export_pdf')
+                    ->label('Export PDF')
+                    ->icon('heroicon-o-document-arrow-down')
+                    ->color('info')
+                    ->visible(fn (StockOpnamePeriod $record) => $record->assignments()->exists())
+                    ->action(function (StockOpnamePeriod $record) {
+                        $payload = app(\App\Actions\StockOpname\BuildStockOpnameAssignmentExportData::class)->execute($record);
+                        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('reports.stock-opname-assignment-pdf', $payload)
+                            ->setPaper('a4', 'portrait');
+                        $filename = 'daftar-stok-opname-' . \Illuminate\Support\Str::slug($record->name) . '.pdf';
+
+                        return response()->streamDownload(fn () => print($pdf->output()), $filename);
+                    }),
+
+                Action::make('export_excel')
+                    ->label('Export Excel')
+                    ->icon('heroicon-o-table-cells')
+                    ->color('success')
+                    ->visible(fn (StockOpnamePeriod $record) => $record->assignments()->exists())
+                    ->action(function (StockOpnamePeriod $record) {
+                        $payload = app(\App\Actions\StockOpname\BuildStockOpnameAssignmentExportData::class)->execute($record);
+                        $filename = 'daftar-stok-opname-' . \Illuminate\Support\Str::slug($record->name) . '.xlsx';
+
+                        return \Maatwebsite\Excel\Facades\Excel::download(
+                            new \App\Exports\StockOpnameAssignmentExport($payload['flat_rows'], $record->name),
+                            $filename
+                        );
                     }),
 
                 Action::make('review')

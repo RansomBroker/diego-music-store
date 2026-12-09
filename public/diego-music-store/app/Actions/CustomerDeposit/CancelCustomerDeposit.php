@@ -38,7 +38,7 @@ class CancelCustomerDeposit
             }
 
             // Decrement customer deposit balance
-            if ($depositAmount > 0 && \Illuminate\Support\Facades\Schema::hasColumn('customers', 'deposit_balance')) {
+            if ($customer && $depositAmount > 0 && \Illuminate\Support\Facades\Schema::hasColumn('customers', 'deposit_balance')) {
                 $customer->decrement('deposit_balance', min($customer->deposit_balance, $depositAmount));
             }
 

@@ -139,6 +139,7 @@ class AssetDisposalResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->defaultSort('id', 'desc')
             ->columns([
                 TextColumn::make('disposal_number')
                     ->label('No. Disposisi')
@@ -220,6 +221,10 @@ class AssetDisposalResource extends Resource
                     ->action(function (AssetDisposal $record) {
                         abort_unless(static::canEdit($record), 403);
                         app(PostAssetDisposal::class)->execute($record);
+                        \Filament\Notifications\Notification::make()
+                            ->title('Pelepasan aset berhasil diposting.')
+                            ->success()
+                            ->send();
                     }),
 
                 \Filament\Actions\DeleteAction::make()

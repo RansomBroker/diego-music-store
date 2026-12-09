@@ -21,9 +21,9 @@ class DuplicateProduct
      * @param  int|null  $branchId
      * @return Product
      */
-    public function execute(Product $product, ?int $branchId = null): Product
+    public function execute(Product $product, ?int $branchId = null, ?string $customName = null): Product
     {
-        return DB::transaction(function () use ($product, $branchId) {
+        return DB::transaction(function () use ($product, $branchId, $customName) {
             $targetBranchId = $branchId;
             if (! $targetBranchId && auth()->check()) {
                 try {
@@ -33,9 +33,15 @@ class DuplicateProduct
                 }
             }
 
-            // 1. Replicate parent product
+            $resolvedName = trim((string) ($customName ?? ''));
+            if ($resolvedName === '') {
+                $resolvedName = $product->name . ' - Copy';
+            }
+
+            // 1. Replicate parent product (starts inactive until reviewed/activated)
             $newProduct = $product->replicate();
-            $newProduct->name = $product->name . ' - Copy';
+            $newProduct->name = $resolvedName;
+            $newProduct->is_active = false;
             $newProduct->save();
 
             // 2. Replicate variants and their relations
@@ -51,6 +57,7 @@ class DuplicateProduct
                 $newVariant->product_id = $newProduct->id;
                 $newVariant->sku = $newSku;
                 $newVariant->barcode = ProductHelper::generateUniqueBarcode();
+                $newVariant->is_active = false;
                 $newVariant->save();
 
                 // Ensure strict per-branch catalog visibility by creating branch stock for the active branch

@@ -88,6 +88,7 @@ class UpdatePurchaseTransaction
 
                 $variant = \App\Models\ProductVariant::find($item['product_variant_id']);
                 $unitId = $item['unit_id'] ?? ($variant?->product?->unit_id);
+                $sellingPrice = isset($item['selling_price']) ? (int) round(\App\Helpers\FormatHelper::parseRupiah($item['selling_price'])) : null;
 
                 PurchaseTransactionDetail::create([
                     'purchase_transaction_id' => $pt->id,
@@ -96,6 +97,7 @@ class UpdatePurchaseTransaction
                     'qty_received' => $qtyReceived,
                     'unit_id' => $unitId,
                     'price' => $price,
+                    'selling_price' => ($sellingPrice !== null && $sellingPrice > 0) ? $sellingPrice : null,
                     'discount' => $disc,
                     'discount_type' => $itemDiscType,
                     'discount_value' => $itemDiscVal,
@@ -105,6 +107,11 @@ class UpdatePurchaseTransaction
                     'update_cost_price' => (bool)($item['update_cost_price'] ?? false),
                     'qty_bonus' => isset($item['qty_bonus']) ? intval($item['qty_bonus']) : 0,
                 ]);
+
+                $updateMaster = (bool) ($item['update_cost_price'] ?? false);
+                if ($updateMaster && $variant && $sellingPrice !== null && $sellingPrice > 0 && $pt->branch_id) {
+                    $this->syncBranchSellingPrice($variant, (int) $pt->branch_id, $sellingPrice);
+                }
 
                 $subtotal += $itemSubtotalBeforeTax;
                 $taxAmount += $itemTaxAmount;
@@ -175,5 +182,36 @@ class UpdatePurchaseTransaction
 
             return $pt->fresh();
         });
+    }
+
+    private function syncBranchSellingPrice(\App\Models\ProductVariant $variant, int $branchId, int $sellingPrice): void
+    {
+        $existing = \App\Models\ProductBranchPrice::where('product_variant_id', $variant->id)
+            ->where('branch_id', $branchId)
+            ->first();
+        $current = $variant->getBranchPricing($branchId);
+
+        \App\Models\ProductBranchPrice::updateOrCreate(
+            [
+                'product_variant_id' => $variant->id,
+                'branch_id' => $branchId,
+            ],
+            [
+                'price' => $sellingPrice,
+                'cost_price' => $existing ? (int) $existing->cost_price : (int) $current['cost_price'],
+                'hpp' => $existing ? (int) $existing->hpp : (int) $current['hpp'],
+                'discount_value' => $existing ? (float) $existing->discount_value : (float) $current['discount_value'],
+                'discount_type' => $existing?->discount_type ?: ($current['discount_type'] ?: 'fixed'),
+                'tax_value' => $existing ? (float) $existing->tax_value : (float) $current['tax_value'],
+                'tax_type' => $existing?->tax_type ?: ($current['tax_type'] ?: 'percent'),
+            ]
+        );
+
+        $usedInOtherBranches = \App\Models\ProductBranchStock::where('product_variant_id', $variant->id)
+            ->where('branch_id', '!=', $branchId)
+            ->exists();
+        if (! $usedInOtherBranches) {
+            $variant->update(['price' => $sellingPrice]);
+        }
     }
 }

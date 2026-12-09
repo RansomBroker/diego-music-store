@@ -32,7 +32,7 @@ class PricingTierHelper
         return match ($mode) {
             PricingTier::MODE_FOLLOW_HPP => max(0, $hpp),
             PricingTier::MODE_FOLLOW_BASE_PRICE => max(0, $basePrice),
-            PricingTier::MODE_BASE_PRICE_PERCENTAGE => max(0, (int) round(max(0, $basePrice) * (1 + ((float) ($tier->percentage_markup ?? 0) / 100)))),
+            PricingTier::MODE_BASE_PRICE_PERCENTAGE => max(0, (int) round(max(0, $hpp) * (1 + ((float) ($tier->percentage_markup ?? 0) / 100)))),
             default => max(0, $basePrice),
         };
     }
@@ -83,7 +83,7 @@ class PricingTierHelper
         return match ($tier->resolvedPricingMode()) {
             PricingTier::MODE_FOLLOW_HPP => 'Ikuti HPP',
             PricingTier::MODE_FOLLOW_BASE_PRICE => 'Ikuti Harga Jual Dasar',
-            PricingTier::MODE_BASE_PRICE_PERCENTAGE => 'Harga Jual Dasar + ' . self::formatPercentage($tier->percentage_markup) . '%',
+            PricingTier::MODE_BASE_PRICE_PERCENTAGE => 'HPP + ' . self::formatPercentage($tier->percentage_markup) . '%',
             default => 'Manual',
         };
     }
