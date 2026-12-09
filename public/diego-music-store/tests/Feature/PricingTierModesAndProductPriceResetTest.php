@@ -156,7 +156,7 @@ class PricingTierModesAndProductPriceResetTest extends TestCase
             ->assertTableActionDataSet([
                 "tier_prices.{$manualTier->id}" => 950000,
                 "tier_prices.{$hppTier->id}" => 700000,
-                "tier_prices.{$baseTier->id}" => 700000,
+                "tier_prices.{$baseTier->id}" => 1000000,
                 "tier_prices.{$pctTier->id}" => 735000,
                 "tier_price_overrides.{$pctTier->id}" => false,
             ]);

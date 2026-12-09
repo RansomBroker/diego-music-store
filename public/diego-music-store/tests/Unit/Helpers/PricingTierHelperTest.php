@@ -27,8 +27,7 @@ class PricingTierHelperTest extends TestCase
 
         $this->assertSame(100000, PricingTierHelper::calculatePrice($manual, 100000, 75000));
         $this->assertSame(75000, PricingTierHelper::calculatePrice($hpp, 100000, 75000));
-        // Legacy follow_base_price resolves to follow_hpp
-        $this->assertSame(75000, PricingTierHelper::calculatePrice($base, 100000, 75000));
+        $this->assertSame(100000, PricingTierHelper::calculatePrice($base, 100000, 75000));
         $this->assertSame(79125, PricingTierHelper::calculatePrice($pct, 100000, 75000));
         $this->assertSame(75750, PricingTierHelper::calculatePrice($pctWhole, 100000, 75000));
         $this->assertSame(0, PricingTierHelper::calculatePrice($pct, 100000, 0));
@@ -60,12 +59,12 @@ class PricingTierHelperTest extends TestCase
 
         $this->assertSame('Manual', PricingTierHelper::modeLabel($manual));
         $this->assertSame('Ikuti HPP', PricingTierHelper::modeLabel($hpp));
-        $this->assertSame('Ikuti HPP', PricingTierHelper::modeLabel($base));
+        $this->assertSame('Ikuti Harga Jual Dasar', PricingTierHelper::modeLabel($base));
         $this->assertSame('HPP + 2.5%', PricingTierHelper::modeLabel($pct));
 
         $this->assertSame('gray', PricingTierHelper::modeBadgeColor($manual));
         $this->assertSame('warning', PricingTierHelper::modeBadgeColor($hpp));
-        $this->assertSame('warning', PricingTierHelper::modeBadgeColor($base));
+        $this->assertSame('info', PricingTierHelper::modeBadgeColor($base));
         $this->assertSame('success', PricingTierHelper::modeBadgeColor($pct));
     }
 }
