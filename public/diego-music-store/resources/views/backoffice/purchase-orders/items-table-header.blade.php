@@ -1,5 +1,5 @@
 @php
-    $cols = "minmax(280px, 2fr) 140px 100px 110px 160px 180px 160px";
+    $cols = "minmax(300px, 3fr) 150px 110px 130px 170px 180px 160px";
     $minWidth = 1350;
 @endphp
 
@@ -113,6 +113,16 @@
     }
     .dark .po-items-header-row > :nth-child(1)::after {
         background-color: #18181b !important;
+    }
+
+    /* Pastikan dropdown pilih produk selalu berada paling atas & tidak terpotong */
+    .po-items-table-container .fi-fo-repeater-item:focus-within,
+    .po-items-table-container .fi-repeater-item:focus-within {
+        z-index: 60 !important;
+    }
+
+    .po-items-table-container .fi-dropdown-panel {
+        z-index: 9999 !important;
     }
 </style>
 

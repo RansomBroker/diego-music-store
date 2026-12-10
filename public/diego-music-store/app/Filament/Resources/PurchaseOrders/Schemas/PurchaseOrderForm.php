@@ -375,7 +375,7 @@ class PurchaseOrderForm
                                                             $unit = Unit::find($unitId);
                                                             if ($unit) {
                                                                 $factor = $unit->conversion_factor ?? 1;
-                                                                $set('qty_base', ($qty * $factor) . ' ' . ($unit->baseUnit?->code ?: $unit->code));
+                                                                $set('qty_base', intval(round($qty * $factor)));
                                                             }
                                                         }
                                                     }
@@ -504,8 +504,58 @@ class PurchaseOrderForm
                         ->extraAttributes([
                             'class' => 'overflow-x-auto pb-4 po-items-table-container',
                             'style' => 'width: 100%;',
-                            'x-data' => '{}',
-                            'x-on:scroll' => "\$el.querySelectorAll('[data-frozen-header]').forEach(function(el){ el.style.transform = 'translateX(' + \$el.scrollLeft + 'px)'; })",
+                            'x-data' => "{
+                                _obs: null,
+                                _syncFn: null,
+                                positionPanel(panel) {
+                                    if (!panel || panel.style.display === 'none') return;
+                                    const ctn = panel.closest('.fi-select-input-ctn');
+                                    const btn = ctn ? ctn.querySelector('.fi-select-input-btn') : null;
+                                    if (!btn) return;
+                                    const rect = btn.getBoundingClientRect();
+                                    const panelHeight = Math.min(panel.scrollHeight || 240, 260);
+                                    const spaceBelow = window.innerHeight - rect.bottom;
+                                    const openUp = spaceBelow < panelHeight + 16 && rect.top > panelHeight + 16;
+                                    const topVal = (openUp ? Math.max(8, rect.top - panelHeight - 4) : (rect.bottom + 4)) + 'px';
+                                    const leftVal = rect.left + 'px';
+                                    const widthVal = Math.max(rect.width, 320) + 'px';
+                                    if (panel.style.position === 'fixed' && panel.style.top === topVal && panel.style.left === leftVal && panel.style.width === widthVal && panel.style.zIndex === '9999') return;
+                                    panel.style.position = 'fixed';
+                                    panel.style.left = leftVal;
+                                    panel.style.width = widthVal;
+                                    panel.style.top = topVal;
+                                    panel.style.right = 'auto';
+                                    panel.style.bottom = 'auto';
+                                    panel.style.zIndex = '9999';
+                                },
+                                syncPanels() {
+                                    \$el.querySelectorAll('.fi-dropdown-panel').forEach((p) => {
+                                        if (p.style.display && p.style.display !== 'none') this.positionPanel(p);
+                                    });
+                                },
+                                init() {
+                                    this._obs = new MutationObserver((mutations) => {
+                                        for (const m of mutations) {
+                                            const t = m.target;
+                                            if (t instanceof HTMLElement && t.classList.contains('fi-dropdown-panel') && t.style.display && t.style.display !== 'none') {
+                                                requestAnimationFrame(() => this.positionPanel(t));
+                                            }
+                                        }
+                                    });
+                                    this._obs.observe(\$el, { attributes: true, attributeFilter: ['style'], subtree: true });
+                                    this._syncFn = () => this.syncPanels();
+                                    window.addEventListener('scroll', this._syncFn, true);
+                                    window.addEventListener('resize', this._syncFn);
+                                },
+                                destroy() {
+                                    if (this._obs) this._obs.disconnect();
+                                    if (this._syncFn) {
+                                        window.removeEventListener('scroll', this._syncFn, true);
+                                        window.removeEventListener('resize', this._syncFn);
+                                    }
+                                }
+                            }",
+                            'x-on:scroll' => "\$el.querySelectorAll('[data-frozen-header]').forEach(function(el){ el.style.transform = 'translateX(' + \$el.scrollLeft + 'px)'; }); syncPanels();",
                         ]),
                     ])
                     ->columnSpanFull(),
