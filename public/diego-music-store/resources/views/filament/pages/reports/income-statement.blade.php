@@ -83,10 +83,10 @@
                                         <span class=" text-[11px] text-gray-500 dark:text-gray-400 mr-1">{{ $item['code'] }}</span>
                                         <span class="{{ $item['is_header'] ? 'font-bold' : '' }}">{{ $item['name'] }}</span>
                                     </div>
-                                    @if(!$item['is_header'])
+                                    @if(!empty($item['drilldown_account_id']))
                                         <button 
                                             type="button" 
-                                            wire:click="openAccountLedgerModal({{ $item['id'] }})"
+                                            wire:click="openAccountLedgerModal({{ $item['drilldown_account_id'] }})"
                                             title="Drill-down Rincian Mutasi Jurnal"
                                             class="p-1 text-gray-400 hover:text-gray-800 dark:hover:text-white rounded hover:bg-gray-200 dark:hover:bg-gray-700 transition-all"
                                         >
@@ -136,10 +136,10 @@
                                         <span class=" text-[11px] text-gray-500 dark:text-gray-400 mr-1">{{ $item['code'] }}</span>
                                         <span class="{{ $item['is_header'] ? 'font-bold' : '' }}">{{ $item['name'] }}</span>
                                     </div>
-                                    @if(!$item['is_header'])
+                                    @if(!empty($item['drilldown_account_id']))
                                         <button 
                                             type="button" 
-                                            wire:click="openAccountLedgerModal({{ $item['id'] }})"
+                                            wire:click="openAccountLedgerModal({{ $item['drilldown_account_id'] }})"
                                             title="Drill-down Rincian Mutasi Jurnal"
                                             class="p-1 text-gray-400 hover:text-gray-800 dark:hover:text-white rounded hover:bg-gray-200 dark:hover:bg-gray-700 transition-all"
                                         >
@@ -201,10 +201,10 @@
                                         <span class=" text-[11px] text-gray-500 dark:text-gray-400 mr-1">{{ $item['code'] }}</span>
                                         <span class="{{ $item['is_header'] ? 'font-bold' : '' }}">{{ $item['name'] }}</span>
                                     </div>
-                                    @if(!$item['is_header'])
+                                    @if(!empty($item['drilldown_account_id']))
                                         <button 
                                             type="button" 
-                                            wire:click="openAccountLedgerModal({{ $item['id'] }})"
+                                            wire:click="openAccountLedgerModal({{ $item['drilldown_account_id'] }})"
                                             title="Drill-down Rincian Mutasi Jurnal"
                                             class="p-1 text-gray-400 hover:text-gray-800 dark:hover:text-white rounded hover:bg-gray-200 dark:hover:bg-gray-700 transition-all"
                                         >

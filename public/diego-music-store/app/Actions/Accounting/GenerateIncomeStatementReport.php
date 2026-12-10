@@ -165,6 +165,31 @@ class GenerateIncomeStatementReport
             }
         }
 
+        // Identify headers that have only 1 direct non-header sub-account so redundant single children can be hidden in detail mode
+        $directChildrenByParentCode = [];
+        foreach ($allAccounts as $acc) {
+            $pCode = $parentCodeMap[$acc->code] ?? $acc->parent?->code;
+            if ($pCode !== null && $pCode !== '') {
+                $directChildrenByParentCode[(string) $pCode][] = $acc;
+            }
+        }
+
+        $hiddenSingleChildCodes = [];
+        $collapsedHeaderDrilldownIds = [];
+        if ($viewType === 'detail') {
+            foreach ($allAccounts as $acc) {
+                if (!$acc->is_header) {
+                    continue;
+                }
+                $directChildren = $directChildrenByParentCode[(string) $acc->code] ?? [];
+                if (count($directChildren) === 1 && !$directChildren[0]->is_header) {
+                    $onlyChild = $directChildren[0];
+                    $hiddenSingleChildCodes[(string) $onlyChild->code] = true;
+                    $collapsedHeaderDrilldownIds[(string) $acc->code] = $onlyChild->id;
+                }
+            }
+        }
+
         // Categorize into sections
         $revenueItems          = [];
         $cogsItems             = [];
@@ -173,22 +198,30 @@ class GenerateIncomeStatementReport
         $otherExpenseItems     = [];
 
         foreach ($allAccounts as $acc) {
+            if (isset($hiddenSingleChildCodes[(string) $acc->code])) {
+                continue;
+            }
+
             $level = $levelsById[$acc->id] ?? 1;
+            $drilldownAccountId = !$acc->is_header
+                ? $acc->id
+                : ($collapsedHeaderDrilldownIds[(string) $acc->code] ?? null);
 
             $itemData = [
-                'id'             => $acc->id,
-                'code'           => $acc->code,
-                'name'           => $acc->name,
-                'is_header'      => $acc->is_header,
-                'level'          => $level,
-                'parent_id'      => $acc->parent_id,
-                'parent_code'    => $parentCodeMap[$acc->code] ?? $acc->parent?->code,
-                'balance'        => $cumCurrent[$acc->id]['total'],
-                'balance_toko'   => $cumCurrent[$acc->id]['toko'],
-                'balance_gudang' => $cumCurrent[$acc->id]['gudang'],
-                'ytd_total'      => $cumYtd[$acc->id]['total'],
-                'ytd_toko'       => $cumYtd[$acc->id]['toko'],
-                'ytd_gudang'     => $cumYtd[$acc->id]['gudang'],
+                'id'                   => $acc->id,
+                'drilldown_account_id' => $drilldownAccountId,
+                'code'                 => $acc->code,
+                'name'                 => $acc->name,
+                'is_header'            => $acc->is_header,
+                'level'                => $level,
+                'parent_id'            => $acc->parent_id,
+                'parent_code'          => $parentCodeMap[$acc->code] ?? $acc->parent?->code,
+                'balance'              => $cumCurrent[$acc->id]['total'],
+                'balance_toko'         => $cumCurrent[$acc->id]['toko'],
+                'balance_gudang'       => $cumCurrent[$acc->id]['gudang'],
+                'ytd_total'            => $cumYtd[$acc->id]['total'],
+                'ytd_toko'             => $cumYtd[$acc->id]['toko'],
+                'ytd_gudang'           => $cumYtd[$acc->id]['gudang'],
             ];
 
             if ($viewType === 'summary' && !$acc->is_header) {

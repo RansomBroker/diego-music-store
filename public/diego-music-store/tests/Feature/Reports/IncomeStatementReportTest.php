@@ -154,6 +154,44 @@ class IncomeStatementReportTest extends TestCase
     }
 
     /** @test */
+    public function it_hides_single_leaf_sub_account_in_detail_mode_but_keeps_multiple_sub_accounts()
+    {
+        // Add a second child under 6-0000 so 6-0000 has 2 sub-accounts, while 4-0000 and 5-0000 each have only 1 sub-account
+        $expHeader = Account::where('code', '6-0000')->firstOrFail();
+        Account::create([
+            'code' => '6-2000',
+            'name' => 'Beban Listrik',
+            'classification' => 'expense',
+            'is_header' => false,
+            'parent_id' => $expHeader->id,
+            'is_active' => true,
+        ]);
+
+        $report = (new GenerateIncomeStatementReport())->execute(
+            now()->startOfMonth()->toDateString(),
+            now()->toDateString(),
+            $this->branch->id,
+            'detail',
+            'all'
+        );
+
+        // 5-0000 has only 1 child (5-1000) -> 5-1000 hidden, 5-0000 keeps drilldown_account_id pointing to 5-1000
+        $cogsCodes = array_column($report['cogs']['items'], 'code');
+        $this->assertContains('5-0000', $cogsCodes);
+        $this->assertNotContains('5-1000', $cogsCodes);
+
+        $hppChild = Account::where('code', '5-1000')->firstOrFail();
+        $cogsHeaderItem = collect($report['cogs']['items'])->firstWhere('code', '5-0000');
+        $this->assertSame($hppChild->id, $cogsHeaderItem['drilldown_account_id']);
+
+        // 6-0000 has 2 children (6-1000, 6-2000) -> both remain visible
+        $expCodes = array_column($report['operating_expenses']['items'], 'code');
+        $this->assertContains('6-0000', $expCodes);
+        $this->assertContains('6-1000', $expCodes);
+        $this->assertContains('6-2000', $expCodes);
+    }
+
+    /** @test */
     public function it_can_export_pdf_and_csv_stream()
     {
         Livewire::actingAs($this->user)
