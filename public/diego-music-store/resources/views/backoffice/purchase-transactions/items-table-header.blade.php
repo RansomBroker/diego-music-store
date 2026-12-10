@@ -1,6 +1,6 @@
 @php
-    $cols = "minmax(280px, 3fr) 140px 100px 110px 110px 120px 160px 160px 120px 180px 160px";
-    $minWidth = 1980;
+    $cols = "minmax(260px, 3fr) 120px 80px 90px 85px 110px 155px 155px 95px 140px 200px";
+    $minWidth = 1720;
 @endphp
 
 <style>

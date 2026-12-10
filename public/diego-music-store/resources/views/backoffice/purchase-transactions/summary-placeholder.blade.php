@@ -51,7 +51,22 @@
 
         <div class="col-span-2 border-t border-gray-200 dark:border-gray-600 my-1"></div>
 
-        <div class="text-base font-bold text-gray-800 dark:text-white">Grand Total:</div>
+        @if(($shippingBorneBy ?? 'self_direct') === 'third_party' && ($shippingCost ?? 0) > 0)
+            <div class="text-sm font-semibold text-gray-700 dark:text-gray-300">
+                Total dengan Ongkir:
+                <span class="text-xs text-gray-400 block font-normal">(Nilai Perolehan / Masuk Persediaan &amp; HPP)</span>
+            </div>
+            <div class="text-sm font-bold text-right text-sky-600 dark:text-sky-400">
+                Rp {{ number_format($grandTotal + $shippingCost, 0, ',', '.') }}
+            </div>
+        @endif
+
+        <div class="text-base font-bold text-gray-800 dark:text-white">
+            Grand Total:
+            @if(($shippingBorneBy ?? 'self_direct') === 'third_party' && ($shippingCost ?? 0) > 0)
+                <span class="text-xs text-gray-400 block font-normal">(Tagihan ke Supplier)</span>
+            @endif
+        </div>
         <div class="text-lg font-extrabold text-right text-primary-600 dark:text-primary-400">
             Rp {{ number_format($grandTotal, 0, ',', '.') }}
         </div>

@@ -262,54 +262,6 @@ class PurchaseTransactionForm
                     ])
                     ->columnSpanFull(),
 
-                Section::make('Pajak & Diskon Global (Header)')
-                    ->schema([
-                        Hidden::make('tax_mode')->default('GLOBAL'),
-                        Grid::make(3)
-                            ->schema([
-                                Select::make('discount_type')
-                                    ->label('Tipe Diskon Global')
-                                    ->options([
-                                        'fixed' => 'Nominal (Rp)',
-                                        'percent' => 'Persentase (%)',
-                                    ])
-                                    ->default('fixed')
-                                    ->selectablePlaceholder(false)
-                                    ->live(),
-
-                                TextInput::make('discount_value')
-                                    ->label('Diskon Global')
-                                    ->rupiah(prefix: false, condition: fn ($get): bool => $get('discount_type') !== 'percent')
-                                    ->default(0)
-                                    ->prefix(fn ($get) => $get('discount_type') === 'percent' ? null : 'Rp')
-                                    ->suffix(fn ($get) => $get('discount_type') === 'percent' ? '%' : null)
-                                    ->reactive(),
-
-                                TextInput::make('tax_rate')
-                                    ->label('PPN Global (%)')
-                                    ->numeric()
-                                    ->default(0)
-                                    ->suffix('%')
-                                    ->visible(fn ($get) => $get('enable_tax'))
-                                    ->reactive(),
-
-                                TextInput::make('other_cost')
-                                    ->label('Biaya Lain-Lain')
-                                    ->rupiah()
-                                    ->default(0)
-                                    ->visible(fn ($get) => $get('enable_tax'))
-                                    ->reactive(),
-
-                                TextInput::make('pph_amount')
-                                    ->label('Potongan PPh')
-                                    ->rupiah()
-                                    ->default(0)
-                                    ->visible(fn ($get) => $get('enable_tax'))
-                                    ->reactive(),
-                            ]),
-                    ])
-                    ->columnSpanFull(),
-
                 Section::make('Informasi Pengiriman (Logistik)')
                     ->schema([
                         Grid::make(3)
@@ -418,7 +370,7 @@ class PurchaseTransactionForm
                                 ->hiddenLabel()
                                 ->content(fn () => view('backoffice.purchase-transactions.items-table-header'))
                                 ->extraAttributes([
-                                    'style' => 'min-width: 1980px;'
+                                    'style' => 'min-width: 1720px;'
                                 ]),
 
                             Repeater::make('items')
@@ -683,7 +635,6 @@ class PurchaseTransactionForm
                                                         $newBuyPrice = (int) round(FormatHelper::parseRupiah($get('price')));
                                                         $tiers = \App\Models\PricingTier::query()
                                                             ->forBranch($branchId)
-                                                            ->where('censor_prices', false)
                                                             ->orderBy('id')
                                                             ->get();
 
@@ -801,7 +752,7 @@ class PurchaseTransactionForm
                                 ])
                                 ->minItems(1)
                                 ->extraAttributes([
-                                    'style' => 'min-width: 1980px;'
+                                    'style' => 'min-width: 1720px;'
                                 ]),
                         ])
                         ->extraAttributes([
@@ -860,6 +811,54 @@ class PurchaseTransactionForm
                             }",
                             'x-on:scroll' => "\$el.querySelectorAll('[data-frozen-header]').forEach(function(el){ el.style.transform = 'translateX(' + \$el.scrollLeft + 'px)'; }); syncPanels();",
                         ]),
+                    ])
+                    ->columnSpanFull(),
+
+                Section::make('Pajak & Diskon Global (Header)')
+                    ->schema([
+                        Hidden::make('tax_mode')->default('GLOBAL'),
+                        Grid::make(3)
+                            ->schema([
+                                Select::make('discount_type')
+                                    ->label('Tipe Diskon Global')
+                                    ->options([
+                                        'fixed' => 'Nominal (Rp)',
+                                        'percent' => 'Persentase (%)',
+                                    ])
+                                    ->default('fixed')
+                                    ->selectablePlaceholder(false)
+                                    ->live(),
+
+                                TextInput::make('discount_value')
+                                    ->label('Diskon Global')
+                                    ->rupiah(prefix: false, condition: fn ($get): bool => $get('discount_type') !== 'percent')
+                                    ->default(0)
+                                    ->prefix(fn ($get) => $get('discount_type') === 'percent' ? null : 'Rp')
+                                    ->suffix(fn ($get) => $get('discount_type') === 'percent' ? '%' : null)
+                                    ->reactive(),
+
+                                TextInput::make('tax_rate')
+                                    ->label('PPN Global (%)')
+                                    ->numeric()
+                                    ->default(0)
+                                    ->suffix('%')
+                                    ->visible(fn ($get) => $get('enable_tax'))
+                                    ->reactive(),
+
+                                TextInput::make('other_cost')
+                                    ->label('Biaya Lain-Lain')
+                                    ->rupiah()
+                                    ->default(0)
+                                    ->visible(fn ($get) => $get('enable_tax'))
+                                    ->reactive(),
+
+                                TextInput::make('pph_amount')
+                                    ->label('Potongan PPh')
+                                    ->rupiah()
+                                    ->default(0)
+                                    ->visible(fn ($get) => $get('enable_tax'))
+                                    ->reactive(),
+                            ]),
                     ])
                     ->columnSpanFull(),
 
