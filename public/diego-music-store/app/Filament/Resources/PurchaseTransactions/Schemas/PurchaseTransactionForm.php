@@ -370,7 +370,7 @@ class PurchaseTransactionForm
                                 ->hiddenLabel()
                                 ->content(fn () => view('backoffice.purchase-transactions.items-table-header'))
                                 ->extraAttributes([
-                                    'style' => 'min-width: 1720px;'
+                                    'style' => 'min-width: 1775px;'
                                 ]),
 
                             Repeater::make('items')
@@ -752,7 +752,7 @@ class PurchaseTransactionForm
                                 ])
                                 ->minItems(1)
                                 ->extraAttributes([
-                                    'style' => 'min-width: 1720px;'
+                                    'style' => 'min-width: 1775px;'
                                 ]),
                         ])
                         ->extraAttributes([
