@@ -69,12 +69,12 @@
 
             <x-pos.utility.button
                 type="button"
-                variant="danger"
+                variant="success"
                 size="sm"
                 icon="ph-lock-key"
                 wire:click="proceedCloseSession"
             >
-                Sudah Setor, Lanjut Tutup
+                Lanjut Tutup
             </x-pos.utility.button>
         </div>
     </div>
