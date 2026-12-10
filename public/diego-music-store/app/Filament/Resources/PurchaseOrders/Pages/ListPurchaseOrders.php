@@ -17,7 +17,7 @@ class ListPurchaseOrders extends ListRecords
     {
         return [
             CreateAction::make()
-                ->modalWidth(Width::Screen)
+                ->modalWidth(Width::Full)
                 ->using(fn (array $data): Model => app(CreatePurchaseOrderAction::class)->execute($data)),
         ];
     }

@@ -84,7 +84,7 @@ class PurchaseOrdersTable
             ])
             ->actions([
                 EditAction::make()
-                    ->modalWidth(Width::Screen)
+                    ->modalWidth(Width::Full)
                     ->visible(fn (Model $record) => $record->status === 'draft' && \App\Filament\Resources\PurchaseOrders\PurchaseOrderResource::canEdit($record))
                     ->mutateRecordDataUsing(function (Model $record, array $data): array {
                         $data['discount_type'] = $record->discount_type ?? 'fixed';
@@ -107,7 +107,7 @@ class PurchaseOrdersTable
                     ->using(fn (Model $record, array $data): Model => app(UpdatePurchaseOrderAction::class)->execute($record, $data)),
 
                 ViewAction::make()
-                    ->modalWidth(Width::Screen)
+                    ->modalWidth(Width::Full)
                     ->visible(fn (Model $record) => $record->status !== 'draft')
                     ->mutateRecordDataUsing(function (Model $record, array $data): array {
                         $data['discount_type'] = $record->discount_type ?? 'fixed';
