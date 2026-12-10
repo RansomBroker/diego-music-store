@@ -97,6 +97,9 @@ class PurchaseTransactionForm
                                                 foreach ($po->items as $item) {
                                                     $unit = $item->unit ?? $item->productVariant?->product?->unit;
                                                     $factor = $unit?->conversion_factor ?? 1;
+                                                    $masterCostPrice = (int) ($item->productVariant?->costPriceForBranch((int) $po->branch_id) ?? 0);
+                                                    $poBuyPrice = (int) ($item->price ?? 0);
+                                                    $priceChangedFromMaster = $poBuyPrice > 0 && $poBuyPrice !== $masterCostPrice;
                                                     $items[] = [
                                                         'product_variant_id' => $item->product_variant_id,
                                                         'qty_po' => $item->quantity,
@@ -106,7 +109,7 @@ class PurchaseTransactionForm
                                                         'unit_id' => $item->unit_id ?? $item->productVariant?->product?->unit_id,
                                                         'price' => $item->price,
                                                         'selling_price' => $item->productVariant?->priceForBranch((int) $po->branch_id) ?? 0,
-                                                        'update_cost_price' => false,
+                                                        'update_cost_price' => $priceChangedFromMaster,
                                                         'discount_value' => $item->discount_value,
                                                         'tax_rate' => $item->tax_rate,
                                                     ];
