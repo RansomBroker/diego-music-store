@@ -111,6 +111,7 @@ class CreatePurchaseTransaction
             $shippingBorneBy = $data['shipping_borne_by'] ?? 'self_direct';
             $shippingVendorId = $shippingBorneBy === 'third_party' ? ($data['shipping_vendor_id'] ?? null) : null;
             $shippingCarrierName = $shippingBorneBy === 'third_party' ? ($data['shipping_carrier_name'] ?? null) : null;
+            $shippingReceiptNo = $shippingBorneBy !== 'supplier' ? (trim((string) ($data['shipping_receipt_no'] ?? '')) ?: null) : null;
             $shippingPaymentAccountId = $shippingBorneBy === 'third_party' ? ($data['shipping_payment_account_id'] ?? null) : null;
             if ($shippingBorneBy === 'third_party' && $shippingVendorId && ($vendor = \App\Models\Supplier::find($shippingVendorId))) {
                 $shippingCarrierName = $vendor->name;
@@ -141,6 +142,7 @@ class CreatePurchaseTransaction
                 'shipping_borne_by' => $shippingBorneBy,
                 'shipping_vendor_id' => $shippingVendorId,
                 'shipping_carrier_name' => $shippingCarrierName,
+                'shipping_receipt_no' => $shippingReceiptNo,
                 'shipping_payment_account_id' => $shippingPaymentAccountId,
                 'tax_amount' => $taxAmount,
                 'pph_amount' => $pphAmount,

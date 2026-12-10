@@ -50,12 +50,23 @@ class UpdateSupplierPayment
                         continue;
                     }
 
+                    $itemType = $item['item_type'] ?? SupplierPaymentItem::TYPE_PURCHASE;
+                    $amountDue = intval($item['amount_due'] ?? 0);
+                    $adj = SupplierPaymentItem::resolveShippingAdjustment(
+                        $itemType,
+                        $amountDue,
+                        $amountPaid,
+                        (bool) ($item['is_final_settlement'] ?? false)
+                    );
+
                     SupplierPaymentItem::create([
                         'supplier_payment_id' => $payment->id,
                         'purchase_transaction_id' => $item['purchase_transaction_id'],
-                        'item_type' => $item['item_type'] ?? SupplierPaymentItem::TYPE_PURCHASE,
-                        'amount_due' => intval($item['amount_due'] ?? 0),
+                        'item_type' => $itemType,
+                        'amount_due' => $amountDue,
                         'amount_paid' => $amountPaid,
+                        'adjustment_amount' => $adj['adjustment_amount'],
+                        'is_final_settlement' => $adj['is_final_settlement'],
                     ]);
 
                     $totalPaid += $amountPaid;

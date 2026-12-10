@@ -1,6 +1,6 @@
 @php
-    $cols = "50px minmax(200px, 2fr) 130px 130px 160px 160px 200px";
-    $minWidth = 1030;
+    $cols = "50px minmax(220px, 2fr) 120px 120px 150px 150px 180px 180px";
+    $minWidth = 1230;
 @endphp
 
 <style>
@@ -103,4 +103,5 @@
     <div>Total Tagihan</div>
     <div>Sisa Hutang</div>
     <div>Jumlah Bayar</div>
+    <div>Selisih / Final</div>
 </div>

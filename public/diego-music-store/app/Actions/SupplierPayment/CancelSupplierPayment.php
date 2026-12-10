@@ -25,14 +25,15 @@ class CancelSupplierPayment
             }
 
             if ($payment->status === 'posted') {
-                $totalPaid = $payment->items->sum('amount_paid');
-                if ($totalPaid <= 0) {
-                    $totalPaid = floatval($payment->total_amount);
+                $payment->loadMissing('items');
+                $totalSettled = $payment->items->sum(fn ($item) => $item->settledPayableAmount());
+                if ($totalSettled <= 0) {
+                    $totalSettled = floatval($payment->total_amount);
                 }
 
-                // Restore supplier outstanding debt
-                if ($totalPaid > 0 && $payment->supplier) {
-                    $payment->supplier->increment('outstanding_debt', $totalPaid);
+                // Restore supplier outstanding debt by settled principal payable
+                if ($totalSettled > 0 && $payment->supplier) {
+                    $payment->supplier->increment('outstanding_debt', $totalSettled);
                 }
 
                 // Void or cancel associated journal entry

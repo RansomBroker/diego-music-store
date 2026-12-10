@@ -35,6 +35,7 @@ class PurchaseTransaction extends Model
         'status', // draft, posted, cancelled
         'shipping_borne_by',
         'shipping_carrier_name',
+        'shipping_receipt_no',
         'shipping_vendor_id',
         'shipping_payment_account_id',
         'posted_at',
@@ -200,14 +201,15 @@ class PurchaseTransaction extends Model
             return 0;
         }
 
-        $paid = $this->supplierPaymentItems()
+        $settled = (int) $this->supplierPaymentItems()
             ->where('item_type', SupplierPaymentItem::TYPE_SHIPPING)
             ->whereHas('supplierPayment', function ($query) {
                 $query->where('status', 'posted');
             })
-            ->sum('amount_paid');
+            ->selectRaw('COALESCE(SUM(amount_paid - adjustment_amount), 0) as total_settled')
+            ->value('total_settled');
 
-        return max(0, (int) $this->shipping_cost - (int) $paid);
+        return max(0, (int) $this->shipping_cost - $settled);
     }
 
     public function shippingPaymentAccount(): BelongsTo

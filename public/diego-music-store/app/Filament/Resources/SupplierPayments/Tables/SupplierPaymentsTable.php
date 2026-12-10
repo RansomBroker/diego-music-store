@@ -75,7 +75,7 @@ class SupplierPaymentsTable
             ])
             ->actions([
                 EditAction::make()
-                    ->modalWidth('7xl')
+                    ->modalWidth(Width::Screen)
                     ->visible(fn ($record) => $record->status === 'draft' && \App\Filament\Resources\SupplierPayments\SupplierPaymentResource::canEdit($record))
                     ->mutateRecordDataUsing(function (Model $record, array $data): array {
                         /** @var \App\Models\SupplierPayment $payment */
@@ -95,7 +95,7 @@ class SupplierPaymentsTable
                     ->successNotificationTitle('Pelunasan Hutang Supplier berhasil diperbarui.'),
 
                 ViewAction::make()
-                    ->modalWidth('7xl')
+                    ->modalWidth(Width::Screen)
                     ->visible(fn ($record) => $record->status !== 'draft')
                     ->mutateRecordDataUsing(function (Model $record, array $data): array {
                         /** @var \App\Models\SupplierPayment $payment */

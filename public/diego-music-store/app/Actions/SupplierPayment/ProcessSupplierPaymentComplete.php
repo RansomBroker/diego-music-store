@@ -28,18 +28,44 @@ class ProcessSupplierPaymentComplete
             }
 
             // Sum up total paid from items to verify it matches total_amount
-            $totalPaid = $payment->items->sum('amount_paid');
+            $payment->loadMissing('items.purchaseTransaction');
+            $totalPaid = (int) $payment->items->sum('amount_paid');
             if ($totalPaid <= 0) {
                 throw new InvalidArgumentException('Total pelunasan harus lebih besar dari 0.');
             }
+
+            $consignmentPaid = 0;
+            $tradePayablePaid = 0;
+            $shippingAdjustmentNet = 0;
+
+            foreach ($payment->items as $item) {
+                $paidAmount = (int) $item->amount_paid;
+                if ($paidAmount <= 0) {
+                    continue;
+                }
+
+                $settledAmount = $item->settledPayableAmount();
+                if ($item->isShipping()) {
+                    $tradePayablePaid += $settledAmount;
+                    $shippingAdjustmentNet += (int) ($item->adjustment_amount ?? 0);
+                } elseif ($item->purchaseTransaction?->isConsignment()) {
+                    $consignmentPaid += $settledAmount;
+                } else {
+                    $tradePayablePaid += $settledAmount;
+                }
+            }
+
+            $totalSettledPayable = $tradePayablePaid + $consignmentPaid;
 
             // 1. Generate Journal Number using the payment's branch prefix
             $paymentBranchId = $payment->branch_id ? (int) $payment->branch_id : null;
             $journalNo = JournalEntry::generateEntryNo($paymentBranchId);
 
-            // 2. Decrement supplier outstanding debt
+            // 2. Decrement supplier outstanding debt by settled principal payable (never goes negative on shipping overage)
             $supplier = $payment->supplier;
-            $supplier->decrement('outstanding_debt', $totalPaid);
+            if ($totalSettledPayable > 0 && $supplier) {
+                $supplier->decrement('outstanding_debt', $totalSettledPayable);
+            }
 
             // 3. Update status to posted
             $payment->update([
@@ -69,25 +95,6 @@ class ProcessSupplierPaymentComplete
             $resolveAccount = function($code, $defaultName = 'Default Account', $classification = 'liability') use ($paymentBranchId) {
                 return \App\Helpers\AccountHelper::resolveAccountId($code, $defaultName, $classification, $paymentBranchId);
             };
-
-            $payment->loadMissing('items.purchaseTransaction');
-            $consignmentPaid = 0;
-            $tradePayablePaid = 0;
-
-            foreach ($payment->items as $item) {
-                $paidAmount = (int) $item->amount_paid;
-                if ($paidAmount <= 0) {
-                    continue;
-                }
-
-                if ($item->isShipping()) {
-                    $tradePayablePaid += $paidAmount;
-                } elseif ($item->purchaseTransaction?->isConsignment()) {
-                    $consignmentPaid += $paidAmount;
-                } else {
-                    $tradePayablePaid += $paidAmount;
-                }
-            }
 
             $cashBankAccountId = $payment->account_id; // Cash/Bank account chosen in the payment form
 
@@ -122,7 +129,34 @@ class ProcessSupplierPaymentComplete
                 ]);
             }
 
-            // Credit: Kas/Bank (reducing asset)
+            // Selisih Estimasi Ongkir vs Tagihan Aktual Ekspedisi -> 511201001 BIAYA ANGKUT PEMBELIAN
+            if ($shippingAdjustmentNet !== 0) {
+                $freightAdjAccId = \App\Helpers\AccountHelper::resolveAccountId(
+                    '511201001',
+                    'BIAYA ANGKUT PEMBELIAN',
+                    'cost',
+                    $paymentBranchId
+                );
+                if ($shippingAdjustmentNet > 0) {
+                    JournalItem::create([
+                        'journal_entry_id' => $journalEntry->id,
+                        'account_id' => $freightAdjAccId,
+                        'debit' => $shippingAdjustmentNet,
+                        'credit' => 0,
+                        'notes' => "Selisih Tambah Ongkir Ekspedisi ({$supplier->name})",
+                    ]);
+                } else {
+                    JournalItem::create([
+                        'journal_entry_id' => $journalEntry->id,
+                        'account_id' => $freightAdjAccId,
+                        'debit' => 0,
+                        'credit' => abs($shippingAdjustmentNet),
+                        'notes' => "Selisih Kurang Ongkir Ekspedisi ({$supplier->name})",
+                    ]);
+                }
+            }
+
+            // Credit: Kas/Bank (reducing asset by actual cash paid)
             JournalItem::create([
                 'journal_entry_id' => $journalEntry->id,
                 'account_id' => $cashBankAccountId,

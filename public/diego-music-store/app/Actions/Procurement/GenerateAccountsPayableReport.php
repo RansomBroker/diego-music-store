@@ -227,6 +227,7 @@ class GenerateAccountsPayableReport
             $shippingQuery->where(function ($q) use ($s) {
                 $q->where('transaction_no', 'LIKE', "%{$s}%")
                   ->orWhere('invoice_number', 'LIKE', "%{$s}%")
+                  ->orWhere('shipping_receipt_no', 'LIKE', "%{$s}%")
                   ->orWhereHas('shippingVendor', function ($sq) use ($s) {
                       $sq->where('name', 'LIKE', "%{$s}%");
                   });
@@ -245,7 +246,7 @@ class GenerateAccountsPayableReport
                         && $pay->payment_date
                         && Carbon::parse($pay->payment_date)->format('Y-m-d') <= $asOfDate;
                 })
-                ->sum('amount_paid');
+                ->sum(fn ($item) => $item->settledPayableAmount());
 
             $paid = min($grand, $paidPayments);
             $unpaid = max(0, $grand - $paid);
@@ -295,11 +296,16 @@ class GenerateAccountsPayableReport
             $vendorName = $pt->shippingVendor?->name ?? ($pt->shipping_carrier_name ?: 'Vendor Ekspedisi');
             $vendorPhone = $pt->shippingVendor?->phone ?? '-';
 
+            $receiptLabel = filled($pt->shipping_receipt_no)
+                ? "Resi: {$pt->shipping_receipt_no}"
+                : ($pt->invoice_number ?: '-');
+
             $invoices[] = [
-                'id'             => $pt->id,
-                'transaction_no' => $pt->transaction_no . ' (Ongkir)',
-                'invoice_number' => $pt->invoice_number ?: '-',
-                'purchase_type'  => 'Ongkir Pihak Ke-3',
+                'id'                  => $pt->id,
+                'transaction_no'      => $pt->transaction_no . ' (Ongkir)',
+                'invoice_number'      => $receiptLabel,
+                'shipping_receipt_no' => $pt->shipping_receipt_no,
+                'purchase_type'       => 'Ongkir Pihak Ke-3',
                 'date'           => Carbon::parse($pt->transaction_date)->format('Y-m-d'),
                 'due_date'       => $dueDateFormatted,
                 'supplier_id'    => $vendorId,

@@ -75,6 +75,7 @@ class PurchaseTransactionForm
                                                 $set('shipping_borne_by', $po->shipping_borne_by);
                                                 $set('shipping_vendor_id', $po->shipping_vendor_id);
                                                 $set('shipping_carrier_name', $po->shipping_carrier_name);
+                                                $set('shipping_receipt_no', $po->shipping_receipt_no);
                                                 $set('shipping_payment_account_id', $po->shipping_payment_account_id);
                                                 $set('shipping_cost', $po->other_cost);
                                                 
@@ -388,6 +389,12 @@ class PurchaseTransactionForm
 
                                 \Filament\Forms\Components\Hidden::make('shipping_payment_account_id')
                                     ->dehydrated(),
+
+                                TextInput::make('shipping_receipt_no')
+                                    ->label('No. Resi Ekspedisi')
+                                    ->placeholder('Contoh: JNT-123456789 / Resi Kargo')
+                                    ->maxLength(100)
+                                    ->visible(fn ($get) => $get('shipping_borne_by') !== 'supplier'),
 
                                 TextInput::make('shipping_cost')
                                     ->label('Biaya Kirim (Ongkir)')

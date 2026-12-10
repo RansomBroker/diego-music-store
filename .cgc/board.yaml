@@ -18,7 +18,7 @@ columns:
 - id: done
   label: Done
   description: Selesai & terverifikasi
-next_task_number: 26
+next_task_number: 27
 tasks:
 - id: TASK-001
   prd_id: PRD-001-sensor-harga-menyeluruh-front-office-sesuai-pric
@@ -11627,4 +11627,577 @@ tasks:
     submitted_at: '2026-12-09T02:40:34.298870+00:00'
   created_at: '2026-12-09T01:23:43.876453+00:00'
   updated_at: '2026-12-09T02:40:34.298894+00:00'
-updated_at: '2026-12-09T02:40:34.299108+00:00'
+- id: TASK-026
+  prd_id: PRD-026-rekonsiliasi-ongkir-ekspedisi-kolom-no-resi-di-p
+  epic_id: ''
+  title: 'Rekonsiliasi Ongkir Ekspedisi: Kolom No. Resi di Pembelian & Penyesuaian
+    Selisih Estimasi Ongkir saat Pelunasan Hutang'
+  summary: Tambahkan kolom No. Resi (`shipping_receipt_no`) pada PO/Transaksi Pembelian
+    untuk rekonsiliasi tagihan bulanan ekspedisi, serta fitur penyesuaian selisih
+    estimasi ongkir vs tagihan aktual pada Pelunasan Hutang (`SupplierPayment`) yang
+    otomatis menjurnal selisihnya ke `511201001 - BIAYA ANGKUT PEMBELIAN` per cabang.
+  status: testing
+  priority: high
+  entities:
+  - PurchaseTransaction
+  - PurchaseOrder
+  - SupplierPayment
+  - SupplierPaymentItem
+  - Supplier
+  - JournalEntry
+  - JournalItem
+  - Account
+  - Branch
+  affected_pages:
+  - surface: 'Action/Service: EnsureBranchCoaAccounts'
+    surface_type: action_service
+    path: app/Actions/Branch/EnsureBranchCoaAccounts.php
+    stack: laravel
+    confidence: high
+    match_level: domain_contract
+    matched_entities:
+    - Account
+    - JournalEntry
+    - JournalItem
+    access_types:
+    - CONTRACT_REQUIRED
+    - READS
+    - WRITES
+    matched_fields:
+    - account_id
+    - branch_id
+    - journal_entry_id
+    lines:
+    - 64
+    - 65
+    - 103
+    - 107
+    - 298
+    pinned: true
+    via: GR-ACCOUNTING-COA-DYNAMIC
+  - surface: AccountHelper
+    surface_type: php_module
+    path: app/Helpers/AccountHelper.php
+    stack: laravel
+    confidence: high
+    match_level: domain_contract
+    matched_entities:
+    - Account
+    access_types:
+    - CONTRACT_REQUIRED
+    - READS
+    - WRITES
+    matched_fields:
+    - branch_id
+    lines:
+    - 59
+    - 85
+    - 94
+    - 106
+    - 124
+    pinned: true
+    via: GR-ACCOUNTING-COA-DYNAMIC
+  - surface: 'Contract (Resolusi Akun COA Dinamis (Tanpa Hardcode Nama/ID Akun) &
+      Jurnal Terisolasi Cabang): Account'
+    surface_type: domain_contract
+    path: app/Models/Account.php
+    stack: guardrail
+    confidence: high
+    match_level: domain_contract
+    matched_entities: []
+    access_types:
+    - CONTRACT_REQUIRED
+    pinned: true
+    via: GR-ACCOUNTING-COA-DYNAMIC
+  - surface: 'Contract (Template Dokumen Cetak & PDF Wajib Ikut ReceiptSetting): ReceiptSetting'
+    surface_type: domain_contract
+    path: app/Models/ReceiptSetting.php
+    stack: guardrail
+    confidence: high
+    match_level: domain_contract
+    matched_entities: []
+    access_types:
+    - CONTRACT_REQUIRED
+    pinned: true
+    via: GR-AUTO-PRINT-TEMPLATE
+  - surface: 'Filament Page: PurchaseReport'
+    surface_type: filament_page
+    path: app/Filament/Pages/Reports/PurchaseReport.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - PurchaseTransaction
+    - Supplier
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    - name
+    - shipping_cost
+    lines:
+    - 67
+    - 160
+    - 161
+    - 162
+    - 198
+  - surface: 'Filament Resource: DeliveryOrdersTable'
+    surface_type: filament_resource
+    path: app/Filament/Resources/DeliveryOrders/Tables/DeliveryOrdersTable.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - DeliveryOrder
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - shipping_cost
+    lines:
+    - 81
+  - surface: 'Filament Resource: PurchaseTransactionForm'
+    surface_type: filament_resource
+    path: app/Filament/Resources/PurchaseTransactions/Schemas/PurchaseTransactionForm.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - ProductBranchStock
+    - PurchaseOrder
+    - Supplier
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    - name
+    - shipping_borne_by
+    - shipping_vendor_id
+    - status
+    lines:
+    - 56
+    - 66
+    - 336
+    - 337
+    - 356
+  - surface: 'Filament Resource: SalesInvoiceForm'
+    surface_type: filament_resource
+    path: app/Filament/Resources/SalesInvoices/Schemas/SalesInvoiceForm.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - SalesInvoice
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    - shipping_cost
+    lines:
+    - 29
+  - surface: 'Filament Resource: SupplierPaymentForm'
+    surface_type: filament_resource
+    path: app/Filament/Resources/SupplierPayments/Schemas/SupplierPaymentForm.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - PurchaseTransaction
+    - Supplier
+    - SupplierPaymentItem
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - amount_due
+    - amount_paid
+    - branch_id
+    - item_type
+    - name
+    - shipping_borne_by
+    - shipping_cost
+    - shipping_vendor_id
+    lines:
+    - 65
+    - 164
+    - 210
+    - 276
+    - 278
+  - surface: 'Filament Resource: SuppliersTable'
+    surface_type: filament_resource
+    path: app/Filament/Resources/Suppliers/Tables/SuppliersTable.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Supplier
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - outstanding_debt
+    lines:
+    - 26
+    - 34
+    - 35
+    - 42
+    - 43
+  - surface: 'Blade View: backoffice.sales-invoices.print'
+    surface_type: blade_view
+    path: resources/views/backoffice/sales-invoices/print.blade.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - SalesInvoice
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - shipping_cost
+    via: app/Http/Controllers/BackOffice/SalesInvoicePrintController.php
+  - surface: 'Blade View: filament.pages.reports.supplier-payment-report'
+    surface_type: blade_view
+    path: resources/views/filament/pages/reports/supplier-payment-report.blade.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Supplier
+    - SupplierPayment
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - amount_due
+    - amount_paid
+    via: app/Filament/Pages/Reports/SupplierPaymentReport.php
+  - surface: 'Blade View: livewire.pos-customer-payments.components.create-modal'
+    surface_type: blade_view
+    path: resources/views/livewire/pos-customer-payments/components/create-modal.blade.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Customer
+    access_types:
+    - DISPLAYS
+    matched_fields:
+    - amount_due
+    - amount_paid
+    lines:
+    - 38
+  - surface: 'Blade View: livewire.pos-supplier-payments.components.create-modal'
+    surface_type: blade_view
+    path: resources/views/livewire/pos-supplier-payments/components/create-modal.blade.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Customer
+    access_types:
+    - DISPLAYS
+    matched_fields:
+    - amount_due
+    - amount_paid
+    - outstanding_debt
+    lines:
+    - 32
+  - surface: 'Export/Report: GenerateAccountsPayableReport'
+    surface_type: export_report
+    path: app/Actions/Procurement/GenerateAccountsPayableReport.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - PurchaseTransaction
+    - Supplier
+    access_types:
+    - READS
+    matched_fields:
+    - branch_id
+    - name
+    - shipping_borne_by
+    - shipping_cost
+    - shipping_vendor_id
+    - status
+    lines:
+    - 33
+    - 35
+    - 37
+    - 183
+    - 210
+  - surface: 'Export/Report: GeneratePurchaseReport'
+    surface_type: export_report
+    path: app/Actions/Procurement/GeneratePurchaseReport.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - PurchaseTransaction
+    - Supplier
+    access_types:
+    - READS
+    matched_fields:
+    - branch_id
+    - name
+    - shipping_cost
+    - status
+    lines:
+    - 38
+    - 40
+    - 168
+  - surface: 'Action/Service: ImportCustomers'
+    surface_type: action_service
+    path: app/Actions/Customer/ImportCustomers.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Customer
+    access_types:
+    - READS
+    - WRITES
+    matched_fields:
+    - outstanding_debt
+    lines:
+    - 3
+    - 18
+    - 86
+    - 157
+    - 165
+  - surface: 'Action/Service: CreatePurchaseOrder'
+    surface_type: action_service
+    path: app/Actions/Procurement/CreatePurchaseOrder.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - PurchaseOrder
+    - PurchaseOrderItem
+    - Supplier
+    access_types:
+    - READS
+    - WRITES
+    matched_fields:
+    - branch_id
+    - discount_amount
+    - discount_type
+    - discount_value
+    - name
+    - notes
+    - price
+    - product_variant_id
+    lines:
+    - 16
+    - 18
+    - 30
+    - 34
+    - 76
+  - surface: 'Action/Service: CreatePurchaseTransaction'
+    surface_type: action_service
+    path: app/Actions/Procurement/CreatePurchaseTransaction.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - ProductBranchPrice
+    - ProductBranchStock
+    - PurchaseOrder
+    - PurchaseTransaction
+    - PurchaseTransactionDetail
+    - Supplier
+    access_types:
+    - READS
+    - WRITES
+    matched_fields:
+    - branch_id
+    - discount
+    - discount_type
+    - discount_value
+    - name
+    - price
+    - product_variant_id
+    - purchase_transaction_id
+    lines:
+    - 16
+    - 18
+    - 29
+    - 33
+    - 44
+  - surface: 'Action/Service: PostPurchaseTransaction'
+    surface_type: action_service
+    path: app/Actions/Procurement/PostPurchaseTransaction.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Account
+    - JournalEntry
+    - JournalItem
+    - ProductBranchPrice
+    - ProductBranchStock
+    - PurchaseTransaction
+    - PurchaseTransactionDetail
+    - Supplier
+    access_types:
+    - READS
+    - WRITES
+    matched_fields:
+    - account_id
+    - branch_id
+    - credit
+    - debit
+    - discount
+    - discount_type
+    - discount_value
+    - journal_entry_id
+    lines:
+    - 16
+    - 17
+    - 19
+    - 27
+    - 58
+  checklist:
+  - text: '[Guardrail GR-ACCOUNTING-COA-DYNAMIC] Resolusi Akun COA Dinamis (Tanpa
+      Hardcode Nama/ID Akun) & Jurnal Terisolasi Cabang: Dilarang keras lookup akun
+      COA berdasarkan nama string mentah (Account::where(''name'', ...)) atau hardcode
+      account_id angka. Wajib resolve akun per branch_id berurutan via: (1) FK/setting
+      entitas (Branch/PaymentMethod/Product/Supplier/EnsureBranchCoaAccounts), (2)
+      AccountHelper::findByCode($code, $branchId), atau (3) classification/account_subtype
+      dengan is_header=false. Setiap jurnal wajib balanced (debit == credit), ter-scope
+      branch_id, dan menghormati MonthlyClosing.'
+    done: false
+  - text: '[Guardrail GR-AUTO-MULTI-BRANCH] Isolasi Ketat Multi-Cabang (Query, Dropdown,
+      Setting & Cache): Setiap query daftar, dropdown pilihan produk/kategori/tier
+      (termasuk PO, Pembelian, Transfer, & POS), validasi unique/exists, cache key,
+      dan provisioning cabang baru wajib ter-scope ke branch_id cabang aktif/terpilih.
+      Wajib sertakan test 2 cabang (Cabang A vs Cabang B).'
+    done: false
+  - text: '[Guardrail GR-AUTO-BRANCH-PRICING] Harga Jual, Harga Beli & HPP Produk
+      Wajib Per Cabang: Dilarang membaca/menulis harga utama langsung dari kolom global
+      product_variants (price/cost_price/hpp) untuk shared SKU. Wajib gunakan ProductVariant::getBranchPricing($branchId),
+      priceForBranch($branchId), costPriceForBranch($branchId), dan hppForBranch($branchId).'
+    done: false
+  revisions: []
+  test_evidence:
+  - changed_files:
+    - public/diego-music-store/database/migrations/2026_12_10_084500_add_shipping_receipt_and_adjustment_fields.php
+    - public/diego-music-store/app/Models/PurchaseOrder.php
+    - public/diego-music-store/app/Models/PurchaseTransaction.php
+    - public/diego-music-store/app/Models/SupplierPaymentItem.php
+    - public/diego-music-store/app/Actions/Procurement/CreatePurchaseOrder.php
+    - public/diego-music-store/app/Actions/Procurement/UpdatePurchaseOrder.php
+    - public/diego-music-store/app/Actions/Procurement/CreatePurchaseTransaction.php
+    - public/diego-music-store/app/Actions/Procurement/UpdatePurchaseTransaction.php
+    - public/diego-music-store/app/Actions/Procurement/GenerateAccountsPayableReport.php
+    - public/diego-music-store/app/Actions/SupplierPayment/CreateSupplierPayment.php
+    - public/diego-music-store/app/Actions/SupplierPayment/UpdateSupplierPayment.php
+    - public/diego-music-store/app/Actions/SupplierPayment/ProcessSupplierPaymentComplete.php
+    - public/diego-music-store/app/Actions/SupplierPayment/CancelSupplierPayment.php
+    - public/diego-music-store/app/Filament/Resources/PurchaseOrders/Schemas/PurchaseOrderForm.php
+    - public/diego-music-store/app/Filament/Resources/PurchaseTransactions/Schemas/PurchaseTransactionForm.php
+    - public/diego-music-store/app/Filament/Resources/PurchaseTransactions/Tables/PurchaseTransactionsTable.php
+    - public/diego-music-store/app/Filament/Resources/SupplierPayments/Schemas/SupplierPaymentForm.php
+    - public/diego-music-store/resources/views/backoffice/supplier-payments/items-table-header.blade.php
+    - public/diego-music-store/resources/views/backoffice/supplier-payments/summary-placeholder.blade.php
+    - public/diego-music-store/tests/Feature/ShippingReceiptAndAdjustmentSettlementTest.php
+    test_summary: 'Migration 2026_12_10_084500_add_shipping_receipt_and_adjustment_fields
+      DONE. PHPUnit ShippingReceiptAndAdjustmentSettlementTest: 1 passed (34 assertions)
+      covering PO->PT shipping_receipt_no, AP report search by resi, overage (+50k
+      Debit 511201001), underage final (-50k Credit 511201001), partial payment, cancel
+      rollback, and strict 2-branch isolation.'
+    impact_verified:
+    - note: Input No. Resi Ekspedisi ditambahkan di seksi Logistik PO & otomatis ter-copy
+        ke Transaksi Pembelian
+      path: public/diego-music-store/app/Filament/Resources/PurchaseOrders/Schemas/PurchaseOrderForm.php
+      verified: true
+    - note: Input & kolom pencarian No. Resi ditambahkan di form & tabel Transaksi
+        Pembelian
+      path: public/diego-music-store/app/Filament/Resources/PurchaseTransactions/Schemas/PurchaseTransactionForm.php
+      verified: true
+    - note: Menampilkan No. Resi pada [Ongkir Pihak Ke-3], mendukung input bayar >
+        estimasi, toggle Lunas Final untuk bayar < estimasi, dan ringkasan selisih
+        ongkir
+      path: public/diego-music-store/app/Filament/Resources/SupplierPayments/Schemas/SupplierPaymentForm.php
+      verified: true
+    - note: Jurnal otomatis balanced untuk selisih tambah/kurang ke COA 511201001
+        per cabang & rollback saldo hutang akurat pada CancelSupplierPayment
+      path: public/diego-music-store/app/Actions/SupplierPayment/ProcessSupplierPaymentComplete.php
+      verified: true
+    - note: Pencarian berdasarkan No. Resi & perhitungan sisa hutang ongkir memakai
+        settledPayableAmount()
+      path: public/diego-music-store/app/Actions/Procurement/GenerateAccountsPayableReport.php
+      verified: true
+    submitted_at: '2026-12-10T01:49:09.392752+00:00'
+  - changed_files:
+    - .cgc/uat/TASK-026.mjs
+    test_summary: '[Business-Flow UAT TASK-026] FAILED: 2/2 steps (60.87s) | Videos:
+      1 file(s)'
+    impact_verified:
+    - path: .cgc/uat-evidence/TASK-026-recording.webm
+      verified: false
+      note: '[Video] Recording'
+    submitted_at: '2026-12-10T02:04:11.527558+00:00'
+  - changed_files:
+    - .cgc/uat/TASK-026.mjs
+    test_summary: '[Business-Flow UAT TASK-026] FAILED: 2/2 steps (56.17s) | Videos:
+      1 file(s)'
+    impact_verified:
+    - path: .cgc/uat-evidence/TASK-026-recording.webm
+      verified: false
+      note: '[Video] Rekaman Video UAT TASK-026'
+    submitted_at: '2026-12-10T02:05:58.438275+00:00'
+  - changed_files:
+    - .cgc/uat/TASK-026.mjs
+    test_summary: '[Business-Flow UAT TASK-026] FAILED: 3/3 steps (72.75s) | Videos:
+      1 file(s) | Screenshots: 1 file(s)'
+    impact_verified:
+    - path: .cgc/uat-evidence/TASK-026-recording.webm
+      verified: false
+      note: '[Video] Rekaman Video UAT TASK-026'
+    - path: .cgc/uat-evidence/TASK-026-01-po-dengan-no-resi.png
+      verified: false
+      note: 1. PO Approved dengan No. Resi RESI-UAT26-PO01 & Ongkir Rp 100.000
+    submitted_at: '2026-12-10T02:07:55.099814+00:00'
+  - changed_files:
+    - .cgc/uat/TASK-026.mjs
+    test_summary: '[Business-Flow UAT TASK-026] FAILED: 3/3 steps (76.27s) | Videos:
+      1 file(s) | Screenshots: 1 file(s)'
+    impact_verified:
+    - path: .cgc/uat-evidence/TASK-026-recording.webm
+      verified: false
+      note: '[Video] Rekaman Video UAT TASK-026'
+    - path: .cgc/uat-evidence/TASK-026-01-po-dengan-no-resi.png
+      verified: false
+      note: 1. PO Approved dengan No. Resi RESI-UAT26-PO01 & Ongkir Rp 100.000
+    submitted_at: '2026-12-10T02:09:41.444510+00:00'
+  - changed_files:
+    - .cgc/uat/TASK-026.mjs
+    test_summary: '[Business-Flow UAT TASK-026] PASSED: 7/7 steps (93.5s) | COA/DB
+      Checks: 1/1 passed | Videos: 1 file(s) | Screenshots: 4 file(s)'
+    impact_verified:
+    - path: .cgc/uat-evidence/TASK-026-recording.webm
+      verified: true
+      note: '[Video] Rekaman Video UAT TASK-026'
+    - path: .cgc/uat-evidence/TASK-026-01-po-dengan-no-resi.png
+      verified: true
+      note: 1. PO Approved dengan No. Resi RESI-UAT26-PO01 & Ongkir Rp 100.000
+    - path: .cgc/uat-evidence/TASK-026-02-tabel-pembelian-no-resi.png
+      verified: true
+      note: 2. Tabel Transaksi Pembelian menampilkan & mencari No. Resi (RESI-UAT26-PO01
+        & RESI-UAT26-DIR02)
+    - path: .cgc/uat-evidence/TASK-026-03-pelunasan-ongkir-selisih.png
+      verified: true
+      note: '3. Pelunasan Ongkir: +Rp 25.000 (Tambah) & -Rp 20.000 (Kurang Final)
+        + Ringkasan COA 511201001'
+    - path: .cgc/uat-evidence/TASK-026-04-pelunasan-posted.png
+      verified: true
+      note: 4. Pelunasan Hutang Ekspedisi berhasil diposting (Rp 305.000)
+    submitted_at: '2026-12-10T02:11:55.628650+00:00'
+  created_at: '2026-12-10T01:37:51.647615+00:00'
+  updated_at: '2026-12-10T02:11:55.628675+00:00'
+updated_at: '2026-12-10T02:11:55.628864+00:00'

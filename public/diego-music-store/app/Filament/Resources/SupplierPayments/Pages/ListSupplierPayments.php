@@ -17,7 +17,7 @@ class ListSupplierPayments extends ListRecords
     {
         return [
             CreateAction::make()
-                ->modalWidth('7xl')
+                ->modalWidth(Width::Screen)
                 ->using(fn (array $data): Model => app(CreateSupplierPaymentAction::class)->execute($data))
                 ->successNotificationTitle('Pelunasan Hutang Supplier berhasil dibuat.'),
         ];

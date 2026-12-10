@@ -50,6 +50,12 @@ class PurchaseTransactionsTable
                     ->sortable()
                     ->placeholder('-'),
 
+                TextColumn::make('shipping_receipt_no')
+                    ->label('No. Resi')
+                    ->searchable()
+                    ->placeholder('-')
+                    ->toggleable(),
+
                 TextColumn::make('supplier.name')
                     ->label('Supplier')
                     ->searchable()

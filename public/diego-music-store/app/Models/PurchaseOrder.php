@@ -32,6 +32,7 @@ class PurchaseOrder extends Model
         'grand_total',
         'shipping_borne_by',
         'shipping_carrier_name',
+        'shipping_receipt_no',
         'shipping_vendor_id',
         'shipping_payment_account_id',
         'notes',

@@ -129,6 +129,9 @@ class UpdatePurchaseTransaction
                 ? (array_key_exists('shipping_vendor_id', $data) ? $data['shipping_vendor_id'] : $pt->shipping_vendor_id)
                 : null;
             $shippingCarrierName = $shippingBorneBy === 'third_party' ? ($data['shipping_carrier_name'] ?? $pt->shipping_carrier_name) : null;
+            $shippingReceiptNo = $shippingBorneBy !== 'supplier'
+                ? (array_key_exists('shipping_receipt_no', $data) ? (trim((string) ($data['shipping_receipt_no'] ?? '')) ?: null) : $pt->shipping_receipt_no)
+                : null;
             $shippingPaymentAccountId = $shippingBorneBy === 'third_party' ? ($data['shipping_payment_account_id'] ?? $pt->shipping_payment_account_id) : null;
             if ($shippingBorneBy === 'third_party' && $shippingVendorId && ($vendor = \App\Models\Supplier::find($shippingVendorId))) {
                 $shippingCarrierName = $vendor->name;
@@ -161,6 +164,7 @@ class UpdatePurchaseTransaction
                 'shipping_borne_by' => $shippingBorneBy,
                 'shipping_vendor_id' => $shippingVendorId,
                 'shipping_carrier_name' => $shippingCarrierName,
+                'shipping_receipt_no' => $shippingReceiptNo,
                 'shipping_payment_account_id' => $shippingPaymentAccountId,
                 'tax_amount' => $taxAmount,
                 'pph_amount' => $pphAmount,

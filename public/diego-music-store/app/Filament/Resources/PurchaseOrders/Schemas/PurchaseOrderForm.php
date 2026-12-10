@@ -243,6 +243,12 @@ class PurchaseOrderForm
                                 Hidden::make('shipping_payment_account_id')
                                     ->dehydrated(),
 
+                                TextInput::make('shipping_receipt_no')
+                                    ->label('No. Resi Ekspedisi')
+                                    ->placeholder('Contoh: JNT-123456789 / Resi Kargo')
+                                    ->maxLength(100)
+                                    ->visible(fn ($get) => $get('shipping_borne_by') !== 'supplier'),
+
                                 TextInput::make('other_cost')
                                     ->label('Biaya Kirim (Ongkir)')
                                     ->rupiah()

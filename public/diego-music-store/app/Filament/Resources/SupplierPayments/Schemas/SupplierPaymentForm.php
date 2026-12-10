@@ -133,7 +133,7 @@ class SupplierPaymentForm
                                                 ->hiddenLabel()
                                                 ->content(fn () => view('backoffice.supplier-payments.items-table-header'))
                                                 ->extraAttributes([
-                                                    'style' => 'min-width: 1030px;'
+                                                    'style' => 'min-width: 1230px;'
                                                 ]),
 
                                             Repeater::make('items')
@@ -160,9 +160,11 @@ class SupplierPaymentForm
                                                             ->content(function ($get) {
                                                                 $no = $get('transaction_no') ?? '';
                                                                 $inv = $get('invoice_number');
+                                                                $resi = $get('shipping_receipt_no');
                                                                 $label = $inv ? "{$no} (Inv: {$inv})" : $no;
                                                                 if (($get('item_type') ?? \App\Models\SupplierPaymentItem::TYPE_PURCHASE) === \App\Models\SupplierPaymentItem::TYPE_SHIPPING) {
-                                                                    return "[Ongkir Pihak Ke-3] {$label}";
+                                                                    $resiPart = filled($resi) ? " | Resi: {$resi}" : '';
+                                                                    return "[Ongkir Pihak Ke-3] {$label}{$resiPart}";
                                                                 }
                                                                 return $label;
                                                             }),
@@ -194,22 +196,73 @@ class SupplierPaymentForm
                                                             ->rupiah()
                                                             ->required()
                                                             ->minValue(0)
-                                                            ->maxValue(fn ($get) => intval($get('amount_due') ?? 0))
+                                                            ->maxValue(fn ($get) => (($get('item_type') ?? \App\Models\SupplierPaymentItem::TYPE_PURCHASE) === \App\Models\SupplierPaymentItem::TYPE_SHIPPING)
+                                                                ? null
+                                                                : intval($get('amount_due') ?? 0))
                                                             ->disabled(fn ($record) => $record !== null && $record->status !== 'draft')
                                                             ->live()
-                                                            ->afterStateUpdated(function ($state, callable $set) {
+                                                            ->afterStateUpdated(function ($state, callable $set, $get) {
                                                                 $val = (int) round(FormatHelper::parseRupiah($state));
+                                                                $due = intval($get('amount_due') ?? 0);
                                                                 if ($val > 0) {
                                                                     $set('is_selected', true);
                                                                 } else {
                                                                     $set('is_selected', false);
+                                                                    $set('is_final_settlement', false);
+                                                                }
+                                                                if (($get('item_type') ?? null) === \App\Models\SupplierPaymentItem::TYPE_SHIPPING && $val >= $due && $due > 0) {
+                                                                    $set('is_final_settlement', true);
                                                                 }
                                                             }),
+
+                                                        Group::make([
+                                                            Checkbox::make('is_final_settlement')
+                                                                ->label('Lunas Final')
+                                                                ->live()
+                                                                ->visible(function ($get): bool {
+                                                                    if (($get('item_type') ?? null) !== \App\Models\SupplierPaymentItem::TYPE_SHIPPING) {
+                                                                        return false;
+                                                                    }
+                                                                    $due = intval($get('amount_due') ?? 0);
+                                                                    $paid = (int) round(FormatHelper::parseRupiah($get('amount_paid') ?? 0));
+
+                                                                    return $paid > 0 && $paid < $due;
+                                                                })
+                                                                ->disabled(fn ($record) => $record !== null && $record->status !== 'draft'),
+
+                                                            Placeholder::make('shipping_adjustment_preview')
+                                                                ->hiddenLabel()
+                                                                ->content(function ($get): string {
+                                                                    if (($get('item_type') ?? null) !== \App\Models\SupplierPaymentItem::TYPE_SHIPPING) {
+                                                                        return '-';
+                                                                    }
+                                                                    $due = intval($get('amount_due') ?? 0);
+                                                                    $paid = (int) round(FormatHelper::parseRupiah($get('amount_paid') ?? 0));
+                                                                    if ($paid <= 0) {
+                                                                        return '-';
+                                                                    }
+                                                                    $adj = \App\Models\SupplierPaymentItem::resolveShippingAdjustment(
+                                                                        \App\Models\SupplierPaymentItem::TYPE_SHIPPING,
+                                                                        $due,
+                                                                        $paid,
+                                                                        (bool) ($get('is_final_settlement') ?? false)
+                                                                    );
+                                                                    if ($adj['adjustment_amount'] > 0) {
+                                                                        return '+' . FormatHelper::rupiah($adj['adjustment_amount']) . ' (Tambah)';
+                                                                    }
+                                                                    if ($adj['adjustment_amount'] < 0) {
+                                                                        return '-' . FormatHelper::rupiah(abs($adj['adjustment_amount'])) . ' (Kurang)';
+                                                                    }
+
+                                                                    return $paid === $due ? 'Pas (Lunas)' : 'Parsial';
+                                                                }),
+                                                        ]),
 
                                                         Hidden::make('purchase_transaction_id'),
                                                         Hidden::make('item_type')->default(\App\Models\SupplierPaymentItem::TYPE_PURCHASE),
                                                         Hidden::make('transaction_no'),
                                                         Hidden::make('invoice_number'),
+                                                        Hidden::make('shipping_receipt_no'),
                                                         Hidden::make('transaction_date'),
                                                         Hidden::make('due_date'),
                                                         Hidden::make('grand_total'),
@@ -222,7 +275,7 @@ class SupplierPaymentForm
                                                 ])
                                                 ->columnSpanFull()
                                                 ->extraAttributes([
-                                                    'style' => 'min-width: 1030px;'
+                                                    'style' => 'min-width: 1230px;'
                                                 ])
                                                 ->disabled(fn ($record) => $record !== null && $record->status !== 'draft'),
                                         ])
@@ -243,17 +296,32 @@ class SupplierPaymentForm
                                 $items = $get('items') ?? [];
                                 $totalOutstanding = 0;
                                 $totalPayment = 0;
+                                $totalSettled = 0;
+                                $totalAdjustment = 0;
 
                                 foreach ($items as $item) {
-                                    $totalOutstanding += intval($item['amount_due'] ?? 0);
+                                    $due = intval($item['amount_due'] ?? 0);
+                                    $totalOutstanding += $due;
                                     if ($item['is_selected'] ?? false) {
-                                        $totalPayment += (int) round(FormatHelper::parseRupiah($item['amount_paid'] ?? 0));
+                                        $paid = (int) round(FormatHelper::parseRupiah($item['amount_paid'] ?? 0));
+                                        $type = $item['item_type'] ?? \App\Models\SupplierPaymentItem::TYPE_PURCHASE;
+                                        $adj = \App\Models\SupplierPaymentItem::resolveShippingAdjustment(
+                                            $type,
+                                            $due,
+                                            $paid,
+                                            (bool) ($item['is_final_settlement'] ?? false)
+                                        );
+                                        $totalPayment += $paid;
+                                        $totalAdjustment += $adj['adjustment_amount'];
+                                        $totalSettled += max(0, $paid - $adj['adjustment_amount']);
                                     }
                                 }
 
                                 return view('backoffice.supplier-payments.summary-placeholder', [
                                     'totalOutstanding' => $totalOutstanding,
                                     'totalPayment' => $totalPayment,
+                                    'totalSettled' => $totalSettled,
+                                    'totalAdjustment' => $totalAdjustment,
                                 ]);
                             })
                             ->columnSpanFull(),
@@ -335,11 +403,13 @@ class SupplierPaymentForm
                 'item_type' => \App\Models\SupplierPaymentItem::TYPE_SHIPPING,
                 'transaction_no' => $pt->transaction_no,
                 'invoice_number' => $pt->invoice_number,
+                'shipping_receipt_no' => $pt->shipping_receipt_no,
                 'transaction_date' => $pt->transaction_date->format('Y-m-d'),
                 'due_date' => $pt->due_date?->format('Y-m-d'),
                 'grand_total' => (int) $pt->shipping_cost,
                 'amount_due' => $remainingShipping,
                 'amount_paid' => 0,
+                'is_final_settlement' => false,
             ];
         }
 
@@ -371,11 +441,13 @@ class SupplierPaymentForm
                 'item_type' => $type,
                 'transaction_no' => $pt->transaction_no,
                 'invoice_number' => $pt->invoice_number,
+                'shipping_receipt_no' => $pt->shipping_receipt_no,
                 'transaction_date' => $pt->transaction_date->format('Y-m-d'),
                 'due_date' => $pt->due_date?->format('Y-m-d'),
                 'grand_total' => $isShipping ? (int) $pt->shipping_cost : (int) $pt->grand_total,
                 'amount_due' => $isShipping ? $pt->getRemainingShippingUnpaidAmount() : $pt->getRemainingUnpaidAmount(),
                 'amount_paid' => (int) $item->amount_paid,
+                'is_final_settlement' => (bool) $item->is_final_settlement,
             ];
             $keys[] = $type . ':' . $item->purchase_transaction_id;
         }

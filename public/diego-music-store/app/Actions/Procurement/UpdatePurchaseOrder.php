@@ -95,6 +95,9 @@ class UpdatePurchaseOrder
                 ? (array_key_exists('shipping_vendor_id', $data) ? $data['shipping_vendor_id'] : $po->shipping_vendor_id)
                 : null;
             $shippingCarrierName = $shippingBorneBy === 'third_party' ? ($data['shipping_carrier_name'] ?? $po->shipping_carrier_name) : null;
+            $shippingReceiptNo = $shippingBorneBy !== 'supplier'
+                ? (array_key_exists('shipping_receipt_no', $data) ? (trim((string) ($data['shipping_receipt_no'] ?? '')) ?: null) : $po->shipping_receipt_no)
+                : null;
             $shippingPaymentAccountId = $shippingBorneBy === 'third_party' ? ($data['shipping_payment_account_id'] ?? $po->shipping_payment_account_id) : null;
 
             if ($shippingBorneBy === 'third_party' && $shippingVendorId && ($vendor = \App\Models\Supplier::find($shippingVendorId))) {
@@ -159,6 +162,7 @@ class UpdatePurchaseOrder
                 'shipping_borne_by' => $shippingBorneBy,
                 'shipping_vendor_id' => $shippingVendorId,
                 'shipping_carrier_name' => $shippingCarrierName,
+                'shipping_receipt_no' => $shippingReceiptNo,
                 'shipping_payment_account_id' => $shippingPaymentAccountId,
                 'tax_mode' => $taxMode,
                 'tax_rate' => $taxMode === 'GLOBAL' ? $globalTaxRate : 0,

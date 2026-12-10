@@ -114,6 +114,14 @@ class BranchHelper
             return Branch::query()->whereRaw('1 = 0');
         }
 
-        return $user->branches()->where('branches.is_active', true)->orderBy('name');
+        return Branch::query()
+            ->where('branches.is_active', true)
+            ->whereExists(function ($query) use ($user): void {
+                $query->select(\Illuminate\Support\Facades\DB::raw(1))
+                    ->from('branch_user')
+                    ->whereColumn('branch_user.branch_id', 'branches.id')
+                    ->where('branch_user.user_id', $user->id);
+            })
+            ->orderBy('branches.name');
     }
 }
