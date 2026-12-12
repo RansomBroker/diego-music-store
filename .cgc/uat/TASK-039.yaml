@@ -1,0 +1,26 @@
+task_id: TASK-039
+title: 'UAT Transaksi Nyata TRF-202612-00003: Terima Barang 13 Item Tanpa False Duplicate'
+summary: Pengujian live UI modal Terima Barang pada data produksi tersinkron (TRF-202612-00003,
+  13 item / 98 qty), verifikasi bebas false-positive Rule 5 & mid-loop error, mutasi
+  stok 2 cabang, dan dual jurnal Rp 7.599.355.
+script_file: .cgc/uat/TASK-039.mjs
+command: ''
+cwd: ''
+base_url: http://diego.localhost
+retention_policy: keep_and_delete
+flow_steps:
+- Login Back Office di Cabang Tujuan (SOFT GUITAR STORE) dan buka daftar Transfer
+  Antar Cabang
+- Buka modal Terima Barang pada transaksi nyata TRF-202612-00003 (13 item) & verifikasi
+  seluruh item aman (tanpa false duplicate)
+- Isi Qty Terima seluruh 13 item sesuai Qty Kirim dan klik Konfirmasi Terima Barang
+  via UI
+- Verifikasi status COMPLETED, stok 2 cabang, dan dual jurnal seimbang Rp 7.599.355
+  serta zero console/page/HTTP errors
+coa_checks:
+- Seluruh 13 item TRF-202612-00003 terdeteksi otomatis (11 auto_copied + 2 direct)
+  tanpa false-positive Rule 5 pada DMS-P-2266 & DMS-P-0945
+- Mutasi stok Cabang Asal (-98 qty) dan Cabang Tujuan SOFT GUITAR STORE (+98 qty)
+  sesuai untuk ke-13 produk
+- Dual Jurnal Akuntansi (Cabang Asal & Cabang Tujuan) balanced Rp 7.599.355
+updated_at: '2026-12-12T04:43:56.428572+00:00'

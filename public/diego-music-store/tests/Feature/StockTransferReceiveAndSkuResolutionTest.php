@@ -405,5 +405,105 @@ class StockTransferReceiveAndSkuResolutionTest extends TestCase
         $this->assertSame(AnalyzeStockTransferItemSkuConflict::RULE_4_EXACT, $analysis2['rule']);
         $this->assertFalse($analysis2['requires_action']);
     }
+
+    public function test_multi_item_auto_copy_with_similar_names_and_different_numeric_models_completes_without_mid_loop_false_positive(): void
+    {
+        $cabangLain = Branch::create([
+            'name' => 'CABANG KETIGA',
+            'code' => 'DMS-K',
+            'sku_prefix' => 'DMS-K',
+            'inventory_account_id' => $this->cabang->inventory_account_id,
+            'interbranch_receivable_account_id' => $this->cabang->interbranch_receivable_account_id,
+            'interbranch_payable_account_id' => $this->cabang->interbranch_payable_account_id,
+            'is_active' => true,
+        ]);
+
+        // Barang dengan nama sangat mirip (SA50C vs SA50C EQ, SA120 vs SA180 CG) yang sama-sama belum ada di cabang penerima
+        $varSa120 = $this->makeVariant('SCORPION ACOUSTIC SA120', 'DMS-P-2270', 700000);
+        $varSa180 = $this->makeVariant('SCORPION ACOUSTIC SA180 CG', 'DMS-P-2266', 850000);
+        $varSa50 = $this->makeVariant('SCORPION ACOUSTIC SA50C', 'DMS-P-2268', 500000);
+        $varSa50Eq = $this->makeVariant('SCORPION ACOUSTIC SA50C EQ', 'DMS-P-2269', 600000);
+
+        // Barang beda tipe & ukuran numerik (QA150 10-50 vs QA160 011-052 yang sudah ada di cabang penerima)
+        $varQa150 = $this->makeVariant('ORPHEE QA150 10-50', 'DMS-P-0945', 45000);
+        $varQa160 = $this->makeVariant('ORPHEE QA160 011-052', 'DMS-P-0647', 48000);
+
+        // Barang duplikat nyata dengan angka sama (010 vs 10) beda SKU -> harus tetap terdeteksi Rule 5 dan bisa keep_separate
+        $varElixirOrigin = $this->makeVariant('Senar Gitar Elixir 010', 'DMS-P-8801', 120000);
+        $varElixirDest = $this->makeVariant('Senar Gitar Elixir 10', 'SG-8801', 125000);
+
+        foreach ([$varSa120, $varSa180, $varSa50, $varSa50Eq, $varQa150, $varElixirOrigin] as $v) {
+            ProductBranchStock::create([
+                'branch_id' => $this->pusat->id,
+                'product_variant_id' => $v->id,
+                'branch_sku' => $v->sku,
+                'branch_product_name' => $v->product->name,
+                'stock' => 10,
+                'hpp' => $v->hpp,
+            ]);
+        }
+
+        ProductBranchStock::create([
+            'branch_id' => $this->cabang->id,
+            'product_variant_id' => $varQa160->id,
+            'branch_sku' => 'DMS-P-0647',
+            'branch_product_name' => 'ORPHEE QA160 011-052',
+            'stock' => 16,
+            'hpp' => 48000,
+        ]);
+        ProductBranchStock::create([
+            'branch_id' => $this->cabang->id,
+            'product_variant_id' => $varElixirDest->id,
+            'branch_sku' => 'SG-8801',
+            'branch_product_name' => 'Senar Gitar Elixir 10',
+            'stock' => 3,
+            'hpp' => 125000,
+        ]);
+
+        $transfer = StockTransfer::create([
+            'transfer_number' => 'TRF-BATCH-001',
+            'from_branch_id' => $this->pusat->id,
+            'to_branch_id' => $this->cabang->id,
+            'transfer_date' => now()->toDateString(),
+            'status' => 'IN_TRANSIT',
+            'total_qty' => 6,
+            'total_cost' => 2815000,
+        ]);
+
+        $i1 = StockTransferItem::create(['stock_transfer_id' => $transfer->id, 'product_variant_id' => $varSa120->id, 'qty' => 1, 'unit_cost' => 700000, 'total_cost' => 700000]);
+        $i2 = StockTransferItem::create(['stock_transfer_id' => $transfer->id, 'product_variant_id' => $varSa180->id, 'qty' => 1, 'unit_cost' => 850000, 'total_cost' => 850000]);
+        $i3 = StockTransferItem::create(['stock_transfer_id' => $transfer->id, 'product_variant_id' => $varSa50->id, 'qty' => 1, 'unit_cost' => 500000, 'total_cost' => 500000]);
+        $i4 = StockTransferItem::create(['stock_transfer_id' => $transfer->id, 'product_variant_id' => $varSa50Eq->id, 'qty' => 1, 'unit_cost' => 600000, 'total_cost' => 600000]);
+        $i5 = StockTransferItem::create(['stock_transfer_id' => $transfer->id, 'product_variant_id' => $varQa150->id, 'qty' => 1, 'unit_cost' => 45000, 'total_cost' => 45000]);
+        $i6 = StockTransferItem::create(['stock_transfer_id' => $transfer->id, 'product_variant_id' => $varElixirOrigin->id, 'qty' => 1, 'unit_cost' => 120000, 'total_cost' => 120000]);
+
+        $analyzer = app(AnalyzeStockTransferItemSkuConflict::class);
+        $this->assertSame(AnalyzeStockTransferItemSkuConflict::RULE_3_AUTO_COPY, $analyzer->execute($transfer, $i1)['rule']);
+        $this->assertSame(AnalyzeStockTransferItemSkuConflict::RULE_3_AUTO_COPY, $analyzer->execute($transfer, $i2)['rule']);
+        $this->assertSame(AnalyzeStockTransferItemSkuConflict::RULE_3_AUTO_COPY, $analyzer->execute($transfer, $i3)['rule']);
+        $this->assertSame(AnalyzeStockTransferItemSkuConflict::RULE_3_AUTO_COPY, $analyzer->execute($transfer, $i4)['rule']);
+        $this->assertSame(AnalyzeStockTransferItemSkuConflict::RULE_3_AUTO_COPY, $analyzer->execute($transfer, $i5)['rule']);
+        $this->assertSame(AnalyzeStockTransferItemSkuConflict::RULE_5_DUPLICATE_NAME, $analyzer->execute($transfer, $i6)['rule']);
+
+        app(CompleteStockTransfer::class)->execute($transfer, [
+            $i1->id => ['qty_received' => 1],
+            $i2->id => ['qty_received' => 1],
+            $i3->id => ['qty_received' => 1],
+            $i4->id => ['qty_received' => 1],
+            $i5->id => ['qty_received' => 1],
+            $i6->id => ['qty_received' => 1, 'resolution' => 'keep_separate'],
+        ], $this->user->id);
+
+        $this->assertSame('COMPLETED', $transfer->fresh()->status);
+
+        foreach ([$varSa120, $varSa180, $varSa50, $varSa50Eq, $varQa150, $varElixirOrigin] as $v) {
+            $this->assertSame(1, (int) ProductBranchStock::where('branch_id', $this->cabang->id)->where('product_variant_id', $v->id)->value('stock'));
+            $this->assertSame(9, (int) ProductBranchStock::where('branch_id', $this->pusat->id)->where('product_variant_id', $v->id)->value('stock'));
+            $this->assertDatabaseMissing('product_branch_stocks', [
+                'branch_id' => $cabangLain->id,
+                'product_variant_id' => $v->id,
+            ]);
+        }
+    }
 }
 

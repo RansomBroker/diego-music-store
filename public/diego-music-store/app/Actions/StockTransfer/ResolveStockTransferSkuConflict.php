@@ -24,16 +24,22 @@ class ResolveStockTransferSkuConflict
      * - 'sync'     : Aturan 1 — Sinkronisasi nama & SKU cabang mengikuti Pusat
      * - 'separate' : Aturan 2 — Pusat ambil alih SKU, barang lama cabang digenerate SKU baru
      *
+     * @param  array<string, mixed>|null  $precomputedAnalysis
      * @return array{action: string, resolved_branch_sku: ?string, note: string}
      */
-    public function execute(StockTransfer $transfer, StockTransferItem $item, string $action, ?string $customProductName = null): array
-    {
+    public function execute(
+        StockTransfer $transfer,
+        StockTransferItem $item,
+        string $action,
+        ?string $customProductName = null,
+        ?array $precomputedAnalysis = null
+    ): array {
         if (! in_array($action, ['sync', 'separate', 'overwrite_incoming_sku', 'overwrite_branch_sku', 'keep_separate'], true)) {
             throw new InvalidArgumentException("Aksi resolusi SKU tidak valid: {$action}");
         }
 
-        return DB::transaction(function () use ($transfer, $item, $action, $customProductName): array {
-            $analysis = $this->analyzer->execute($transfer, $item);
+        return DB::transaction(function () use ($transfer, $item, $action, $customProductName, $precomputedAnalysis): array {
+            $analysis = $precomputedAnalysis ?? $this->analyzer->execute($transfer, $item);
             $variant = $item->productVariant()->with('product')->firstOrFail();
             $fromBranchId = (int) $transfer->from_branch_id;
             $toBranchId = (int) $transfer->to_branch_id;

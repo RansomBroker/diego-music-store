@@ -71,7 +71,14 @@ class CompleteStockTransfer
 
             $totalValue = 0;
 
-            // 3. Proses Resolusi SKU, Temuan Selisih Qty, & Stock Movements
+            // 3a. Snapshot analisis SKU seluruh item sebelum mutasi ProductBranchStock cabang penerima dimulai,
+            // agar item yang baru di-Auto Copy / disinkronkan di awal batch tidak memicu false-positive pada item berikutnya.
+            $preAnalyses = [];
+            foreach ($transfer->items as $item) {
+                $preAnalyses[$item->id] = $analyzer->execute($transfer, $item);
+            }
+
+            // 3b. Proses Resolusi SKU, Temuan Selisih Qty, & Stock Movements
             foreach ($transfer->items as $item) {
                 $variant = $item->productVariant;
                 $itemInput = $receivedItems[$item->id] ?? null;
@@ -90,8 +97,8 @@ class CompleteStockTransfer
                     $qtyReceived = $qtySent;
                 }
 
-                // Evaluasi Aturan Transfer SKU (Aturan 1–5)
-                $analysis = $analyzer->execute($transfer, $item);
+                // Evaluasi Aturan Transfer SKU (Aturan 1–5) menggunakan snapshot pra-mutasi
+                $analysis = $preAnalyses[$item->id];
                 $chosenResolution = $itemInput['resolution'] ?? null;
                 $customProductName = isset($itemInput['resolved_name']) && trim((string) $itemInput['resolved_name']) !== ''
                     ? trim((string) $itemInput['resolved_name'])
@@ -99,7 +106,7 @@ class CompleteStockTransfer
 
                 if ($analysis['requires_action'] && empty($item->sku_resolution_action)) {
                     if (in_array($chosenResolution, ['sync', 'separate', 'overwrite_incoming_sku', 'overwrite_branch_sku', 'keep_separate'], true)) {
-                        $resolver->execute($transfer, $item, $chosenResolution, $customProductName);
+                        $resolver->execute($transfer, $item, $chosenResolution, $customProductName, $analysis);
                         $item->refresh();
                     } elseif ($itemInput !== null) {
                         throw new Exception("Produk [{$variant->sku}] {$variant->product->name} memerlukan tindakan ({$analysis['label']}) sebelum diterima.");

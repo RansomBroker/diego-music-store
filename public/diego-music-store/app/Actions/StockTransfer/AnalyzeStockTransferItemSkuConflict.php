@@ -189,7 +189,7 @@ class AnalyzeStockTransferItemSkuConflict
                 continue;
             }
             $candName = trim((string) ($bs->branch_product_name ?: $bs->productVariant?->product?->name ?: ''));
-            if ($candName === '') {
+            if ($candName === '' || $this->hasConflictingNumbers($sourceName, $candName)) {
                 continue;
             }
             $normCand = $this->normalizeName($candName);
@@ -217,6 +217,10 @@ class AnalyzeStockTransferItemSkuConflict
             return false;
         }
 
+        if ($this->hasConflictingNumbers($sourceName, $branchName)) {
+            return false;
+        }
+
         $normSource = $this->normalizeName($sourceName);
         $normBranch = $this->normalizeName($branchName);
 
@@ -227,5 +231,35 @@ class AnalyzeStockTransferItemSkuConflict
         similar_text($normSource, $normBranch, $percent);
 
         return $percent >= 65.0;
+    }
+
+    /**
+     * Ekstrak token angka (dinormalisasi tanpa leading zero) untuk membedakan
+     * tipe/seri/ukuran produk (mis. QA150 10-50 vs QA160 011-052, SA120 vs SA180).
+     *
+     * @return list<string>
+     */
+    private function extractNormalizedNumbers(string $name): array
+    {
+        preg_match_all('/\d+/', $name, $matches);
+        $numbers = array_map(
+            static fn (string $num): string => ltrim($num, '0') ?: '0',
+            $matches[0] ?? []
+        );
+        sort($numbers);
+
+        return $numbers;
+    }
+
+    private function hasConflictingNumbers(string $nameA, string $nameB): bool
+    {
+        $numsA = $this->extractNormalizedNumbers($nameA);
+        $numsB = $this->extractNormalizedNumbers($nameB);
+
+        if ($numsA === [] || $numsB === []) {
+            return false;
+        }
+
+        return $numsA !== $numsB;
     }
 }
