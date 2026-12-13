@@ -2,6 +2,7 @@
 
 namespace App\Actions\Sales;
 
+use App\Actions\Inventory\RestoreFifoAllocations;
 use App\Helpers\BranchHelper;
 use App\Helpers\PermissionHelper;
 use App\Models\Customer;
@@ -76,10 +77,14 @@ class DeletePOSSale
                 }
             }
 
-            // 3. Hapus mutasi stok POS
-            StockMovement::where('reference_type', 'POS')
+            // 3. Pulihkan layer FIFO & hapus mutasi stok POS
+            $posMovements = StockMovement::where('reference_type', 'POS')
                 ->where('reference_id', $sale->id)
-                ->delete();
+                ->get();
+            if ($posMovements->isNotEmpty()) {
+                app(RestoreFifoAllocations::class)->execute($posMovements);
+                StockMovement::whereIn('id', $posMovements->pluck('id'))->delete();
+            }
 
             // 4. Hapus jurnal & detail jurnal penjualan
             $journalEntries = JournalEntry::where('reference_type', 'Sales')

@@ -20,6 +20,8 @@ class SalesInvoiceItem extends Model
         'discount_value',
         'discount_amount',
         'subtotal',
+        'unit_hpp',
+        'cogs_total',
         'notes',
     ];
 
@@ -29,6 +31,8 @@ class SalesInvoiceItem extends Model
         'discount_value' => 'integer',
         'discount_amount' => 'integer',
         'subtotal' => 'integer',
+        'unit_hpp' => 'integer',
+        'cogs_total' => 'integer',
     ];
 
     public function salesInvoice(): BelongsTo

@@ -153,13 +153,17 @@ class ReportHelper
         $totalTax = $nonCensoredSales->sum('tax_amount');
         $grandTotal = $nonCensoredSales->sum('grand_total');
 
-        // Estimate HPP & Gross Profit from non-censored items
+        // Use recorded FIFO COGS snapshot when available, falling back to branch HPP for legacy/service items
         $totalCOGS = 0;
         foreach ($nonCensoredSales as $sale) {
             foreach ($sale->items as $item) {
                 $variant = $item->variant;
-                $hpp = $variant ? ($variant->hppForBranch($sale->branch_id) ?: $variant->costPriceForBranch($sale->branch_id) ?: 0) : 0;
-                $totalCOGS += ($hpp * $item->quantity);
+                if ((int) ($item->cogs_total ?? 0) > 0) {
+                    $totalCOGS += (int) $item->cogs_total;
+                } elseif ($variant && ! $variant->product?->isService()) {
+                    $hpp = $variant->hppForBranch($sale->branch_id) ?: $variant->costPriceForBranch($sale->branch_id) ?: 0;
+                    $totalCOGS += ($hpp * $item->quantity);
+                }
             }
         }
 

@@ -2,6 +2,7 @@
 
 namespace App\Actions\Procurement;
 
+use App\Actions\Inventory\RecordFifoLayer;
 use App\Models\PurchaseTransaction;
 use App\Models\PurchaseTransactionDetail;
 use App\Models\ProductBranchStock;
@@ -33,9 +34,10 @@ class PostPurchaseTransaction
                 'journal_no' => $journalNo,
             ]);
 
-            // 2. Process stock changes and weighted average HPP
+            // 2. Process stock changes and FIFO inventory layers (display HPP = latest inbound batch)
             $destinationBranchId = $pt->warehouse_id ?? $pt->branch_id;
             $details = $pt->details;
+            $recordFifoLayer = app(RecordFifoLayer::class);
 
             // Total goods subtotal (DPP) to distribute header costs proportionally by value
             $totalGoodsSubtotal = $details->sum(fn($d) => ($d->qty_received * $d->price) - $d->discount);
@@ -66,8 +68,8 @@ class PostPurchaseTransaction
                     ]
                 );
 
-                $oldStock = $stock->stock;
-                $oldHpp = $stock->hpp;
+                $oldStock = (int) $stock->stock;
+                $oldHpp = (int) $stock->hpp;
 
                 // Attribute header costs proportionally based on value
                 $detailValue = ($detail->qty_received * $detail->price) - $detail->discount;
@@ -77,32 +79,23 @@ class PostPurchaseTransaction
 
                 // Net cost for this line item (inclusive of tax & discount + attributed header cost)
                 $itemNetCost = $detail->subtotal + $attributedHeaderCost;
-                
+
                 // Unit cost for this transaction line (converted to base unit cost)
                 $unitCost = (int) round($itemNetCost / $baseQtyReceived);
-
-                // Compute new weighted average HPP
                 $newStockQty = $oldStock + $baseQtyReceived;
-                
-                if ($newStockQty > 0) {
-                    $newHpp = (int) round((($oldStock * $oldHpp) + ($baseQtyReceived * $unitCost)) / $newStockQty);
-                } else {
-                    $newHpp = $unitCost;
-                }
 
-                // Update stock qty and new calculated HPP
+                // Update stock qty (display HPP & PricingTiers akan disinkronkan oleh RecordFifoLayer ke batch masuk terbaru)
                 $stock->update([
                     'stock' => $newStockQty,
-                    'hpp' => $newHpp,
                 ]);
 
-                // Sync HPP & cost_price to destination branch pricing and only mutate global variant when not shared across branches
+                // Sync cost_price to destination branch pricing and only mutate global variant when not shared across branches
                 $variant = $detail->productVariant;
                 $isSharedWithOtherBranch = $destinationBranchId
                     && (ProductBranchStock::where('product_variant_id', $detail->product_variant_id)->where('branch_id', '!=', $destinationBranchId)->exists()
                         || \App\Models\ProductBranchPrice::where('product_variant_id', $detail->product_variant_id)->where('branch_id', '!=', $destinationBranchId)->exists());
 
-                if ($destinationBranchId && $variant) {
+                if ($destinationBranchId && $variant && $detail->update_cost_price) {
                     $existingBranchPrice = \App\Models\ProductBranchPrice::where('product_variant_id', $variant->id)
                         ->where('branch_id', $destinationBranchId)
                         ->first();
@@ -114,10 +107,8 @@ class PostPurchaseTransaction
                         ],
                         [
                             'price' => $existingBranchPrice ? (int) $existingBranchPrice->price : (int) $variant->price,
-                            'cost_price' => $detail->update_cost_price
-                                ? (int) $detail->price
-                                : ($existingBranchPrice ? (int) $existingBranchPrice->cost_price : (int) $variant->cost_price),
-                            'hpp' => $newHpp,
+                            'cost_price' => (int) $detail->price,
+                            'hpp' => $existingBranchPrice ? (int) $existingBranchPrice->hpp : (int) $variant->hpp,
                             'discount_value' => $existingBranchPrice ? (float) $existingBranchPrice->discount_value : (float) $variant->discount_value,
                             'discount_type' => $existingBranchPrice?->discount_type ?: ($variant->discount_type ?: 'fixed'),
                             'tax_value' => $existingBranchPrice ? (float) $existingBranchPrice->tax_value : (float) $variant->tax_value,
@@ -126,49 +117,12 @@ class PostPurchaseTransaction
                     );
                 }
 
-                if ($variant && ! $isSharedWithOtherBranch) {
-                    $variantUpdates = [
-                        'hpp' => $newHpp,
-                    ];
-                    if ($detail->update_cost_price) {
-                        $variantUpdates['cost_price'] = $detail->price;
-                    }
-                    $variant->update($variantUpdates);
-                }
-
-                $followingTiers = \App\Models\PricingTier::query()
-                    ->forBranch($destinationBranchId ? (int) $destinationBranchId : null)
-                    ->where(function ($q) {
-                        $q->where('pricing_mode', \App\Models\PricingTier::MODE_FOLLOW_HPP)
-                            ->orWhere('pricing_mode', \App\Models\PricingTier::MODE_BASE_PRICE_PERCENTAGE)
-                            ->orWhere('price_follows_hpp', true);
-                    })
-                    ->get();
-                foreach ($followingTiers as $tier) {
-                    $tierPrice = \App\Models\ProductTierPrice::firstOrCreate([
-                        'product_variant_id' => $detail->product_variant_id,
-                        'pricing_tier_id' => $tier->id,
-                    ], [
-                        'price' => 0,
-                        'is_manual_override' => false,
-                    ]);
-                    if ($tier->isBasePricePercentageMode()) {
-                        if (! $tierPrice->is_manual_override) {
-                            $tierPrice->update([
-                                'price' => \App\Helpers\PricingTierHelper::calculatePrice($tier, (int) ($variant->price ?? 0), (int) $newHpp),
-                                'is_manual_override' => false,
-                            ]);
-                        }
-                    } else {
-                        $tierPrice->update([
-                            'price' => $newHpp,
-                            'is_manual_override' => false,
-                        ]);
-                    }
+                if ($variant && ! $isSharedWithOtherBranch && $detail->update_cost_price) {
+                    $variant->update(['cost_price' => $detail->price]);
                 }
 
                 // Create StockMovement IN record
-                \App\Models\StockMovement::create([
+                $movement = \App\Models\StockMovement::create([
                     'product_variant_id' => $detail->product_variant_id,
                     'branch_id' => $destinationBranchId,
                     'type' => 'in',
@@ -176,10 +130,27 @@ class PostPurchaseTransaction
                     'original_quantity' => $totalQty,
                     'unit_id' => $detail->unit_id,
                     'unit_cost' => $unitCost,
-                    'hpp' => $newHpp,
+                    'hpp' => $unitCost,
                     'reference_type' => 'Purchase',
                     'reference_id' => $pt->id,
                 ]);
+
+                if ($destinationBranchId) {
+                    $recordFifoLayer->execute(
+                        branchId: (int) $destinationBranchId,
+                        variantId: (int) $detail->product_variant_id,
+                        qty: (int) $baseQtyReceived,
+                        unitCost: (int) $unitCost,
+                        sourceType: 'Purchase',
+                        sourceId: (int) $pt->id,
+                        stockMovementId: (int) $movement->id,
+                        receivedAt: $pt->posted_at ?? now(),
+                        stockBeforeAdd: $oldStock,
+                        fallbackExistingHpp: $oldHpp,
+                        updatePricingTiers: true,
+                        notes: "Pembelian {$pt->transaction_no}",
+                    );
+                }
             }
 
             // 3. Handle debt creation (jika Kredit atau Konsinyasi)

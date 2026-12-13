@@ -2,6 +2,7 @@
 
 namespace App\Actions\Procurement;
 
+use App\Actions\Inventory\RevertFifoInboundLayers;
 use App\Models\JournalEntry;
 use App\Models\JournalItem;
 use App\Models\ProductBranchStock;
@@ -35,7 +36,14 @@ class RevertPurchaseTransactionPosting
             );
         }
 
-        // 1. Rollback stok cabang & hapus mutasi stok terkait transaksi ini
+        // 1. Validasi & rollback layer FIFO masuk (blokir jika batch sudah terpakai transaksi keluar)
+        app(RevertFifoInboundLayers::class)->execute(
+            sourceType: 'Purchase',
+            sourceId: (int) $pt->id,
+            updatePricingTiers: true,
+        );
+
+        // 1b. Rollback stok cabang & hapus mutasi stok terkait transaksi ini
         $movements = StockMovement::query()
             ->where('reference_type', 'Purchase')
             ->where('reference_id', $pt->id)

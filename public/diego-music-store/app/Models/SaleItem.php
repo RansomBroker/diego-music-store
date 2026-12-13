@@ -17,6 +17,8 @@ class SaleItem extends Model
         'unit_price',
         'discount_amount',
         'total_price',
+        'unit_hpp',
+        'cogs_total',
         'notes',
         'sales_rep_id',
         'pricing_tier_id',
@@ -27,6 +29,8 @@ class SaleItem extends Model
         'unit_price' => 'integer',
         'discount_amount' => 'integer',
         'total_price' => 'integer',
+        'unit_hpp' => 'integer',
+        'cogs_total' => 'integer',
         'pricing_tier_id' => 'integer',
     ];
 

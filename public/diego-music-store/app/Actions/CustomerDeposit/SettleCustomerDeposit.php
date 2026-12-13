@@ -2,6 +2,7 @@
 
 namespace App\Actions\CustomerDeposit;
 
+use App\Actions\Inventory\ConsumeFifoLayers;
 use App\Models\Account;
 use App\Models\Customer;
 use App\Models\CustomerDeposit;
@@ -159,27 +160,38 @@ class SettleCustomerDeposit
                     'branch_id' => $deposit->branch_id,
                 ], [
                     'stock' => 0,
-                    'hpp' => $variant->hpp ?: ($variant->cost_price ?: 0),
+                    'hpp' => $variant->hppForBranch($deposit->branch_id) ?: ($variant->cost_price ?: 0),
                 ]);
+
+                $stockBefore = (int) $branchStock->stock;
+                $fallbackHpp = (int) ($branchStock->hpp ?: ($variant->hppForBranch($deposit->branch_id) ?: ($variant->cost_price ?: 0)));
 
                 // Deduct stock
                 $branchStock->decrement('stock', $qty);
 
-                $unitHpp = (float) ($branchStock->hpp ?: ($variant->hpp ?: ($variant->cost_price ?: 0)));
-                $totalHpp = round($unitHpp * $qty, 2);
-
-                // Create Stock Movement OUT
-                StockMovement::create([
+                // Create Stock Movement OUT & consume oldest FIFO layers
+                $movement = StockMovement::create([
                     'product_variant_id' => $variant->id,
                     'branch_id' => $deposit->branch_id,
                     'type' => 'out',
                     'quantity' => $qty,
                     'original_quantity' => $qty,
-                    'unit_cost' => $unitHpp,
-                    'hpp' => $unitHpp,
+                    'unit_cost' => $fallbackHpp,
+                    'hpp' => $fallbackHpp,
                     'reference_type' => 'CustomerDepositSettlement',
                     'reference_id' => $deposit->id,
                 ]);
+
+                $fifo = app(ConsumeFifoLayers::class)->execute(
+                    branchId: (int) $deposit->branch_id,
+                    variantId: (int) $variant->id,
+                    qty: $qty,
+                    fallbackUnitCost: $fallbackHpp,
+                    stockBeforeDeduction: $stockBefore,
+                    stockMovement: $movement,
+                );
+
+                $totalHpp = (float) $fifo['total_cost'];
 
                 if ($totalHpp > 0) {
                     $cogsAccId = \App\Helpers\AccountHelper::resolveAccountForBranch($variant->product?->cogs_account_id, $deposit->branch_id)

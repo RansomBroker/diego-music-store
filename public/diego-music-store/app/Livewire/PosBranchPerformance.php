@@ -80,11 +80,23 @@ class PosBranchPerformance extends Component
         $totalRevenue = (float) $salesQuery->sum('grand_total');
         $totalSalesCount = $salesQuery->count();
 
-        // Calculate COGS (HPP) for sales
+        // Calculate COGS (HPP) for sales using FIFO cogs_total snapshot (fallback to branch HPP if legacy)
         $saleIds = $salesQuery->pluck('id');
-        $totalCogs = count($saleIds) > 0 ? (float) SaleItem::whereIn('sale_id', $saleIds)
-            ->join('product_variants', 'sale_items.product_variant_id', '=', 'product_variants.id')
-            ->sum(\Illuminate\Support\Facades\DB::raw('COALESCE(product_variants.cost_price, product_variants.hpp, 0) * sale_items.quantity')) : 0;
+        $totalCogs = 0.0;
+        if (count($saleIds) > 0) {
+            $saleItems = SaleItem::with(['sale:id,branch_id', 'variant.product', 'variant.branchPrices', 'variant.branchStocks'])
+                ->whereIn('sale_id', $saleIds)
+                ->get();
+            foreach ($saleItems as $si) {
+                if ((int) ($si->cogs_total ?? 0) > 0) {
+                    $totalCogs += (float) $si->cogs_total;
+                } elseif ($si->variant && ! $si->variant->product?->isService()) {
+                    $branchIdForItem = $si->sale?->branch_id ?? $targetBranchId;
+                    $hpp = (float) ($si->variant->hppForBranch($branchIdForItem) ?: $si->variant->costPriceForBranch($branchIdForItem) ?: 0);
+                    $totalCogs += ($hpp * (int) $si->quantity);
+                }
+            }
+        }
         $grossProfit = $totalRevenue - $totalCogs;
 
         // Calculate Branch Operating Expenses (Kas Keluar)
@@ -111,8 +123,7 @@ class PosBranchPerformance extends Component
         $totalStockItems = (int) $stockQuery->sum('stock');
         $totalStockValue = 0;
         foreach ($stockQuery->get() as $pbs) {
-            $cost = $pbs->productVariant?->costPriceForBranch($pbs->branch_id) ?: ($pbs->hpp ?: ($pbs->productVariant?->hppForBranch($pbs->branch_id) ?: 0));
-            $totalStockValue += ($pbs->stock * $cost);
+            $totalStockValue += (float) ($pbs->productVariant?->fifoValuationForBranch((int) $pbs->branch_id) ?? 0);
         }
 
         // Customers & AR Piutang
@@ -141,9 +152,20 @@ class PosBranchPerformance extends Component
             
             $bRev = (float) $bSales->sum('grand_total');
             $bSaleIds = $bSales->pluck('id');
-            $bCogs = count($bSaleIds) > 0 ? (float) SaleItem::whereIn('sale_id', $bSaleIds)
-                ->join('product_variants', 'sale_items.product_variant_id', '=', 'product_variants.id')
-                ->sum(\Illuminate\Support\Facades\DB::raw('COALESCE(product_variants.cost_price, product_variants.hpp, 0) * sale_items.quantity')) : 0;
+            $bCogs = 0.0;
+            if (count($bSaleIds) > 0) {
+                $bItems = SaleItem::with(['variant.product', 'variant.branchPrices', 'variant.branchStocks'])
+                    ->whereIn('sale_id', $bSaleIds)
+                    ->get();
+                foreach ($bItems as $bi) {
+                    if ((int) ($bi->cogs_total ?? 0) > 0) {
+                        $bCogs += (float) $bi->cogs_total;
+                    } elseif ($bi->variant && ! $bi->variant->product?->isService()) {
+                        $hpp = (float) ($bi->variant->hppForBranch($b->id) ?: $bi->variant->costPriceForBranch($b->id) ?: 0);
+                        $bCogs += ($hpp * (int) $bi->quantity);
+                    }
+                }
+            }
             $bGross = $bRev - $bCogs;
 
             $bExp = (float) CashTransaction::where('type', 'out')
@@ -168,8 +190,7 @@ class PosBranchPerformance extends Component
             $bStockCount = $bStocks->sum('stock');
             $bStockVal = 0;
             foreach ($bStocks as $pbs) {
-                $bCost = $pbs->productVariant?->costPriceForBranch($b->id) ?: ($pbs->hpp ?: ($pbs->productVariant?->hppForBranch($b->id) ?: 0));
-                $bStockVal += ($pbs->stock * $bCost);
+                $bStockVal += (float) ($pbs->productVariant?->fifoValuationForBranch($b->id) ?? 0);
             }
 
             // AR Piutang

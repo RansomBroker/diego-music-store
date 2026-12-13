@@ -2,6 +2,7 @@
 
 namespace App\Actions\InventoryMutation;
 
+use App\Actions\Inventory\ConsumeFifoLayers;
 use App\Models\InventoryMutation;
 use App\Models\ProductBranchStock;
 use App\Models\StockMovement;
@@ -42,20 +43,32 @@ class ProcessInventoryMutationTransit
                     throw new InvalidArgumentException("Stok tidak mencukupi di cabang pengirim untuk: {$fullName}. Tersedia: {$availableStock}, Diminta: {$item->quantity}");
                 }
 
+                $stockBefore = (int) $senderStock->stock;
+                $fallbackHpp = (int) ($senderStock->hpp ?: ($item->productVariant->hppForBranch($mutation->sender_branch_id) ?? 0));
+
                 // Decrement stock in sender branch
                 $senderStock->decrement('stock', $item->quantity);
 
-                // Create StockMovement out record
-                StockMovement::create([
+                // Create StockMovement out record & consume oldest FIFO layers
+                $outMovement = StockMovement::create([
                     'product_variant_id' => $item->product_variant_id,
                     'branch_id' => $mutation->sender_branch_id,
                     'type' => 'out',
                     'quantity' => $item->quantity,
-                    'unit_cost' => $senderStock->hpp,
-                    'hpp' => $senderStock->hpp,
+                    'unit_cost' => $fallbackHpp,
+                    'hpp' => $fallbackHpp,
                     'reference_type' => 'Mutation',
                     'reference_id' => $mutation->id,
                 ]);
+
+                app(ConsumeFifoLayers::class)->execute(
+                    branchId: (int) $mutation->sender_branch_id,
+                    variantId: (int) $item->product_variant_id,
+                    qty: (int) $item->quantity,
+                    fallbackUnitCost: $fallbackHpp,
+                    stockBeforeDeduction: $stockBefore,
+                    stockMovement: $outMovement,
+                );
             }
 
             // Update mutation status

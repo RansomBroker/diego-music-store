@@ -2,6 +2,8 @@
 
 namespace App\Actions\Sales;
 
+use App\Actions\Inventory\ConsumeFifoLayers;
+use App\Actions\Inventory\RestoreFifoAllocations;
 use App\Models\Account;
 use App\Models\Customer;
 use App\Models\JournalEntry;
@@ -69,10 +71,14 @@ class UpdatePOSSale
                 }
             }
 
-            // 2. Delete Old Stock Movements
-            StockMovement::where('reference_type', 'POS')
+            // 2. Restore FIFO allocations & Delete Old Stock Movements
+            $oldMovements = StockMovement::where('reference_type', 'POS')
                 ->where('reference_id', $sale->id)
-                ->delete();
+                ->get();
+            if ($oldMovements->isNotEmpty()) {
+                app(RestoreFifoAllocations::class)->execute($oldMovements);
+                StockMovement::whereIn('id', $oldMovements->pluck('id'))->delete();
+            }
 
             // 3. Delete Old Journal Entries & Items
             $oldJournalEntries = JournalEntry::where('reference_type', 'Sales')
@@ -182,13 +188,14 @@ class UpdatePOSSale
                 }
             }
 
-            // 7. Create New Sale Items and handle Stock Deduction & Movement
+            // 7. Create New Sale Items and handle Stock Deduction & FIFO Movement
             $totalCOGS = 0;
+            $consumeFifo = app(ConsumeFifoLayers::class);
             foreach ($processedItems as $pi) {
                 $variant = $pi['variant'];
                 $qty = $pi['qty'];
 
-                SaleItem::create([
+                $saleItem = SaleItem::create([
                     'sale_id' => $sale->id,
                     'product_variant_id' => $variant->id,
                     'quantity' => $qty,
@@ -207,33 +214,48 @@ class UpdatePOSSale
                         'branch_id' => $branchId,
                     ], [
                         'stock' => 0,
-                        'hpp' => $variant->hpp ?: $variant->cost_price ?: 0,
+                        'hpp' => $variant->hppForBranch($branchId) ?: $variant->cost_price ?: 0,
                     ]);
 
-                    if ($branchStock->stock < $qty) {
+                    $stockBefore = (int) $branchStock->stock;
+                    if ($stockBefore < $qty) {
                         throw new \Exception("Stok barang {$variant->product->name} ({$variant->name}) tidak mencukupi. Sisa stok: {$branchStock->stock}.");
                     }
 
                     // Deduct stock
                     $branchStock->update([
-                        'stock' => $branchStock->stock - $qty,
+                        'stock' => $stockBefore - $qty,
                     ]);
 
-                    // Accumulate COGS based on current branch HPP
-                    $itemHPP = $branchStock->hpp ?: $variant->hpp ?: $variant->cost_price ?: 0;
-                    $totalCOGS += $itemHPP * $qty;
+                    $fallbackHpp = (int) ($branchStock->hpp ?: $variant->hppForBranch($branchId) ?: $variant->cost_price ?: 0);
 
-                    // Log Stock Movement
-                    StockMovement::create([
+                    // Log Stock Movement & consume oldest FIFO layers
+                    $movement = StockMovement::create([
                         'product_variant_id' => $variant->id,
                         'branch_id' => $branchId,
                         'type' => 'out',
                         'quantity' => $qty,
-                        'unit_cost' => $itemHPP,
-                        'hpp' => $itemHPP,
+                        'unit_cost' => $fallbackHpp,
+                        'hpp' => $fallbackHpp,
                         'reference_type' => 'POS',
                         'reference_id' => $sale->id,
                     ]);
+
+                    $fifo = $consumeFifo->execute(
+                        branchId: (int) $branchId,
+                        variantId: (int) $variant->id,
+                        qty: (int) $qty,
+                        fallbackUnitCost: $fallbackHpp,
+                        stockBeforeDeduction: $stockBefore,
+                        stockMovement: $movement,
+                    );
+
+                    $saleItem->update([
+                        'unit_hpp' => $fifo['effective_unit_cost'],
+                        'cogs_total' => $fifo['total_cost'],
+                    ]);
+
+                    $totalCOGS += $fifo['total_cost'];
                 }
             }
 

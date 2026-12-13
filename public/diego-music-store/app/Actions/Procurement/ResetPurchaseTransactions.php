@@ -2,8 +2,11 @@
 
 namespace App\Actions\Procurement;
 
+use App\Actions\Inventory\RestoreFifoAllocations;
+use App\Actions\Inventory\SyncBranchDisplayHpp;
 use App\Helpers\BranchHelper;
 use App\Helpers\PermissionHelper;
+use App\Models\InventoryFifoLayer;
 use App\Models\JournalEntry;
 use App\Models\JournalItem;
 use App\Models\ProductBranchStock;
@@ -88,6 +91,34 @@ class ResetPurchaseTransactions
             if (! empty($ptIds) || ! empty($returnIds)) {
                 $movements = $stockMovementsQuery->get();
 
+                $outMovements = $movements->filter(fn (StockMovement $m) => strtolower((string) $m->type) === 'out');
+                if ($outMovements->isNotEmpty()) {
+                    app(RestoreFifoAllocations::class)->execute($outMovements);
+                }
+
+                $affectedVariantIds = $movements->pluck('product_variant_id')->unique()->filter()->all();
+
+                $layerIds = collect();
+                if (! empty($ptIds)) {
+                    $layerIds = $layerIds->merge(
+                        InventoryFifoLayer::where('branch_id', $targetBranchId)
+                            ->where('source_type', 'Purchase')
+                            ->whereIn('source_id', $ptIds)
+                            ->pluck('id')
+                    );
+                }
+                if (! empty($returnIds)) {
+                    $layerIds = $layerIds->merge(
+                        InventoryFifoLayer::where('branch_id', $targetBranchId)
+                            ->where('source_type', 'PurchaseReturnReplacement')
+                            ->whereIn('source_id', $returnIds)
+                            ->pluck('id')
+                    );
+                }
+                if ($layerIds->isNotEmpty()) {
+                    InventoryFifoLayer::whereIn('id', $layerIds->unique()->all())->delete();
+                }
+
                 foreach ($movements as $movement) {
                     $branchStock = ProductBranchStock::where('product_variant_id', $movement->product_variant_id)
                         ->where('branch_id', $movement->branch_id)
@@ -102,6 +133,24 @@ class ResetPurchaseTransactions
                 }
 
                 $deletedStockMovements = StockMovement::whereIn('id', $movements->pluck('id'))->delete();
+
+                $syncDisplay = app(SyncBranchDisplayHpp::class);
+                foreach ($affectedVariantIds as $vId) {
+                    $prevLayer = InventoryFifoLayer::query()
+                        ->where('branch_id', $targetBranchId)
+                        ->where('product_variant_id', (int) $vId)
+                        ->orderByDesc('received_at')
+                        ->orderByDesc('id')
+                        ->first();
+
+                    $syncDisplay->execute(
+                        branchId: (int) $targetBranchId,
+                        variantId: (int) $vId,
+                        unitCost: $prevLayer ? (int) $prevLayer->unit_cost : 0,
+                        updatePricingTiers: true,
+                        forceZero: $prevLayer === null,
+                    );
+                }
             }
 
             // 2. Kumpulkan & hapus seluruh jurnal terkait (Purchase, entry_no, InitialDebt cabang, dan PurchaseReturn)

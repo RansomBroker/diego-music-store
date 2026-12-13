@@ -48,6 +48,8 @@ class EndingInventoryReport extends Page implements HasForms
 
     public ?array $selectedVariantDetail = null;
 
+    public array $activeBatches = [];
+
     public array $hppHistory = [];
 
     public array $hppSummary = [];
@@ -241,6 +243,7 @@ class EndingInventoryReport extends Page implements HasForms
         $result = $action->execute($variantId, $branchId, $asOfDate);
 
         $this->selectedVariantDetail = $result['variant'];
+        $this->activeBatches = $result['active_batches'] ?? [];
         $this->hppHistory = $result['history'];
         $this->hppSummary = $result['summary'];
         $this->showDetailModal = true;
@@ -250,6 +253,7 @@ class EndingInventoryReport extends Page implements HasForms
     {
         $this->showDetailModal = false;
         $this->selectedVariantDetail = null;
+        $this->activeBatches = [];
         $this->hppHistory = [];
         $this->hppSummary = [];
     }

@@ -2,9 +2,12 @@
 
 namespace App\Actions\Sales;
 
+use App\Actions\Inventory\RecordFifoLayer;
+use App\Models\InventoryFifoLayer;
 use App\Models\SalesReturn;
 use App\Models\ProductBranchStock;
 use App\Models\StockMovement;
+use App\Models\StockMovementFifoAllocation;
 use App\Models\JournalEntry;
 use App\Models\JournalItem;
 use App\Models\Account;
@@ -29,7 +32,8 @@ class PostSalesReturn
             $sale = $salesReturn->sale;
             $totalReturnedCOGS = 0;
 
-            // 1. Process physical stock increment & stock movement in
+            // 1. Process physical stock increment, FIFO layer restoration, & stock movement in
+            $recordFifo = app(RecordFifoLayer::class);
             foreach ($salesReturn->items as $item) {
                 $variant = $item->variant ?: ($item->saleItem?->variant);
                 if ($variant && ($variant->product?->isPhysical() ?? true)) {
@@ -38,24 +42,88 @@ class PostSalesReturn
                         'branch_id'          => $salesReturn->branch_id,
                     ], [
                         'stock' => 0,
-                        'hpp'   => $variant->hpp ?: $variant->cost_price ?: 0,
+                        'hpp'   => $variant->hppForBranch($salesReturn->branch_id) ?: $variant->cost_price ?: 0,
                     ]);
 
+                    $stockBefore = (int) $branchStock->stock;
                     $branchStock->increment('stock', $item->quantity);
 
-                    $itemHPP = $branchStock->hpp ?: ($variant->hpp ?: ($variant->cost_price ?: 0));
-                    $totalReturnedCOGS += ($itemHPP * $item->quantity);
+                    $fallbackHpp = (int) ($item->saleItem?->unit_hpp ?: ($branchStock->hpp ?: ($variant->hppForBranch($salesReturn->branch_id) ?: ($variant->cost_price ?: 0))));
+                    $returnedQty = (int) $item->quantity;
 
-                    StockMovement::create([
+                    // Kembalikan ke layer FIFO asal penjualan jika tercatat alokasi pada nota POS asal
+                    $returnedCost = 0;
+                    $unrestoredQty = $returnedQty;
+                    if ($sale) {
+                        $saleOutMovementIds = StockMovement::query()
+                            ->where('reference_type', 'POS')
+                            ->where('reference_id', $sale->id)
+                            ->where('branch_id', $salesReturn->branch_id)
+                            ->where('product_variant_id', $variant->id)
+                            ->pluck('id')
+                            ->all();
+
+                        if ($saleOutMovementIds !== []) {
+                            $allocs = StockMovementFifoAllocation::query()
+                                ->whereIn('stock_movement_id', $saleOutMovementIds)
+                                ->orderByDesc('id')
+                                ->get();
+
+                            foreach ($allocs as $alloc) {
+                                if ($unrestoredQty <= 0) {
+                                    break;
+                                }
+                                $layer = InventoryFifoLayer::whereKey($alloc->fifo_layer_id)->lockForUpdate()->first();
+                                if (! $layer) {
+                                    continue;
+                                }
+                                $maxReturnableToLayer = max(0, (int) $layer->qty_initial - (int) $layer->qty_remaining);
+                                $restoreHere = min($unrestoredQty, (int) $alloc->quantity, $maxReturnableToLayer);
+                                if ($restoreHere <= 0) {
+                                    continue;
+                                }
+                                $layer->update(['qty_remaining' => (int) $layer->qty_remaining + $restoreHere]);
+                                $returnedCost += $restoreHere * (int) $layer->unit_cost;
+                                $unrestoredQty -= $restoreHere;
+                            }
+                        }
+                    }
+
+                    if ($unrestoredQty > 0) {
+                        $returnedCost += $unrestoredQty * $fallbackHpp;
+                    }
+
+                    $unitReturnedHpp = $returnedQty > 0 ? (int) round($returnedCost / $returnedQty) : $fallbackHpp;
+                    $totalReturnedCOGS += $returnedCost;
+
+                    $movement = StockMovement::create([
                         'product_variant_id' => $variant->id,
                         'branch_id'          => $salesReturn->branch_id,
                         'type'               => 'in',
-                        'quantity'           => $item->quantity,
-                        'unit_cost'          => $itemHPP,
-                        'hpp'                => $itemHPP,
+                        'quantity'           => $returnedQty,
+                        'unit_cost'          => $unitReturnedHpp,
+                        'hpp'                => $unitReturnedHpp,
                         'reference_type'     => 'SalesReturn',
                         'reference_id'       => $salesReturn->id,
                     ]);
+
+                    // Buat layer baru hanya untuk sisa qty yang tidak bisa dikembalikan ke layer asal
+                    if ($unrestoredQty > 0) {
+                        $recordFifo->execute(
+                            branchId: (int) $salesReturn->branch_id,
+                            variantId: (int) $variant->id,
+                            qty: $unrestoredQty,
+                            unitCost: $fallbackHpp,
+                            sourceType: 'SalesReturn',
+                            sourceId: (int) $salesReturn->id,
+                            stockMovementId: (int) $movement->id,
+                            receivedAt: now(),
+                            stockBeforeAdd: $stockBefore,
+                            fallbackExistingHpp: (int) $branchStock->hpp,
+                            updatePricingTiers: false,
+                            notes: "Retur Penjualan {$salesReturn->return_number}",
+                        );
+                    }
                 }
             }
 

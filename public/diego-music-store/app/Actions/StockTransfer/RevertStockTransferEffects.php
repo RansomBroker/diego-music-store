@@ -2,6 +2,8 @@
 
 namespace App\Actions\StockTransfer;
 
+use App\Actions\Inventory\RestoreFifoAllocations;
+use App\Actions\Inventory\RevertFifoInboundLayers;
 use App\Models\JournalEntry;
 use App\Models\JournalItem;
 use App\Models\ProductBranchStock;
@@ -19,6 +21,25 @@ class RevertStockTransferEffects
     {
         DB::transaction(function () use ($transfer): void {
             $transfer->loadMissing(['items.productVariant']);
+
+            if ($transfer->to_branch_id) {
+                app(RevertFifoInboundLayers::class)->execute(
+                    sourceType: StockTransfer::class,
+                    sourceId: (int) $transfer->id,
+                    branchId: (int) $transfer->to_branch_id,
+                    updatePricingTiers: false,
+                    consumedErrorMessage: 'Stok yang diterima dari transfer ini sudah terpakai transaksi keluar di cabang tujuan sehingga transfer tidak dapat di-edit atau dihapus.',
+                );
+            }
+
+            $outMovements = StockMovement::query()
+                ->where('reference_type', StockTransfer::class)
+                ->where('reference_id', $transfer->id)
+                ->where('type', 'out')
+                ->get();
+            if ($outMovements->isNotEmpty()) {
+                app(RestoreFifoAllocations::class)->execute($outMovements);
+            }
 
             foreach ($transfer->items as $item) {
                 $variantId = (int) $item->product_variant_id;
@@ -39,9 +60,10 @@ class RevertStockTransferEffects
                     }
                 }
 
+                $destVariantId = (int) ($item->resolved_destination_variant_id ?: $variantId);
                 if ($qtyReceived > 0 && $transfer->to_branch_id) {
                     $destStock = ProductBranchStock::where('branch_id', $transfer->to_branch_id)
-                        ->where('product_variant_id', $variantId)
+                        ->where('product_variant_id', $destVariantId)
                         ->first();
 
                     if ($destStock) {

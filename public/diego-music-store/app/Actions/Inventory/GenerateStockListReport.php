@@ -111,7 +111,7 @@ class GenerateStockListReport
             $hpp = (float) ($bp['hpp'] ?: ($bp['cost_price'] ?: 0));
             $retailPrice = (float) $bp['price'];
 
-            $valuation = $isNonInventory ? 0.0 : ($stockQty * $hpp);
+            $valuation = $isNonInventory ? 0.0 : (float) $variant->fifoValuationForBranch($branchId);
             $retailValue = $isNonInventory ? 0.0 : ($stockQty * $retailPrice);
 
             $totalVariants++;

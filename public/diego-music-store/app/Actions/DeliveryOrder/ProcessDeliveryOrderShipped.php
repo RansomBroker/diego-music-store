@@ -2,6 +2,7 @@
 
 namespace App\Actions\DeliveryOrder;
 
+use App\Actions\Inventory\ConsumeFifoLayers;
 use App\Models\DeliveryOrder;
 use App\Models\ProductBranchStock;
 use App\Models\StockMovement;
@@ -18,6 +19,7 @@ class ProcessDeliveryOrderShipped
     public function execute(DeliveryOrder $deliveryOrder): void
     {
         DB::transaction(function () use ($deliveryOrder) {
+            $consumeFifo = app(ConsumeFifoLayers::class);
             foreach ($deliveryOrder->items as $item) {
                 // Find or create product branch stock record
                 $branchStock = ProductBranchStock::firstOrCreate([
@@ -25,28 +27,38 @@ class ProcessDeliveryOrderShipped
                     'branch_id' => $deliveryOrder->branch_id,
                 ], [
                     'stock' => 0,
-                    'hpp' => 0,
+                    'hpp' => $item->productVariant?->hppForBranch($deliveryOrder->branch_id) ?? 0,
                 ]);
 
-                $stockLama = $branchStock->stock;
-                $qty = $item->quantity;
+                $stockLama = (int) $branchStock->stock;
+                $qty = (int) $item->quantity;
+                $fallbackHpp = (int) ($branchStock->hpp ?: ($item->productVariant?->hppForBranch($deliveryOrder->branch_id) ?? 0));
 
                 // Update stock (decrease because we are shipping out to customer)
                 $branchStock->update([
                     'stock' => $stockLama - $qty,
                 ]);
 
-                // Record stock movement
-                StockMovement::create([
+                // Record stock movement & consume FIFO layers
+                $movement = StockMovement::create([
                     'product_variant_id' => $item->product_variant_id,
                     'branch_id' => $deliveryOrder->branch_id,
                     'type' => 'out',
                     'quantity' => $qty,
-                    'unit_cost' => $branchStock->hpp,
-                    'hpp' => $branchStock->hpp,
+                    'unit_cost' => $fallbackHpp,
+                    'hpp' => $fallbackHpp,
                     'reference_type' => 'DO',
                     'reference_id' => $deliveryOrder->id,
                 ]);
+
+                $consumeFifo->execute(
+                    branchId: (int) $deliveryOrder->branch_id,
+                    variantId: (int) $item->product_variant_id,
+                    qty: $qty,
+                    fallbackUnitCost: $fallbackHpp,
+                    stockBeforeDeduction: $stockLama,
+                    stockMovement: $movement,
+                );
             }
         });
     }

@@ -279,8 +279,9 @@ class StockTransferReceiveAndSkuResolutionTest extends TestCase
         $stockA = ProductBranchStock::where('branch_id', $this->cabang->id)->where('product_variant_id', $varWeighted->id)->firstOrFail();
         $priceA = \App\Models\ProductBranchPrice::where('branch_id', $this->cabang->id)->where('product_variant_id', $varWeighted->id)->firstOrFail();
         $this->assertSame(10, (int) $stockA->stock);
-        $this->assertSame(72000, (int) $stockA->hpp);
-        $this->assertSame(72000, (int) $priceA->hpp);
+        $this->assertSame(75000, (int) $stockA->hpp);
+        $this->assertSame(75000, (int) $priceA->hpp);
+        $this->assertSame(720000, $varWeighted->fifoValuationForBranch($this->cabang->id));
         $this->assertSame(115000, (int) $priceA->price);
         $this->assertSame(62000, (int) $priceA->cost_price);
 
@@ -380,7 +381,8 @@ class StockTransferReceiveAndSkuResolutionTest extends TestCase
         $this->assertSame(4, (int) $destStock->stock);
         $this->assertSame('DMS-P-9100', $destStock->branch_sku);
         $this->assertSame('YAMAHA F310 NATURAL (RAPI)', $destStock->branch_product_name);
-        $this->assertSame(1150000, (int) $destStock->hpp); // weighted avg (2*1.2M + 2*1.1M)/4
+        $this->assertSame(1100000, (int) $destStock->hpp); // display HPP = batch masuk terbaru (1.1M)
+        $this->assertSame(4600000, $varDest->fifoValuationForBranch($this->cabang->id)); // FIFO: 2*1.2M + 2*1.1M
 
         // 3. Transfer berikutnya setelah SKU sama -> otomatis RULE_4_EXACT (meski variant ID berbeda!)
         $destStock->update(['branch_product_name' => 'YAMAHA F310 NATURAL']);

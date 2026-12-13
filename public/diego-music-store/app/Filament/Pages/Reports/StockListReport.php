@@ -3,7 +3,9 @@
 namespace App\Filament\Pages\Reports;
 
 use App\Actions\Inventory\GenerateStockListReport;
-use App\Models\Branch;
+use App\Actions\Procurement\GetProductPurchasePriceHistory;
+use App\Helpers\BranchHelper;
+use App\Helpers\PermissionHelper;
 use App\Models\Product;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Filament\Actions\Action;
@@ -43,6 +45,14 @@ class StockListReport extends Page implements HasForms
 
     public ?array $data = [];
 
+    public bool $showPurchaseHistoryModal = false;
+
+    public ?array $selectedPurchaseVariant = null;
+
+    public array $purchaseHistoryRows = [];
+
+    public array $purchaseHistorySummary = [];
+
     public function mount(): void
     {
         $this->form->fill([
@@ -81,6 +91,8 @@ class StockListReport extends Page implements HasForms
             ->pluck('category', 'category')
             ->toArray();
 
+        $canAllBranches = BranchHelper::canAccessAllBranches(auth()->user());
+
         return $schema
             ->statePath('data')
             ->components([
@@ -93,8 +105,10 @@ class StockListReport extends Page implements HasForms
                         ])->schema([
                             Select::make('branch_id')
                                 ->label('Filter Cabang')
-                                ->options(Branch::orderBy('name')->pluck('name', 'id'))
-                                ->placeholder('Semua Cabang (Total Stok)')
+                                ->options(fn () => BranchHelper::getAllowedBranchesQuery()->orderBy('name')->pluck('name', 'id'))
+                                ->default(fn () => BranchHelper::getActiveBranchId())
+                                ->placeholder($canAllBranches ? 'Semua Cabang (Total Stok)' : null)
+                                ->selectablePlaceholder($canAllBranches)
                                 ->searchable()
                                 ->live(),
 
@@ -129,7 +143,9 @@ class StockListReport extends Page implements HasForms
     {
         $state = $this->form->getRawState();
 
-        $branchId    = !empty($state['branch_id']) ? (int) $state['branch_id'] : null;
+        $requestedBranchId = !empty($state['branch_id']) ? (int) $state['branch_id'] : null;
+        $scope = BranchHelper::resolveAuthorizedBranchScope($requestedBranchId, auth()->user());
+        $branchId = $scope['branch_id'];
         $category    = $state['category'] ?? null;
         $stockStatus = $state['stock_status'] ?? 'all';
         $search      = $state['search'] ?? null;
@@ -140,6 +156,42 @@ class StockListReport extends Page implements HasForms
             $stockStatus,
             $search
         );
+    }
+
+    public function openPurchaseHistory(int $variantId): void
+    {
+        if (! PermissionHelper::can(auth()->user(), 'inventory.view_cost')) {
+            return;
+        }
+
+        $state = $this->form->getRawState();
+        $requestedBranchId = ! empty($state['branch_id']) ? (int) $state['branch_id'] : null;
+        $scope = BranchHelper::resolveAuthorizedBranchScope($requestedBranchId, auth()->user());
+
+        $result = (new GetProductPurchasePriceHistory())->execute(
+            productVariantId: $variantId,
+            branchId: $scope['branch_id'],
+            allowedBranchIds: $scope['allowed_branch_ids'],
+        );
+
+        if (! $result['variant']) {
+            $this->closePurchaseHistory();
+
+            return;
+        }
+
+        $this->selectedPurchaseVariant = $result['variant'];
+        $this->purchaseHistoryRows = $result['history'];
+        $this->purchaseHistorySummary = $result['summary'];
+        $this->showPurchaseHistoryModal = true;
+    }
+
+    public function closePurchaseHistory(): void
+    {
+        $this->showPurchaseHistoryModal = false;
+        $this->selectedPurchaseVariant = null;
+        $this->purchaseHistoryRows = [];
+        $this->purchaseHistorySummary = [];
     }
 
     public function printPdf()

@@ -3,6 +3,7 @@
 namespace App\Actions\Inventory;
 
 use App\Models\Branch;
+use App\Models\InventoryFifoLayer;
 use App\Models\ProductVariant;
 use Illuminate\Support\Carbon;
 
@@ -52,6 +53,26 @@ class GenerateEndingInventoryReport
 
         $variants = $query->get();
 
+        // Preload active FIFO layers valuation per product_variant_id (scoped by branch if provided)
+        $variantIds = $variants->pluck('id')->all();
+        $fifoValuationMap = [];
+        if ($variantIds !== []) {
+            $layerRows = InventoryFifoLayer::query()
+                ->whereIn('product_variant_id', $variantIds)
+                ->where('qty_remaining', '>', 0)
+                ->when($branchId, fn ($q) => $q->where('branch_id', $branchId))
+                ->selectRaw('product_variant_id, COALESCE(SUM(qty_remaining), 0) as total_qty, COALESCE(SUM(qty_remaining * unit_cost), 0) as total_val')
+                ->groupBy('product_variant_id')
+                ->get();
+
+            foreach ($layerRows as $lr) {
+                $fifoValuationMap[(int) $lr->product_variant_id] = [
+                    'qty' => (int) $lr->total_qty,
+                    'val' => (float) $lr->total_val,
+                ];
+            }
+        }
+
         $rows = [];
         $categorySummaries = [];
 
@@ -81,8 +102,21 @@ class GenerateEndingInventoryReport
                 $endingQty = max(0, $stockQty);
             }
 
-            $costPrice = (float) ($variant->hpp ?: $variant->cost_price);
-            $valuation = $isNonInventory ? 0.0 : ($endingQty * $costPrice);
+            $displayHpp = (float) ($branchId
+                ? ($variant->hppForBranch($branchId) ?: $variant->costPriceForBranch($branchId))
+                : ($variant->hpp ?: $variant->cost_price));
+
+            $fifoInfo = $fifoValuationMap[$variant->id] ?? null;
+            if ($isNonInventory) {
+                $costPrice = 0.0;
+                $valuation = 0.0;
+            } elseif ($fifoInfo && $fifoInfo['qty'] > 0) {
+                $valuation = (float) $fifoInfo['val'];
+                $costPrice = $displayHpp > 0 ? $displayHpp : ($endingQty > 0 ? round($valuation / $endingQty, 2) : 0.0);
+            } else {
+                $costPrice = $displayHpp;
+                $valuation = $endingQty * $costPrice;
+            }
 
             $totalVariants++;
             if (!$isNonInventory) {

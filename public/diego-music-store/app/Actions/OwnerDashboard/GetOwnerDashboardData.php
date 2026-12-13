@@ -231,8 +231,16 @@ class GetOwnerDashboardData
         foreach ($sales as $sale) {
             foreach ($sale->items as $item) {
                 $variant = $item->variant;
-                $hpp = $variant ? ($variant->hpp ?: $variant->cost_price ?: 0) : 0;
-                $profit += (($item->unit_price - $hpp) * $item->quantity);
+                $lineTotal = (float) ($item->total_price ?? (($item->unit_price * $item->quantity) - ($item->discount_amount ?? 0)));
+                if ((int) ($item->cogs_total ?? 0) > 0) {
+                    $cogs = (float) $item->cogs_total;
+                } elseif ($variant && ! $variant->product?->isService()) {
+                    $hpp = (float) ($variant->hppForBranch($sale->branch_id) ?: $variant->costPriceForBranch($sale->branch_id) ?: 0);
+                    $cogs = $hpp * $item->quantity;
+                } else {
+                    $cogs = 0.0;
+                }
+                $profit += ($lineTotal - $cogs);
             }
         }
         return (float) max(0, $profit);
@@ -295,8 +303,15 @@ class GetOwnerDashboardData
                 if ($productCategory && strtolower($cat) !== strtolower($productCategory)) {
                     continue;
                 }
-                $hpp = $item->variant?->hpp ?: $item->variant?->cost_price ?: 0;
-                $cogsByCategory[$cat] = ($cogsByCategory[$cat] ?? 0) + ($hpp * $item->quantity);
+                if ((int) ($item->cogs_total ?? 0) > 0) {
+                    $itemCogs = (float) $item->cogs_total;
+                } elseif ($item->variant && ! $item->variant->product?->isService()) {
+                    $hpp = (float) ($item->variant->hppForBranch($sale->branch_id) ?: $item->variant->costPriceForBranch($sale->branch_id) ?: 0);
+                    $itemCogs = $hpp * $item->quantity;
+                } else {
+                    $itemCogs = 0.0;
+                }
+                $cogsByCategory[$cat] = ($cogsByCategory[$cat] ?? 0) + $itemCogs;
             }
         }
 
@@ -314,8 +329,7 @@ class GetOwnerDashboardData
                 continue;
             }
             $cat = $variant->product->category ?: 'Umum';
-            $hpp = $variant->hpp ?: $variant->cost_price ?: 0;
-            $stockValueByCategory[$cat] = ($stockValueByCategory[$cat] ?? 0) + ($st->stock * $hpp);
+            $stockValueByCategory[$cat] = ($stockValueByCategory[$cat] ?? 0) + (float) $variant->fifoValuationForBranch((int) $st->branch_id);
         }
 
         $allCategories = array_unique(array_merge(array_keys($cogsByCategory), array_keys($stockValueByCategory)));
@@ -357,9 +371,16 @@ class GetOwnerDashboardData
         foreach ($sales as $sale) {
             foreach ($sale->items as $item) {
                 $pName = $item->variant?->product?->name ?? 'Produk Unnamed';
-                $hpp = $item->variant ? (float) $item->variant->hppForBranch($sale->branch_id) : 0.0;
                 $lineTotal = (float) ($item->total_price ?? (($item->unit_price * $item->quantity) - ($item->discount_amount ?? 0)));
-                $profit = $lineTotal - ($hpp * $item->quantity);
+                if ((int) ($item->cogs_total ?? 0) > 0) {
+                    $cogs = (float) $item->cogs_total;
+                } elseif ($item->variant && ! $item->variant->product?->isService()) {
+                    $hpp = (float) ($item->variant->hppForBranch($sale->branch_id) ?: $item->variant->costPriceForBranch($sale->branch_id) ?: 0);
+                    $cogs = $hpp * $item->quantity;
+                } else {
+                    $cogs = 0.0;
+                }
+                $profit = $lineTotal - $cogs;
 
                 if (!isset($productStats[$pName])) {
                     $productStats[$pName] = [
@@ -448,9 +469,16 @@ class GetOwnerDashboardData
         foreach ($sales as $sale) {
             foreach ($sale->items as $item) {
                 $cat = $item->variant?->product?->category ?: 'Umum';
-                $hpp = $item->variant ? (float) $item->variant->hppForBranch($sale->branch_id) : 0.0;
                 $lineTotal = (float) ($item->total_price ?? (($item->unit_price * $item->quantity) - ($item->discount_amount ?? 0)));
-                $profit = $lineTotal - ($hpp * $item->quantity);
+                if ((int) ($item->cogs_total ?? 0) > 0) {
+                    $cogs = (float) $item->cogs_total;
+                } elseif ($item->variant && ! $item->variant->product?->isService()) {
+                    $hpp = (float) ($item->variant->hppForBranch($sale->branch_id) ?: $item->variant->costPriceForBranch($sale->branch_id) ?: 0);
+                    $cogs = $hpp * $item->quantity;
+                } else {
+                    $cogs = 0.0;
+                }
+                $profit = $lineTotal - $cogs;
 
                 if (!isset($catData[$cat])) {
                     $catData[$cat] = [

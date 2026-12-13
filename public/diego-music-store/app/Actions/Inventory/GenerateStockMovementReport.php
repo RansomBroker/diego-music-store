@@ -34,7 +34,7 @@ class GenerateStockMovementReport
         $toDate   = $toDate ?: now()->format('Y-m-d');
         $branch   = $branchId ? Branch::find($branchId) : null;
 
-        $query = StockMovement::with(['branch', 'unit', 'productVariant.product.unit'])
+        $query = StockMovement::with(['branch', 'unit', 'productVariant.product.unit', 'fifoAllocations'])
             ->whereDate('created_at', '>=', $fromDate)
             ->whereDate('created_at', '<=', $toDate);
 
@@ -87,9 +87,13 @@ class GenerateStockMovementReport
 
             $qty  = (int) $m->quantity;
             $type = $m->type; // 'in' or 'out'
-            $hpp  = (float) ($m->hpp ?: ($m->unit_cost ?: ($variant?->hpp ?: $variant?->cost_price ?? 0)));
-
-            $val  = $qty * $hpp;
+            if (strtolower((string) $type) === 'out' && $m->fifoAllocations->isNotEmpty()) {
+                $val = (float) $m->fifoAllocations->sum('total_cost');
+                $hpp = $qty > 0 ? round($val / $qty, 2) : 0.0;
+            } else {
+                $hpp = (float) ($m->hpp ?: ($m->unit_cost ?: ($variant?->hppForBranch($m->branch_id) ?: $variant?->cost_price ?? 0)));
+                $val = $qty * $hpp;
+            }
 
             $totalTransactions++;
             if ($type === 'in') {

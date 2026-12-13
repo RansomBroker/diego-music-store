@@ -181,13 +181,19 @@ class ProcurementActionsTest extends TestCase
         $stockRecord->refresh();
         $this->assertEquals(15, $stockRecord->stock); // 5 old + 10 received = 15
 
-        // Verify HPP calculation
-        // Shipping cost per unit = 100k / 10 = 10k
-        // Effective buying cost = 1M + 10k = 1.01M
-        // Total cost old = 5 * 800k = 4M
-        // Total cost new = 10 * 1.01M = 10.1M
-        // New HPP = (4M + 10.1M) / 15 = 14.1M / 15 = 940k
-        $this->assertEquals(940000, $stockRecord->hpp);
+        // Verify FIFO HPP & layer creation
+        // Shipping cost per unit = 100k / 10 = 10k -> Effective buying cost = 1M + 10k = 1.01M
+        // Display HPP reflects latest inbound batch (1.01M), while FIFO keeps 2 separate layers: 5 @ 800k & 10 @ 1.01M (total 14.1M)
+        $this->assertEquals(1010000, $stockRecord->hpp);
+        $this->assertEquals(14100000, $this->variant->fifoValuationForBranch($this->branch->id));
+        $layers = \App\Models\InventoryFifoLayer::where('branch_id', $this->branch->id)
+            ->where('product_variant_id', $this->variant->id)
+            ->orderBy('received_at')
+            ->orderBy('id')
+            ->get();
+        $this->assertCount(2, $layers);
+        $this->assertSame([5, 800000], [$layers[0]->qty_remaining, $layers[0]->unit_cost]);
+        $this->assertSame([10, 1010000], [$layers[1]->qty_remaining, $layers[1]->unit_cost]);
 
         // Verify StockMovement logged
         $movement = StockMovement::where([

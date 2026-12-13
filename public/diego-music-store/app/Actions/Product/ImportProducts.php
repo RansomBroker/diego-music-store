@@ -2,6 +2,8 @@
 
 namespace App\Actions\Product;
 
+use App\Actions\Inventory\ConsumeFifoLayers;
+use App\Actions\Inventory\RecordFifoLayer;
 use App\Helpers\AccountHelper;
 use App\Helpers\ProductHelper;
 use App\Helpers\SpreadsheetImportHelper;
@@ -580,7 +582,7 @@ class ImportProducts
 
             $diff = $qty - $prevStock;
             if ($diff !== 0) {
-                StockMovement::create([
+                $mv = StockMovement::create([
                     'product_variant_id' => $variant->id,
                     'branch_id' => $branchId,
                     'type' => $diff > 0 ? 'in' : 'out',
@@ -594,7 +596,30 @@ class ImportProducts
                 ]);
 
                 if ($diff > 0) {
+                    app(RecordFifoLayer::class)->execute(
+                        branchId: (int) $branchId,
+                        variantId: (int) $variant->id,
+                        qty: $diff,
+                        unitCost: (int) $hpp,
+                        sourceType: 'InitialStock',
+                        sourceId: (int) $variant->id,
+                        stockMovementId: (int) $mv->id,
+                        receivedAt: now(),
+                        stockBeforeAdd: (int) $prevStock,
+                        fallbackExistingHpp: (int) $branchStock->hpp,
+                        updatePricingTiers: false,
+                        notes: 'Import produk (penambahan stok awal)',
+                    );
                     $stockValueDelta = $diff * $hpp;
+                } else {
+                    app(ConsumeFifoLayers::class)->execute(
+                        branchId: (int) $branchId,
+                        variantId: (int) $variant->id,
+                        qty: abs($diff),
+                        fallbackUnitCost: (int) $hpp,
+                        stockBeforeDeduction: (int) $prevStock,
+                        stockMovement: $mv,
+                    );
                 }
             }
 
@@ -669,7 +694,7 @@ class ImportProducts
         ]);
 
         if ($qty > 0) {
-            StockMovement::create([
+            $mv = StockMovement::create([
                 'product_variant_id' => $variant->id,
                 'branch_id' => $branchId,
                 'type' => 'in',
@@ -681,6 +706,20 @@ class ImportProducts
                 'reference_type' => 'InitialStock',
                 'reference_id' => $variant->id,
             ]);
+
+            app(RecordFifoLayer::class)->execute(
+                branchId: (int) $branchId,
+                variantId: (int) $variant->id,
+                qty: (int) $qty,
+                unitCost: (int) $hpp,
+                sourceType: 'InitialStock',
+                sourceId: (int) $variant->id,
+                stockMovementId: (int) $mv->id,
+                receivedAt: now(),
+                stockBeforeAdd: 0,
+                updatePricingTiers: false,
+                notes: 'Import produk baru (stok awal)',
+            );
 
             $stockValueDelta = $qty * $hpp;
         }

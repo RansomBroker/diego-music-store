@@ -2,6 +2,7 @@
 
 namespace App\Actions\Sales;
 
+use App\Actions\Inventory\ConsumeFifoLayers;
 use App\Models\JournalEntry;
 use App\Models\JournalItem;
 use App\Models\ProductBranchStock;
@@ -42,8 +43,9 @@ class PostSalesInvoice
             }
             $journalNo = $prefix . $nextNum;
 
-            // 2. Process stock deduction and stock movement
+            // 2. Process stock deduction, FIFO layer consumption, and stock movement
             $totalCogs = 0;
+            $consumeFifo = app(ConsumeFifoLayers::class);
             foreach ($invoice->items as $item) {
                 $stock = ProductBranchStock::firstOrCreate(
                     [
@@ -52,28 +54,42 @@ class PostSalesInvoice
                     ],
                     [
                         'stock' => 0,
-                        'hpp' => $item->productVariant->hpp ?? 0,
+                        'hpp' => $item->productVariant->hppForBranch($invoice->branch_id) ?: ($item->productVariant->hpp ?? 0),
                     ]
                 );
 
-                $itemHpp = $stock->hpp ?: ($item->productVariant->hpp ?? 0);
+                $stockBefore = (int) $stock->stock;
+                $fallbackHpp = (int) ($stock->hpp ?: $item->productVariant->hppForBranch($invoice->branch_id) ?: ($item->productVariant->hpp ?? 0));
                 $stock->decrement('stock', $item->quantity);
 
-                $lineCogs = $item->quantity * $itemHpp;
-                $totalCogs += $lineCogs;
-
-                StockMovement::create([
+                $movement = StockMovement::create([
                     'product_variant_id' => $item->product_variant_id,
                     'branch_id' => $invoice->branch_id,
                     'type' => 'out',
                     'quantity' => $item->quantity,
                     'original_quantity' => $item->quantity,
                     'unit_id' => $item->unit_id,
-                    'unit_cost' => $itemHpp,
-                    'hpp' => $itemHpp,
+                    'unit_cost' => $fallbackHpp,
+                    'hpp' => $fallbackHpp,
                     'reference_type' => 'SalesInvoice',
                     'reference_id' => $invoice->id,
                 ]);
+
+                $fifo = $consumeFifo->execute(
+                    branchId: (int) $invoice->branch_id,
+                    variantId: (int) $item->product_variant_id,
+                    qty: (int) $item->quantity,
+                    fallbackUnitCost: $fallbackHpp,
+                    stockBeforeDeduction: $stockBefore,
+                    stockMovement: $movement,
+                );
+
+                $item->update([
+                    'unit_hpp' => $fifo['effective_unit_cost'],
+                    'cogs_total' => $fifo['total_cost'],
+                ]);
+
+                $totalCogs += $fifo['total_cost'];
             }
 
             // 3. Helper resolve account strictly for the invoice's branch

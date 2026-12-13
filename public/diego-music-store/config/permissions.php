@@ -604,6 +604,10 @@ return [
                             'label' => 'Laporan Pembelian',
                             'permissions' => ['bo.reports.purchase' => 'Tampil & Lihat'],
                         ],
+                        'bo_reports_purchase_price_movement' => [
+                            'label' => 'Laporan Pergerakan Harga Beli',
+                            'permissions' => ['bo.reports.purchase_price_movement' => 'Tampil & Lihat'],
+                        ],
                         'bo_reports_purchase_return' => [
                             'label' => 'Laporan Retur Pembelian',
                             'permissions' => ['bo.reports.purchase_return' => 'Tampil & Lihat'],

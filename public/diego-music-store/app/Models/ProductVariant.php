@@ -85,6 +85,11 @@ class ProductVariant extends Model
         return $this->hasMany(ProductBranchStock::class);
     }
 
+    public function fifoLayers(): HasMany
+    {
+        return $this->hasMany(InventoryFifoLayer::class);
+    }
+
     /**
      * If this variant is a bundle, get its component definitions.
      */
@@ -236,6 +241,27 @@ class ProductVariant extends Model
         }
 
         return $branchPrice ? (int) $branchPrice->hpp : (int) $this->hpp;
+    }
+
+    /**
+     * Get FIFO total valuation for a branch (or all branches when null) using active FIFO layers,
+     * falling back to branch stock * display HPP if no FIFO layers exist yet.
+     */
+    public function fifoValuationForBranch(?int $branchId): int
+    {
+        $layersQuery = $this->fifoLayers()->where('qty_remaining', '>', 0);
+        if ($branchId !== null) {
+            $layersQuery->where('branch_id', $branchId);
+        }
+
+        if ($layersQuery->exists()) {
+            return (int) $layersQuery->selectRaw('COALESCE(SUM(qty_remaining * unit_cost), 0) as total_val')->value('total_val');
+        }
+
+        $qty = $branchId !== null ? $this->stockForBranch($branchId) : $this->totalStock();
+        $hpp = $branchId !== null ? $this->hppForBranch($branchId) : (int) $this->hpp;
+
+        return max(0, $qty) * max(0, $hpp);
     }
 
     /**

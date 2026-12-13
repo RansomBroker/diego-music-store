@@ -2,9 +2,13 @@
 
 namespace App\Actions\Purchases;
 
+use App\Actions\Inventory\ConsumeFifoLayers;
+use App\Actions\Inventory\RecordFifoLayer;
+use App\Models\InventoryFifoLayer;
 use App\Models\PurchaseReturn;
 use App\Models\ProductBranchStock;
 use App\Models\StockMovement;
+use App\Models\StockMovementFifoAllocation;
 use App\Models\JournalEntry;
 use App\Models\JournalItem;
 use App\Models\Account;
@@ -28,7 +32,9 @@ class PostPurchaseReturn
 
             $pt = $purchaseReturn->purchaseTransaction;
 
-            // 1. Process physical stock deduction & stock movement out
+            // 1. Process physical stock deduction, FIFO layer consumption, & stock movement out
+            $consumeFifo = app(ConsumeFifoLayers::class);
+            $recordFifo = app(RecordFifoLayer::class);
             foreach ($purchaseReturn->items as $item) {
                 $variant = $item->productVariant;
                 if ($variant && $variant->product->isPhysical()) {
@@ -40,33 +46,106 @@ class PostPurchaseReturn
                         'hpp'   => $variant->cost_price ?: 0,
                     ]);
 
+                    $stockBefore = (int) $branchStock->stock;
                     $branchStock->decrement('stock', $item->quantity);
 
-                    StockMovement::create([
+                    $fallbackHpp = (int) ($branchStock->hpp ?: $item->unit_price);
+                    $outMovement = StockMovement::create([
                         'product_variant_id' => $variant->id,
                         'branch_id'          => $purchaseReturn->branch_id,
                         'type'               => 'out',
                         'quantity'           => $item->quantity,
                         'unit_cost'          => $item->unit_price,
-                        'hpp'                => $branchStock->hpp ?: $item->unit_price,
+                        'hpp'                => $fallbackHpp,
                         'reference_type'     => 'PurchaseReturn',
                         'reference_id'       => $purchaseReturn->id,
                     ]);
 
+                    $need = (int) $item->quantity;
+                    $returnedCost = 0;
+
+                    if ($pt) {
+                        $ptLayers = InventoryFifoLayer::query()
+                            ->where('branch_id', $purchaseReturn->branch_id)
+                            ->where('product_variant_id', $variant->id)
+                            ->where('source_type', 'Purchase')
+                            ->where('source_id', $pt->id)
+                            ->where('qty_remaining', '>', 0)
+                            ->orderBy('id')
+                            ->lockForUpdate()
+                            ->get();
+
+                        foreach ($ptLayers as $ptLayer) {
+                            if ($need <= 0) {
+                                break;
+                            }
+                            $take = min($need, (int) $ptLayer->qty_remaining);
+                            if ($take <= 0) {
+                                continue;
+                            }
+                            $ptLayer->update(['qty_remaining' => (int) $ptLayer->qty_remaining - $take]);
+                            $lineCost = $take * (int) $ptLayer->unit_cost;
+                            $returnedCost += $lineCost;
+                            $need -= $take;
+
+                            StockMovementFifoAllocation::create([
+                                'stock_movement_id' => $outMovement->id,
+                                'fifo_layer_id' => $ptLayer->id,
+                                'branch_id' => (int) $purchaseReturn->branch_id,
+                                'product_variant_id' => (int) $variant->id,
+                                'quantity' => $take,
+                                'unit_cost' => (int) $ptLayer->unit_cost,
+                                'total_cost' => $lineCost,
+                            ]);
+                        }
+                    }
+
+                    if ($need > 0) {
+                        $fifoExtra = $consumeFifo->execute(
+                            branchId: (int) $purchaseReturn->branch_id,
+                            variantId: (int) $variant->id,
+                            qty: $need,
+                            fallbackUnitCost: $fallbackHpp,
+                            stockBeforeDeduction: $stockBefore - ((int) $item->quantity - $need),
+                            stockMovement: $outMovement,
+                        );
+                        $returnedCost += (int) $fifoExtra['total_cost'];
+                    } else {
+                        $eff = (int) round($returnedCost / max(1, (int) $item->quantity));
+                        $outMovement->update(['hpp' => $eff]);
+                    }
+
                     // If Tukar Guling (replacement) and replacement items received directly:
                     if ($purchaseReturn->return_type === 'replacement' && $purchaseReturn->replacement_status === 'received') {
+                        $stockBeforeRep = (int) $branchStock->fresh()->stock;
                         $branchStock->increment('stock', $item->quantity);
 
-                        StockMovement::create([
+                        $repCost = (int) round($returnedCost / max(1, (int) $item->quantity)) ?: $fallbackHpp;
+                        $repMovement = StockMovement::create([
                             'product_variant_id' => $variant->id,
                             'branch_id'          => $purchaseReturn->branch_id,
                             'type'               => 'in',
                             'quantity'           => $item->quantity,
-                            'unit_cost'          => $item->unit_price,
-                            'hpp'                => $branchStock->hpp ?: $item->unit_price,
+                            'unit_cost'          => $repCost,
+                            'hpp'                => $repCost,
                             'reference_type'     => 'PurchaseReturnReplacement',
                             'reference_id'       => $purchaseReturn->id,
                         ]);
+
+                        $recordFifo->execute(
+                            branchId: (int) $purchaseReturn->branch_id,
+                            variantId: (int) $variant->id,
+                            qty: (int) $item->quantity,
+                            unitCost: $repCost,
+                            sourceType: 'PurchaseReturnReplacement',
+                            sourceId: (int) $purchaseReturn->id,
+                            stockMovementId: (int) $repMovement->id,
+                            receivedAt: now(),
+                            stockBeforeAdd: $stockBeforeRep,
+                            fallbackExistingHpp: (int) $branchStock->hpp,
+                            updatePricingTiers: false,
+                            notes: "Tukar guling retur {$purchaseReturn->return_no}",
+                        );
                     }
                 }
             }

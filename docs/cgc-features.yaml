@@ -264,6 +264,10 @@ features:
       - smart assist
       - hpp
       - hpp setelah ongkir
+      - pergerakan harga beli
+      - laporan harga beli
+      - histori harga beli
+      - harga netto pembelian
     entry_points:
       - app/Actions/Procurement/CreatePurchaseOrder.php
       - app/Actions/Procurement/PayPurchaseOrderDownPayment.php
@@ -276,6 +280,8 @@ features:
       - app/Actions/Procurement/DeletePurchaseTransaction.php
       - app/Actions/Procurement/ResetPurchaseTransactions.php
       - app/Actions/Procurement/GenerateAccountsPayableReport.php
+      - app/Actions/Procurement/GeneratePurchasePriceMovementReport.php
+      - app/Actions/Procurement/GetProductPurchasePriceHistory.php
       - app/Actions/Procurement/EvaluatePoFinancialHealth.php
       - app/Actions/Purchases/CreatePurchaseReturn.php
       - app/Actions/Purchases/PostPurchaseReturn.php
@@ -288,6 +294,8 @@ features:
       - app/Filament/Resources/SupplierPayments/
       - app/Filament/Resources/Suppliers/
       - app/Filament/Pages/Reports/AccountsPayableReport.php
+      - app/Filament/Pages/Reports/PurchasePriceMovementReport.php
+      - app/Filament/Pages/Reports/StockListReport.php
       - app/Filament/Pages/Settings/PoSmartAssistSettingsPage.php
       - app/Helpers/PoSmartAssistHelper.php
       - app/Models/PurchaseOrder.php
@@ -297,8 +305,8 @@ features:
       - app/Models/Supplier.php
 
   - id: inventory-mutation-transfer
-    name: "Mutasi Inventaris, Transfer Stok & Focus Product"
-    description: "Mutasi stok antar-cabang/gudang, pengiriman & penerimaan transfer stok, kartu pergerakan stok (`StockMovement`), & aturan focus product."
+    name: "Mutasi Inventaris, Transfer Stok, FIFO HPP & Focus Product"
+    description: "Mutasi stok antar-cabang/gudang, pengiriman & penerimaan transfer stok, kartu pergerakan stok (`StockMovement`), batch FIFO (`InventoryFifoLayer`), & aturan focus product."
     keywords:
       - mutasi stok
       - mutasi barang
@@ -315,10 +323,25 @@ features:
       - temuan selisih
       - kartu stok
       - stock movement
+      - fifo
+      - batch fifo
+      - hpp fifo
+      - cogs fifo
+      - valuasi persediaan
       - stok cabang
       - aging stok
       - focus product
     entry_points:
+      - app/Actions/Inventory/RecordFifoLayer.php
+      - app/Actions/Inventory/ConsumeFifoLayers.php
+      - app/Actions/Inventory/RestoreFifoAllocations.php
+      - app/Actions/Inventory/RevertFifoInboundLayers.php
+      - app/Actions/Inventory/SyncBranchDisplayHpp.php
+      - app/Actions/Inventory/ReplayInventoryFifoLayers.php
+      - app/Actions/Inventory/GenerateEndingInventoryReport.php
+      - app/Actions/Inventory/GetProductHppHistory.php
+      - app/Actions/Inventory/GenerateStockListReport.php
+      - app/Actions/Inventory/GenerateStockMovementReport.php
       - app/Actions/InventoryMutation/CreateInventoryMutation.php
       - app/Actions/InventoryMutation/ProcessInventoryMutationTransit.php
       - app/Actions/InventoryMutation/ProcessInventoryMutationReceived.php
@@ -335,6 +358,8 @@ features:
       - app/Filament/Resources/StockMovements/
       - app/Filament/Resources/FocusProductResource.php
       - app/Http/Controllers/BackOffice/InventoryMutationPrintController.php
+      - app/Models/InventoryFifoLayer.php
+      - app/Models/StockMovementFifoAllocation.php
       - app/Models/InventoryMutation.php
       - app/Models/StockTransfer.php
       - app/Models/StockTransferItem.php

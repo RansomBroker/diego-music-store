@@ -203,20 +203,60 @@
 
                         @if ($canViewCost)
                             <div class="p-3.5 rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30">
-                                <span class="text-[11px] font-semibold text-gray-500 uppercase tracking-wider block">HPP Terakhir / Unit</span>
+                                <span class="text-[11px] font-semibold text-gray-500 uppercase tracking-wider block">HPP Batch Terbaru / Unit</span>
                                 <div class="text-lg font-bold  text-primary-600 dark:text-primary-400 mt-0.5">
                                     {{ \App\Helpers\FinancialReportHelper::formatRupiah($selectedVariantDetail['current_hpp']) }}
                                 </div>
                             </div>
 
                             <div class="p-3.5 rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30">
-                                <span class="text-[11px] font-semibold text-gray-500 uppercase tracking-wider block">Total Nilai Persediaan</span>
+                                <span class="text-[11px] font-semibold text-gray-500 uppercase tracking-wider block">Total Nilai Persediaan (FIFO)</span>
                                 <div class="text-lg font-bold  text-gray-900 dark:text-white mt-0.5">
                                     {{ \App\Helpers\FinancialReportHelper::formatRupiah($selectedVariantDetail['total_valuation']) }}
                                 </div>
                             </div>
                         @endif
                     </div>
+
+                    @if ($canViewCost && count($activeBatches) > 0)
+                        <!-- Active FIFO Batches -->
+                        <div class="border border-gray-200 dark:border-gray-800 rounded-xl overflow-hidden shadow-xs">
+                            <div class="px-4 py-3 bg-emerald-50/70 dark:bg-emerald-950/30 border-b border-gray-200 dark:border-gray-800 flex items-center justify-between">
+                                <h4 class="font-bold text-gray-900 dark:text-white text-xs uppercase tracking-wider">
+                                    Daftar Batch FIFO Aktif (Urutan Keluar Terlama → Terbaru)
+                                </h4>
+                                <span class="text-xs text-gray-500">{{ count($activeBatches) }} Batch Aktif</span>
+                            </div>
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-left text-xs text-gray-600 dark:text-gray-300">
+                                    <thead class="bg-gray-100/70 dark:bg-gray-800/40 uppercase font-semibold text-gray-500 dark:text-gray-400 border-b border-gray-200 dark:border-gray-800">
+                                        <tr>
+                                            <th class="py-2 px-3 whitespace-nowrap">Tgl Masuk</th>
+                                            <th class="py-2 px-3 whitespace-nowrap">Cabang</th>
+                                            <th class="py-2 px-3 whitespace-nowrap">Sumber Batch</th>
+                                            <th class="py-2 px-3 whitespace-nowrap text-center">Qty Awal</th>
+                                            <th class="py-2 px-3 whitespace-nowrap text-center">Sisa Qty</th>
+                                            <th class="py-2 px-3 whitespace-nowrap text-right">HPP / Unit</th>
+                                            <th class="py-2 px-3 whitespace-nowrap text-right">Nilai Sisa</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="divide-y divide-gray-200 dark:divide-gray-800">
+                                        @foreach($activeBatches as $batch)
+                                            <tr>
+                                                <td class="py-2 px-3 whitespace-nowrap text-gray-900 dark:text-white">{{ $batch['received_at'] }}</td>
+                                                <td class="py-2 px-3 whitespace-nowrap">{{ $batch['branch_name'] }}</td>
+                                                <td class="py-2 px-3 whitespace-nowrap">{{ $batch['source_label'] }}</td>
+                                                <td class="py-2 px-3 text-center whitespace-nowrap">{{ number_format($batch['qty_initial'], 0, ',', '.') }}</td>
+                                                <td class="py-2 px-3 text-center font-bold text-emerald-600 dark:text-emerald-400 whitespace-nowrap">{{ number_format($batch['qty_remaining'], 0, ',', '.') }}</td>
+                                                <td class="py-2 px-3 text-right whitespace-nowrap">{{ \App\Helpers\FinancialReportHelper::formatRupiah($batch['unit_cost']) }}</td>
+                                                <td class="py-2 px-3 text-right font-bold text-gray-900 dark:text-white whitespace-nowrap">{{ \App\Helpers\FinancialReportHelper::formatRupiah($batch['remaining_value']) }}</td>
+                                            </tr>
+                                        @endforeach
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    @endif
 
                     <!-- Audit Table HPP & Stock Movement -->
                     <div class="border border-gray-200 dark:border-gray-800 rounded-xl overflow-hidden shadow-xs">
@@ -241,7 +281,7 @@
                                         @endif
                                         <th class="py-2.5 px-3 whitespace-nowrap text-center">Saldo Qty</th>
                                         @if ($canViewCost)
-                                            <th class="py-2.5 px-3 whitespace-nowrap text-right">Moving Avg HPP</th>
+                                            <th class="py-2.5 px-3 whitespace-nowrap text-right">Avg Sisa FIFO / Unit</th>
                                             <th class="py-2.5 px-3 whitespace-nowrap text-right">Total Valuasi</th>
                                         @endif
                                     </tr>
@@ -254,6 +294,9 @@
                                             </td>
                                             <td class="py-2.5 px-3 font-semibold text-gray-900 dark:text-white whitespace-nowrap">
                                                 {{ $item['reference_label'] }}
+                                                @if (!empty($item['fifo_detail']) && $canViewCost)
+                                                    <div class="text-[10px] font-normal text-gray-500">Batch: {{ $item['fifo_detail'] }}</div>
+                                                @endif
                                             </td>
                                             <td class="py-2.5 px-3 text-center whitespace-nowrap">
                                                 @if($item['type'] === 'Masuk')

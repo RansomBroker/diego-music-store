@@ -2,6 +2,8 @@
 
 namespace App\Actions\StockOpname;
 
+use App\Actions\Inventory\ConsumeFifoLayers;
+use App\Actions\Inventory\RecordFifoLayer;
 use App\Models\StockOpname;
 use App\Models\ProductBranchStock;
 use App\Models\StockMovement;
@@ -26,6 +28,10 @@ class ProcessStockOpnameComplete
             }
 
             // Process each item
+            $recordFifo = app(RecordFifoLayer::class);
+            $consumeFifo = app(ConsumeFifoLayers::class);
+            $adjustmentValues = [];
+
             foreach ($opname->items as $item) {
                 // Find or create product branch stock record
                 $branchStock = ProductBranchStock::firstOrCreate([
@@ -33,28 +39,60 @@ class ProcessStockOpnameComplete
                     'product_variant_id' => $item->product_variant_id,
                 ], [
                     'stock' => 0,
-                    'hpp' => $item->cost_price ?: ($item->productVariant->hpp ?? 0),
+                    'hpp' => $item->cost_price ?: ($item->productVariant->hppForBranch($opname->branch_id) ?? 0),
                 ]);
+
+                $stockBefore = (int) $branchStock->stock;
 
                 // Update stock quantity to match physical quantity
                 $branchStock->update([
                     'stock' => $item->physical_qty,
                 ]);
 
-                // Log discrepancy to stock movements
+                // Log discrepancy to stock movements & update FIFO layers
                 $diff = $item->difference;
                 if ($diff !== 0) {
-                    $hpp = $branchStock->hpp;
-                    StockMovement::create([
+                    $fallbackHpp = (int) ($branchStock->hpp ?: ($item->cost_price ?: ($item->productVariant->hppForBranch($opname->branch_id) ?? 0)));
+                    $movement = StockMovement::create([
                         'product_variant_id' => $item->product_variant_id,
                         'branch_id' => $opname->branch_id,
                         'type' => $diff > 0 ? 'in' : 'out',
                         'quantity' => abs($diff),
-                        'unit_cost' => $hpp,
-                        'hpp' => $hpp,
+                        'unit_cost' => $fallbackHpp,
+                        'hpp' => $fallbackHpp,
                         'reference_type' => 'Opname',
                         'reference_id' => $opname->id,
                     ]);
+
+                    if ($diff > 0) {
+                        $surplusCost = (int) ($item->cost_price ?: $fallbackHpp);
+                        $recordFifo->execute(
+                            branchId: (int) $opname->branch_id,
+                            variantId: (int) $item->product_variant_id,
+                            qty: (int) $diff,
+                            unitCost: $surplusCost,
+                            sourceType: 'Opname',
+                            sourceId: (int) $opname->id,
+                            stockMovementId: (int) $movement->id,
+                            receivedAt: now(),
+                            stockBeforeAdd: $stockBefore,
+                            fallbackExistingHpp: $fallbackHpp,
+                            updatePricingTiers: false,
+                            notes: "Surplus Opname {$opname->opname_number}",
+                        );
+                        $movement->update(['unit_cost' => $surplusCost, 'hpp' => $surplusCost]);
+                        $adjustmentValues[$item->id] = (int) ($diff * $surplusCost);
+                    } else {
+                        $fifo = $consumeFifo->execute(
+                            branchId: (int) $opname->branch_id,
+                            variantId: (int) $item->product_variant_id,
+                            qty: abs((int) $diff),
+                            fallbackUnitCost: $fallbackHpp,
+                            stockBeforeDeduction: $stockBefore,
+                            stockMovement: $movement,
+                        );
+                        $adjustmentValues[$item->id] = (int) $fifo['total_cost'];
+                    }
                 }
             }
 
@@ -104,7 +142,7 @@ class ProcessStockOpnameComplete
                     ])->first();
 
                     $hpp = $branchStock ? $branchStock->hpp : ($item->cost_price ?: ($item->productVariant->hpp ?? 0));
-                    $value = abs($diff) * $hpp;
+                    $value = $adjustmentValues[$item->id] ?? (abs($diff) * $hpp);
 
                     if ($value <= 0) {
                         continue;

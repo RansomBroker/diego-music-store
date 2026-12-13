@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\Actions\Inventory\ConsumeFifoLayers;
 use App\Actions\StockTransfer\AnalyzeStockTransferItemSkuConflict;
 use App\Actions\StockTransfer\ApproveStockTransfer;
 use App\Actions\StockTransfer\CancelStockTransfer;
@@ -160,20 +161,25 @@ class StockTransferResource extends Resource
                                     ->afterStateUpdated(function ($state, Get $get, Set $set) {
                                         if ($state) {
                                             $variant = ProductVariant::find($state);
-                                            $fromBranchId = $get('../../from_branch_id');
-                                            
-                                            $branchStock = null;
-                                            if ($fromBranchId) {
-                                                $branchStock = ProductBranchStock::where('product_variant_id', $state)
-                                                    ->where('branch_id', $fromBranchId)
-                                                    ->first();
-                                            }
+                                            $fromBranchId = (int) ($get('../../from_branch_id') ?? 0);
 
-                                            $hpp = $branchStock?->hpp ?: ($variant?->hpp ?: ($variant?->cost_price ?: 0));
-                                            $set('unit_cost', (float) $hpp);
-                                            
-                                            $qty = (int) ($get('qty') ?? 1);
-                                            $set('total_cost', (float) ($hpp * $qty));
+                                            $branchStock = $fromBranchId > 0
+                                                ? ProductBranchStock::where('product_variant_id', $state)
+                                                    ->where('branch_id', $fromBranchId)
+                                                    ->first()
+                                                : null;
+
+                                            $fallbackHpp = (int) ($branchStock?->hpp ?: ($variant?->hppForBranch($fromBranchId ?: null) ?: ($variant?->cost_price ?: 0)));
+                                            $qty = max(1, (int) ($get('qty') ?? 1));
+
+                                            if ($fromBranchId > 0) {
+                                                $preview = app(ConsumeFifoLayers::class)->preview($fromBranchId, (int) $state, $qty, $fallbackHpp);
+                                                $set('unit_cost', (float) $preview['effective_unit_cost']);
+                                                $set('total_cost', (float) $preview['total_cost']);
+                                            } else {
+                                                $set('unit_cost', (float) $fallbackHpp);
+                                                $set('total_cost', (float) ($fallbackHpp * $qty));
+                                            }
                                         }
                                     }),
 
@@ -206,8 +212,20 @@ class StockTransferResource extends Resource
                                     ->reactive()
                                     ->columnSpan(2)
                                     ->afterStateUpdated(function ($state, Get $get, Set $set) {
-                                        $unitCost = \App\Helpers\FormatHelper::parseRupiah($get('unit_cost'));
                                         $qty = (int) ($state ?? 0);
+                                        $variantId = (int) ($get('product_variant_id') ?? 0);
+                                        $fromBranchId = (int) ($get('../../from_branch_id') ?? 0);
+
+                                        if ($variantId > 0 && $fromBranchId > 0 && $qty > 0) {
+                                            $fallback = (int) \App\Helpers\FormatHelper::parseRupiah($get('unit_cost'));
+                                            $preview = app(ConsumeFifoLayers::class)->preview($fromBranchId, $variantId, $qty, $fallback);
+                                            $set('unit_cost', (float) $preview['effective_unit_cost']);
+                                            $set('total_cost', (float) $preview['total_cost']);
+
+                                            return;
+                                        }
+
+                                        $unitCost = \App\Helpers\FormatHelper::parseRupiah($get('unit_cost'));
                                         $set('total_cost', $unitCost * $qty);
                                     }),
 

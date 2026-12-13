@@ -646,16 +646,24 @@ class ProductForm
 
                                         $variantIds = $product->variants()->pluck('id')->toArray();
                                         $movements = StockMovement::whereIn('product_variant_id', $variantIds)
-                                            ->with(['productVariant', 'branch'])
+                                            ->with(['productVariant', 'branch', 'fifoAllocations'])
                                             ->latest()
                                             ->get();
 
-                                        if ($movements->isEmpty()) {
+                                        $fifoLayers = \App\Models\InventoryFifoLayer::whereIn('product_variant_id', $variantIds)
+                                            ->where('qty_remaining', '>', 0)
+                                            ->with(['productVariant', 'branch'])
+                                            ->orderBy('received_at')
+                                            ->orderBy('id')
+                                            ->get();
+
+                                        if ($movements->isEmpty() && $fifoLayers->isEmpty()) {
                                             return 'Belum ada riwayat pergerakan stok untuk produk ini.';
                                         }
 
                                         return view('backoffice.products.stock-movements-table', [
                                             'movements' => $movements,
+                                            'fifoLayers' => $fifoLayers,
                                         ]);
                                     })
                             ]),

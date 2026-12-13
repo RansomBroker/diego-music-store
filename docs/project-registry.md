@@ -14,7 +14,7 @@ Peta komponen arsitektur Diego Music Store (ERP, POS & Accounting). Jaga file in
 - `PurchaseTransaction/` & `PurchaseOrder/`: Siklus pengadaan, PO, penerimaan barang (DO), & hutang supplier.
 - `SalesInvoice/`, `SalesQuotation/`, `SalesReturn/`: Faktur penjualan B2B, penawaran, retur, & piutang.
 - `CashSession/`: Buka/tutup shift kasir, modal awal, & rekonsiliasi kas.
-- `StockOpname/`, `StockTransfer/`, `InventoryMutation/`: Mutasi stok antar-cabang, opname, & kartu stok.
+- `StockOpname/`, `StockTransfer/`, `InventoryMutation/`, `Inventory/`: Mutasi stok antar-cabang, opname, kartu stok, serta mesin valuasi & COGS FIFO per cabang.
 - `Employee/`, `Payroll/`, `Attendance/`, `Commission/`: HRIS, absensi/radius, hitung komisi sales, & penggajian.
 - `Customer/` & `Supplier/`: Master data kontak, deposit pelanggan, & histori transaksi.
 - `Branch/`: Konfigurasi multi-cabang, prefix nota, regenerasi SKU produk per cabang, pengaturan toko, & provisioning replikasi COA per cabang.
@@ -23,7 +23,7 @@ Peta komponen arsitektur Diego Music Store (ERP, POS & Accounting). Jaga file in
 ## Key Models (`app/Models/`)
 - Sales & POS: `Sale`, `SaleItem`, `PosHeldTransaction`, `PaymentMethod`, `Voucher`, `SalesQueueMember`, `SalesDutyLog`
 - Accounting: `Account`, `AccountClassification`, `JournalEntry`, `JournalItem`, `MonthlyClosing`
-- Inventory: `Product`, `ProductVariant`, `ProductBranchStock`, `SkuSequence`, `StockMovement`, `StockTransfer`
+- Inventory: `Product`, `ProductVariant`, `ProductBranchStock`, `InventoryFifoLayer`, `StockMovementFifoAllocation`, `SkuSequence`, `StockMovement`, `StockTransfer`
 - Purchasing: `PurchaseOrder`, `PurchaseTransaction`, `DeliveryOrder`, `SupplierPayment`
 - HR & Org: `Branch`, `Employee`, `Payroll`, `SalesCommissionLog`, `User`
 

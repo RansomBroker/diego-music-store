@@ -2,8 +2,10 @@
 
 namespace App\Actions\Product;
 
+use App\Actions\Inventory\SyncBranchDisplayHpp;
 use App\Helpers\SpreadsheetImportHelper;
 use App\Models\Branch;
+use App\Models\InventoryFifoLayer;
 use App\Models\ProductBranchPrice;
 use App\Models\ProductBranchStock;
 use Exception;
@@ -226,6 +228,21 @@ class RestoreBranchPricesFromExcel
                     if (! $w['is_service'] && $w['hpp'] > 0) {
                         ProductBranchStock::whereKey($w['branch_stock_id'])
                             ->update(['hpp' => $w['hpp']]);
+
+                        $existingLayers = InventoryFifoLayer::query()
+                            ->where('branch_id', $branchId)
+                            ->where('product_variant_id', $w['variant_id'])
+                            ->get();
+
+                        // Jika belum ada transaksi (hanya InitialStock / BaselineStock yang masih utuh), selaraskan unit_cost layer awal
+                        if ($existingLayers->isNotEmpty()
+                            && $existingLayers->every(fn ($l) => in_array($l->source_type, ['InitialStock', 'BaselineStock'], true) && (int) $l->qty_remaining === (int) $l->qty_initial)
+                        ) {
+                            InventoryFifoLayer::whereIn('id', $existingLayers->pluck('id')->all())
+                                ->update(['unit_cost' => $w['hpp']]);
+                        }
+
+                        app(SyncBranchDisplayHpp::class)->execute($branchId, (int) $w['variant_id'], (int) $w['hpp']);
                     }
                 }
             });

@@ -60,6 +60,9 @@
         <x-slot name="headerEnd">
             <span class="text-xs  text-gray-500 dark:text-gray-400">
                 Cabang: <strong>{{ $data['branch_name'] }}</strong> &bull; Kategori: <strong>{{ $data['category'] }}</strong>
+                @if ($canViewCost)
+                    &bull; <span class="text-primary-600 dark:text-primary-400 font-semibold">Klik baris produk untuk lihat histori harga beli</span>
+                @endif
             </span>
         </x-slot>
 
@@ -91,13 +94,28 @@
                 </thead>
                 <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
                     @forelse($data['rows'] as $row)
-                        <tr class="hover:bg-gray-50/80 dark:hover:bg-white/5 text-gray-700 dark:text-gray-300">
+                        <tr
+                            @if ($canViewCost)
+                                wire:click="openPurchaseHistory({{ $row['id'] }})"
+                                title="Klik untuk melihat riwayat faktur & pergerakan harga beli"
+                                class="hover:bg-primary-50/60 dark:hover:bg-primary-950/30 text-gray-700 dark:text-gray-300 cursor-pointer transition-colors"
+                            @else
+                                class="hover:bg-gray-50/80 dark:hover:bg-white/5 text-gray-700 dark:text-gray-300"
+                            @endif
+                        >
                             <td class="py-2.5 px-4  text-xs font-bold text-gray-900 dark:text-white whitespace-nowrap">
                                 {{ $row['sku'] }}
                                 <div class="text-[10px] text-gray-400 font-normal">BC: {{ $row['barcode'] }}</div>
                             </td>
-                            <td class="py-2.5 px-4 text-xs font-semibold text-gray-900 dark:text-white whitespace-nowrap">
-                                {{ $row['full_name'] }}
+                            <td class="py-2.5 px-4 text-xs font-semibold whitespace-nowrap">
+                                <div class="flex items-center gap-x-1.5">
+                                    <span class="{{ $canViewCost ? 'text-primary-600 dark:text-primary-400 hover:underline' : 'text-gray-900 dark:text-white' }}">
+                                        {{ $row['full_name'] }}
+                                    </span>
+                                    @if ($canViewCost)
+                                        <x-heroicon-o-arrow-trending-up class="w-4 h-4 text-primary-500 shrink-0" />
+                                    @endif
+                                </div>
                                 @if($row['brand'] !== '-')
                                     <span class="text-[10px] font-normal text-gray-500 block">Brand: {{ $row['brand'] }}</span>
                                 @endif
@@ -158,4 +176,10 @@
             </table>
         </div>
     </x-filament::section>
+
+    @if ($canViewCost)
+        @include('filament.pages.reports.partials.purchase-price-history-modal', [
+            'purchaseHistoryBranchLabel' => $data['branch_name'],
+        ])
+    @endif
 </x-filament-panels::page>

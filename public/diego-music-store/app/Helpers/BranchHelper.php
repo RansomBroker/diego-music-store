@@ -124,4 +124,54 @@ class BranchHelper
             })
             ->orderBy('branches.name');
     }
+
+    /**
+     * Resolve an authorized branch filter and optional allowed-branch allowlist
+     * so non-multi-branch users cannot inspect unassigned or cross-branch data.
+     *
+     * @return array{branch_id: ?int, allowed_branch_ids: ?array<int, int>}
+     */
+    public static function resolveAuthorizedBranchScope(?int $requestedBranchId, ?User $user = null): array
+    {
+        $user = $user ?? Auth::user();
+
+        if ($user && static::canAccessAllBranches($user)) {
+            return [
+                'branch_id' => $requestedBranchId,
+                'allowed_branch_ids' => null,
+            ];
+        }
+
+        $allowedBranchIds = static::getAllowedBranchesQuery($user)
+            ->pluck('branches.id')
+            ->map(fn ($id) => (int) $id)
+            ->values()
+            ->all();
+
+        if ($allowedBranchIds === []) {
+            return [
+                'branch_id' => -1,
+                'allowed_branch_ids' => [],
+            ];
+        }
+
+        if ($requestedBranchId !== null && in_array($requestedBranchId, $allowedBranchIds, true)) {
+            return [
+                'branch_id' => $requestedBranchId,
+                'allowed_branch_ids' => $allowedBranchIds,
+            ];
+        }
+
+        if ($requestedBranchId === null && count($allowedBranchIds) > 1) {
+            return [
+                'branch_id' => null,
+                'allowed_branch_ids' => $allowedBranchIds,
+            ];
+        }
+
+        return [
+            'branch_id' => $allowedBranchIds[0],
+            'allowed_branch_ids' => $allowedBranchIds,
+        ];
+    }
 }

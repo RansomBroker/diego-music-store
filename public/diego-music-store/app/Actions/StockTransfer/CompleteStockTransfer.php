@@ -3,6 +3,8 @@
 namespace App\Actions\StockTransfer;
 
 use App\Actions\Branch\EnsureBranchCoaAccounts;
+use App\Actions\Inventory\ConsumeFifoLayers;
+use App\Actions\Inventory\RecordFifoLayer;
 use App\Models\Account;
 use App\Models\ProductBranchPrice;
 use App\Models\StockTransfer;
@@ -35,6 +37,8 @@ class CompleteStockTransfer
             $toBranch = $transfer->toBranch;
             $analyzer = app(AnalyzeStockTransferItemSkuConflict::class);
             $resolver = app(ResolveStockTransferSkuConflict::class);
+            $consumeFifo = app(ConsumeFifoLayers::class);
+            $recordFifo = app(RecordFifoLayer::class);
 
             // 1. Validasi COA
             if (!$fromBranch->inventory_account_id || !$fromBranch->interbranch_receivable_account_id) {
@@ -145,22 +149,54 @@ class CompleteStockTransfer
                     'discrepancy_note' => $discrepancyNote,
                 ]);
 
-                // Ambil nilai unit_cost dari item (yang disnapshot waktu transfer dibuat)
-                $unitCost = (float) $item->unit_cost;
-                $originLineTotal = (float) ($qtySent * $unitCost);
-                $destLineTotal = (float) ($qtyReceived * $unitCost);
-                $totalValue += $originLineTotal;
+                // Ambil fallback unit_cost dari item (untuk kasus stok baseline kosong)
+                $fallbackUnitCost = (int) round((float) $item->unit_cost);
 
-                // Pengurangan Stok Cabang Asal (sebesar qty dikirim)
-                StockMovement::create([
+                // Pengurangan Stok Cabang Asal (sebesar qty dikirim) & konsumsi batch FIFO tertua
+                $originStock = $variant->branchStocks()->firstOrCreate(
+                    ['branch_id' => $fromBranch->id],
+                    [
+                        'stock' => 0,
+                        'hpp' => $fallbackUnitCost,
+                        'branch_sku' => $variant->sku,
+                        'branch_product_name' => $variant->product?->name,
+                    ]
+                );
+                $originStockBefore = (int) $originStock->stock;
+                $originStock->decrement('stock', $qtySent);
+
+                $originFallbackCost = $fallbackUnitCost > 0
+                    ? $fallbackUnitCost
+                    : (int) ($originStock->hpp ?: $variant->hppForBranch($fromBranch->id) ?: 0);
+
+                $outMovement = StockMovement::create([
                     'product_variant_id' => $variant->id,
                     'branch_id' => $fromBranch->id,
                     'type' => 'out',
                     'quantity' => $qtySent,
+                    'unit_cost' => $originFallbackCost,
+                    'hpp' => $originFallbackCost,
                     'reference_type' => StockTransfer::class,
                     'reference_id' => $transfer->id,
                     'description' => "Transfer Keluar ke {$toBranch->name} (No: {$transfer->transfer_number})",
-                    'unit_cost' => $unitCost,
+                    'total_cost' => (float) ($qtySent * $originFallbackCost),
+                ]);
+
+                $fifoOut = $consumeFifo->execute(
+                    branchId: (int) $fromBranch->id,
+                    variantId: (int) $variant->id,
+                    qty: $qtySent,
+                    fallbackUnitCost: $originFallbackCost,
+                    stockBeforeDeduction: $originStockBefore,
+                    stockMovement: $outMovement,
+                );
+
+                $originLineTotal = (float) $fifoOut['total_cost'];
+                $effectiveUnitCost = (int) $fifoOut['effective_unit_cost'];
+                $totalValue += $originLineTotal;
+
+                $item->update([
+                    'unit_cost' => $effectiveUnitCost,
                     'total_cost' => $originLineTotal,
                 ]);
 
@@ -170,40 +206,34 @@ class CompleteStockTransfer
                     ? $variant
                     : (\App\Models\ProductVariant::with('product')->find($destVariantId) ?? $variant);
 
-                // Penambahan Stok Cabang Tujuan (sebesar qty diterima fisik)
-                if ($qtyReceived > 0) {
-                    StockMovement::create([
-                        'product_variant_id' => $destVariant->id,
-                        'branch_id' => $toBranch->id,
-                        'type' => 'in',
-                        'quantity' => $qtyReceived,
-                        'reference_type' => StockTransfer::class,
-                        'reference_id' => $transfer->id,
-                        'description' => "Transfer Masuk dari {$fromBranch->name} (No: {$transfer->transfer_number})" . ($discrepancyStatus !== 'match' ? " — {$discrepancyNote}" : ''),
-                        'unit_cost' => $unitCost,
-                        'total_cost' => $destLineTotal,
-                    ]);
+                // Siapkan rincian layer FIFO tujuan sesuai batch asal yang terpotong
+                $destSlices = [];
+                $remainingToReceive = $qtyReceived;
+                $lastSliceCost = $effectiveUnitCost;
+                foreach ($fifoOut['allocations'] as $alloc) {
+                    if ($remainingToReceive <= 0) {
+                        break;
+                    }
+                    $take = min($remainingToReceive, (int) $alloc['quantity']);
+                    if ($take <= 0) {
+                        continue;
+                    }
+                    $lastSliceCost = (int) $alloc['unit_cost'];
+                    $destSlices[] = ['quantity' => $take, 'unit_cost' => $lastSliceCost];
+                    $remainingToReceive -= $take;
                 }
+                if ($remainingToReceive > 0) {
+                    $destSlices[] = ['quantity' => $remainingToReceive, 'unit_cost' => $lastSliceCost];
+                }
+                $destLineTotal = (float) array_sum(array_map(fn ($s) => $s['quantity'] * $s['unit_cost'], $destSlices));
+                $destEffectiveUnitCost = $qtyReceived > 0 ? (int) round($destLineTotal / $qtyReceived) : $effectiveUnitCost;
 
-                // Update saldo qty fisik di ProductBranchStock
-                // Kurangi dari asal
-                $originStock = $variant->branchStocks()->firstOrCreate(
-                    ['branch_id' => $fromBranch->id],
-                    [
-                        'stock' => 0,
-                        'hpp' => (int) $unitCost,
-                        'branch_sku' => $variant->sku,
-                        'branch_product_name' => $variant->product?->name,
-                    ]
-                );
-                $originStock->decrement('stock', $qtySent);
-
-                // Tambah ke tujuan (Auto Copy metadata SKU & Nama jika baru, atau update varian eksisting cabang penerima)
+                // Tambah ke tujuan (Auto Copy metadata SKU & Nama jika baru, atau catat multi-layer FIFO di cabang penerima)
                 $destStock = $destVariant->branchStocks()->firstOrCreate(
                     ['branch_id' => $toBranch->id],
                     [
                         'stock' => 0,
-                        'hpp' => (int) $unitCost,
+                        'hpp' => $lastSliceCost,
                         'branch_sku' => $originStock->branch_sku ?: $destVariant->sku,
                         'branch_product_name' => $customProductName ?: ($destVariant->product?->name ?: $variant->product?->name),
                     ]
@@ -218,34 +248,52 @@ class CompleteStockTransfer
 
                 $oldDestStock = (int) $destStock->stock;
                 $oldDestHpp = (int) $destStock->hpp;
-                $transferUnitCost = (int) round($unitCost);
-
-                if ($qtyReceived > 0 && $transferUnitCost > 0) {
-                    if ($oldDestStock > 0 && $oldDestHpp > 0) {
-                        $destStock->hpp = (int) round(
-                            (($oldDestStock * $oldDestHpp) + ($qtyReceived * $transferUnitCost))
-                            / ($oldDestStock + $qtyReceived)
-                        );
-                    } else {
-                        // Old stock depleted/zero: replace stale HPP with incoming transfer unit cost.
-                        $destStock->hpp = $transferUnitCost;
-                    }
-                } elseif (! $destStock->hpp || $destStock->hpp == 0) {
-                    $destStock->hpp = $transferUnitCost;
-                }
 
                 if ($qtyReceived > 0) {
                     $destStock->increment('stock', $qtyReceived);
                 }
                 $destStock->save();
 
-                // Ensure destination branch has isolated ProductBranchPrice and sync updated weighted HPP
-                // without overwriting existing destination selling price or cost_price.
+                if ($qtyReceived > 0) {
+                    $inMovement = StockMovement::create([
+                        'product_variant_id' => $destVariant->id,
+                        'branch_id' => $toBranch->id,
+                        'type' => 'in',
+                        'quantity' => $qtyReceived,
+                        'reference_type' => StockTransfer::class,
+                        'reference_id' => $transfer->id,
+                        'description' => "Transfer Masuk dari {$fromBranch->name} (No: {$transfer->transfer_number})" . ($discrepancyStatus !== 'match' ? " — {$discrepancyNote}" : ''),
+                        'unit_cost' => $destEffectiveUnitCost,
+                        'hpp' => $lastSliceCost,
+                        'total_cost' => $destLineTotal,
+                    ]);
+
+                    $receivedAnchor = now();
+                    foreach ($destSlices as $sliceIdx => $slice) {
+                        $recordFifo->execute(
+                            branchId: (int) $toBranch->id,
+                            variantId: (int) $destVariant->id,
+                            qty: (int) $slice['quantity'],
+                            unitCost: (int) $slice['unit_cost'],
+                            sourceType: StockTransfer::class,
+                            sourceId: (int) $transfer->id,
+                            stockMovementId: (int) $inMovement->id,
+                            receivedAt: $receivedAnchor,
+                            stockBeforeAdd: $sliceIdx === 0 ? $oldDestStock : null,
+                            fallbackExistingHpp: $sliceIdx === 0 ? $oldDestHpp : null,
+                            updatePricingTiers: false,
+                            notes: "Transfer masuk {$transfer->transfer_number} dari {$fromBranch->name}",
+                        );
+                    }
+                }
+
+                // Ensure destination branch has isolated ProductBranchPrice without overwriting existing selling price or cost_price
+                $destStock->refresh();
                 $existingDestBranchPrice = ProductBranchPrice::where('product_variant_id', $destVariant->id)
                     ->where('branch_id', $toBranch->id)
                     ->first();
                 $sourcePricing = $variant->getBranchPricing($fromBranch->id);
-                $resolvedDestHpp = (int) ($destStock->hpp ?: $transferUnitCost);
+                $resolvedDestHpp = (int) ($destStock->hpp ?: $lastSliceCost);
 
                 ProductBranchPrice::updateOrCreate(
                     [

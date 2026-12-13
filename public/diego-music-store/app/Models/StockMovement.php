@@ -5,6 +5,8 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class StockMovement extends Model
 {
@@ -47,6 +49,16 @@ class StockMovement extends Model
         return $this->belongsTo(Unit::class);
     }
 
+    public function fifoAllocations(): HasMany
+    {
+        return $this->hasMany(StockMovementFifoAllocation::class, 'stock_movement_id');
+    }
+
+    public function fifoLayer(): HasOne
+    {
+        return $this->hasOne(InventoryFifoLayer::class, 'stock_movement_id');
+    }
+
     /**
      * Get the owning reference model (DeliveryOrder, InventoryMutation, StockOpname, POS Transaction).
      */
@@ -62,6 +74,9 @@ class StockMovement extends Model
                 return $this->belongsTo(StockOpname::class, 'reference_id');
             case 'Purchase':
                 return $this->belongsTo(PurchaseTransaction::class, 'reference_id');
+            case StockTransfer::class:
+            case 'StockTransfer':
+                return $this->belongsTo(StockTransfer::class, 'reference_id');
             // POS is not yet implemented, but we can add a placeholder or fallback
             default:
                 return null;
@@ -95,7 +110,10 @@ class StockMovement extends Model
             case 'Opname':
                 return "Stok Opname: " . ($ref->opname_number ?? "#{$this->reference_id}");
             case 'Purchase':
-                return "Pembelian: " . ($ref->invoice_number ?? "#{$this->reference_id}");
+                return "Pembelian: " . ($ref->transaction_no ?? $ref->invoice_number ?? "#{$this->reference_id}");
+            case StockTransfer::class:
+            case 'StockTransfer':
+                return "Transfer Cabang: " . ($ref->transfer_number ?? "#{$this->reference_id}");
             default:
                 return "{$this->reference_type} #{$this->reference_id}";
         }
