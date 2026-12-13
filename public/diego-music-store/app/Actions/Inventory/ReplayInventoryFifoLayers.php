@@ -153,12 +153,19 @@ class ReplayInventoryFifoLayers
                     continue;
                 }
 
-                // Outbound movement: consume oldest layers
+                // Outbound movement: consume oldest layers (or latest layers first for StockTransfer)
+                $isTransferOut = in_array($refType, [StockTransfer::class, 'StockTransfer'], true) && $refId !== null;
                 $need = (int) $movement->quantity;
                 $fifoCost = 0;
                 $slicesForTransfer = [];
 
-                foreach ($inMemoryLayers[$pairKey] as &$memLayer) {
+                $layerIndexes = array_keys($inMemoryLayers[$pairKey]);
+                if ($isTransferOut) {
+                    $layerIndexes = array_reverse($layerIndexes);
+                }
+
+                foreach ($layerIndexes as $layerIdx) {
+                    $memLayer = &$inMemoryLayers[$pairKey][$layerIdx];
                     if ($need <= 0) {
                         break;
                     }
@@ -203,8 +210,8 @@ class ReplayInventoryFifoLayers
                     ];
                 }
 
-                if (in_array($refType, [StockTransfer::class, 'StockTransfer'], true) && $refId !== null) {
-                    $transferOutLayers["{$refId}:{$variantId}"] = $slicesForTransfer;
+                if ($isTransferOut) {
+                    $transferOutLayers["{$refId}:{$variantId}"] = array_reverse($slicesForTransfer);
                 }
 
                 $qty = (int) $movement->quantity;

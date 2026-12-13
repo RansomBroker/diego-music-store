@@ -6,9 +6,25 @@ use App\Models\InventoryFifoLayer;
 use App\Models\ProductBranchStock;
 use App\Models\StockMovement;
 use App\Models\StockMovementFifoAllocation;
+use Illuminate\Database\Eloquent\Builder;
 
 class ConsumeFifoLayers
 {
+    /**
+     * Query layer FIFO aktif untuk cabang dan varian tertentu dengan urutan tertua atau terbaru.
+     */
+    private function queryActiveLayers(int $branchId, int $variantId, bool $latestFirst): Builder
+    {
+        $query = InventoryFifoLayer::query()
+            ->where('branch_id', $branchId)
+            ->where('product_variant_id', $variantId)
+            ->where('qty_remaining', '>', 0);
+
+        return $latestFirst
+            ? $query->orderByDesc('received_at')->orderByDesc('id')
+            : $query->orderBy('received_at')->orderBy('id');
+    }
+
     /**
      * Preview konsumsi FIFO (tanpa mengubah database), mis. untuk kalkulasi estimasi biaya Transfer Antar Cabang di UI.
      *
@@ -18,7 +34,7 @@ class ConsumeFifoLayers
      *     allocations: list<array{fifo_layer_id: ?int, quantity: int, unit_cost: int, total_cost: int}>
      * }
      */
-    public function preview(int $branchId, int $variantId, int $qty, int $fallbackUnitCost = 0): array
+    public function preview(int $branchId, int $variantId, int $qty, int $fallbackUnitCost = 0, bool $latestFirst = false): array
     {
         if ($qty <= 0) {
             return [
@@ -28,13 +44,7 @@ class ConsumeFifoLayers
             ];
         }
 
-        $layers = InventoryFifoLayer::query()
-            ->where('branch_id', $branchId)
-            ->where('product_variant_id', $variantId)
-            ->where('qty_remaining', '>', 0)
-            ->orderBy('received_at')
-            ->orderBy('id')
-            ->get();
+        $layers = $this->queryActiveLayers($branchId, $variantId, $latestFirst)->get();
 
         $stock = ProductBranchStock::where('branch_id', $branchId)
             ->where('product_variant_id', $variantId)
@@ -88,7 +98,7 @@ class ConsumeFifoLayers
     }
 
     /**
-     * Konsumsi layer FIFO tertua (received_at ASC, id ASC) secara atomik dan catat alokasinya.
+     * Konsumsi layer FIFO tertua (received_at ASC, id ASC) atau terbaru (jika $latestFirst=true) secara atomik dan catat alokasinya.
      *
      * @return array{
      *     total_cost: int,
@@ -103,6 +113,7 @@ class ConsumeFifoLayers
         int $fallbackUnitCost = 0,
         ?int $stockBeforeDeduction = null,
         ?StockMovement $stockMovement = null,
+        bool $latestFirst = false,
     ): array {
         if ($qty <= 0) {
             return [
@@ -129,12 +140,7 @@ class ConsumeFifoLayers
             );
         }
 
-        $layers = InventoryFifoLayer::query()
-            ->where('branch_id', $branchId)
-            ->where('product_variant_id', $variantId)
-            ->where('qty_remaining', '>', 0)
-            ->orderBy('received_at')
-            ->orderBy('id')
+        $layers = $this->queryActiveLayers($branchId, $variantId, $latestFirst)
             ->lockForUpdate()
             ->get();
 

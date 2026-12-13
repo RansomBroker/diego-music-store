@@ -25,6 +25,7 @@ use App\Models\PricingTier;
 use App\Models\Product;
 use App\Models\ProductBranchPrice;
 use App\Models\ProductBranchStock;
+use App\Models\ProductTierPrice;
 use App\Models\ProductVariant;
 use App\Models\Sale;
 use App\Models\SaleItem;
@@ -233,17 +234,40 @@ class InventoryFifoCostingTest extends TestCase
         $this->assertSame(19538000, (int) $summary['total_cogs']);
     }
 
-    public function test_stock_transfer_consumes_oldest_layers_and_records_separate_fifo_layers_at_destination(): void
+    public function test_stock_transfer_uses_latest_hpp_and_updates_destination_branch_hpp(): void
     {
         $variant = $this->createProduct('NUX DP-2000', 'DMS-A-0002', 4500000);
 
+        $tierA = PricingTier::create([
+            'branch_id' => $this->branchA->id,
+            'name' => 'Follow HPP A',
+            'pricing_mode' => PricingTier::MODE_FOLLOW_HPP,
+            'price_follows_hpp' => true,
+        ]);
+        $tierB = PricingTier::create([
+            'branch_id' => $this->branchB->id,
+            'name' => 'Follow HPP B',
+            'pricing_mode' => PricingTier::MODE_FOLLOW_HPP,
+            'price_follows_hpp' => true,
+        ]);
+
+        // Cabang B punya stok lama dengan HPP 2.500.000
+        $this->postPurchase($this->branchB, $variant, 5, 2500000, 0, Carbon::parse('2026-11-30 08:00:00'));
+        $this->assertSame(2500000, $variant->hppForBranch($this->branchB->id));
+        $this->assertSame(2500000, (int) ProductTierPrice::where('product_variant_id', $variant->id)->where('pricing_tier_id', $tierB->id)->value('price'));
+
+        // Cabang A punya 2 batch: Batch 1 (1 @ 3.100.000) & Batch 2 (2 @ 3.300.000)
         $this->postPurchase($this->branchA, $variant, 1, 3100000, 0, Carbon::parse('2026-12-01 08:00:00'));
         $this->postPurchase($this->branchA, $variant, 2, 3300000, 0, Carbon::parse('2026-12-02 08:00:00'));
 
-        // Preview FIFO di form transfer untuk qty=2 -> 3.100.000 + 3.300.000 = 6.400.000
-        $preview = app(ConsumeFifoLayers::class)->preview($this->branchA->id, $variant->id, 2);
-        $this->assertSame(6400000, $preview['total_cost']);
-        $this->assertSame(3200000, $preview['effective_unit_cost']);
+        // Preview Transfer (latestFirst: true) untuk qty=1 & qty=2 selalu mengambil HPP terbaru (3.300.000)
+        $preview1 = app(ConsumeFifoLayers::class)->preview($this->branchA->id, $variant->id, 1, 0, latestFirst: true);
+        $this->assertSame(3300000, $preview1['total_cost']);
+        $this->assertSame(3300000, $preview1['effective_unit_cost']);
+
+        $preview2 = app(ConsumeFifoLayers::class)->preview($this->branchA->id, $variant->id, 2, 0, latestFirst: true);
+        $this->assertSame(6600000, $preview2['total_cost']);
+        $this->assertSame(3300000, $preview2['effective_unit_cost']);
 
         $transfer = StockTransfer::create([
             'transfer_number' => 'TRF-FIFO-001',
@@ -252,46 +276,135 @@ class InventoryFifoCostingTest extends TestCase
             'transfer_date' => '2026-12-03',
             'status' => 'IN_TRANSIT',
             'total_qty' => 2,
-            'total_cost' => 6400000,
+            'total_cost' => 6600000,
         ]);
         $item = StockTransferItem::create([
             'stock_transfer_id' => $transfer->id,
             'product_variant_id' => $variant->id,
             'qty' => 2,
-            'unit_cost' => 3200000,
-            'total_cost' => 6400000,
+            'unit_cost' => 3300000,
+            'total_cost' => 6600000,
         ]);
 
         app(CompleteStockTransfer::class)->execute($transfer, [
             $item->id => ['qty_received' => 2],
         ], $this->owner->id);
 
-        // Cabang B mencatat 2 layer FIFO terpisah sesuai asal: [1 @ 3.100.000, 1 @ 3.300.000]
+        // Cabang A: Batch 2 (3.300.000) habis terpakai, tersisa Batch 1 (1 @ 3.100.000); jurnal keluar senilai 6.600.000
+        $originLayers = InventoryFifoLayer::where('branch_id', $this->branchA->id)
+            ->where('product_variant_id', $variant->id)
+            ->orderBy('received_at')
+            ->orderBy('id')
+            ->get();
+        $this->assertCount(2, $originLayers);
+        $this->assertSame([1, 3100000], [$originLayers[0]->qty_remaining, $originLayers[0]->unit_cost]);
+        $this->assertSame([0, 3300000], [$originLayers[1]->qty_remaining, $originLayers[1]->unit_cost]);
+        $this->assertSame(1, (int) ProductBranchStock::where('branch_id', $this->branchA->id)->where('product_variant_id', $variant->id)->value('stock'));
+        $this->assertSame(3300000, (int) ProductTierPrice::where('product_variant_id', $variant->id)->where('pricing_tier_id', $tierA->id)->value('price'));
+
+        $originJournal = JournalEntry::with('items')
+            ->where('reference_type', StockTransfer::class)
+            ->where('reference_id', $transfer->id)
+            ->where('branch_id', $this->branchA->id)
+            ->firstOrFail();
+        $this->assertSame(6600000, (int) round((float) $originJournal->items->sum('debit')));
+
+        // Cabang B mencatat layer baru 2 @ 3.300.000, dan seluruh HPP cabang penerima & tier follow-HPP ter-update ke 3.300.000
         $destLayers = InventoryFifoLayer::where('branch_id', $this->branchB->id)
             ->where('product_variant_id', $variant->id)
             ->orderBy('received_at')
             ->orderBy('id')
             ->get();
         $this->assertCount(2, $destLayers);
-        $this->assertSame([1, 3100000], [$destLayers[0]->qty_remaining, $destLayers[0]->unit_cost]);
-        $this->assertSame([1, 3300000], [$destLayers[1]->qty_remaining, $destLayers[1]->unit_cost]);
+        $this->assertSame([5, 2500000], [$destLayers[0]->qty_remaining, $destLayers[0]->unit_cost]);
+        $this->assertSame([2, 3300000], [$destLayers[1]->qty_remaining, $destLayers[1]->unit_cost]);
 
-        // Display HPP Cabang B = batch masuk terbaru (3.300.000), sedangkan jual 1 unit di B keluar 3.100.000 dulu!
+        $this->assertSame(3300000, (int) ProductBranchStock::where('branch_id', $this->branchB->id)->where('product_variant_id', $variant->id)->value('hpp'));
+        $this->assertSame(3300000, (int) ProductBranchPrice::where('branch_id', $this->branchB->id)->where('product_variant_id', $variant->id)->value('hpp'));
         $this->assertSame(3300000, $variant->hppForBranch($this->branchB->id));
+        $this->assertSame(3300000, (int) ProductTierPrice::where('product_variant_id', $variant->id)->where('pricing_tier_id', $tierB->id)->value('price'));
 
+        // Penjualan POS 6 unit di Cabang B tetap konsumsi FIFO tertua (5 @ 2.500.000 + 1 @ 3.300.000 = 15.800.000)
         $saleB = app(CreatePOSSale::class)->execute([
             'branch_id' => $this->branchB->id,
             'invoice_date' => '2026-12-04',
             'payment_method' => 'cash',
             'items' => [
-                ['variant_id' => $variant->id, 'qty' => 1, 'price' => 4500000],
+                ['variant_id' => $variant->id, 'qty' => 6, 'price' => 4500000],
             ],
         ]);
-        $this->assertSame(3100000, (int) SaleItem::where('sale_id', $saleB->id)->value('cogs_total'));
+        $this->assertSame(15800000, (int) SaleItem::where('sale_id', $saleB->id)->value('cogs_total'));
 
         // Transfer yang stok tujuannya sudah terjual tidak boleh di-delete/revert
         $this->expectException(InvalidArgumentException::class);
         app(DeleteStockTransfer::class)->execute($transfer->fresh());
+    }
+
+    public function test_cross_batch_stock_transfer_takes_latest_first_and_locks_destination_display_hpp_to_latest(): void
+    {
+        $variant = $this->createProduct('DMS-P-D0812-TEST', 'DMS-A-0812', 30000);
+
+        $this->postPurchase($this->branchA, $variant, 2, 12000, 0, Carbon::parse('2026-12-01 08:00:00'));
+        $this->postPurchase($this->branchA, $variant, 1, 14500, 0, Carbon::parse('2026-12-02 08:00:00'));
+
+        // Transfer 2 unit saat batch terbaru hanya tersisa 1 unit -> ambil 1 @ 14.500 dulu + 1 @ 12.000 = 26.500
+        $preview = app(ConsumeFifoLayers::class)->preview($this->branchA->id, $variant->id, 2, 0, latestFirst: true);
+        $this->assertSame(26500, $preview['total_cost']);
+        $this->assertSame(13250, $preview['effective_unit_cost']);
+
+        $transfer = StockTransfer::create([
+            'transfer_number' => 'TRF-FIFO-002',
+            'from_branch_id' => $this->branchA->id,
+            'to_branch_id' => $this->branchB->id,
+            'transfer_date' => '2026-12-03',
+            'status' => 'IN_TRANSIT',
+            'total_qty' => 2,
+            'total_cost' => 26500,
+        ]);
+        $item = StockTransferItem::create([
+            'stock_transfer_id' => $transfer->id,
+            'product_variant_id' => $variant->id,
+            'qty' => 2,
+            'unit_cost' => 13250,
+            'total_cost' => 26500,
+        ]);
+
+        app(CompleteStockTransfer::class)->execute($transfer, [
+            $item->id => ['qty_received' => 2],
+        ], $this->owner->id);
+
+        // Cabang A hanya tersisa 1 @ 12.000
+        $originLayers = InventoryFifoLayer::where('branch_id', $this->branchA->id)
+            ->where('product_variant_id', $variant->id)
+            ->orderBy('received_at')
+            ->orderBy('id')
+            ->get();
+        $this->assertSame([1, 12000], [$originLayers[0]->qty_remaining, $originLayers[0]->unit_cost]);
+        $this->assertSame([0, 14500], [$originLayers[1]->qty_remaining, $originLayers[1]->unit_cost]);
+
+        // Cabang B mencatat 2 layer terpisah (12.000 dulu, 14.500 terakhir) dan display HPP Cabang B terkunci di HPP terbaru (14.500)
+        $destLayers = InventoryFifoLayer::where('branch_id', $this->branchB->id)
+            ->where('product_variant_id', $variant->id)
+            ->orderBy('received_at')
+            ->orderBy('id')
+            ->get();
+        $this->assertCount(2, $destLayers);
+        $this->assertSame([1, 12000], [$destLayers[0]->qty_remaining, $destLayers[0]->unit_cost]);
+        $this->assertSame([1, 14500], [$destLayers[1]->qty_remaining, $destLayers[1]->unit_cost]);
+        $this->assertSame(14500, (int) ProductBranchStock::where('branch_id', $this->branchB->id)->where('product_variant_id', $variant->id)->value('hpp'));
+        $this->assertSame(14500, (int) ProductBranchPrice::where('branch_id', $this->branchB->id)->where('product_variant_id', $variant->id)->value('hpp'));
+        $this->assertSame(14500, $variant->hppForBranch($this->branchB->id));
+
+        // ReplayInventoryFifoLayers tetap konsisten mempertahankan konsumsi terbaru-dulu untuk StockTransfer dan HPP tujuan 14.500
+        app(ReplayInventoryFifoLayers::class)->execute(reconcileJournals: true);
+        $replayedOrigin = InventoryFifoLayer::where('branch_id', $this->branchA->id)
+            ->where('product_variant_id', $variant->id)
+            ->orderBy('received_at')
+            ->orderBy('id')
+            ->get();
+        $this->assertSame([1, 12000], [$replayedOrigin[0]->qty_remaining, $replayedOrigin[0]->unit_cost]);
+        $this->assertSame([0, 14500], [$replayedOrigin[1]->qty_remaining, $replayedOrigin[1]->unit_cost]);
+        $this->assertSame(14500, (int) ProductBranchStock::where('branch_id', $this->branchB->id)->where('product_variant_id', $variant->id)->value('hpp'));
     }
 
     public function test_pos_update_delete_sales_return_and_purchase_revert_preserve_exact_fifo_layers(): void
