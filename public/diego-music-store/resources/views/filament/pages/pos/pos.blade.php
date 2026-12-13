@@ -198,7 +198,7 @@
     @endif
 
     <!-- Keyboard Shortcuts FAB and Popover -->
-    <div class="fixed bottom-6 right-6 z-50 flex flex-col items-end">
+    <div class="fixed bottom-4 left-4 z-50 flex flex-col items-start">
         <!-- Cheat Sheet Card -->
         <div 
             x-show="showShortcuts"
@@ -338,7 +338,7 @@
             <i class="ph-bold ph-x text-xl" x-show="showShortcuts" x-cloak></i>
             
             <!-- Hover Tooltip -->
-            <div class="absolute bottom-full right-0 mb-3 whitespace-nowrap bg-slate-950/90 text-white text-[10px] font-black px-2.5 py-1 rounded-lg opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity duration-200 shadow-md">
+            <div class="absolute bottom-full left-0 mb-3 whitespace-nowrap bg-slate-950/90 text-white text-[10px] font-black px-2.5 py-1 rounded-lg opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity duration-200 shadow-md">
                 Panduan Shortcut (F12)
             </div>
         </button>
