@@ -27,7 +27,7 @@ class RevertStockTransferEffects
                     sourceType: StockTransfer::class,
                     sourceId: (int) $transfer->id,
                     branchId: (int) $transfer->to_branch_id,
-                    updatePricingTiers: false,
+                    updatePricingTiers: true,
                     consumedErrorMessage: 'Stok yang diterima dari transfer ini sudah terpakai transaksi keluar di cabang tujuan sehingga transfer tidak dapat di-edit atau dihapus.',
                 );
             }

@@ -189,6 +189,7 @@ class CompleteStockTransfer
                     fallbackUnitCost: $originFallbackCost,
                     stockBeforeDeduction: $originStockBefore,
                     stockMovement: $outMovement,
+                    latestFirst: true,
                 );
 
                 $originLineTotal = (float) $fifoOut['total_cost'];
@@ -206,7 +207,7 @@ class CompleteStockTransfer
                     ? $variant
                     : (\App\Models\ProductVariant::with('product')->find($destVariantId) ?? $variant);
 
-                // Siapkan rincian layer FIFO tujuan sesuai batch asal yang terpotong
+                // Siapkan rincian layer FIFO tujuan sesuai batch asal yang terpotong (urut terbaru -> lebih lama)
                 $destSlices = [];
                 $remainingToReceive = $qtyReceived;
                 $lastSliceCost = $effectiveUnitCost;
@@ -225,6 +226,7 @@ class CompleteStockTransfer
                 if ($remainingToReceive > 0) {
                     $destSlices[] = ['quantity' => $remainingToReceive, 'unit_cost' => $lastSliceCost];
                 }
+                $latestSliceCost = (int) ($destSlices[0]['unit_cost'] ?? $effectiveUnitCost);
                 $destLineTotal = (float) array_sum(array_map(fn ($s) => $s['quantity'] * $s['unit_cost'], $destSlices));
                 $destEffectiveUnitCost = $qtyReceived > 0 ? (int) round($destLineTotal / $qtyReceived) : $effectiveUnitCost;
 
@@ -233,7 +235,7 @@ class CompleteStockTransfer
                     ['branch_id' => $toBranch->id],
                     [
                         'stock' => 0,
-                        'hpp' => $lastSliceCost,
+                        'hpp' => $latestSliceCost,
                         'branch_sku' => $originStock->branch_sku ?: $destVariant->sku,
                         'branch_product_name' => $customProductName ?: ($destVariant->product?->name ?: $variant->product?->name),
                     ]
@@ -248,6 +250,9 @@ class CompleteStockTransfer
 
                 $oldDestStock = (int) $destStock->stock;
                 $oldDestHpp = (int) $destStock->hpp;
+                $existingDestBranchPrice = ProductBranchPrice::where('product_variant_id', $destVariant->id)
+                    ->where('branch_id', $toBranch->id)
+                    ->first();
 
                 if ($qtyReceived > 0) {
                     $destStock->increment('stock', $qtyReceived);
@@ -264,12 +269,13 @@ class CompleteStockTransfer
                         'reference_id' => $transfer->id,
                         'description' => "Transfer Masuk dari {$fromBranch->name} (No: {$transfer->transfer_number})" . ($discrepancyStatus !== 'match' ? " — {$discrepancyNote}" : ''),
                         'unit_cost' => $destEffectiveUnitCost,
-                        'hpp' => $lastSliceCost,
+                        'hpp' => $latestSliceCost,
                         'total_cost' => $destLineTotal,
                     ]);
 
                     $receivedAnchor = now();
-                    foreach ($destSlices as $sliceIdx => $slice) {
+                    $orderedSlices = array_values(array_reverse($destSlices));
+                    foreach ($orderedSlices as $sliceIdx => $slice) {
                         $recordFifo->execute(
                             branchId: (int) $toBranch->id,
                             variantId: (int) $destVariant->id,
@@ -281,19 +287,19 @@ class CompleteStockTransfer
                             receivedAt: $receivedAnchor,
                             stockBeforeAdd: $sliceIdx === 0 ? $oldDestStock : null,
                             fallbackExistingHpp: $sliceIdx === 0 ? $oldDestHpp : null,
-                            updatePricingTiers: false,
+                            updatePricingTiers: true,
                             notes: "Transfer masuk {$transfer->transfer_number} dari {$fromBranch->name}",
                         );
                     }
                 }
 
-                // Ensure destination branch has isolated ProductBranchPrice without overwriting existing selling price or cost_price
+                // Ensure destination branch has isolated ProductBranchPrice and synced latest HPP without overwriting existing selling price or cost_price
                 $destStock->refresh();
-                $existingDestBranchPrice = ProductBranchPrice::where('product_variant_id', $destVariant->id)
-                    ->where('branch_id', $toBranch->id)
-                    ->first();
                 $sourcePricing = $variant->getBranchPricing($fromBranch->id);
-                $resolvedDestHpp = (int) ($destStock->hpp ?: $lastSliceCost);
+                $resolvedDestHpp = (int) ($latestSliceCost > 0 ? $latestSliceCost : ($destStock->hpp ?: $effectiveUnitCost));
+                if ($qtyReceived > 0 && (int) $destStock->hpp !== $resolvedDestHpp) {
+                    $destStock->update(['hpp' => $resolvedDestHpp]);
+                }
 
                 ProductBranchPrice::updateOrCreate(
                     [

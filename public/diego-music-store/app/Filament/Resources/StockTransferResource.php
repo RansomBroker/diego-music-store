@@ -173,7 +173,7 @@ class StockTransferResource extends Resource
                                             $qty = max(1, (int) ($get('qty') ?? 1));
 
                                             if ($fromBranchId > 0) {
-                                                $preview = app(ConsumeFifoLayers::class)->preview($fromBranchId, (int) $state, $qty, $fallbackHpp);
+                                                $preview = app(ConsumeFifoLayers::class)->preview($fromBranchId, (int) $state, $qty, $fallbackHpp, latestFirst: true);
                                                 $set('unit_cost', (float) $preview['effective_unit_cost']);
                                                 $set('total_cost', (float) $preview['total_cost']);
                                             } else {
@@ -218,7 +218,7 @@ class StockTransferResource extends Resource
 
                                         if ($variantId > 0 && $fromBranchId > 0 && $qty > 0) {
                                             $fallback = (int) \App\Helpers\FormatHelper::parseRupiah($get('unit_cost'));
-                                            $preview = app(ConsumeFifoLayers::class)->preview($fromBranchId, $variantId, $qty, $fallback);
+                                            $preview = app(ConsumeFifoLayers::class)->preview($fromBranchId, $variantId, $qty, $fallback, latestFirst: true);
                                             $set('unit_cost', (float) $preview['effective_unit_cost']);
                                             $set('total_cost', (float) $preview['total_cost']);
 
