@@ -49,6 +49,9 @@ Route::middleware('auth.pos')->group(function () {
     Route::get('/pos/receipt-draft', [App\Http\Controllers\POS\POSReceiptController::class, 'showDraft'])
         ->middleware('feature.permission:fo.pos.print')
         ->name('pos.receipt-draft');
+    Route::get('/pos/service-ticket/{serviceOrder}', [App\Http\Controllers\POS\POSReceiptController::class, 'showServiceTicket'])
+        ->middleware('feature.permission:fo.pos.view|fo.service.view|fo.pos.print')
+        ->name('pos.service-ticket');
     Route::get('/pos/session', App\Livewire\POSCashSession::class)
         ->middleware('feature.permission:fo.cash_session.view')
         ->name('pos.session');

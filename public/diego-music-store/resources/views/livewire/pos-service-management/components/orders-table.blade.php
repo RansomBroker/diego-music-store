@@ -47,7 +47,7 @@
                         </x-pos.table.td>
 
                         <x-pos.table.td class="text-xs text-slate-700 dark:text-slate-300">
-                            {{ $so->technician->name ?? 'Belum ditentukan' }}
+                            {{ $so->technician_display_name }}
                         </x-pos.table.td>
 
                         <x-pos.table.td class="text-center">
@@ -82,23 +82,44 @@
                             @endif
                         </x-pos.table.td>
 
-                        <x-pos.table.td class="text-right  font-semibold text-xs text-emerald-600 dark:text-emerald-400">
-                            Rp {{ number_format($so->total_cost ?: $so->estimated_cost, 0, ',', '.') }}
+                        <x-pos.table.td class="text-right font-semibold text-xs text-emerald-600 dark:text-emerald-400">
+                            <div>Rp {{ number_format($so->total_cost ?: $so->estimated_cost, 0, ',', '.') }}</div>
+                            <div class="mt-0.5">
+                                @if ($so->sale_id)
+                                    <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">Lunas</span>
+                                @else
+                                    <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300">Belum Bayar</span>
+                                @endif
+                            </div>
                         </x-pos.table.td>
 
                         <x-pos.table.td class="text-center">
-                            <div class="flex items-center justify-center gap-1.5">
+                            <div class="flex items-center justify-center gap-1.5 flex-wrap">
                                 @if (\App\Helpers\PermissionHelper::can(Auth::user(), 'fo.service.edit'))
-                                    <x-pos.utility.button variant="warning" size="xs" icon="ph-pencil-simple" wire:click="openEditModal({{ $so->id }})" title="Update Status & Catatan">
+                                    <x-pos.utility.button variant="warning" size="xs" icon="ph-pencil-simple" wire:click="openEditModal({{ $so->id }})" title="Update Status & Item">
                                         Update
                                     </x-pos.utility.button>
                                 @endif
+
+                                @if (!$so->sale_id && $so->status !== 'cancelled')
+                                    <x-pos.utility.button variant="success" size="xs" icon="ph-receipt" href="/pos?from_service={{ $so->id }}" title="Terbitkan Struk & Bayar di POS Kasir">
+                                        Terbitkan Struk
+                                    </x-pos.utility.button>
+                                @endif
+
+                                <x-pos.utility.button variant="secondary" size="xs" icon="ph-qr-code" href="{{ route('pos.service-ticket', $so->id) }}" target="_blank" title="Cetak Ulang Tiket Service QR">
+                                    Tiket QR
+                                </x-pos.utility.button>
 
                                 @if ($so->tracking_url)
                                     <x-pos.utility.button variant="info" size="xs" icon="ph-arrow-square-out" href="{{ $so->tracking_url }}" target="_blank" title="Buka Link Tracking Publik">
                                         Tracking
                                     </x-pos.utility.button>
                                 @endif
+
+                                <x-pos.utility.button variant="success" size="xs" icon="ph-whatsapp-logo" wire:click="openWhatsAppModal({{ $so->id }})" title="Kirim Pesan & Link Tracking ke WhatsApp">
+                                    Kirim WA
+                                </x-pos.utility.button>
                             </div>
                         </x-pos.table.td>
                     </x-pos.table.tr>

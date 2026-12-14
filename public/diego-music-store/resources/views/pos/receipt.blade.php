@@ -310,7 +310,9 @@
     </div>
 
     @php
-        $serviceOrders = \App\Models\ServiceOrder::where('sale_id', $sale->id)->get();
+        $serviceOrders = \App\Models\ServiceOrder::where('sale_id', $sale->id)
+            ->whereNotIn('status', ['picked_up', 'cancelled'])
+            ->get();
     @endphp
 
     @if ($serviceOrders->isNotEmpty())

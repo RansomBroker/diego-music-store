@@ -503,7 +503,7 @@ class ReportHelper
             'search'   => $search,
         ];
 
-        $query = Sale::with(['customer.pricingTier', 'pricingTier', 'salesRep', 'creator', 'branch', 'items.variant.product', 'items.pricingTier'])
+        $query = Sale::with(['customer.pricingTier', 'pricingTier', 'salesRep', 'creator', 'branch', 'items.variant.product', 'items.pricingTier', 'items.salesRep'])
             ->where('status', 'completed');
 
         static::applySalesFilters($query, $filters);
@@ -555,6 +555,11 @@ class ReportHelper
                     $totalDiscountSum += $discount;
                 }
 
+                $itemSalesRepName = null;
+                if (! empty($item->sales_rep_id) && (int) $item->sales_rep_id !== (int) $sale->sales_rep_id) {
+                    $itemSalesRepName = $item->salesRep?->name ?: null;
+                }
+
                 $detailItems[] = [
                     'sale_id'          => $sale->id,
                     'invoice_date'     => $sale->invoice_date->format('d/m/Y'),
@@ -564,6 +569,7 @@ class ReportHelper
                     'customer_name'    => $sale->customer->name ?? 'Pelanggan Umum',
                     'cashier_name'     => $sale->creator->name ?? 'Kasir',
                     'sales_rep_name'   => $sale->salesRep->name ?? '-',
+                    'item_sales_rep_name' => $itemSalesRepName,
                     'payment_method'   => $sale->payment_method ?? 'Tunai',
                     'sku'              => $sku,
                     'product_name'     => $productName,
@@ -608,7 +614,8 @@ class ReportHelper
 
         static::applySalesFilters($query, $filters);
 
-        $sales = $query->orderBy('invoice_date', 'desc')->get();
+        $sortDir = (($filters['sortOrder'] ?? 'oldest') === 'oldest') ? 'asc' : 'desc';
+        $sales = $query->orderBy('invoice_date', $sortDir)->get();
         $user = Auth::user();
 
         $grouped = $sales->groupBy(fn($s) => $s->invoice_date->format('Y-m-d'));

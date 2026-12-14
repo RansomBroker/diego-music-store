@@ -42,13 +42,14 @@
 
                 <div class="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
                     <div class="overflow-x-auto">
-                        <table class="min-w-full divide-y divide-slate-200 text-sm dark:divide-slate-800">
+                        <table class="pos-fo-table min-w-full divide-y divide-slate-200 text-sm dark:divide-slate-800">
                             <thead class="bg-slate-100 text-left text-xs uppercase tracking-wide text-slate-500 dark:bg-slate-800 dark:text-slate-300">
                                 <tr>
                                     <th class="px-4 py-3">Produk</th>
                                     <th class="px-4 py-3">Varian / SKU</th>
                                     <th class="px-4 py-3 text-right">Harga</th>
                                     <th class="px-4 py-3 text-right">Stok Cabang</th>
+                                    <th class="px-4 py-3">Stok Cabang Lain</th>
                                     <th class="px-4 py-3 text-center">Salin</th>
                                 </tr>
                             </thead>
@@ -95,6 +96,21 @@
                                                     <span class="{{ $stock <= 0 ? 'font-semibold text-rose-600' : 'text-slate-800 dark:text-slate-200' }}">{{ number_format($stock, 0, ',', '.') }}</span>
                                                 @endif
                                             </td>
+                                            <td class="px-4 py-3">
+                                                @php($otherStocks = $otherBranchStocks[$variant->id] ?? [])
+                                                @if ($product->isService() || empty($otherStocks))
+                                                    <span class="text-xs text-slate-400">—</span>
+                                                @else
+                                                    <div class="flex flex-wrap gap-1.5">
+                                                        @foreach ($otherStocks as $other)
+                                                            <span class="inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-semibold {{ $other['stock'] > 0 ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800/60 dark:bg-emerald-950/40 dark:text-emerald-300' : 'border-rose-200 bg-rose-50 text-rose-600 dark:border-rose-800/60 dark:bg-rose-950/40 dark:text-rose-300' }}">
+                                                                <span>{{ $other['branch_name'] }}:</span>
+                                                                <span class="font-extrabold">{{ number_format($other['stock'], 0, ',', '.') }}</span>
+                                                            </span>
+                                                        @endforeach
+                                                    </div>
+                                                @endif
+                                            </td>
                                             <td class="whitespace-nowrap px-4 py-3 text-center">
                                                 <button
                                                     type="button"
@@ -115,7 +131,7 @@
                                     @endforeach
                                 @empty
                                     <tr>
-                                        <td colspan="5" class="px-4 py-12 text-center text-slate-500">Produk tidak ditemukan.</td>
+                                        <td colspan="6" class="px-4 py-12 text-center text-slate-500">Produk tidak ditemukan.</td>
                                     </tr>
                                 @endforelse
                             </tbody>

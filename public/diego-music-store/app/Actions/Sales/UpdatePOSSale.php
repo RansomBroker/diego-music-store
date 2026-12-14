@@ -119,6 +119,7 @@ class UpdatePOSSale
                     'total_price' => $itemTotal,
                     'notes' => $item['notes'] ?? null,
                     'sales_rep_id' => $item['sales_rep_id'] ?? null,
+                    'technician_id' => !empty($item['technician_id']) ? (int) $item['technician_id'] : null,
                     'pricing_tier_id' => $itemTierId,
                 ];
             }
@@ -204,6 +205,7 @@ class UpdatePOSSale
                     'total_price' => $pi['total_price'],
                     'notes' => $pi['notes'],
                     'sales_rep_id' => $pi['sales_rep_id'],
+                    'technician_id' => $pi['technician_id'] ?? null,
                     'pricing_tier_id' => $pi['pricing_tier_id'] ?? $salePricingTierId,
                 ]);
 

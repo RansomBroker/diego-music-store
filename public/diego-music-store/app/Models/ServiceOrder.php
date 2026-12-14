@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class ServiceOrder extends Model
 {
@@ -21,6 +22,7 @@ class ServiceOrder extends Model
         'serial_number',
         'complaint',
         'technician_id',
+        'technician_name',
         'status',
         'estimated_cost',
         'additional_charges',
@@ -63,6 +65,16 @@ class ServiceOrder extends Model
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
+    }
+
+    public function items(): HasMany
+    {
+        return $this->hasMany(ServiceOrderItem::class);
+    }
+
+    public function getTechnicianDisplayNameAttribute(): string
+    {
+        return $this->technician?->name ?: ($this->technician_name ?: 'Belum ditentukan');
     }
 
     public function getStatusLabelAttribute(): string

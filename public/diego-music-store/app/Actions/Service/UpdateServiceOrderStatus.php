@@ -3,6 +3,7 @@
 namespace App\Actions\Service;
 
 use App\Models\ServiceOrder;
+use App\Models\ServiceOrderItem;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
@@ -26,8 +27,14 @@ class UpdateServiceOrderStatus
             ->where('branches.id', $serviceOrder->branch_id)->exists(), 403);
 
         if (isset($data['technician_id']) && $data['technician_id']) {
+            $branchId = (int) $serviceOrder->branch_id;
             abort_unless(User::query()->whereKey($data['technician_id'])
-                ->whereHas('employee', fn ($q) => $q->where('branch_id', $serviceOrder->branch_id))
+                ->where('is_active', true)
+                ->where(function ($q) use ($branchId): void {
+                    $q->whereHas('roles', fn ($r) => $r->whereRaw('LOWER(name) = ?', ['owner']))
+                        ->orWhereHas('employee', fn ($e) => $e->where('branch_id', $branchId))
+                        ->orWhereHas('branches', fn ($b) => $b->where('branches.id', $branchId));
+                })
                 ->exists(), 403);
         }
 
@@ -41,8 +48,16 @@ class UpdateServiceOrderStatus
                 }
             }
 
-            if (isset($data['technician_id'])) {
-                $updateData['technician_id'] = $data['technician_id'];
+            if (array_key_exists('technician_id', $data)) {
+                $updateData['technician_id'] = ! empty($data['technician_id']) ? (int) $data['technician_id'] : null;
+            }
+
+            if (array_key_exists('technician_name', $data)) {
+                $updateData['technician_name'] = filled($data['technician_name']) ? trim((string) $data['technician_name']) : null;
+            }
+
+            if (array_key_exists('device_name', $data) && filled($data['device_name'])) {
+                $updateData['device_name'] = trim((string) $data['device_name']);
             }
 
             if (isset($data['serial_number'])) {
@@ -57,22 +72,56 @@ class UpdateServiceOrderStatus
                 $updateData['notes'] = $data['notes'];
             }
 
-            if (isset($data['additional_charges'])) {
+            if (array_key_exists('estimated_cost', $data)) {
+                $updateData['estimated_cost'] = max(0, floatval($data['estimated_cost'] ?? 0));
+            }
+
+            if (array_key_exists('items', $data) && is_array($data['items'])) {
+                $serviceOrder->items()->delete();
+                $itemsTotal = 0;
+
+                foreach ($data['items'] as $row) {
+                    $qty = max(1, (int) ($row['quantity'] ?? 1));
+                    $unitPrice = max(0, (int) ($row['unit_price'] ?? 0));
+                    $discount = max(0, (int) ($row['discount_amount'] ?? 0));
+                    $subtotal = max(0, ($unitPrice * $qty) - $discount);
+                    $itemsTotal += $subtotal;
+
+                    ServiceOrderItem::create([
+                        'service_order_id' => $serviceOrder->id,
+                        'product_variant_id' => ! empty($row['product_variant_id']) ? (int) $row['product_variant_id'] : null,
+                        'item_name' => trim((string) ($row['item_name'] ?? 'Item Service')) ?: 'Item Service',
+                        'quantity' => $qty,
+                        'unit_price' => $unitPrice,
+                        'discount_amount' => $discount,
+                        'subtotal' => $subtotal,
+                        'notes' => filled($row['notes'] ?? null) ? trim((string) $row['notes']) : null,
+                        'technician_id' => ! empty($row['technician_id']) ? (int) $row['technician_id'] : null,
+                        'technician_name' => filled($row['technician_name'] ?? null) ? trim((string) $row['technician_name']) : null,
+                    ]);
+                }
+
+                $resolvedEstimated = $updateData['estimated_cost'] ?? floatval($serviceOrder->estimated_cost);
+                $updateData['total_cost'] = $itemsTotal > 0 ? floatval($itemsTotal) : $resolvedEstimated;
+            } elseif (isset($data['additional_charges'])) {
                 $updateData['additional_charges'] = $data['additional_charges'];
 
-                // Calculate total cost
+                // Calculate total cost (legacy compatibility)
                 $additionalSum = 0;
                 if (is_array($data['additional_charges'])) {
                     foreach ($data['additional_charges'] as $chg) {
                         $additionalSum += floatval($chg['amount'] ?? 0);
                     }
                 }
-                $updateData['total_cost'] = floatval($serviceOrder->estimated_cost) + $additionalSum;
+                $resolvedEstimated = $updateData['estimated_cost'] ?? floatval($serviceOrder->estimated_cost);
+                $updateData['total_cost'] = $resolvedEstimated + $additionalSum;
+            } elseif (array_key_exists('estimated_cost', $data) && $serviceOrder->items()->count() === 0) {
+                $updateData['total_cost'] = $updateData['estimated_cost'];
             }
 
             $serviceOrder->update($updateData);
         });
 
-        return $serviceOrder->fresh();
+        return $serviceOrder->fresh(['items', 'technician']);
     }
 }

@@ -83,6 +83,7 @@ class CreatePOSSale
                     'total_price' => $itemTotal,
                     'notes' => $item['notes'] ?? null,
                     'sales_rep_id' => $item['sales_rep_id'] ?? null,
+                    'technician_id' => !empty($item['technician_id']) ? (int) $item['technician_id'] : null,
                     'pricing_tier_id' => $itemTierId,
                 ];
             }
@@ -195,6 +196,7 @@ class CreatePOSSale
                     'total_price' => $pi['total_price'],
                     'notes' => $pi['notes'],
                     'sales_rep_id' => $pi['sales_rep_id'],
+                    'technician_id' => $pi['technician_id'] ?? null,
                     'pricing_tier_id' => $pi['pricing_tier_id'] ?? $salePricingTierId,
                 ]);
 
@@ -366,8 +368,20 @@ class CreatePOSSale
                 ]);
             }
 
-            // 6. Automatic Service Ticket Generation for Service Items
-            \App\Actions\Service\CreateServiceOrderFromSale::execute($sale);
+            // 6. Link existing Service Order when checkout originates from Manajemen Service (Terbitkan Struk)
+            // One-off walk-in services paid directly at POS intentionally do NOT auto-generate a ServiceOrder.
+            if (! empty($data['service_order_id'])) {
+                $serviceOrder = \App\Models\ServiceOrder::where('branch_id', $branchId)
+                    ->find((int) $data['service_order_id']);
+                if ($serviceOrder) {
+                    $serviceOrder->update([
+                        'sale_id' => $sale->id,
+                        'total_cost' => floatval($sale->grand_total),
+                        'status' => 'picked_up',
+                        'completion_date' => $serviceOrder->completion_date ?: now(),
+                    ]);
+                }
+            }
 
             // 7. Calculate and log Sales Commission (Fail-safe for POS checkout)
             if ($sale->sales_rep_id) {

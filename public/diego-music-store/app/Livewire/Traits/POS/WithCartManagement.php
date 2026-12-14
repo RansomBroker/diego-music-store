@@ -20,7 +20,7 @@ trait WithCartManagement
         $branchId = $this->selectedBranchId;
         $variant = ProductVariant::with([
             'product:id,name,type,category',
-            'branchStocks' => fn($q) => $q->select('id', 'product_variant_id', 'branch_id', 'stock', 'hpp')
+            'branchStocks' => fn($q) => $q->select('id', 'product_variant_id', 'branch_id', 'stock', 'hpp', 'branch_sku')
                 ->when($branchId, fn($sq) => $sq->where('branch_id', $branchId)),
             'branchPrices' => fn($q) => $q->select('id', 'product_variant_id', 'branch_id', 'price', 'cost_price', 'hpp', 'discount_value', 'discount_type', 'tax_value', 'tax_type')
                 ->when($branchId, fn($sq) => $sq->where('branch_id', $branchId)),
@@ -72,9 +72,11 @@ trait WithCartManagement
             $tierPricesMap = $variant->effectiveTierPricesMap($this->selectedBranchId);
 
             $branchPricing = $variant->getBranchPricing($this->selectedBranchId);
+            $branchSku = $variant->branchStocks->firstWhere('branch_id', $this->selectedBranchId)?->branch_sku ?: $variant->sku;
 
             $this->cart[$variantId] = [
                 'variant_id' => $variant->id,
+                'sku' => $branchSku,
                 'name' => $name,
                 'price' => $variant->priceForTier($tierId, $this->selectedBranchId),
                 'base_price' => (int) $branchPricing['price'],
@@ -92,6 +94,7 @@ trait WithCartManagement
                 'tax_amount' => 0,
                 'pricing_tier_id' => $tierId,
                 'sales_rep_id' => null, // Optional item-level sales rep
+                'technician_id' => null, // Optional item-level technician (for service items)
             ];
             $this->recalculateItemDiscountAmount($variantId);
             $this->recalculateItemTaxAmount($variantId);
@@ -180,7 +183,7 @@ trait WithCartManagement
         $branchId = $this->selectedBranchId;
         $variant = ProductVariant::with([
             'product:id,name,type,category,is_active',
-            'branchStocks' => fn($q) => $q->select('id', 'product_variant_id', 'branch_id', 'stock', 'hpp')
+            'branchStocks' => fn($q) => $q->select('id', 'product_variant_id', 'branch_id', 'stock', 'hpp', 'branch_sku')
                 ->when($branchId, fn($sq) => $sq->where('branch_id', $branchId)),
             'branchPrices' => fn($q) => $q->select('id', 'product_variant_id', 'branch_id', 'price', 'cost_price', 'hpp', 'discount_value', 'discount_type', 'tax_value', 'tax_type')
                 ->when($branchId, fn($sq) => $sq->where('branch_id', $branchId)),
@@ -251,6 +254,14 @@ trait WithCartManagement
     {
         if (isset($this->cart[$variantId])) {
             $this->cart[$variantId]['sales_rep_id'] = empty($salesRepId) ? null : $salesRepId;
+            $this->autoSaveDraft();
+        }
+    }
+
+    public function updateItemTechnician($variantId, $technicianId)
+    {
+        if (isset($this->cart[$variantId])) {
+            $this->cart[$variantId]['technician_id'] = !empty($technicianId) ? (int) $technicianId : null;
             $this->autoSaveDraft();
         }
     }

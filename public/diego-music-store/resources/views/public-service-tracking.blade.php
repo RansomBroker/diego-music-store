@@ -136,7 +136,7 @@
                 <div class="space-y-2 text-xs">
                     <div>
                         <span class="text-slate-400 block text-[11px]">Teknisi Penanggung Jawab:</span>
-                        <span class="font-bold text-slate-900">{{ $so->technician->name ?? 'Tim Teknisi Store' }}</span>
+                        <span class="font-bold text-slate-900">{{ $so->technician_display_name !== 'Belum ditentukan' ? $so->technician_display_name : 'Tim Teknisi Store' }}</span>
                     </div>
                     <div>
                         <span class="text-slate-400 block text-[11px]">Lokasi Cabang Service:</span>
@@ -165,7 +165,17 @@
                     <span class=" font-semibold text-slate-900">Rp {{ number_format($so->estimated_cost, 0, ',', '.') }}</span>
                 </div>
 
-                @if (!empty($so->additional_charges) && is_array($so->additional_charges))
+                @if ($so->items->isNotEmpty())
+                    <div class="pt-2">
+                        <span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider block mb-1.5">Rincian Layanan & Sparepart:</span>
+                        @foreach ($so->items as $soItem)
+                            <div class="flex justify-between py-1 border-b border-slate-100 text-slate-700">
+                                <span>{{ $soItem->quantity }}x {{ $soItem->item_name }}</span>
+                                <span>Rp {{ number_format($soItem->subtotal, 0, ',', '.') }}</span>
+                            </div>
+                        @endforeach
+                    </div>
+                @elseif (!empty($so->additional_charges) && is_array($so->additional_charges))
                     <div class="pt-2">
                         <span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider block mb-1.5">Sparepart / Layanan Tambahan:</span>
                         @foreach ($so->additional_charges as $chg)

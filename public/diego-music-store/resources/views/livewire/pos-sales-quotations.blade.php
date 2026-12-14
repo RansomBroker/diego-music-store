@@ -87,7 +87,7 @@
 
                     <!-- Table -->
                     <div class="overflow-x-auto">
-                        <table class="w-full text-left border-collapse">
+                        <table class="pos-fo-table w-full text-left border-collapse">
                             <thead>
                                 <tr class="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                                     <th class="px-4 py-3">No. Penawaran</th>
@@ -299,7 +299,7 @@
                 </div>
 
                 <div class="border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden">
-                    <table class="w-full text-left text-xs">
+                    <table class="pos-fo-table w-full text-left text-xs">
                         <thead class="bg-slate-100 dark:bg-slate-800 text-[11px] font-bold text-slate-600 dark:text-slate-300">
                             <tr>
                                 <th class="px-3 py-2">Produk</th>

@@ -48,6 +48,16 @@ class PosReportsSales extends Component
         $this->resetPage();
     }
 
+    public function sortBy(string $field): void
+    {
+        if (! in_array($field, ['invoice_date', 'date'], true)) {
+            return;
+        }
+
+        $this->sortOrder = $this->sortOrder === 'oldest' ? 'newest' : 'oldest';
+        $this->resetPage();
+    }
+
     public function updated($propertyName)
     {
         if (in_array($propertyName, [

@@ -104,6 +104,7 @@ trait WithPaymentHandling
                     'discount_amount' => $c['discount_amount'] ?? 0,
                     'notes' => $c['notes'] ?? null,
                     'sales_rep_id' => $c['sales_rep_id'] ?? null,
+                    'technician_id' => $c['technician_id'] ?? null,
                     'pricing_tier_id' => isset($c['pricing_tier_id']) && is_numeric($c['pricing_tier_id']) ? (int) $c['pricing_tier_id'] : null,
                 ];
             }
@@ -188,6 +189,7 @@ trait WithPaymentHandling
                     'sale_category' => $this->saleCategory,
                     'pricing_tier_id' => $salePricingTierId,
                     'sales_quotation_id' => $this->sourceSalesQuotationId,
+                    'service_order_id' => $this->sourceServiceOrderId,
                     'notes' => $notes,
                 ]);
             } else {
@@ -207,6 +209,7 @@ trait WithPaymentHandling
                     'sale_category' => $this->saleCategory,
                     'pricing_tier_id' => $salePricingTierId,
                     'sales_quotation_id' => $this->sourceSalesQuotationId,
+                    'service_order_id' => $this->sourceServiceOrderId,
                     'notes' => $notes,
                 ]);
             }
@@ -278,6 +281,9 @@ trait WithPaymentHandling
             $this->sourceSalesQuotationId = null;
             $this->sourceSalesQuotationNumber = '';
             $this->sourceProspectName = '';
+            $this->sourceServiceOrderId = null;
+            $this->sourceServiceTicketCode = '';
+            $this->sourceServiceDeviceName = '';
             $this->cart = [];
             $this->clearCustomer();
             $this->enableTax = false;

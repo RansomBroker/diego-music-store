@@ -46,7 +46,7 @@ class CreateServiceOrderFromSale
                         'device_name'         => $deviceName,
                         'serial_number'       => null,
                         'complaint'           => $item->notes ?: 'Jasa Service dari Transaksi Kasir POS (' . $sale->invoice_number . ')',
-                        'technician_id'       => $sale->sales_rep_id ?: $sale->created_by,
+                        'technician_id'       => $item->technician_id ?: ($sale->sales_rep_id ?: $sale->created_by),
                         'status'              => 'received',
                         'estimated_cost'      => floatval($item->total_price),
                         'total_cost'          => floatval($item->total_price),
