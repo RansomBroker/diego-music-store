@@ -21,6 +21,7 @@ class SaleItem extends Model
         'cogs_total',
         'notes',
         'sales_rep_id',
+        'technician_id',
         'pricing_tier_id',
     ];
 
@@ -31,6 +32,7 @@ class SaleItem extends Model
         'total_price' => 'integer',
         'unit_hpp' => 'integer',
         'cogs_total' => 'integer',
+        'technician_id' => 'integer',
         'pricing_tier_id' => 'integer',
     ];
 
@@ -67,6 +69,11 @@ class SaleItem extends Model
     public function salesRep(): BelongsTo
     {
         return $this->belongsTo(User::class, 'sales_rep_id');
+    }
+
+    public function technician(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'technician_id');
     }
 
     public function pricingTier(): BelongsTo

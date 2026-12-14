@@ -14,7 +14,7 @@ class PublicServiceTrackingController extends Controller
      */
     public function show(string $ticketCode)
     {
-        $serviceOrder = ServiceOrder::with(['branch', 'technician', 'sale'])
+        $serviceOrder = ServiceOrder::with(['branch', 'technician', 'sale', 'items'])
             ->where('ticket_code', $ticketCode)
             ->firstOrFail();
 

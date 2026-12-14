@@ -24,8 +24,8 @@ class POSTransactions extends Component
     public string $toDate = '';
 
     // ── Table Sorting State ───────────────────────────────────────────────
-    public string $sortField = 'created_at';
-    public string $sortDirection = 'desc';
+    public string $sortField = 'invoice_date';
+    public string $sortDirection = 'asc';
     public int $perPage = 15;
 
     // ── Details Modal State ───────────────────────────────────────────────
@@ -152,12 +152,19 @@ class POSTransactions extends Component
 
     public function sortBy(string $field): void
     {
+        $allowedFields = ['invoice_date', 'created_at', 'invoice_number', 'grand_total'];
+        if (! in_array($field, $allowedFields, true)) {
+            return;
+        }
+
         if ($this->sortField === $field) {
             $this->sortDirection = $this->sortDirection === 'asc' ? 'desc' : 'asc';
         } else {
             $this->sortField = $field;
-            $this->sortDirection = 'desc';
+            $this->sortDirection = 'asc';
         }
+
+        $this->resetPage();
     }
 
     public function resetFilters(): void
@@ -667,7 +674,14 @@ class POSTransactions extends Component
             ->when($this->toDate, function ($query) {
                 $query->whereDate('invoice_date', '<=', $this->toDate);
             })
-            ->orderBy($this->sortField, $this->sortDirection)
+            ->when(
+                $this->sortField === 'invoice_date',
+                fn ($query) => $query
+                    ->orderBy('invoice_date', $this->sortDirection)
+                    ->orderBy('created_at', $this->sortDirection)
+                    ->orderBy('id', $this->sortDirection),
+                fn ($query) => $query->orderBy($this->sortField, $this->sortDirection)
+            )
             ->paginate($this->perPage > 0 ? $this->perPage : 1000);
 
         $accounts = \App\Helpers\AccountHelper::cashAndBankQuery($branchId)->get();

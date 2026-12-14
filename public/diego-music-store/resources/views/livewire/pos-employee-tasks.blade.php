@@ -91,7 +91,7 @@
 
                     <!-- Table -->
                     <div class="overflow-x-auto">
-                        <table class="w-full text-left text-sm text-slate-600 dark:text-slate-300">
+                        <table class="pos-fo-table w-full text-left text-sm text-slate-600 dark:text-slate-300">
                             <thead class="bg-slate-50/50 dark:bg-slate-800/50 text-slate-500 dark:text-slate-400 font-semibold border-b border-slate-200 dark:border-slate-700">
                                 <tr>
                                     <th class="px-6 py-4 whitespace-nowrap">Tugas</th>

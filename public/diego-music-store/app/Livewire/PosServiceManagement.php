@@ -2,15 +2,17 @@
 
 namespace App\Livewire;
 
-use Livewire\Component;
-use Livewire\WithPagination;
-use App\Models\ServiceOrder;
-use App\Models\Branch;
-use App\Models\User;
+use App\Actions\Notification\SendWhatsAppServiceTracking;
 use App\Actions\Service\UpdateServiceOrderStatus;
 use App\Helpers\PermissionHelper;
+use App\Models\Branch;
+use App\Models\ProductVariant;
+use App\Models\ServiceOrder;
+use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
+use Livewire\Component;
+use Livewire\WithPagination;
 
 class PosServiceManagement extends Component
 {
@@ -39,6 +41,31 @@ class PosServiceManagement extends Component
     public ?int $selectedTechnicianId = null;
     public ?string $search = '';
     public int $perPage = 25;
+
+    // Modal state for managing service ticket
+    public bool $showEditModal = false;
+    public bool $showEditTechnicianDropdown = false;
+    public ?int $editingOrderId = null;
+    public string $editStatus = 'received';
+    public $editTechnicianId = null;
+    public string $editTechnicianSearch = '';
+    public string $editTechnicianName = '';
+    public string $editDeviceName = '';
+    public string $editSerialNumber = '';
+    public string $editComplaint = '';
+    public string $editNotes = '';
+    public $editEstimatedCost = 0;
+    public array $editItems = [];
+    public string $productSearch = '';
+
+    // Modal state for sending WhatsApp tracking notification
+    public bool $showWhatsAppModal = false;
+    public ?int $waOrderId = null;
+    public string $waTicketCode = '';
+    public string $waCustomerName = '';
+    public string $waPhone = '';
+    public string $waMessage = '';
+    public ?string $waErrorMessage = null;
 
     public function updatingSearch(): void
     {
@@ -71,17 +98,7 @@ class PosServiceManagement extends Component
         $this->resetPage();
     }
 
-    // Modal state for managing service ticket
-    public bool $showEditModal = false;
-    public ?int $editingOrderId = null;
-    public string $editStatus = 'received';
-    public ?int $editTechnicianId = null;
-    public ?string $editSerialNumber = '';
-    public ?string $editComplaint = '';
-    public ?string $editNotes = '';
-    public array $editAdditionalCharges = [];
-
-    public function resetFilters()
+    public function resetFilters(): void
     {
         $this->selectedBranchId = null;
         $this->selectedStatus = null;
@@ -90,79 +107,331 @@ class PosServiceManagement extends Component
         $this->resetPage();
     }
 
-    public function openEditModal(int $orderId)
+    public function openEditModal(int $orderId): void
     {
         abort_unless(PermissionHelper::can(Auth::user(), 'fo.service.edit'), 403);
-        $order = ServiceOrder::query()->where('branch_id', $this->resolveAuthorizedBranchId())->findOrFail($orderId);
+        $order = ServiceOrder::with(['items.productVariant.product', 'technician'])
+            ->where('branch_id', $this->resolveAuthorizedBranchId())
+            ->findOrFail($orderId);
+
+        $resolvedTechName = $order->technician?->name ?: ($order->technician_name ?: '');
+
         $this->editingOrderId = $order->id;
         $this->editStatus = $order->status;
         $this->editTechnicianId = $order->technician_id;
+        $this->editTechnicianName = $resolvedTechName;
+        $this->editTechnicianSearch = $resolvedTechName;
+        $this->showEditTechnicianDropdown = false;
+        $this->editDeviceName = (string) ($order->device_name ?? '');
         $this->editSerialNumber = $order->serial_number ?: '';
         $this->editComplaint = $order->complaint ?: '';
         $this->editNotes = $order->notes ?: '';
-        $this->editAdditionalCharges = $order->additional_charges ?: [];
+        $this->editEstimatedCost = (int) round((float) $order->estimated_cost);
+        $this->productSearch = '';
+        $this->editItems = $order->items->map(fn ($item) => [
+            'product_variant_id' => $item->product_variant_id,
+            'item_name' => $item->item_name,
+            'quantity' => (int) $item->quantity,
+            'unit_price' => (int) $item->unit_price,
+            'discount_amount' => (int) $item->discount_amount,
+            'subtotal' => (int) $item->subtotal,
+            'notes' => $item->notes ?? '',
+            'technician_id' => $item->technician_id,
+            'technician_name' => $item->technician_name ?? '',
+        ])->values()->all();
+
         $this->showEditModal = true;
     }
 
-    public function closeEditModal()
+    public function closeEditModal(): void
     {
         $this->showEditModal = false;
+        $this->showEditTechnicianDropdown = false;
         $this->editingOrderId = null;
-        $this->editAdditionalCharges = [];
+        $this->editItems = [];
+        $this->productSearch = '';
     }
 
-    public function addAdditionalChargeRow()
+    public function updatedEditTechnicianSearch($value): void
     {
-        abort_unless(PermissionHelper::can(Auth::user(), 'fo.service.edit'), 403);
-        $this->editAdditionalCharges[] = [
-            'name'   => '',
-            'amount' => 0,
-        ];
+        $this->showEditTechnicianDropdown = true;
+        if ($this->editTechnicianId && $value !== $this->editTechnicianName) {
+            $this->editTechnicianId = null;
+        }
+        if (! $this->editTechnicianId) {
+            $this->editTechnicianName = trim((string) $value);
+        }
     }
 
-    public function removeAdditionalChargeRow(int $index)
+    public function selectEditTechnician(int $id): void
     {
-        abort_unless(PermissionHelper::can(Auth::user(), 'fo.service.edit'), 403);
-        unset($this->editAdditionalCharges[$index]);
-        $this->editAdditionalCharges = array_values($this->editAdditionalCharges);
-    }
+        $activeBranchId = $this->resolveAuthorizedBranchId();
+        $tech = User::query()
+            ->where('users.id', $id)
+            ->where('users.is_active', true)
+            ->where(function ($q) use ($activeBranchId): void {
+                $q->whereHas('roles', fn ($r) => $r->whereRaw('LOWER(name) = ?', ['owner']))
+                    ->orWhereHas('branches', fn ($b) => $b->where('branches.id', $activeBranchId))
+                    ->orWhereHas('employee', fn ($e) => $e->where('employees.branch_id', $activeBranchId)->where('employees.is_active', true));
+            })
+            ->first();
 
-    public function saveServiceOrder()
-    {
-        abort_unless(PermissionHelper::can(Auth::user(), 'fo.service.edit'), 403);
-        if (!$this->editingOrderId) {
+        if (! $tech) {
             return;
         }
 
-        $order = ServiceOrder::query()->where('branch_id', $this->resolveAuthorizedBranchId())->findOrFail($this->editingOrderId);
+        $this->editTechnicianId = (int) $tech->id;
+        $this->editTechnicianName = (string) $tech->name;
+        $this->editTechnicianSearch = (string) $tech->name;
+        $this->showEditTechnicianDropdown = false;
+    }
 
-        // Sanitize charges
-        $cleanCharges = [];
-        foreach ($this->editAdditionalCharges as $chg) {
-            if (!empty($chg['name']) && floatval($chg['amount']) > 0) {
-                $cleanCharges[] = [
-                    'name'   => trim($chg['name']),
-                    'amount' => floatval($chg['amount']),
-                ];
+    public function useCustomEditTechnicianName(): void
+    {
+        $typed = trim($this->editTechnicianSearch);
+        if ($typed === '') {
+            return;
+        }
+
+        $this->editTechnicianId = null;
+        $this->editTechnicianName = $typed;
+        $this->editTechnicianSearch = $typed;
+        $this->showEditTechnicianDropdown = false;
+    }
+
+    public function clearEditTechnician(): void
+    {
+        $this->editTechnicianId = null;
+        $this->editTechnicianName = '';
+        $this->editTechnicianSearch = '';
+        $this->showEditTechnicianDropdown = true;
+    }
+
+    public function getCatalogProductsProperty()
+    {
+        if (! $this->showEditModal) {
+            return collect();
+        }
+
+        $activeBranchId = $this->resolveAuthorizedBranchId();
+        $search = trim($this->productSearch);
+        if ($search === '') {
+            return collect();
+        }
+
+        $like = '%' . $search . '%';
+
+        return ProductVariant::query()
+            ->select('product_variants.*')
+            ->join('products', 'products.id', '=', 'product_variants.product_id')
+            ->with([
+                'product:id,name,type,category,is_active',
+                'branchStocks' => fn ($q) => $q->where('branch_id', $activeBranchId),
+                'branchPrices' => fn ($q) => $q->where('branch_id', $activeBranchId),
+            ])
+            ->where('product_variants.is_active', true)
+            ->where('products.is_active', true)
+            ->where(function ($q) use ($activeBranchId): void {
+                $q->whereHas('branchStocks', fn ($bs) => $bs->where('branch_id', $activeBranchId))
+                    ->orWhereHas('branchPrices', fn ($bp) => $bp->where('branch_id', $activeBranchId))
+                    ->orWhere('products.type', 'service');
+            })
+            ->where(function ($q) use ($like, $activeBranchId): void {
+                $q->where('product_variants.sku', 'like', $like)
+                    ->orWhere('product_variants.barcode', 'like', $like)
+                    ->orWhere('product_variants.name', 'like', $like)
+                    ->orWhere('products.name', 'like', $like)
+                    ->orWhereHas('branchStocks', fn ($bs) => $bs->where('branch_id', $activeBranchId)
+                        ->where(fn ($sub) => $sub->where('branch_sku', 'like', $like)->orWhere('branch_product_name', 'like', $like)));
+            })
+            ->orderBy('products.name')
+            ->limit(15)
+            ->get();
+    }
+
+    public function addProductToServiceOrder(int $variantId): void
+    {
+        abort_unless(PermissionHelper::can(Auth::user(), 'fo.service.edit'), 403);
+        $activeBranchId = $this->resolveAuthorizedBranchId();
+
+        $variant = ProductVariant::with([
+            'product:id,name,type,is_active',
+            'branchStocks' => fn ($q) => $q->where('branch_id', $activeBranchId),
+            'branchPrices' => fn ($q) => $q->where('branch_id', $activeBranchId),
+        ])->findOrFail($variantId);
+
+        $isService = (bool) ($variant->product?->isService() ?? false);
+        $hasBranchRecord = $variant->branchStocks->isNotEmpty() || $variant->branchPrices->isNotEmpty();
+        abort_unless($isService || $hasBranchRecord, 403);
+
+        $unitPrice = (int) $variant->priceForBranch($activeBranchId);
+        $itemName = ($variant->product?->name ?? 'Produk') . ($variant->name ? " ({$variant->name})" : '');
+
+        foreach ($this->editItems as $idx => $existing) {
+            if ((int) ($existing['product_variant_id'] ?? 0) === $variant->id) {
+                $this->editItems[$idx]['quantity'] = max(1, (int) ($existing['quantity'] ?? 1)) + 1;
+                $this->recalculateServiceItemSubtotal($idx);
+                $this->productSearch = '';
+                return;
             }
         }
 
+        $this->editItems[] = [
+            'product_variant_id' => $variant->id,
+            'item_name' => $itemName,
+            'quantity' => 1,
+            'unit_price' => $unitPrice,
+            'discount_amount' => 0,
+            'subtotal' => $unitPrice,
+            'notes' => '',
+            'technician_id' => $this->editTechnicianId ? (int) $this->editTechnicianId : null,
+            'technician_name' => $this->editTechnicianName,
+        ];
+
+        $this->productSearch = '';
+    }
+
+    public function updatedEditItems($value, $key): void
+    {
+        $parts = explode('.', (string) $key);
+        if (isset($parts[0]) && is_numeric($parts[0])) {
+            $this->recalculateServiceItemSubtotal((int) $parts[0]);
+        }
+    }
+
+    public function recalculateServiceItemSubtotal(int $index): void
+    {
+        if (! isset($this->editItems[$index])) {
+            return;
+        }
+
+        $qty = max(1, (int) ($this->editItems[$index]['quantity'] ?? 1));
+        $unitPrice = max(0, (int) ($this->editItems[$index]['unit_price'] ?? 0));
+        $discount = max(0, (int) ($this->editItems[$index]['discount_amount'] ?? 0));
+
+        $this->editItems[$index]['quantity'] = $qty;
+        $this->editItems[$index]['unit_price'] = $unitPrice;
+        $this->editItems[$index]['subtotal'] = max(0, ($qty * $unitPrice) - $discount);
+    }
+
+    public function removeServiceItemRow(int $index): void
+    {
+        abort_unless(PermissionHelper::can(Auth::user(), 'fo.service.edit'), 403);
+        unset($this->editItems[$index]);
+        $this->editItems = array_values($this->editItems);
+    }
+
+    public function saveServiceOrder(): void
+    {
+        abort_unless(PermissionHelper::can(Auth::user(), 'fo.service.edit'), 403);
+        if (! $this->editingOrderId) {
+            return;
+        }
+
+        $order = ServiceOrder::query()
+            ->where('branch_id', $this->resolveAuthorizedBranchId())
+            ->findOrFail($this->editingOrderId);
+
+        $cleanItems = [];
+        foreach ($this->editItems as $idx => $row) {
+            $this->recalculateServiceItemSubtotal($idx);
+            $cleanItems[] = $this->editItems[$idx];
+        }
+
+        $resolvedTechName = ! empty($this->editTechnicianId)
+            ? null
+            : (trim($this->editTechnicianName) !== ''
+                ? trim($this->editTechnicianName)
+                : trim($this->editTechnicianSearch));
+
         UpdateServiceOrderStatus::execute($order, [
-            'status'             => $this->editStatus,
-            'technician_id'      => $this->editTechnicianId,
-            'serial_number'      => $this->editSerialNumber,
-            'complaint'          => $this->editComplaint,
-            'notes'              => $this->editNotes,
-            'additional_charges' => $cleanCharges,
+            'status' => $this->editStatus,
+            'technician_id' => ! empty($this->editTechnicianId) ? (int) $this->editTechnicianId : null,
+            'technician_name' => $resolvedTechName,
+            'device_name' => trim($this->editDeviceName),
+            'serial_number' => $this->editSerialNumber,
+            'complaint' => $this->editComplaint,
+            'notes' => $this->editNotes,
+            'estimated_cost' => max(0, (int) $this->editEstimatedCost),
+            'items' => $cleanItems,
         ]);
 
         $this->dispatch('notify', [
-            'type'    => 'success',
+            'type' => 'success',
             'message' => 'Status Tiket Service #' . $order->ticket_code . ' berhasil diperbarui.',
         ]);
         $this->dispatch('toast', type: 'success', message: 'Status Tiket Service #' . $order->ticket_code . ' berhasil diperbarui.');
 
         $this->closeEditModal();
+    }
+
+    public function openWhatsAppModal(int $orderId): void
+    {
+        abort_unless(PermissionHelper::canAccessFrontofficeFeature(Auth::user(), 'fo.service.view'), 403);
+
+        $order = ServiceOrder::with(['branch', 'customer', 'technician'])
+            ->where('branch_id', $this->resolveAuthorizedBranchId())
+            ->findOrFail($orderId);
+
+        $this->waOrderId = $order->id;
+        $this->waTicketCode = (string) $order->ticket_code;
+        $this->waCustomerName = (string) ($order->customer_name ?: 'Pelanggan');
+        $this->waPhone = (string) ($order->customer_phone ?: ($order->customer?->phone ?? ''));
+        $this->waMessage = app(SendWhatsAppServiceTracking::class)->buildDefaultMessage($order);
+        $this->waErrorMessage = null;
+        $this->resetErrorBag(['waPhone', 'waMessage']);
+        $this->showWhatsAppModal = true;
+    }
+
+    public function closeWhatsAppModal(): void
+    {
+        $this->showWhatsAppModal = false;
+        $this->waOrderId = null;
+        $this->waTicketCode = '';
+        $this->waCustomerName = '';
+        $this->waPhone = '';
+        $this->waMessage = '';
+        $this->waErrorMessage = null;
+        $this->resetErrorBag(['waPhone', 'waMessage']);
+    }
+
+    public function sendWhatsAppMessage(): void
+    {
+        abort_unless(PermissionHelper::canAccessFrontofficeFeature(Auth::user(), 'fo.service.view'), 403);
+
+        $this->waErrorMessage = null;
+
+        $this->validate([
+            'waPhone' => 'required|string|max:50',
+            'waMessage' => 'required|string|max:4000',
+        ], [
+            'waPhone.required' => 'Nomor WhatsApp tujuan wajib diisi.',
+            'waMessage.required' => 'Isi pesan WhatsApp tidak boleh kosong.',
+        ]);
+
+        if (! $this->waOrderId) {
+            $this->waErrorMessage = 'Tiket service tidak ditemukan.';
+            return;
+        }
+
+        $order = ServiceOrder::with(['branch', 'customer', 'technician'])
+            ->where('branch_id', $this->resolveAuthorizedBranchId())
+            ->findOrFail($this->waOrderId);
+
+        $result = app(SendWhatsAppServiceTracking::class)->execute($order, $this->waPhone, $this->waMessage);
+
+        if (! ($result['success'] ?? false)) {
+            $errMsg = $result['message'] ?? 'Gagal mengirim pesan WhatsApp. Periksa konfigurasi Fonnte.';
+            $this->waErrorMessage = $errMsg;
+            $this->dispatch('notify', ['type' => 'error', 'message' => $errMsg]);
+            $this->dispatch('toast', type: 'error', title: 'Gagal Mengirim Pesan', message: $errMsg);
+            return;
+        }
+
+        $okMsg = $result['message'] ?? 'Pesan WhatsApp berhasil dikirim.';
+        $this->dispatch('notify', ['type' => 'success', 'message' => $okMsg]);
+        $this->dispatch('toast', type: 'success', title: 'Pesan Terkirim', message: $okMsg);
+        $this->closeWhatsAppModal();
     }
 
     public function render()
@@ -171,16 +440,21 @@ class PosServiceManagement extends Component
         $activeBranchId = $this->resolveAuthorizedBranchId();
         $currentBranch = Branch::findOrFail($activeBranchId);
 
-        $selectedLogoUrl = !empty($currentBranch?->logo_path) ? Storage::url($currentBranch->logo_path) : null;
+        $selectedLogoUrl = ! empty($currentBranch?->logo_path) ? Storage::url($currentBranch->logo_path) : null;
 
-        // Fetch technicians
-        $technicians = User::whereHas('roles', fn($q) => $q->whereIn('name', ['technician', 'Technician', 'sales', 'Sales', 'cashier', 'Cashier', 'owner', 'Owner', 'super_admin', 'Super Admin']))
-            ->whereHas('employee', fn ($q) => $q->where('branch_id', $activeBranchId))
-            ->orderBy('name')
+        // Fetch all active employees/users for active branch (plus active owner)
+        $technicians = User::query()
+            ->where('users.is_active', true)
+            ->where(function ($q) use ($activeBranchId): void {
+                $q->whereHas('roles', fn ($r) => $r->whereRaw('LOWER(name) = ?', ['owner']))
+                    ->orWhereHas('branches', fn ($b) => $b->where('branches.id', $activeBranchId))
+                    ->orWhereHas('employee', fn ($e) => $e->where('employees.branch_id', $activeBranchId)->where('employees.is_active', true));
+            })
+            ->orderBy('users.name')
             ->get();
 
         // Build query
-        $query = ServiceOrder::with(['branch', 'customer', 'technician', 'sale'])
+        $query = ServiceOrder::with(['branch', 'customer', 'technician', 'sale', 'items'])
             ->latest('id');
 
         if ($activeBranchId) {
@@ -195,13 +469,13 @@ class PosServiceManagement extends Component
             $query->where('technician_id', $this->selectedTechnicianId);
         }
 
-        if (!empty($this->search)) {
+        if (! empty($this->search)) {
             $s = '%' . trim($this->search) . '%';
             $query->where(function ($q) use ($s) {
                 $q->where('ticket_code', 'like', $s)
-                  ->orWhere('customer_name', 'like', $s)
-                  ->orWhere('device_name', 'like', $s)
-                  ->orWhere('serial_number', 'like', $s);
+                    ->orWhere('customer_name', 'like', $s)
+                    ->orWhere('device_name', 'like', $s)
+                    ->orWhere('serial_number', 'like', $s);
             });
         }
 
@@ -211,20 +485,27 @@ class PosServiceManagement extends Component
 
         // Status Summary counts
         $statusCounts = [
-            'all'           => ServiceOrder::where('branch_id', $activeBranchId)->count(),
-            'received'      => ServiceOrder::where('branch_id', $activeBranchId)->where('status', 'received')->count(),
-            'in_progress'   => ServiceOrder::where('branch_id', $activeBranchId)->whereIn('status', ['diagnosing', 'in_progress', 'waiting_parts'])->count(),
-            'completed'     => ServiceOrder::where('branch_id', $activeBranchId)->where('status', 'completed')->count(),
-            'picked_up'     => ServiceOrder::where('branch_id', $activeBranchId)->where('status', 'picked_up')->count(),
+            'all' => ServiceOrder::where('branch_id', $activeBranchId)->count(),
+            'received' => ServiceOrder::where('branch_id', $activeBranchId)->where('status', 'received')->count(),
+            'in_progress' => ServiceOrder::where('branch_id', $activeBranchId)->whereIn('status', ['diagnosing', 'in_progress', 'waiting_parts'])->count(),
+            'completed' => ServiceOrder::where('branch_id', $activeBranchId)->where('status', 'completed')->count(),
+            'picked_up' => ServiceOrder::where('branch_id', $activeBranchId)->where('status', 'picked_up')->count(),
         ];
 
+        $techSearch = mb_strtolower(trim($this->editTechnicianSearch));
+        $editTechnicians = $techSearch === ''
+            ? $technicians
+            : $technicians->filter(fn ($tech) => str_contains(mb_strtolower((string) $tech->name), $techSearch))->values();
+
         return view('livewire.pos-service-management', [
-            'branches'        => $branches,
-            'currentBranch'   => $currentBranch,
+            'branches' => $branches,
+            'currentBranch' => $currentBranch,
             'selectedLogoUrl' => $selectedLogoUrl,
-            'technicians'     => $technicians,
-            'orders'          => $orders,
-            'statusCounts'    => $statusCounts,
+            'technicians' => $technicians,
+            'editTechnicians' => $editTechnicians,
+            'catalogProducts' => $this->catalogProducts,
+            'orders' => $orders,
+            'statusCounts' => $statusCounts,
         ])->layout('layouts.pos', ['title' => 'Manajemen Barang Service — POS']);
     }
 }

@@ -28,11 +28,15 @@
     'saleCategory' => 'Store',
     'salesReps' => [],
     'allSalesReps' => null,
+    'technicians' => [],
     'saleCategories' => [],
     'editingSaleId' => null,
     'sourceSalesQuotationId' => null,
     'sourceSalesQuotationNumber' => '',
     'sourceProspectName' => '',
+    'sourceServiceOrderId' => null,
+    'sourceServiceTicketCode' => '',
+    'sourceServiceDeviceName' => '',
     'cartVariants' => [],
     'selectedBranchId' => null,
     'censorPrices' => false,
@@ -78,6 +82,30 @@
                     wire:click="clearSourceSalesQuotation"
                     class="text-[11px] font-bold text-blue-600 hover:text-blue-800 dark:text-blue-300 px-1.5 py-0.5 rounded"
                     title="Lepas Referensi SQ"
+                >
+                    <i class="ph-bold ph-x"></i>
+                </button>
+            </div>
+        @endif
+
+        @if ($sourceServiceOrderId && $sourceServiceTicketCode)
+            <div class="mb-2.5 p-2.5 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 rounded-xl flex items-center justify-between gap-2 transition-colors duration-200">
+                <div class="flex items-center gap-2 text-amber-800 dark:text-amber-300 min-w-0">
+                    <i class="ph-fill ph-wrench text-base flex-shrink-0"></i>
+                    <div class="text-[11px] leading-tight truncate">
+                        <span class="font-extrabold block">Ref Service: {{ $sourceServiceTicketCode }}</span>
+                        @if ($sourceServiceDeviceName !== '')
+                            <span class="font-medium text-amber-700/80 dark:text-amber-400/80 block truncate">Unit: {{ $sourceServiceDeviceName }}</span>
+                        @else
+                            <span class="font-medium text-amber-700/80 dark:text-amber-400/80 block">Item tiket service dimuat ke keranjang</span>
+                        @endif
+                    </div>
+                </div>
+                <button
+                    type="button"
+                    wire:click="clearSourceServiceOrder"
+                    class="text-[11px] font-bold text-amber-700 hover:text-amber-900 dark:text-amber-300 px-1.5 py-0.5 rounded"
+                    title="Lepas Referensi Service"
                 >
                     <i class="ph-bold ph-x"></i>
                 </button>
@@ -132,7 +160,7 @@
                     <span>Tambah Produk</span>
                 </button>
 
-                <!-- Tombol Dropdown Aksi Lainnya (...) -->
+                <!-- Tombol Dropdown Option -->
                 <div
                     class="relative"
                     x-data="{ moreOpen: false }"
@@ -142,11 +170,12 @@
                     <button
                         type="button"
                         @click="moreOpen = !moreOpen"
-                        title="Menu Aksi Lainnya"
-                        aria-label="Menu Aksi Lainnya"
-                        class="relative flex items-center justify-center w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-600 transition-colors cursor-pointer"
+                        title="Menu Option"
+                        aria-label="Menu Option"
+                        class="relative flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-600 transition-colors cursor-pointer text-xs font-bold flex-shrink-0"
                     >
-                        <i class="ph-bold ph-dots-three text-xl"></i>
+                        <span>Option</span>
+                        <i class="ph-bold ph-caret-down text-xs transition-transform duration-150" :class="moreOpen ? 'rotate-180' : ''"></i>
                         @if ($canPosHold && $hCount > 0)
                             <span class="absolute -top-1.5 -right-1.5 flex h-4 min-w-4 px-1 rounded-full bg-rose-600 items-center justify-center text-[9px] font-bold text-white shadow-xs border border-rose-700 pointer-events-none">
                                 {{ $hCount }}
@@ -301,6 +330,7 @@
                         <thead class="sticky top-0 bg-slate-900/95 dark:bg-slate-950/95 z-[1]">
                             <tr class="border-b border-slate-800 dark:border-slate-800">
                                 <th class="text-left py-2 px-1.5 text-[10px] font-black text-slate-200 dark:text-slate-300 uppercase tracking-wider w-8">No</th>
+                                <th class="text-left py-2 px-1.5 text-[10px] font-black text-slate-200 dark:text-slate-300 uppercase tracking-wider w-24 sm:w-28">SKU</th>
                                 <th class="text-left py-2 px-1.5 text-[10px] font-black text-slate-200 dark:text-slate-300 uppercase tracking-wider">Item</th>
                                 <th class="text-right py-2 px-1.5 text-[10px] font-black text-slate-200 dark:text-slate-300 uppercase tracking-wider !bg-slate-800 dark:!bg-slate-900/60 w-24 sm:w-28">Harga</th>
                                 <th class="text-center py-2 px-1.5 text-[10px] font-black text-slate-200 dark:text-slate-300 uppercase tracking-wider w-24">Qty</th>
@@ -312,6 +342,7 @@
                             @php 
                                 $rowSubtotal = ($item['price'] * $item['qty']) - intval($item['discount_amount'] ?? 0); 
                                 $itemVariant = $cartVariants[$id] ?? null;
+                                $itemSku = $item['sku'] ?? ($itemVariant?->branchStocks?->firstWhere('branch_id', $selectedBranchId)?->branch_sku ?: ($itemVariant?->sku ?? '-'));
                             @endphp
                             <tbody
                                 wire:key="cart-item-row-{{ $id }}"
@@ -381,6 +412,7 @@
                                 <!-- Baris 1: Informasi Utama Item -->
                                 <tr>
                                     <td class="pt-2.5 pb-1.5 px-1.5 text-xs font-extrabold text-slate-700 dark:text-slate-300 align-middle">{{ $loop->iteration }}</td>
+                                    <td class="pt-2.5 pb-1.5 px-1.5 text-[10px] sm:text-[11px] font-mono font-bold text-slate-600 dark:text-slate-300 align-middle whitespace-nowrap">{{ $itemSku }}</td>
                                     <td class="pt-2.5 pb-1.5 px-1.5 align-middle">
                                         <div class="flex items-center gap-1.5 min-w-0">
                                             <span class="text-base flex-shrink-0">{{ $item['emoji'] ?? '🎵' }}</span>
@@ -427,11 +459,14 @@
                                 </tr>
 
                                 <!-- Baris 2: Sub-Baris Kontrol Item -->
+                                @php
+                                    $isServiceItem = ($item['type'] ?? null) === 'service';
+                                @endphp
                                 <tr>
-                                    <td colspan="6" class="pt-0 pb-2.5 pl-8 pr-2">
+                                    <td colspan="7" class="pt-0 pb-2.5 pl-8 pr-2">
                                         <div class="grid grid-cols-2 sm:grid-cols-12 gap-1.5 items-center bg-slate-50/90 dark:bg-slate-900/40 rounded-lg p-1.5 border border-slate-200/70 dark:border-slate-700/60">
                                             <!-- Tingkat Harga -->
-                                            <div class="col-span-2 sm:col-span-3 relative flex items-center bg-white dark:bg-slate-900 rounded-md border border-slate-300 dark:border-slate-600 overflow-hidden h-7">
+                                            <div class="{{ $isServiceItem ? 'col-span-2 sm:col-span-2' : 'col-span-2 sm:col-span-3' }} relative flex items-center bg-white dark:bg-slate-900 rounded-md border border-slate-300 dark:border-slate-600 overflow-hidden h-7">
                                                 <i class="ph ph-tag-chevron text-slate-500 dark:text-slate-400 text-[10px] absolute left-1.5 pointer-events-none"></i>
                                                 <select 
                                                     onchange="@this.call('updateItemPricingTier', {{ $id }}, this.value)"
@@ -468,6 +503,26 @@
                                                 </select>
                                                 <i class="ph ph-caret-down text-slate-500 dark:text-slate-400 absolute right-1.5 pointer-events-none text-[8px]"></i>
                                             </div>
+
+                                            @if ($isServiceItem)
+                                                <!-- Teknisi (Opsional untuk Produk Jasa/Service) -->
+                                                <div class="col-span-1 sm:col-span-2 relative flex items-center bg-white dark:bg-slate-900 rounded-md border border-slate-300 dark:border-slate-600 overflow-hidden h-7">
+                                                    <i class="ph ph-wrench text-slate-500 dark:text-slate-400 text-[10px] absolute left-1.5 pointer-events-none"></i>
+                                                    <select 
+                                                        onchange="@this.call('updateItemTechnician', {{ $id }}, this.value)"
+                                                        title="Teknisi (Opsional)"
+                                                        class="w-full pl-5 pr-4 py-0 h-full bg-transparent border-none text-[10px] sm:text-[11px] font-semibold text-slate-800 dark:text-slate-200 outline-none focus:ring-0 cursor-pointer appearance-none truncate"
+                                                    >
+                                                        <option value="">- Teknisi (Opt) -</option>
+                                                        @foreach ($technicians as $tech)
+                                                            <option value="{{ $tech->id }}" {{ ($item['technician_id'] ?? '') == $tech->id ? 'selected' : '' }} class="bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100">
+                                                                {{ $tech->name }}
+                                                            </option>
+                                                        @endforeach
+                                                    </select>
+                                                    <i class="ph ph-caret-down text-slate-500 dark:text-slate-400 absolute right-1.5 pointer-events-none text-[8px]"></i>
+                                                </div>
+                                            @endif
 
                                             <!-- Diskon Item -->
                                             <div class="col-span-1 sm:col-span-2">
@@ -510,7 +565,7 @@
                                             </div>
 
                                             <!-- Catatan Item -->
-                                            <div class="col-span-1 sm:col-span-3 relative flex items-center bg-white dark:bg-slate-900 rounded-md border border-slate-300 dark:border-slate-600 overflow-hidden h-7">
+                                            <div class="{{ $isServiceItem ? 'col-span-2 sm:col-span-2' : 'col-span-1 sm:col-span-3' }} relative flex items-center bg-white dark:bg-slate-900 rounded-md border border-slate-300 dark:border-slate-600 overflow-hidden h-7">
                                                 <i class="ph ph-note-pencil text-slate-500 dark:text-slate-400 text-[10px] absolute left-1.5 pointer-events-none"></i>
                                                 <input 
                                                     type="text" 
@@ -859,7 +914,18 @@
                     $canPosPay = $editingSaleId
                         ? \App\Helpers\PermissionHelper::can(Auth::user(), 'fo.pos.edit_sale')
                         : \App\Helpers\PermissionHelper::can(Auth::user(), 'fo.pos.checkout');
+                    $hasServiceItem = collect($cart)->contains(fn ($cartItem) => ($cartItem['type'] ?? null) === 'service');
                 @endphp
+                @if ($hasServiceItem && !$sourceServiceOrderId && !$editingSaleId)
+                    <button
+                        type="button"
+                        wire:click="openSaveServiceModal"
+                        class="w-full py-2.5 bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-white rounded-xl flex items-center justify-center gap-2 transition-all duration-200 shadow-sm cursor-pointer"
+                    >
+                        <i class="ph-bold ph-wrench text-base"></i>
+                        <span class="font-black text-xs sm:text-sm leading-tight">Simpan sebagai Service</span>
+                    </button>
+                @endif
                 @if ($canPosPay)
                     <button 
                         type="button"

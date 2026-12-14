@@ -1,0 +1,35 @@
+task_id: TASK-042
+title: UAT End-to-End Service POS Workflow (TASK-042)
+summary: Playwright UAT 5 kasus bisnis + edge cases untuk workflow Service Sekali
+  Datang vs Service Inap, QR Tiket, Katalog Cabang, Terbitkan Struk, dan Guard Tiket
+  Lunas dengan jeda antar aksi 0.75-1.5 detik.
+script_file: .cgc/uat/TASK-042.mjs
+command: ''
+cwd: ''
+base_url: http://diego.localhost
+retention_policy: cleanup_all
+flow_steps:
+- Setup user owner UAT, 2 cabang, Open CashSession Cabang A, karyawan per cabang,
+  customer, produk jasa & sparepart terisolasi [UAT-042]
+- 'Case 1: Uji item fisik (no Save Service & no Teknisi) lalu transaksi jasa sekali
+  datang dengan teknisi cabang A & cek struk tanpa QR'
+- 'Case 2: Uji validasi modal device kosong, lalu simpan 2 item jasa sebagai 1 ServiceOrder
+  & cek tiket QR (1 QR, tanpa harga)'
+- 'Case 3: Uji Service Management Update (isolasi teknisi & katalog cabang B), tambah
+  sparepart cabang A, status completed & cek /track-service'
+- 'Case 4: Klik Terbitkan Struk -> /pos?from_service, verifikasi total Rp 425.000
+  & no Simpan sebagai Service, bayar tunai & cek struk akhir tanpa QR'
+- 'Case 5: Edge case guard tiket sudah lunas, zeroErrorGate(), & cleanup penuh seluruh
+  data [UAT-042]'
+coa_checks:
+- SaleItem.technician_id tersimpan pada transaksi jasa sekali datang (Case 1) tanpa
+  membuat ServiceOrder
+- 1 ServiceOrder (sale_id=null) + 2 ServiceOrderItem tersimpan saat Simpan sebagai
+  Service dengan 2 jasa (Case 2)
+- ServiceOrder terupdate 3 items (total_cost=425000, status=completed) dengan katalog
+  Cabang A terisolasi dari Cabang B (Case 3)
+- Terbitkan Struk checkout menghubungkan ServiceOrder.sale_id, status=picked_up, stok
+  sparepart Cabang A berkurang 10->9 (Case 4)
+- Guard tiket lunas mencegah duplikasi load cart pada /pos?from_service dan menyembunyikan
+  tombol Terbitkan Struk (Case 5)
+updated_at: '2026-12-13T17:18:38.120308+00:00'

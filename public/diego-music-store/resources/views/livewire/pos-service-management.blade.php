@@ -59,4 +59,7 @@
 
     <!-- UPDATE SERVICE ORDER MODAL -->
     @include('livewire.pos-service-management.components.update-modal')
+
+    <!-- SEND WHATSAPP TRACKING MODAL -->
+    @include('livewire.pos-service-management.components.whatsapp-modal')
 </div>

@@ -58,7 +58,24 @@ class PaymentModal extends Component
         return PaymentMethod::with([
             'children' => fn ($q) => $q->where('is_active', true)->orderByDesc('is_default')->orderBy('id'),
             'parent',
-        ])->where('is_active', true)->get();
+        ])
+            ->where('is_active', true)
+            ->orderBy('id')
+            ->get()
+            ->sortBy(function (PaymentMethod $method): array {
+                $code = strtolower(trim((string) $method->code));
+                $name = strtolower(trim((string) $method->name));
+
+                $priority = match (true) {
+                    $code === 'cash' || $name === 'cash' || $name === 'tunai' => 1,
+                    $code === 'qris' || str_contains($code, 'qris') || str_contains($name, 'qris') => 2,
+                    $code === 'transfer' || str_contains($code, 'transfer') || str_contains($name, 'transfer') => 3,
+                    default => 100,
+                };
+
+                return [$priority, (int) $method->id];
+            })
+            ->values();
     }
 
     protected function applyDefaultSubMethod(string $methodCode): void

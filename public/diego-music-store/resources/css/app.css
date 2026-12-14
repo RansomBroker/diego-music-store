@@ -36,4 +36,61 @@ input[type="number"] {
     display: none !important;
 }
 
+/* Unified Front Office table styling: 1px horizontal/vertical grid, zebra striping & hover */
+table.pos-fo-table {
+    border-collapse: collapse;
+}
+
+table.pos-fo-table > thead > tr > th,
+table.pos-fo-table > tbody > tr > td,
+table.pos-fo-table > tfoot > tr > td {
+    border-bottom: 1px solid #94a3b8;
+    border-right: 1px solid #94a3b8;
+}
+
+table.pos-fo-table > thead > tr > th:last-child,
+table.pos-fo-table > tbody > tr > td:last-child,
+table.pos-fo-table > tfoot > tr > td:last-child {
+    border-right: 0;
+}
+
+table.pos-fo-table > tbody > tr:last-child > td {
+    border-bottom: 0;
+}
+
+.dark table.pos-fo-table > thead > tr > th,
+.dark table.pos-fo-table > tbody > tr > td,
+.dark table.pos-fo-table > tfoot > tr > td {
+    border-bottom-color: #475569;
+    border-right-color: #475569;
+}
+
+table.pos-fo-table:not([data-custom-stripe]) > tbody > tr:not(:has(> td[colspan])):nth-child(odd) {
+    background-color: #ffffff;
+}
+
+table.pos-fo-table:not([data-custom-stripe]) > tbody > tr:not(:has(> td[colspan])):nth-child(even) {
+    background-color: rgba(248, 250, 252, 0.9);
+}
+
+.dark table.pos-fo-table:not([data-custom-stripe]) > tbody > tr:not(:has(> td[colspan])):nth-child(odd) {
+    background-color: #0f172a;
+}
+
+.dark table.pos-fo-table:not([data-custom-stripe]) > tbody > tr:not(:has(> td[colspan])):nth-child(even) {
+    background-color: rgba(30, 41, 59, 0.45);
+}
+
+table.pos-fo-table > tbody > tr:not(:has(> td[colspan])) {
+    transition: background-color 120ms ease;
+}
+
+table.pos-fo-table > tbody > tr:not(:has(> td[colspan])):hover {
+    background-color: rgba(239, 246, 255, 0.85) !important;
+}
+
+.dark table.pos-fo-table > tbody > tr:not(:has(> td[colspan])):hover {
+    background-color: rgba(51, 65, 85, 0.6) !important;
+}
+
 

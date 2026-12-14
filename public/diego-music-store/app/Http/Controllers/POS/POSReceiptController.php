@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\POS;
 
 use App\Http\Controllers\Controller;
+use App\Models\ReceiptSetting;
 use App\Models\Sale;
+use App\Models\ServiceOrder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -138,6 +140,30 @@ class POSReceiptController extends Controller
         return view('pos.receipt-draft', [
             'draft' => $draft,
             'format' => $format,
+        ]);
+    }
+
+    /**
+     * Show the printable service ticket receipt (1 QR Code tracking, without prices).
+     */
+    public function showServiceTicket(ServiceOrder $serviceOrder)
+    {
+        if (! Auth::check()) {
+            abort(403, 'Unauthorized.');
+        }
+
+        abort_unless(\App\Helpers\PermissionHelper::canAccessFrontofficeFeature(Auth::user(), ['fo.pos.view', 'fo.service.view', 'fo.pos.print']), 403);
+        abort_unless(
+            \App\Helpers\BranchHelper::getAllowedBranchesQuery()->where('branches.id', $serviceOrder->branch_id)->exists(),
+            403
+        );
+
+        $serviceOrder->load(['branch', 'customer', 'technician', 'items.variant.product']);
+        $setting = ReceiptSetting::where('branch_id', $serviceOrder->branch_id)->first();
+
+        return view('pos.service-ticket', [
+            'serviceOrder' => $serviceOrder,
+            'setting' => $setting,
         ]);
     }
 }

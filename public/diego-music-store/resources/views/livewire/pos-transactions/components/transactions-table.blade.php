@@ -3,7 +3,7 @@
     <x-pos.table>
         <thead class="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-[11px] font-black text-slate-500 uppercase tracking-wider">
             <tr>
-                <x-pos.table.th>Tanggal</x-pos.table.th>
+                <x-pos.table.th sortable field="invoice_date" :sortField="$sortField" :sortDirection="$sortDirection">Tanggal</x-pos.table.th>
                 <x-pos.table.th>No. Invoice</x-pos.table.th>
                 <x-pos.table.th>Cabang</x-pos.table.th>
                 <x-pos.table.th>Pelanggan</x-pos.table.th>

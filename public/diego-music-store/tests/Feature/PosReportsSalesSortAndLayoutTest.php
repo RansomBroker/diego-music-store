@@ -139,21 +139,77 @@ class PosReportsSalesSortAndLayoutTest extends TestCase
         $this->assertSame('INV-A-002', $newestReport['items'][0]['invoice_number']);
         $this->assertSame('INV-A-001', $newestReport['items'][1]['invoice_number']);
 
-        // 2. Livewire component defaults: today, perPage=10, sortOrder='oldest', branch isolated
+        // 2. Livewire component defaults: today, perPage=10, sortOrder='oldest', header sort toggle, branch isolated, no Urutan Transaksi dropdown
         $component = Livewire::test(PosReportsSales::class)
+            ->assertDontSee('Urutan Transaksi')
             ->assertSet('dateFrom', $today->format('Y-m-d'))
             ->assertSet('dateTo', $today->format('Y-m-d'))
             ->assertSet('perPage', 10)
             ->assertSet('sortOrder', 'oldest')
             ->assertSeeInOrder(['09:15', 'INV-A-001', '15:40', 'INV-A-002'])
             ->assertDontSee('INV-B-999')
-            ->set('sortOrder', 'newest')
+            ->call('sortBy', 'invoice_date')
+            ->assertSet('sortOrder', 'newest')
             ->assertSeeInOrder(['15:40', 'INV-A-002', '09:15', 'INV-A-001'])
+            ->call('sortBy', 'invoice_date')
+            ->assertSet('sortOrder', 'oldest')
+            ->assertSeeInOrder(['09:15', 'INV-A-001', '15:40', 'INV-A-002'])
+            ->call('sortBy', 'invoice_date')
             ->set('perPage', 1);
 
         $paginator = $component->viewData('paginatedReportData')['paginated_items'];
         $this->assertSame(2, $paginator->total());
         $this->assertCount(1, $paginator->items());
         $this->assertSame('INV-A-002', $paginator->items()[0]['invoice_number']);
+
+        // 3. Item-level sales rep shown below product name only when different from transaction's primary sales_rep_id
+        $otherSales = User::factory()->create(['name' => 'Ramadhan Item Sales']);
+        $multiSalesOrder = Sale::create([
+            'branch_id' => $branchA->id,
+            'invoice_number' => 'INV-A-003',
+            'invoice_date' => $today->toDateString(),
+            'sale_category' => 'Retail',
+            'payment_method' => 'Tunai',
+            'subtotal' => 1000000,
+            'discount_amount' => 0,
+            'tax_amount' => 0,
+            'grand_total' => 1000000,
+            'status' => 'completed',
+            'sales_rep_id' => $owner->id,
+            'created_by' => $owner->id,
+        ]);
+        $multiSalesOrder->forceFill(['created_at' => $today->copy()->setTime(17, 0, 0)])->saveQuietly();
+        SaleItem::create([
+            'sale_id' => $multiSalesOrder->id,
+            'product_variant_id' => $variant->id,
+            'quantity' => 1,
+            'unit_price' => 500000,
+            'discount_amount' => 0,
+            'total_price' => 500000,
+            'sales_rep_id' => $owner->id, // same as primary sales rep
+        ]);
+        SaleItem::create([
+            'sale_id' => $multiSalesOrder->id,
+            'product_variant_id' => $variant->id,
+            'quantity' => 1,
+            'unit_price' => 500000,
+            'discount_amount' => 0,
+            'total_price' => 500000,
+            'sales_rep_id' => $otherSales->id, // different sales rep per item
+        ]);
+
+        $multiReport = ReportHelper::getDailySalesDetailReport([
+            'dateFrom' => $today->toDateString(),
+            'dateTo' => $today->toDateString(),
+            'branchId' => $branchA->id,
+            'search' => 'INV-A-003',
+            'sortOrder' => 'oldest',
+        ]);
+        $this->assertNull($multiReport['items'][0]['item_sales_rep_name']);
+        $this->assertSame('Ramadhan Item Sales', $multiReport['items'][1]['item_sales_rep_name']);
+
+        Livewire::test(PosReportsSales::class)
+            ->set('search', 'INV-A-003')
+            ->assertSee('Sales : Ramadhan Item Sales');
     }
 }

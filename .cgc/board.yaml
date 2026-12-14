@@ -18,7 +18,7 @@ columns:
 - id: done
   label: Done
   description: Selesai & terverifikasi
-next_task_number: 42
+next_task_number: 44
 tasks:
 - id: TASK-001
   prd_id: PRD-001-sensor-harga-menyeluruh-front-office-sesuai-pric
@@ -19213,4 +19213,1143 @@ tasks:
     submitted_at: '2026-12-13T04:38:28.342789+00:00'
   created_at: '2026-12-13T04:31:23.499367+00:00'
   updated_at: '2026-12-13T04:38:46.856486+00:00'
-updated_at: '2026-12-13T04:38:46.856717+00:00'
+- id: TASK-042
+  prd_id: PRD-042-alur-service-inap-vs-sekali-datang-simpan-sebaga
+  epic_id: ''
+  title: 'Alur Service Inap vs Sekali Datang: Simpan sebagai Service di POS, Tiket
+    QR Tanpa Harga, Katalog Produk Service & Terbitkan Struk ke POS'
+  summary: ''
+  status: done
+  priority: medium
+  assignee: ''
+  claimed_by: ''
+  claimed_at: ''
+  entities:
+  - ServiceOrder
+  - ServiceOrderItem
+  - Sale
+  - SaleItem
+  - ProductVariant
+  - Customer
+  - Employee
+  affected_pages:
+  - surface: 'Contract (Resolusi Akun COA Dinamis (Tanpa Hardcode Nama/ID Akun) &
+      Jurnal Terisolasi Cabang): EnsureBranchCoaAccounts'
+    surface_type: domain_contract
+    path: app/Actions/Branch/EnsureBranchCoaAccounts.php
+    stack: guardrail
+    confidence: high
+    match_level: domain_contract
+    matched_entities: []
+    access_types:
+    - CONTRACT_REQUIRED
+    pinned: true
+    via: GR-ACCOUNTING-COA-DYNAMIC
+  - surface: 'Contract (Resolusi Akun COA Dinamis (Tanpa Hardcode Nama/ID Akun) &
+      Jurnal Terisolasi Cabang): AccountHelper'
+    surface_type: domain_contract
+    path: app/Helpers/AccountHelper.php
+    stack: guardrail
+    confidence: high
+    match_level: domain_contract
+    matched_entities: []
+    access_types:
+    - CONTRACT_REQUIRED
+    pinned: true
+    via: GR-ACCOUNTING-COA-DYNAMIC
+  - surface: 'Contract (Resolusi Akun COA Dinamis (Tanpa Hardcode Nama/ID Akun) &
+      Jurnal Terisolasi Cabang): Account'
+    surface_type: domain_contract
+    path: app/Models/Account.php
+    stack: guardrail
+    confidence: high
+    match_level: domain_contract
+    matched_entities: []
+    access_types:
+    - CONTRACT_REQUIRED
+    pinned: true
+    via: GR-ACCOUNTING-COA-DYNAMIC
+  - surface: 'Contract (Template Dokumen Cetak & PDF Wajib Ikut ReceiptSetting): ReceiptSetting'
+    surface_type: domain_contract
+    path: app/Models/ReceiptSetting.php
+    stack: guardrail
+    confidence: high
+    match_level: domain_contract
+    matched_entities: []
+    access_types:
+    - CONTRACT_REQUIRED
+    pinned: true
+    via: GR-AUTO-PRINT-TEMPLATE
+  - surface: 'Action/Service: CreateServiceOrderFromSale'
+    surface_type: action_service
+    path: app/Actions/Service/CreateServiceOrderFromSale.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Sale
+    - ServiceOrder
+    access_types:
+    - READS
+    - WRITES
+    matched_fields:
+    - branch_id
+    - created_by
+    - customer_id
+    - estimated_cost
+    - invoice_number
+    - notes
+    - sale_id
+    - sales_rep_id
+    lines:
+    - 15
+    - 16
+    - 18
+    - 31
+    - 39
+  - surface: 'Blade View: public-service-tracking'
+    surface_type: blade_view
+    path: resources/views/public-service-tracking.blade.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - ServiceOrder
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - estimated_cost
+    - total_cost
+    via: app/Http/Controllers/PublicServiceTrackingController.php
+  - surface: 'Action/Service: CreatePOSSale'
+    surface_type: action_service
+    path: app/Actions/Sales/CreatePOSSale.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Customer
+    - Employee
+    - ProductVariant
+    - Sale
+    - SaleItem
+    - SalePayment
+    - SalesQuotation
+    access_types:
+    - READS
+    - WRITES
+    matched_fields:
+    - branch_id
+    - cash_session_id
+    - change_amount
+    - cost_price
+    - created_by
+    - customer_id
+    - discount_amount
+    - grand_total
+    lines:
+    - 27
+    - 29
+    - 58
+    - 64
+    - 104
+  - surface: 'Action/Service: UpdatePOSSale'
+    surface_type: action_service
+    path: app/Actions/Sales/UpdatePOSSale.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Customer
+    - Employee
+    - ProductVariant
+    - Sale
+    - SaleItem
+    - SalePayment
+    access_types:
+    - READS
+    - WRITES
+    matched_fields:
+    - branch_id
+    - change_amount
+    - cost_price
+    - created_by
+    - customer_id
+    - discount_amount
+    - grand_total
+    - hpp
+    lines:
+    - 25
+    - 27
+    - 29
+    - 92
+    - 100
+  - surface: 'Filament Page: ListSalesReturns'
+    surface_type: filament_page
+    path: app/Filament/Resources/SalesReturns/Pages/ListSalesReturns.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Sale
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - sale_id
+    lines:
+    - 34
+    - 66
+  - surface: 'Livewire: PosBranchPerformance'
+    surface_type: livewire_component
+    path: app/Livewire/PosBranchPerformance.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Customer
+    - Sale
+    - SaleItem
+    access_types:
+    - READS
+    matched_fields:
+    - branch_id
+    - grand_total
+    - name
+    - payment_method
+    - sale_id
+    - status
+    lines:
+    - 75
+    - 87
+    - 130
+    - 131
+    - 148
+  - surface: 'Livewire: PosServiceManagement'
+    surface_type: livewire_component
+    path: app/Livewire/PosServiceManagement.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - ServiceOrder
+    access_types:
+    - READS
+    matched_fields:
+    - technician_id
+    lines:
+    - 96
+    - 137
+    - 183
+    - 214
+    - 215
+  - surface: 'Blade View: backoffice.products.stock-movements-table'
+    surface_type: blade_view
+    path: resources/views/backoffice/products/stock-movements-table.blade.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - ProductVariant
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - total_cost
+    via: app/Filament/Resources/Products/Schemas/ProductForm.php
+  - surface: 'Blade View: pos.receipt'
+    surface_type: blade_view
+    path: resources/views/pos/receipt.blade.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Sale
+    - ServiceOrder
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - amount
+    - branch
+    - branch_id
+    - change_amount
+    - created_at
+    - customer
+    - device_name
+    - discount_amount
+    lines:
+    - 2
+    - 6
+    - 9
+    - 12
+    - 49
+    via: app/Http/Controllers/POS/POSReceiptController.php
+  - surface: 'Export/Report: ReportHelper'
+    surface_type: export_report
+    path: app/Helpers/ReportHelper.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - ProductVariant
+    - Sale
+    - SaleCategory
+    - SaleItem
+    access_types:
+    - READS
+    matched_fields:
+    - barcode
+    - branch_id
+    - cost_price
+    - created_by
+    - customer_id
+    - discount_amount
+    - grand_total
+    - hpp
+    lines:
+    - 78
+    - 138
+    - 147
+    - 200
+    - 336
+  - surface: 'Action/Service: ReplayInventoryFifoLayers'
+    surface_type: action_service
+    path: app/Actions/Inventory/ReplayInventoryFifoLayers.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - SaleItem
+    - SalesInvoiceItem
+    access_types:
+    - READS
+    matched_fields:
+    - cogs_total
+    - notes
+    - product_variant_id
+    - quantity
+    - sale_id
+    - sales_invoice_id
+    - unit_hpp
+    lines:
+    - 245
+    - 247
+    - 267
+  - surface: 'Action/Service: CreateSalesReturn'
+    surface_type: action_service
+    path: app/Actions/Sales/CreateSalesReturn.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Sale
+    - SaleItem
+    - SalesReturn
+    - SalesReturnItem
+    access_types:
+    - READS
+    - WRITES
+    matched_fields:
+    - branch_id
+    - cash_session_id
+    - created_by
+    - product_variant_id
+    - quantity
+    - refund_amount
+    - sale_id
+    - sale_item_id
+    lines:
+    - 25
+    - 27
+    - 35
+    - 52
+    - 56
+  - surface: 'Action/Service: UpdateServiceOrderStatus'
+    surface_type: action_service
+    path: app/Actions/Service/UpdateServiceOrderStatus.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - ServiceOrder
+    access_types:
+    - READS
+    matched_fields:
+    - estimated_cost
+    lines:
+    - 16
+    - 18
+    - 20
+  - surface: 'Livewire: WithPaymentHandling'
+    surface_type: livewire_component
+    path: app/Livewire/Traits/POS/WithPaymentHandling.php
+    stack: laravel
+    confidence: medium
+    match_level: direct_field_usage
+    matched_entities:
+    - Customer
+    - Sale
+    - SalesDutyLog
+    - SalesQueueMember
+    access_types:
+    - READS
+    matched_fields:
+    - branch_id
+    - cash_session_id
+    - change_amount
+    - customer_id
+    - discount_amount
+    - grand_total
+    - invoice_date
+    - invoice_number
+    lines:
+    - 177
+    - 217
+    - 234
+    - 251
+  - surface: 'Action/Service: CalculateSaleCommission'
+    surface_type: action_service
+    path: app/Actions/Commission/CalculateSaleCommission.php
+    stack: laravel
+    confidence: medium
+    match_level: direct_field_usage
+    matched_entities:
+    - Employee
+    - Sale
+    - SalesCommissionLog
+    access_types:
+    - READS
+    - WRITES
+    matched_fields:
+    - branch_id
+    - grand_total
+    - invoice_date
+    - invoice_number
+    - name
+    - notes
+    - sale_id
+    - status
+    lines:
+    - 16
+    - 17
+    - 19
+    - 21
+    - 106
+  - surface: 'Action/Service: DeletePOSSale'
+    surface_type: action_service
+    path: app/Actions/Sales/DeletePOSSale.php
+    stack: laravel
+    confidence: medium
+    match_level: direct_field_usage
+    matched_entities:
+    - Customer
+    - Sale
+    - SalesCommissionLog
+    - SalesReturn
+    access_types:
+    - READS
+    - WRITES
+    matched_fields:
+    - branch_id
+    - customer_id
+    - invoice_number
+    - outstanding_debt
+    - sale_id
+    lines:
+    - 23
+    - 34
+    - 71
+    - 100
+  - surface: 'Filament Page: EmployeeAttendances'
+    surface_type: filament_page
+    path: app/Filament/Pages/EmployeeAttendances.php
+    stack: laravel
+    confidence: medium
+    match_level: entity_usage
+    matched_entities:
+    - Employee
+    - EmployeeAttendance
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    - clock_in
+    - clock_in_photo_path
+    - clock_out
+    - clock_out_photo_path
+    - date
+    - employee_id
+    - is_active
+    lines:
+    - 92
+    - 97
+    - 127
+    - 159
+    - 164
+  - surface: 'Filament Resource: CustomerResource'
+    surface_type: filament_resource
+    path: app/Filament/Resources/Customers/CustomerResource.php
+    stack: laravel
+    confidence: medium
+    match_level: entity_usage
+    matched_entities:
+    - Customer
+    access_types:
+    - DISPLAYS
+    - READS
+    lines:
+    - 24
+  - surface: 'Filament Resource: DeliveryOrderForm'
+    surface_type: filament_resource
+    path: app/Filament/Resources/DeliveryOrders/Schemas/DeliveryOrderForm.php
+    stack: laravel
+    confidence: medium
+    match_level: entity_usage
+    matched_entities:
+    - Customer
+    - ProductVariant
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - is_active
+    - name
+    - sku
+    lines:
+    - 34
+    - 88
+    - 105
+  - surface: 'Filament Page: ListEmployeeCashAdvances'
+    surface_type: filament_page
+    path: app/Filament/Resources/EmployeeCashAdvances/Pages/ListEmployeeCashAdvances.php
+    stack: laravel
+    confidence: medium
+    match_level: entity_usage
+    matched_entities:
+    - Employee
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - amount
+    - employee_id
+    - is_active
+    - name
+    - reason
+    - tenor_months
+    lines:
+    - 27
+  checklist:
+  - text: '[Guardrail GR-AUTO-BRANCH-PRICING] Harga Jual, Harga Beli & HPP Produk
+      Wajib Per Cabang: Dilarang membaca/menulis harga utama langsung dari kolom global
+      product_variants (price/cost_price/hpp) untuk shared SKU. Wajib gunakan ProductVariant::getBranchPricing($branchId),
+      priceForBranch($branchId), costPriceForBranch($branchId), dan hppForBranch($branchId).'
+    done: true
+  - text: '[Guardrail GR-AUTO-MULTI-BRANCH] Isolasi Ketat Multi-Cabang (Query, Dropdown,
+      Setting & Cache): Setiap query daftar, dropdown pilihan produk/kategori/tier
+      (termasuk PO, Pembelian, Transfer, & POS), validasi unique/exists, cache key,
+      dan provisioning cabang baru wajib ter-scope ke branch_id cabang aktif/terpilih.
+      Wajib sertakan test 2 cabang (Cabang A vs Cabang B).'
+    done: true
+  - text: '[Guardrail GR-AUTO-PRINT-TEMPLATE] Template Dokumen Cetak & PDF Wajib Ikut
+      ReceiptSetting: Semua dokumen cetak/PDF (Struk POS, Invoice, Tagihan, Surat
+      Penawaran / Sales Quotation, Kwitansi) wajib membaca konfigurasi header, footer,
+      logo, info bank, dan kategori dari ReceiptSetting per branch_id — dilarang membuat
+      template header/footer hardcode terpisah.'
+    done: true
+  revisions: []
+  test_evidence:
+  - changed_files:
+    - public/diego-music-store/database/migrations/2026_12_14_001000_create_service_order_items_and_update_service_orders_table.php
+    - public/diego-music-store/app/Models/ServiceOrderItem.php
+    - public/diego-music-store/app/Models/ServiceOrder.php
+    - public/diego-music-store/app/Actions/Service/CreateServiceOrderFromCart.php
+    - public/diego-music-store/app/Actions/Service/UpdateServiceOrderStatus.php
+    - public/diego-music-store/app/Actions/Sales/CreatePOSSale.php
+    - public/diego-music-store/routes/web.php
+    - public/diego-music-store/app/Http/Controllers/POS/POSReceiptController.php
+    - public/diego-music-store/resources/views/pos/service-ticket.blade.php
+    - public/diego-music-store/resources/views/pos/receipt.blade.php
+    - public/diego-music-store/app/Livewire/POS.php
+    - public/diego-music-store/app/Livewire/Traits/POS/WithPaymentHandling.php
+    - public/diego-music-store/resources/views/filament/pages/pos/pos.blade.php
+    - public/diego-music-store/resources/views/filament/pages/pos/components/cart-sidebar.blade.php
+    - public/diego-music-store/resources/views/filament/pages/pos/components/save-service-modal.blade.php
+    - public/diego-music-store/app/Livewire/PosServiceManagement.php
+    - public/diego-music-store/resources/views/livewire/pos-service-management/components/update-modal.blade.php
+    - public/diego-music-store/resources/views/livewire/pos-service-management/components/orders-table.blade.php
+    - public/diego-music-store/app/Http/Controllers/PublicServiceTrackingController.php
+    - public/diego-music-store/resources/views/public-service-tracking.blade.php
+    - public/diego-music-store/tests/Feature/PosServiceItemTechnicianTest.php
+    - public/diego-music-store/tests/Feature/ServiceOrderWorkflowTest.php
+    test_summary: npm run build sukses (4.29s), migrate DONE, view:clear sukses, dan
+      PHPUnit filter ServiceOrderWorkflowTest|ServiceOrderTest|PosServiceItemTechnicianTest|POSCartQuantitySeamlessTest|POSHeldTransactionTest
+      lulus 24 passed (146 assertions), 0 failed.
+    impact_verified:
+    - note: Tombol Simpan sebagai Service (hanya muncul saat ada item jasa), modal
+        simpan service, & ?from_service={id} loader terverifikasi via POS + ServiceOrderWorkflowTest
+      path: public/diego-music-store/resources/views/filament/pages/pos/components/cart-sidebar.blade.php
+      surface: POS Kasir & Modal Simpan Service
+      verified: true
+    - note: Struk tiket 1 QR tanpa harga mengikuti ReceiptSetting cabang terverifikasi
+        via HTTP 200 & assertion HTML
+      path: public/diego-music-store/resources/views/pos/service-ticket.blade.php
+      surface: Struk Tiket Service QR
+      verified: true
+    - note: Struk pembayaran lunas POS tanpa QR untuk service sekali datang maupun
+        service picked_up terverifikasi
+      path: public/diego-music-store/resources/views/pos/receipt.blade.php
+      surface: Struk Pembayaran POS
+      verified: true
+    - note: Katalog produk cabang (hapus additional_charges), estimasi biaya, teknisi
+        karyawan cabang/manual, Tiket QR & Terbitkan Struk ke POS terverifikasi via
+        PosServiceManagement + 2-branch isolation test
+      path: public/diego-music-store/app/Livewire/PosServiceManagement.php
+      surface: Manajemen Service & Reparasi
+      verified: true
+    submitted_at: '2026-12-13T17:10:19.464907+00:00'
+  - changed_files:
+    - .cgc/uat/TASK-042.mjs
+    test_summary: '[Business-Flow UAT TASK-042] FAILED: 2/2 steps (65.2s) | Videos:
+      1 file(s)'
+    impact_verified:
+    - path: .cgc/uat-evidence/TASK-042-recording.webm
+      verified: false
+      note: '[Video] Rekaman Video UAT TASK-042'
+    submitted_at: '2026-12-13T17:19:47.239277+00:00'
+  - changed_files:
+    - .cgc/uat/TASK-042.mjs
+    test_summary: '[Business-Flow UAT TASK-042] FAILED: 2/2 steps (55.26s) | Videos:
+      1 file(s)'
+    impact_verified:
+    - path: .cgc/uat-evidence/TASK-042-recording.webm
+      verified: false
+      note: '[Video] Rekaman Video UAT TASK-042'
+    submitted_at: '2026-12-13T17:21:05.371659+00:00'
+  - changed_files:
+    - .cgc/uat/TASK-042.mjs
+    test_summary: '[Business-Flow UAT TASK-042] FAILED: 2/2 steps (72.51s) | Videos:
+      1 file(s)'
+    impact_verified:
+    - path: .cgc/uat-evidence/TASK-042-recording.webm
+      verified: false
+      note: '[Video] Rekaman Video UAT TASK-042'
+    submitted_at: '2026-12-13T17:24:06.414605+00:00'
+  - changed_files:
+    - .cgc/uat/TASK-042.mjs
+    test_summary: '[Business-Flow UAT TASK-042] FAILED: 3/3 steps (77.78s) | COA/DB
+      Checks: 1/1 passed | Videos: 1 file(s) | Screenshots: 1 file(s)'
+    impact_verified:
+    - path: .cgc/uat-evidence/TASK-042-recording.webm
+      verified: false
+      note: '[Video] Rekaman Video UAT TASK-042'
+    - path: .cgc/uat-evidence/TASK-042-01-oneoff-receipt.png
+      verified: false
+      note: 'Case 1: Struk Jasa Sekali Datang tanpa QR'
+    submitted_at: '2026-12-13T17:25:52.185939+00:00'
+  - changed_files:
+    - .cgc/uat/TASK-042.mjs
+    test_summary: '[Business-Flow UAT TASK-042] PASSED: 9/9 steps (126.76s) | COA/DB
+      Checks: 4/4 passed | Deleted & rolled back (1) | Videos: 1 file(s) | Screenshots:
+      5 file(s)'
+    impact_verified:
+    - path: .cgc/uat-evidence/TASK-042-recording.webm
+      verified: true
+      note: '[Video] Rekaman Video UAT TASK-042'
+    - path: .cgc/uat-evidence/TASK-042-01-oneoff-receipt.png
+      verified: true
+      note: 'Case 1: Struk Jasa Sekali Datang tanpa QR'
+    - path: .cgc/uat-evidence/TASK-042-02-service-ticket-qr.png
+      verified: true
+      note: 'Case 2: Tiket Service QR (1 QR, 2 Jasa Tanpa Harga)'
+    - path: .cgc/uat-evidence/TASK-042-03-tracking-service.png
+      verified: true
+      note: 'Case 3: Halaman Tracking Service Publik'
+    - path: .cgc/uat-evidence/TASK-042-04-pos-from-service.png
+      verified: true
+      note: 'Case 4: POS Terbitkan Struk (?from_service)'
+    - path: .cgc/uat-evidence/TASK-042-05-final-receipt.png
+      verified: true
+      note: 'Case 4: Struk Pelunasan Service Rp 425.000 Tanpa QR'
+    submitted_at: '2026-12-13T17:28:11.379266+00:00'
+  - changed_files:
+    - .cgc/uat/TASK-042.mjs
+    test_summary: '[Business-Flow UAT TASK-042] PASSED: 9/9 steps (150.8s) | COA/DB
+      Checks: 4/4 passed | Deleted & rolled back (1) | Videos: 1 file(s) | Screenshots:
+      5 file(s)'
+    impact_verified:
+    - path: .cgc/uat-evidence/TASK-042-recording.webm
+      verified: true
+      note: '[Video] Rekaman Video UAT TASK-042'
+    - path: .cgc/uat-evidence/TASK-042-01-oneoff-receipt.png
+      verified: true
+      note: 'Case 1: Struk Jasa Sekali Datang tanpa QR'
+    - path: .cgc/uat-evidence/TASK-042-02-service-ticket-qr.png
+      verified: true
+      note: 'Case 2: Tiket Service QR (1 QR, 2 Jasa Tanpa Harga)'
+    - path: .cgc/uat-evidence/TASK-042-03-tracking-service.png
+      verified: true
+      note: 'Case 3: Halaman Tracking Service Publik'
+    - path: .cgc/uat-evidence/TASK-042-04-pos-from-service.png
+      verified: true
+      note: 'Case 4: POS Terbitkan Struk (?from_service)'
+    - path: .cgc/uat-evidence/TASK-042-05-final-receipt.png
+      verified: true
+      note: 'Case 4: Struk Pelunasan Service Rp 425.000 Tanpa QR'
+    submitted_at: '2026-12-14T01:06:20.226262+00:00'
+  - changed_files:
+    - .cgc/uat/TASK-042.mjs
+    test_summary: '[Business-Flow UAT TASK-042] FAILED: 1/1 steps (49.19s) | Videos:
+      1 file(s) | Screenshots: 5 file(s)'
+    impact_verified:
+    - path: .cgc/uat-evidence/TASK-042-recording.webm
+      verified: false
+      note: '[Video] Rekaman Video UAT TASK-042'
+    - path: .cgc/uat-evidence/TASK-042-01-oneoff-receipt.png
+      verified: false
+      note: 01 Oneoff Receipt
+    - path: .cgc/uat-evidence/TASK-042-02-service-ticket-qr.png
+      verified: false
+      note: 02 Service Ticket Qr
+    - path: .cgc/uat-evidence/TASK-042-03-tracking-service.png
+      verified: false
+      note: 03 Tracking Service
+    - path: .cgc/uat-evidence/TASK-042-04-pos-from-service.png
+      verified: false
+      note: 04 Pos From Service
+    - path: .cgc/uat-evidence/TASK-042-05-final-receipt.png
+      verified: false
+      note: 05 Final Receipt
+    submitted_at: '2026-12-14T01:11:17.774744+00:00'
+  - changed_files:
+    - .cgc/uat/TASK-042.mjs
+    test_summary: '[Business-Flow UAT TASK-042] PASSED: 9/9 steps (158.13s) | COA/DB
+      Checks: 4/4 passed | Deleted & rolled back (1) | Videos: 1 file(s) | Screenshots:
+      5 file(s)'
+    impact_verified:
+    - path: .cgc/uat-evidence/TASK-042-recording.webm
+      verified: true
+      note: '[Video] Rekaman Video UAT TASK-042'
+    - path: .cgc/uat-evidence/TASK-042-01-oneoff-receipt.png
+      verified: true
+      note: 'Case 1: Struk Jasa Sekali Datang tanpa QR'
+    - path: .cgc/uat-evidence/TASK-042-02-service-ticket-qr.png
+      verified: true
+      note: 'Case 2: Tiket Service QR (1 QR, 2 Jasa Tanpa Harga)'
+    - path: .cgc/uat-evidence/TASK-042-03-tracking-service.png
+      verified: true
+      note: 'Case 3: Halaman Tracking Service Publik'
+    - path: .cgc/uat-evidence/TASK-042-04-pos-from-service.png
+      verified: true
+      note: 'Case 4: POS Terbitkan Struk (?from_service)'
+    - path: .cgc/uat-evidence/TASK-042-05-final-receipt.png
+      verified: true
+      note: 'Case 4: Struk Pelunasan Service Rp 425.000 Tanpa QR'
+    submitted_at: '2026-12-14T01:14:04.736325+00:00'
+  created_at: '2026-12-13T17:03:58.265780+00:00'
+  updated_at: '2026-12-14T01:14:04.736566+00:00'
+- id: TASK-043
+  prd_id: PRD-043-kirim-link-tracking-service-via-whatsapp-fonnte-
+  epic_id: ''
+  title: Kirim Link Tracking Service via WhatsApp Fonnte (Per Cabang)
+  summary: ''
+  status: done
+  priority: high
+  assignee: ''
+  claimed_by: ''
+  claimed_at: ''
+  entities:
+  - ServiceOrder
+  - Branch
+  affected_pages:
+  - surface: 'Livewire: POS'
+    surface_type: livewire_component
+    path: app/Livewire/POS.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - ServiceOrder
+    access_types:
+    - READS
+    matched_fields:
+    - customer_phone
+    - device_name
+    - ticket_code
+    lines:
+    - 318
+  - surface: 'Blade View: pos.service-ticket'
+    surface_type: blade_view
+    path: resources/views/pos/service-ticket.blade.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - ServiceOrder
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - customer_phone
+    - device_name
+    - ticket_code
+    lines:
+    - 2
+    - 6
+    - 44
+    - 134
+    - 136
+    via: app/Http/Controllers/POS/POSReceiptController.php
+  - surface: 'Action/Service: CreateServiceOrderFromCart'
+    surface_type: action_service
+    path: app/Actions/Service/CreateServiceOrderFromCart.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - ServiceOrder
+    - ServiceOrderItem
+    access_types:
+    - READS
+    - WRITES
+    matched_fields:
+    - customer_phone
+    - device_name
+    - discount_amount
+    - item_name
+    - notes
+    - product_variant_id
+    - quantity
+    - service_order_id
+    lines:
+    - 19
+    - 24
+    - 63
+    - 151
+    - 155
+  - surface: 'Action/Service: CreateServiceOrderFromSale'
+    surface_type: action_service
+    path: app/Actions/Service/CreateServiceOrderFromSale.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - ServiceOrder
+    access_types:
+    - READS
+    - WRITES
+    matched_fields:
+    - customer_phone
+    - device_name
+    - ticket_code
+    lines:
+    - 16
+    - 31
+    - 39
+  - surface: 'Livewire: PosBranches'
+    surface_type: livewire_component
+    path: app/Livewire/PosBranches.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Branch
+    access_types:
+    - READS
+    matched_fields:
+    - fonnte_token
+    - is_whatsapp_enabled
+    lines:
+    - 104
+    - 172
+    - 198
+    - 219
+  - surface: 'Livewire: PosServiceManagement'
+    surface_type: livewire_component
+    path: app/Livewire/PosServiceManagement.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - ServiceOrder
+    access_types:
+    - READS
+    matched_fields:
+    - device_name
+    - ticket_code
+    lines:
+    - 103
+    - 321
+    - 378
+    - 409
+    - 410
+  - surface: 'Livewire: PosWhatsAppSettings'
+    surface_type: livewire_component
+    path: app/Livewire/PosWhatsAppSettings.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Branch
+    access_types:
+    - READS
+    matched_fields:
+    - fonnte_token
+    - is_whatsapp_enabled
+    lines:
+    - 41
+    - 48
+    - 60
+    - 77
+  - surface: 'Blade View: pos.receipt'
+    surface_type: blade_view
+    path: resources/views/pos/receipt.blade.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - ServiceOrder
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - device_name
+    - ticket_code
+    lines:
+    - 313
+    - 318
+  - surface: 'Blade View: public-service-tracking'
+    surface_type: blade_view
+    path: resources/views/public-service-tracking.blade.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - ServiceOrder
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - device_name
+    - ticket_code
+    via: app/Http/Controllers/PublicServiceTrackingController.php
+  - surface: 'Controller: PublicServiceTrackingController'
+    surface_type: controller
+    path: app/Http/Controllers/PublicServiceTrackingController.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - ServiceOrder
+    access_types:
+    - READS
+    matched_fields:
+    - customer_phone
+    - ticket_code
+    lines:
+    - 17
+  - surface: 'Livewire: PosCustomers'
+    surface_type: livewire_component
+    path: app/Livewire/PosCustomers.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Branch
+    access_types:
+    - READS
+    matched_fields:
+    - is_whatsapp_enabled
+    lines:
+    - 285
+    - 323
+    - 343
+  - surface: 'Export/Report: SendWhatsAppReceipt'
+    surface_type: export_report
+    path: app/Actions/Notification/SendWhatsAppReceipt.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Branch
+    access_types:
+    - READS
+    matched_fields:
+    - is_whatsapp_enabled
+    lines:
+    - 33
+  - surface: 'Action/Service: BroadcastWhatsAppMessage'
+    surface_type: action_service
+    path: app/Actions/Notification/BroadcastWhatsAppMessage.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Branch
+    access_types:
+    - READS
+    matched_fields:
+    - is_whatsapp_enabled
+    lines:
+    - 22
+    - 36
+    - 41
+    - 185
+  - surface: 'Action/Service: SendWhatsAppBillingReminder'
+    surface_type: action_service
+    path: app/Actions/Notification/SendWhatsAppBillingReminder.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Branch
+    access_types:
+    - READS
+    matched_fields:
+    - is_whatsapp_enabled
+    lines:
+    - 19
+    - 22
+    - 36
+    - 94
+  - surface: 'Action/Service: SendWhatsAppSalesQuotation'
+    surface_type: action_service
+    path: app/Actions/Notification/SendWhatsAppSalesQuotation.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Branch
+    access_types:
+    - READS
+    matched_fields:
+    - is_whatsapp_enabled
+    lines:
+    - 30
+  - surface: FonnteHelper
+    surface_type: php_module
+    path: app/Helpers/FonnteHelper.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Branch
+    access_types:
+    - READS
+    matched_fields:
+    - fonnte_token
+    lines:
+    - 17
+    - 24
+    - 99
+    - 100
+  - surface: 'Blade View: livewire.pos-service-management'
+    surface_type: blade_view
+    path: resources/views/livewire/pos-service-management.blade.php
+    stack: laravel
+    confidence: medium
+    match_level: entity_usage
+    matched_entities:
+    - ServiceOrder
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - name
+    via: app/Livewire/PosServiceManagement.php
+  - surface: 'Blade View: livewire.pos-service-management.components.update-modal'
+    surface_type: blade_view
+    path: resources/views/livewire/pos-service-management/components/update-modal.blade.php
+    stack: laravel
+    confidence: medium
+    match_level: entity_usage
+    matched_entities:
+    - ServiceOrder
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - subtotal
+    lines:
+    - 11
+  - surface: 'Export/Report: POSReceiptController'
+    surface_type: export_report
+    path: app/Http/Controllers/POS/POSReceiptController.php
+    stack: laravel
+    confidence: medium
+    match_level: entity_usage
+    matched_entities:
+    - ServiceOrder
+    access_types:
+    - READS
+    matched_fields:
+    - branch_id
+    - customer_name
+    - notes
+    lines:
+    - 149
+  - surface: 'Action/Service: CreatePOSSale'
+    surface_type: action_service
+    path: app/Actions/Sales/CreatePOSSale.php
+    stack: laravel
+    confidence: medium
+    match_level: entity_usage
+    matched_entities:
+    - ProductBranchStock
+    - ServiceOrder
+    access_types:
+    - READS
+    - WRITES
+    matched_fields:
+    - branch_id
+    - completion_date
+    - created_by
+    - customer_id
+    - hpp
+    - notes
+    - product_variant_id
+    - sale_id
+    lines:
+    - 205
+    - 374
+  checklist:
+  - text: '[Guardrail GR-AUTO-MULTI-BRANCH] Isolasi Ketat Multi-Cabang (Query, Dropdown,
+      Setting & Cache): Setiap query daftar, dropdown pilihan produk/kategori/tier
+      (termasuk PO, Pembelian, Transfer, & POS), validasi unique/exists, cache key,
+      dan provisioning cabang baru wajib ter-scope ke branch_id cabang aktif/terpilih.
+      Wajib sertakan test 2 cabang (Cabang A vs Cabang B).'
+    done: false
+  - text: '[Guardrail GR-ACCOUNTING-COA-DYNAMIC] Resolusi Akun COA Dinamis (Tanpa
+      Hardcode Nama/ID Akun) & Jurnal Terisolasi Cabang: Dilarang keras lookup akun
+      COA berdasarkan nama string mentah (Account::where(''name'', ...)) atau hardcode
+      account_id angka. Wajib resolve akun per branch_id berurutan via: (1) FK/setting
+      entitas (Branch/PaymentMethod/Product/Supplier/EnsureBranchCoaAccounts), (2)
+      AccountHelper::findByCode($code, $branchId), atau (3) classification/account_subtype
+      dengan is_header=false. Setiap jurnal wajib balanced (debit == credit), ter-scope
+      branch_id, dan menghormati MonthlyClosing.'
+    done: false
+  - text: '[Guardrail GR-AUTO-BRANCH-PRICING] Harga Jual, Harga Beli & HPP Produk
+      Wajib Per Cabang: Dilarang membaca/menulis harga utama langsung dari kolom global
+      product_variants (price/cost_price/hpp) untuk shared SKU. Wajib gunakan ProductVariant::getBranchPricing($branchId),
+      priceForBranch($branchId), costPriceForBranch($branchId), dan hppForBranch($branchId).'
+    done: false
+  revisions: []
+  test_evidence:
+  - changed_files:
+    - public/diego-music-store/app/Actions/Notification/SendWhatsAppServiceTracking.php
+    - public/diego-music-store/app/Livewire/PosServiceManagement.php
+    - public/diego-music-store/resources/views/livewire/pos-service-management/components/whatsapp-modal.blade.php
+    - public/diego-music-store/resources/views/livewire/pos-service-management/components/orders-table.blade.php
+    - public/diego-music-store/resources/views/livewire/pos-service-management.blade.php
+    - public/diego-music-store/tests/Feature/ServiceOrderWhatsAppTest.php
+    - docs/cgc-features.yaml
+    test_summary: './docker-artisan.sh test --filter="ServiceOrderWhatsAppTest|PosServiceManagementTest|ServiceOrderWorkflowTest":
+      11 passed (84 assertions)'
+    impact_verified: []
+    submitted_at: '2026-12-14T01:30:54.325724+00:00'
+  created_at: '2026-12-14T01:29:39.694412+00:00'
+  updated_at: '2026-12-14T01:30:59.475883+00:00'
+updated_at: '2026-12-14T01:30:59.483385+00:00'

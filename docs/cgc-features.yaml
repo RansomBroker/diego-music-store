@@ -580,6 +580,7 @@ features:
     entry_points:
       - app/Actions/Service/CreateServiceOrderFromSale.php
       - app/Actions/Service/UpdateServiceOrderStatus.php
+      - app/Actions/Notification/SendWhatsAppServiceTracking.php
       - app/Livewire/PosServiceManagement.php
       - app/Http/Controllers/PublicServiceTrackingController.php
       - app/Models/ServiceOrder.php
@@ -627,6 +628,7 @@ features:
     entry_points:
       - app/Actions/Notification/SendWhatsAppReceipt.php
       - app/Actions/Notification/SendWhatsAppBillingReminder.php
+      - app/Actions/Notification/SendWhatsAppServiceTracking.php
       - app/Actions/Notification/BroadcastWhatsAppMessage.php
       - app/Actions/Notification/TestFonnteConnection.php
       - app/Helpers/FonnteHelper.php

@@ -85,11 +85,15 @@
         :saleCategory="$saleCategory"
         :salesReps="$this->salesReps"
         :allSalesReps="$this->allSalesReps"
+        :technicians="$this->technicians"
         :saleCategories="$this->saleCategories"
         :editingSaleId="$editingSaleId"
         :sourceSalesQuotationId="$sourceSalesQuotationId"
         :sourceSalesQuotationNumber="$sourceSalesQuotationNumber"
         :sourceProspectName="$sourceProspectName"
+        :sourceServiceOrderId="$sourceServiceOrderId"
+        :sourceServiceTicketCode="$sourceServiceTicketCode"
+        :sourceServiceDeviceName="$sourceServiceDeviceName"
         :selectedBranchId="$selectedBranchId"
         :censorPrices="$this->shouldCensorPrices"
     />
@@ -133,6 +137,24 @@
             :newCustomerIsLoyaltyMember="$newCustomerIsLoyaltyMember"
             :pricingTiers="$this->pricingTiers"
             :saleCategories="$this->saleCategories"
+        />
+    @endif
+
+    <!-- Save as Service Modal -->
+    @if ($showSaveServiceModal)
+        <x-pos-page::save-service-modal
+            :showSaveServiceModal="$showSaveServiceModal"
+            :serviceCustomerId="$serviceCustomerId"
+            :serviceCustomerSearch="$serviceCustomerSearch"
+            :serviceCustomerName="$serviceCustomerName"
+            :serviceCustomerPhone="$serviceCustomerPhone"
+            :serviceCreateNewCustomer="$serviceCreateNewCustomer"
+            :serviceDeviceName="$serviceDeviceName"
+            :serviceTechnicianId="$serviceTechnicianId"
+            :serviceTechnicianName="$serviceTechnicianName"
+            :serviceComplaint="$serviceComplaint"
+            :serviceCustomers="$this->serviceCustomers"
+            :technicians="$this->filteredServiceTechnicians"
         />
     @endif
 

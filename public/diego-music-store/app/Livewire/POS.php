@@ -64,6 +64,24 @@ class POS extends Component
     public ?int $sourceSalesQuotationId = null;
     public string $sourceSalesQuotationNumber = '';
     public string $sourceProspectName = '';
+    public ?int $sourceServiceOrderId = null;
+    public string $sourceServiceTicketCode = '';
+    public string $sourceServiceDeviceName = '';
+
+    // Save as Service (Inap) Modal State
+    public bool $showSaveServiceModal = false;
+    public bool $showServiceCustomerDropdown = false;
+    public bool $showServiceTechnicianDropdown = false;
+    public ?int $serviceCustomerId = null;
+    public string $serviceCustomerSearch = '';
+    public string $serviceCustomerName = '';
+    public string $serviceCustomerPhone = '';
+    public bool $serviceCreateNewCustomer = false;
+    public string $serviceDeviceName = '';
+    public $serviceTechnicianId = null;
+    public string $serviceTechnicianSearch = '';
+    public string $serviceTechnicianName = '';
+    public string $serviceComplaint = '';
     public $currentDraftId = null;
     public $lastSavedDraftHash = null;
 
@@ -251,6 +269,8 @@ class POS extends Component
                             'discount_type' => 'percent',
                             'discount_amount' => $item->discount_amount,
                             'pricing_tier_id' => $resolvedItemTierId,
+                            'sales_rep_id' => $item->sales_rep_id,
+                            'technician_id' => $item->technician_id,
                         ];
                     }
 
@@ -263,6 +283,8 @@ class POS extends Component
             }
         } elseif ($fromSqId = request()->query('from_sq')) {
             $this->loadFromSalesQuotation((int) $fromSqId);
+        } elseif ($fromServiceId = request()->query('from_service')) {
+            $this->loadFromServiceOrder((int) $fromServiceId);
         } else {
             // Automatically open held transactions modal if any exist and we're not editing an existing sale
             if ($this->heldTransactionsCount > 0) {
@@ -277,6 +299,145 @@ class POS extends Component
         $this->sourceSalesQuotationId = null;
         $this->sourceSalesQuotationNumber = '';
         $this->sourceProspectName = '';
+    }
+
+    public function clearSourceServiceOrder(): void
+    {
+        $this->sourceServiceOrderId = null;
+        $this->sourceServiceTicketCode = '';
+        $this->sourceServiceDeviceName = '';
+    }
+
+    protected function loadFromServiceOrder(int $serviceOrderId): void
+    {
+        abort_unless(
+            \App\Helpers\PermissionHelper::canAccessFrontofficeFeature(Auth::user(), ['fo.service.view', 'fo.pos.checkout']),
+            403
+        );
+
+        $so = \App\Models\ServiceOrder::with([
+            'customer',
+            'items.productVariant.product',
+            'items.productVariant.tierPrices',
+            'items.productVariant.branchPrices' => fn ($q) => $q->where('branch_id', $this->selectedBranchId),
+            'items.productVariant.branchStocks' => fn ($q) => $q->where('branch_id', $this->selectedBranchId),
+        ])->find($serviceOrderId);
+
+        if (! $so || (int) $so->branch_id !== (int) $this->selectedBranchId) {
+            Notification::make()
+                ->title('Tiket Service Tidak Ditemukan')
+                ->body('Tiket service tidak ditemukan pada cabang aktif.')
+                ->danger()
+                ->send();
+            return;
+        }
+
+        if ($so->sale_id) {
+            Notification::make()
+                ->title('Tiket Service Sudah Dibayar')
+                ->body("Tiket {$so->ticket_code} sudah pernah diterbitkan struk pembayarannya.")
+                ->warning()
+                ->send();
+            return;
+        }
+
+        if ($so->status === 'cancelled') {
+            Notification::make()
+                ->title('Tiket Service Dibatalkan')
+                ->body("Tiket {$so->ticket_code} berstatus dibatalkan.")
+                ->warning()
+                ->send();
+            return;
+        }
+
+        $this->sourceServiceOrderId = $so->id;
+        $this->sourceServiceTicketCode = (string) $so->ticket_code;
+        $this->sourceServiceDeviceName = (string) $so->device_name;
+
+        if ($so->customer) {
+            $this->selectedCustomerId = $so->customer_id;
+            $this->selectedCustomerName = $so->customer->name;
+            $this->customerPhone = $so->customer->phone ?? ($so->customer_phone ?? '');
+            $this->isLoyaltyMember = (bool) $so->customer->is_loyalty_member;
+            $this->customerPoints = (int) $so->customer->loyalty_points;
+        } else {
+            $this->selectedCustomerId = null;
+            $this->selectedCustomerName = filled($so->customer_name) ? $so->customer_name : 'Umum / Walk-in';
+            $this->customerPhone = $so->customer_phone ?? '';
+            $this->isLoyaltyMember = false;
+            $this->customerPoints = 0;
+        }
+
+        $this->notes = "Ref Service: {$so->ticket_code} — {$so->device_name}";
+        $this->cart = [];
+        $stockWarnings = [];
+
+        foreach ($so->items as $item) {
+            $v = $item->productVariant;
+            if (! $v) {
+                continue;
+            }
+
+            $qty = max(1, (int) $item->quantity);
+            if ($v->product && ($v->product->isPhysical() || $v->product->isBundle())) {
+                $stock = $v->stockForBranch($this->selectedBranchId);
+                if ($stock < $qty) {
+                    $stockWarnings[] = "{$v->product->name} (butuh {$qty}, stok {$stock})";
+                }
+            }
+
+            $name = $v->product?->name ?? $item->item_name;
+            if ($v->name) {
+                $name .= ' (' . $v->name . ')';
+            }
+
+            $branchSku = $v->branchStocks->firstWhere('branch_id', $this->selectedBranchId)?->branch_sku ?: $v->sku;
+            $discountAmount = (int) ($item->discount_amount ?? 0);
+
+            if (isset($this->cart[$v->id])) {
+                $this->cart[$v->id]['qty'] += $qty;
+            } else {
+                $this->cart[$v->id] = [
+                    'variant_id' => $v->id,
+                    'sku' => $branchSku,
+                    'name' => $name,
+                    'price' => (int) $item->unit_price,
+                    'base_price' => $v->priceForBranch($this->selectedBranchId),
+                    'tier_prices' => $v->effectiveTierPricesMap($this->selectedBranchId),
+                    'qty' => $qty,
+                    'type' => $v->product?->type ?? 'physical',
+                    'category' => $v->product?->category ?? null,
+                    'emoji' => $v->product?->isService() ? '🛠️' : ($v->product?->isBundle() ? '📦' : '🎸'),
+                    'notes' => $item->notes ?? '',
+                    'discount_value' => $discountAmount,
+                    'discount_type' => 'fixed',
+                    'discount_amount' => $discountAmount,
+                    'tax_value' => 0,
+                    'tax_type' => 'percent',
+                    'tax_amount' => 0,
+                    'pricing_tier_id' => $this->selectedPricingTierId,
+                    'sales_rep_id' => null,
+                    'technician_id' => $item->technician_id ?? $so->technician_id,
+                ];
+            }
+
+            $this->recalculateItemDiscountAmount($v->id);
+            $this->recalculateItemTaxAmount($v->id);
+        }
+
+        $this->clearComputedCartTotals();
+        $this->syncCartStateToModal();
+
+        $body = "Tiket {$so->ticket_code} ({$so->device_name}) berhasil dimuat ke kasir POS.";
+        if (! empty($stockWarnings)) {
+            $body .= ' Perhatian stok kurang: ' . implode(', ', $stockWarnings) . '.';
+        }
+
+        Notification::make()
+            ->title('Tiket Service Dimuat ke POS')
+            ->body($body)
+            ->success()
+            ->send();
     }
 
     protected function loadFromSalesQuotation(int $quotationId): void
@@ -391,6 +552,7 @@ class POS extends Component
                     'tax_amount' => 0,
                     'pricing_tier_id' => $this->selectedPricingTierId,
                     'sales_rep_id' => null,
+                    'technician_id' => null,
                 ];
             }
 
@@ -637,11 +799,9 @@ class POS extends Component
     }
 
     /**
-     * Build the base query for eligible POS sales representatives:
-     * active Owner users globally plus active users holding any Sales role
-     * strictly assigned to the active branch (never falling back to other branches).
+     * Build a branch-scoped active user query matching owner globally or the given role filter within the active branch.
      */
-    protected function buildEligibleSalesRepsQuery(): \Illuminate\Database\Eloquent\Builder
+    protected function buildBranchEligibleRoleUsersQuery(callable $roleFilter): \Illuminate\Database\Eloquent\Builder
     {
         $branchId = $this->selectedBranchId;
 
@@ -649,19 +809,340 @@ class POS extends Component
             ->with('roles:id,name')
             ->select(['users.id', 'users.name', 'users.email'])
             ->where('users.is_active', true)
-            ->where(function ($outer) use ($branchId) {
+            ->where(function ($outer) use ($branchId, $roleFilter) {
                 $outer->whereHas('roles', fn ($roleQuery) => $roleQuery->whereRaw('LOWER(name) = ?', ['owner']))
-                    ->orWhere(function ($salesQuery) use ($branchId) {
-                        $salesQuery->whereHas('roles', fn ($roleQuery) => $roleQuery->whereRaw('LOWER(name) LIKE ?', ['%sales%']));
+                    ->orWhere(function ($branchScopedQuery) use ($branchId, $roleFilter) {
+                        $branchScopedQuery->whereHas('roles', $roleFilter);
 
                         if ($branchId) {
-                            $salesQuery->where(function ($branchQuery) use ($branchId) {
+                            $branchScopedQuery->where(function ($branchQuery) use ($branchId) {
                                 $branchQuery->whereHas('branches', fn ($b) => $b->where('branches.id', $branchId))
                                     ->orWhereHas('employee', fn ($e) => $e->where('employees.branch_id', $branchId));
                             });
                         }
                     });
             });
+    }
+
+    /**
+     * Build the base query for eligible POS sales representatives:
+     * active Owner users globally plus active users holding any Sales role
+     * strictly assigned to the active branch (never falling back to other branches).
+     */
+    protected function buildEligibleSalesRepsQuery(): \Illuminate\Database\Eloquent\Builder
+    {
+        return $this->buildBranchEligibleRoleUsersQuery(
+            fn ($roleQuery) => $roleQuery->whereRaw('LOWER(name) LIKE ?', ['%sales%'])
+        );
+    }
+
+    /**
+     * Build the base query for eligible service technicians: all active employees/users of the active branch
+     * (plus active owner), strictly isolated per branch.
+     */
+    protected function buildEligibleTechniciansQuery(): \Illuminate\Database\Eloquent\Builder
+    {
+        $branchId = $this->selectedBranchId;
+
+        return \App\Models\User::query()
+            ->with('roles:id,name')
+            ->select(['users.id', 'users.name', 'users.email'])
+            ->where('users.is_active', true)
+            ->where(function ($outer) use ($branchId): void {
+                $outer->whereHas('roles', fn ($roleQuery) => $roleQuery->whereRaw('LOWER(name) = ?', ['owner']));
+
+                if ($branchId) {
+                    $outer->orWhereHas('branches', fn ($b) => $b->where('branches.id', $branchId))
+                        ->orWhereHas('employee', fn ($e) => $e->where('employees.branch_id', $branchId)->where('employees.is_active', true));
+                }
+            });
+    }
+
+    // Active branch employees/technicians for service assignment dropdowns
+    public function getTechniciansProperty()
+    {
+        return $this->buildEligibleTechniciansQuery()
+            ->orderBy('users.name')
+            ->limit(100)
+            ->get();
+    }
+
+    public function getServiceCustomersProperty()
+    {
+        $query = Customer::query()->select(['id', 'name', 'phone']);
+        $search = trim($this->serviceCustomerSearch);
+        if ($search !== '') {
+            $query->where(function ($q) use ($search): void {
+                $q->where('name', 'like', "%{$search}%")
+                    ->orWhere('phone', 'like', "%{$search}%");
+            });
+        }
+
+        return $query->orderBy('name')->limit(20)->get();
+    }
+
+    public function openSaveServiceModal(): void
+    {
+        $hasServiceItem = collect($this->cart)->contains(fn ($item) => ($item['type'] ?? null) === 'service');
+        if (! $hasServiceItem) {
+            Notification::make()
+                ->title('Tidak Ada Item Jasa')
+                ->body('Tambahkan minimal 1 item jasa/service untuk menyimpan tiket service inap.')
+                ->warning()
+                ->send();
+            return;
+        }
+
+        $firstServiceTechId = collect($this->cart)
+            ->first(fn ($item) => ($item['type'] ?? null) === 'service' && ! empty($item['technician_id']))['technician_id'] ?? null;
+        $firstServiceTechName = $firstServiceTechId
+            ? (string) ($this->technicians->firstWhere('id', (int) $firstServiceTechId)?->name ?? '')
+            : '';
+
+        $this->serviceCustomerId = $this->selectedCustomerId ? (int) $this->selectedCustomerId : null;
+        $this->serviceCustomerName = $this->selectedCustomerId ? (string) $this->selectedCustomerName : '';
+        $this->serviceCustomerPhone = (string) ($this->customerPhone ?? '');
+        $this->serviceCustomerSearch = $this->selectedCustomerId ? (string) $this->selectedCustomerName : '';
+        $this->showServiceCustomerDropdown = false;
+        $this->serviceCreateNewCustomer = false;
+        $this->serviceDeviceName = '';
+        $this->serviceTechnicianId = $firstServiceTechId;
+        $this->serviceTechnicianName = $firstServiceTechName;
+        $this->serviceTechnicianSearch = $firstServiceTechName;
+        $this->showServiceTechnicianDropdown = false;
+        $this->serviceComplaint = '';
+        $this->showSaveServiceModal = true;
+    }
+
+    public function closeSaveServiceModal(): void
+    {
+        $this->showSaveServiceModal = false;
+        $this->showServiceCustomerDropdown = false;
+        $this->showServiceTechnicianDropdown = false;
+    }
+
+    public function getFilteredServiceTechniciansProperty()
+    {
+        $query = $this->buildEligibleTechniciansQuery();
+        $search = trim($this->serviceTechnicianSearch);
+        if ($search !== '') {
+            $query->where('users.name', 'like', "%{$search}%");
+        }
+
+        return $query->orderBy('users.name')->limit(30)->get();
+    }
+
+    public function updatedServiceTechnicianSearch($value): void
+    {
+        $this->showServiceTechnicianDropdown = true;
+        if ($this->serviceTechnicianId && $value !== $this->serviceTechnicianName) {
+            $this->serviceTechnicianId = null;
+        }
+        if (! $this->serviceTechnicianId) {
+            $this->serviceTechnicianName = trim((string) $value);
+        }
+    }
+
+    public function selectServiceTechnician(int $id): void
+    {
+        $tech = $this->buildEligibleTechniciansQuery()
+            ->where('users.id', $id)
+            ->first();
+
+        if (! $tech) {
+            return;
+        }
+
+        $this->serviceTechnicianId = (int) $tech->id;
+        $this->serviceTechnicianName = (string) $tech->name;
+        $this->serviceTechnicianSearch = (string) $tech->name;
+        $this->showServiceTechnicianDropdown = false;
+        $this->resetErrorBag(['serviceTechnicianName']);
+    }
+
+    public function useCustomServiceTechnicianName(): void
+    {
+        $typed = trim($this->serviceTechnicianSearch);
+        if ($typed === '') {
+            return;
+        }
+
+        $this->serviceTechnicianId = null;
+        $this->serviceTechnicianName = $typed;
+        $this->serviceTechnicianSearch = $typed;
+        $this->showServiceTechnicianDropdown = false;
+        $this->resetErrorBag(['serviceTechnicianName']);
+    }
+
+    public function clearServiceTechnician(): void
+    {
+        $this->serviceTechnicianId = null;
+        $this->serviceTechnicianName = '';
+        $this->serviceTechnicianSearch = '';
+        $this->showServiceTechnicianDropdown = true;
+    }
+
+    public function updatedServiceCustomerSearch($value): void
+    {
+        $this->showServiceCustomerDropdown = true;
+        if ($this->serviceCustomerId && $value !== $this->serviceCustomerName) {
+            $this->serviceCustomerId = null;
+        }
+        if (! $this->serviceCustomerId) {
+            $this->serviceCustomerName = trim((string) $value);
+        }
+    }
+
+    public function selectServiceCustomer(int $id, ?string $name = null, ?string $phone = null): void
+    {
+        if ($name === null) {
+            $customer = Customer::find($id);
+            if (! $customer) {
+                return;
+            }
+            $name = (string) $customer->name;
+            $phone = (string) ($customer->phone ?? '');
+        }
+
+        $this->serviceCustomerId = $id;
+        $this->serviceCustomerName = $name;
+        $this->serviceCustomerSearch = $name;
+        $this->serviceCustomerPhone = (string) ($phone ?? '');
+        $this->showServiceCustomerDropdown = false;
+        $this->serviceCreateNewCustomer = false;
+        $this->resetErrorBag(['serviceCustomerName']);
+    }
+
+    public function useCustomServiceCustomerName(): void
+    {
+        $typed = trim($this->serviceCustomerSearch);
+        if ($typed === '') {
+            return;
+        }
+
+        $this->serviceCustomerId = null;
+        $this->serviceCustomerName = $typed;
+        $this->serviceCustomerSearch = $typed;
+        $this->showServiceCustomerDropdown = false;
+        $this->serviceCreateNewCustomer = false;
+        $this->resetErrorBag(['serviceCustomerName']);
+    }
+
+    public function quickCreateServiceCustomer(): void
+    {
+        abort_unless(\App\Helpers\PermissionHelper::can(Auth::user(), 'fo.customers.create'), 403);
+
+        $typed = trim($this->serviceCustomerSearch);
+        if ($typed === '') {
+            return;
+        }
+
+        $phone = trim($this->serviceCustomerPhone);
+        $customer = app(\App\Actions\Customer\CreateCustomer::class)->execute([
+            'name' => $typed,
+            'phone' => $phone !== '' ? $phone : null,
+        ]);
+
+        $this->serviceCustomerId = $customer->id;
+        $this->serviceCustomerName = $customer->name;
+        $this->serviceCustomerSearch = $customer->name;
+        $this->serviceCustomerPhone = (string) ($customer->phone ?? $this->serviceCustomerPhone);
+        $this->showServiceCustomerDropdown = false;
+        $this->serviceCreateNewCustomer = false;
+        $this->resetErrorBag(['serviceCustomerName']);
+
+        Notification::make()
+            ->title('Pelanggan Ditambahkan')
+            ->body("Pelanggan \"{$customer->name}\" berhasil disimpan ke master.")
+            ->success()
+            ->send();
+    }
+
+    public function clearServiceCustomer(): void
+    {
+        $this->serviceCustomerId = null;
+        $this->serviceCustomerName = '';
+        $this->serviceCustomerSearch = '';
+        $this->serviceCustomerPhone = '';
+        $this->serviceCreateNewCustomer = false;
+        $this->showServiceCustomerDropdown = true;
+    }
+
+    public function saveAsServiceOrder(): void
+    {
+        $this->validate([
+            'serviceDeviceName' => 'required|string|max:255',
+            'serviceCustomerName' => 'nullable|string|max:255',
+            'serviceCustomerPhone' => 'nullable|string|max:50',
+            'serviceTechnicianName' => 'nullable|string|max:255',
+        ], [
+            'serviceDeviceName.required' => 'Nama alat/barang yang diservice wajib diisi.',
+        ]);
+
+        $resolvedCustomerName = trim($this->serviceCustomerName) !== ''
+            ? trim($this->serviceCustomerName)
+            : trim($this->serviceCustomerSearch);
+
+        $itemsPayload = [];
+        foreach ($this->cart as $c) {
+            $itemsPayload[] = [
+                'product_variant_id' => $c['variant_id'],
+                'item_name' => $c['name'] ?? 'Item Service',
+                'type' => $c['type'] ?? 'physical',
+                'quantity' => (int) ($c['qty'] ?? 1),
+                'unit_price' => (int) ($c['price'] ?? 0),
+                'discount_amount' => (int) ($c['discount_amount'] ?? 0),
+                'notes' => $c['notes'] ?? null,
+                'technician_id' => $c['technician_id'] ?? null,
+            ];
+        }
+
+        $saleCategoryId = $this->saleCategories->firstWhere('name', $this->saleCategory)?->id;
+
+        $resolvedTechnicianName = ! empty($this->serviceTechnicianId)
+            ? null
+            : (trim($this->serviceTechnicianName) !== ''
+                ? trim($this->serviceTechnicianName)
+                : trim($this->serviceTechnicianSearch));
+
+        $serviceOrder = app(\App\Actions\Service\CreateServiceOrderFromCart::class)->execute([
+            'branch_id' => $this->selectedBranchId,
+            'customer_id' => $this->serviceCustomerId,
+            'customer_name' => $resolvedCustomerName !== '' ? $resolvedCustomerName : 'Pelanggan Umum',
+            'customer_phone' => $this->serviceCustomerPhone,
+            'create_customer' => $this->serviceCreateNewCustomer,
+            'pricing_tier_id' => $this->selectedPricingTierId,
+            'sale_category_id' => $saleCategoryId,
+            'device_name' => $this->serviceDeviceName,
+            'complaint' => $this->serviceComplaint,
+            'technician_id' => $this->serviceTechnicianId,
+            'technician_name' => $resolvedTechnicianName,
+            'items' => $itemsPayload,
+        ]);
+
+        // Kosongkan keranjang aktif setelah tiket service tersimpan (transaksi belum dibayar)
+        if ($this->currentDraftId) {
+            \App\Models\PosHeldTransaction::where('id', $this->currentDraftId)->delete();
+            $this->currentDraftId = null;
+            $this->lastSavedDraftHash = null;
+        }
+
+        $this->cart = [];
+        $this->clearCustomer();
+        $this->enableTax = false;
+        $this->taxPercent = 11;
+        $this->notes = '';
+        $this->showSaveServiceModal = false;
+        $this->clearComputedCartTotals();
+        $this->syncCartStateToModal();
+
+        $this->dispatch('open-draft-bill', url: route('pos.service-ticket', $serviceOrder->id));
+
+        Notification::make()
+            ->title('Tiket Service Disimpan')
+            ->body("Tiket {$serviceOrder->ticket_code} berhasil dibuat & siap dicetak.")
+            ->success()
+            ->send();
     }
 
     // Get active owner + branch sales users (including multi-role users) filtered by search query
@@ -909,7 +1390,7 @@ class POS extends Component
         // Only query variants that don't have tier_prices cached in cart (note: empty array [] means already resolved with no overrides)
         $missingIds = [];
         foreach ($this->cart as $id => $item) {
-            if (!array_key_exists('tier_prices', $item)) {
+            if (!array_key_exists('tier_prices', $item) || empty($item['sku'])) {
                 $missingIds[] = $id;
             }
         }
@@ -926,7 +1407,7 @@ class POS extends Component
             'branchStocks' => fn ($q) => $q->when($branchId, fn ($sq) => $sq->where('branch_id', $branchId)),
         ])
             ->whereIn('id', $missingIds)
-            ->get(['id', 'price', 'hpp'])
+            ->get(['id', 'sku', 'price', 'hpp'])
             ->keyBy('id');
     }
 
