@@ -84,9 +84,35 @@ class ReceiptSetting extends Model
         ];
     }
 
+    public static function hasAllBlankCategoryTexts(?array $input): bool
+    {
+        if (! is_array($input) || empty($input)) {
+            return true;
+        }
+
+        $textFields = [
+            'store_display_name',
+            'header_text',
+            'footer_text',
+            'invoice_footer_notes',
+        ];
+
+        foreach (array_keys(self::CATEGORIES) as $key) {
+            $raw = is_array($input[$key] ?? null) ? $input[$key] : [];
+            foreach ($textFields as $field) {
+                if (trim((string) ($raw[$field] ?? '')) !== '') {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+
     public static function normalizeCategorySettings(?array $input, ?string $legacyPaperWidth = '80mm', array $legacyDefaults = []): array
     {
         $defaults = self::defaultCategorySettings($legacyPaperWidth, $legacyDefaults);
+        $useLegacyTextFallback = self::hasAllBlankCategoryTexts($input);
         $result = [];
 
         foreach (array_keys(self::CATEGORIES) as $key) {
@@ -100,21 +126,21 @@ class ReceiptSetting extends Model
                 ? max(20, min(140, (int) $raw['logo_size']))
                 : $defaults[$key]['logo_size'];
 
+            $resolveText = static function (string $field) use ($useLegacyTextFallback, $raw, $defaults, $key): string {
+                if (! $useLegacyTextFallback && array_key_exists($field, $raw)) {
+                    return (string) ($raw[$field] ?? '');
+                }
+
+                return (string) $defaults[$key][$field];
+            };
+
             $result[$key] = [
                 'paper_width' => $paper,
                 'logo_size' => $logoSize,
-                'store_display_name' => array_key_exists('store_display_name', $raw)
-                    ? (string) ($raw['store_display_name'] ?? '')
-                    : $defaults[$key]['store_display_name'],
-                'header_text' => array_key_exists('header_text', $raw)
-                    ? (string) ($raw['header_text'] ?? '')
-                    : $defaults[$key]['header_text'],
-                'footer_text' => array_key_exists('footer_text', $raw)
-                    ? (string) ($raw['footer_text'] ?? '')
-                    : $defaults[$key]['footer_text'],
-                'invoice_footer_notes' => array_key_exists('invoice_footer_notes', $raw)
-                    ? (string) ($raw['invoice_footer_notes'] ?? '')
-                    : $defaults[$key]['invoice_footer_notes'],
+                'store_display_name' => $resolveText('store_display_name'),
+                'header_text' => $resolveText('header_text'),
+                'footer_text' => $resolveText('footer_text'),
+                'invoice_footer_notes' => $resolveText('invoice_footer_notes'),
                 'show_logo' => array_key_exists('show_logo', $raw)
                     ? (bool) $raw['show_logo']
                     : $defaults[$key]['show_logo'],

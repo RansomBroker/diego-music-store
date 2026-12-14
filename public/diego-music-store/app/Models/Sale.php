@@ -290,7 +290,11 @@ class Sale extends Model
         $totalDebit = 0;
         $totalCredit = 0;
 
-        $piutangAccount = \App\Helpers\AccountHelper::findByCode('111301001') ?? Account::where('code', '1-1200')->first();
+        $piutangAccount = \App\Helpers\AccountHelper::findByCode('111301001', $this->branch_id)
+            ?? Account::where('code', '1-1200')
+                ->when($this->branch_id, fn ($q) => $q->where('branch_id', $this->branch_id))
+                ->first()
+            ?? Account::where('code', '1-1200')->first();
         if ($piutangAccount) {
             foreach ($journalEntries as $je) {
                 $items = JournalItem::where('journal_entry_id', $je->id)

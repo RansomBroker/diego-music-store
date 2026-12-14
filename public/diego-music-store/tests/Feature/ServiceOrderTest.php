@@ -146,4 +146,70 @@ class ServiceOrderTest extends TestCase
         $response->assertSee('Amplifier Marshall');
         $response->assertSee('Diagnosa');
     }
+
+    public function test_public_service_tracking_displays_matching_branch_logo_and_store_info_across_branches()
+    {
+        $branchA = Branch::create([
+            'name' => 'DIEGO MUSIC STORE PONTIANAK',
+            'store_name' => 'DIEGO MUSIC STORE',
+            'logo_path' => 'logos/diego-logo.png',
+            'address' => 'Jl. Gajah Mada No. 1',
+            'city' => 'Pontianak',
+            'phone' => '0811111111',
+        ]);
+
+        $branchB = Branch::create([
+            'name' => 'SOFT GUITAR STORE',
+            'store_name' => 'SOFT GUITAR STORE',
+            'logo_path' => 'logos/softguitar-logo.png',
+            'address' => 'Jl. Ahmad Yani No. 99',
+            'city' => 'Pontianak',
+            'phone' => '0822222222',
+        ]);
+
+        $user = User::create([
+            'name' => 'User Track Multi',
+            'username' => 'usertrackmulti',
+            'email' => 'usertrackmulti@test.com',
+            'password' => bcrypt('password'),
+        ]);
+
+        $orderA = ServiceOrder::create([
+            'ticket_code' => 'SVC-BR-A01',
+            'branch_id' => $branchA->id,
+            'customer_name' => 'Budi',
+            'customer_phone' => '081234567890',
+            'device_name' => 'Fender Stratocaster',
+            'status' => 'received',
+            'estimated_cost' => 150000,
+            'created_by' => $user->id,
+        ]);
+
+        $orderB = ServiceOrder::create([
+            'ticket_code' => 'SVC-BR-B02',
+            'branch_id' => $branchB->id,
+            'customer_name' => 'Siti',
+            'customer_phone' => '089876543210',
+            'device_name' => 'Yamaha APX600',
+            'status' => 'in_progress',
+            'estimated_cost' => 200000,
+            'created_by' => $user->id,
+        ]);
+
+        $respA = $this->get('/track-service/' . $orderA->ticket_code);
+        $respA->assertStatus(200)
+            ->assertSee('/storage/logos/diego-logo.png', false)
+            ->assertSee('DIEGO MUSIC STORE')
+            ->assertSee('DIEGO MUSIC STORE PONTIANAK')
+            ->assertDontSee('/storage/logos/softguitar-logo.png', false)
+            ->assertDontSee('SOFT GUITAR STORE');
+
+        $respB = $this->get('/track-service/' . $orderB->ticket_code);
+        $respB->assertStatus(200)
+            ->assertSee('/storage/logos/softguitar-logo.png', false)
+            ->assertSee('SOFT GUITAR STORE')
+            ->assertSee('Jl. Ahmad Yani No. 99')
+            ->assertDontSee('/storage/logos/diego-logo.png', false)
+            ->assertDontSee('DIEGO MUSIC STORE');
+    }
 }

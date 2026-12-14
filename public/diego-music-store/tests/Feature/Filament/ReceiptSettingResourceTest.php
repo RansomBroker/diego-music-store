@@ -192,7 +192,8 @@ class ReceiptSettingResourceTest extends TestCase
         $this->assertFalse((bool) $settingC->show_logo);
         $this->assertFalse((bool) $settingC->show_cashier);
         $this->assertSame('Penawaran Resmi Diego Gamma', $settingC->category_settings['penawaran']['header_text']);
-        $this->assertSame('Transfer BCA 123456', $settingC->category_settings['penawaran']['invoice_footer_notes']);
+        // Branch A's bank info must NOT leak into Branch C when Branch C has no bank_info
+        $this->assertSame('', $settingC->category_settings['penawaran']['invoice_footer_notes']);
         $this->assertSame(64, $settingC->category_settings['penawaran']['logo_size']);
 
         // Isolation check: editing Branch C receipt setting never mutates Branch A

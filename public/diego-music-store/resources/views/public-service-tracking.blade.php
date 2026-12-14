@@ -3,7 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Tracking Service #{{ $so->ticket_code }} — {{ $so->branch->store_name ?: 'Diego Music Store' }}</title>
+    <title>Tracking Service #{{ $so->ticket_code }} — {{ $storeDisplayName }}</title>
+    @if ($branchLogoUrl)
+        <link rel="icon" href="{{ $branchLogoUrl }}">
+    @endif
     <script src="https://cdn.tailwindcss.com"></script>
     <script defer src="https://unpkg.com/@phosphor-icons/web"></script>
     <!-- Fonts -->
@@ -18,14 +21,20 @@
 
     <!-- Top Header Navigation (Light Theme) -->
     <header class="border-b border-slate-200 bg-white/90 backdrop-blur-md sticky top-0 z-50 shadow-xs">
-        <div class="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between">
-            <div class="flex items-center space-x-3">
-                <div class="w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center text-white font-black shadow-md shadow-blue-500/20">
-                    <i class="ph ph-wrench text-2xl"></i>
-                </div>
-                <div>
-                    <h1 class="font-extrabold text-sm tracking-wider text-slate-900 uppercase">{{ $so->branch->store_name ?: 'DIEGO MUSIC STORE' }}</h1>
-                    <p class="text-[11px] text-slate-500 font-medium">Tracking Reparasi & Service Instrument</p>
+        <div class="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+            <div class="flex items-center space-x-3 min-w-0">
+                @if ($branchLogoUrl)
+                    <img src="{{ $branchLogoUrl }}" alt="{{ $storeDisplayName }}" class="h-10 w-auto max-w-[140px] object-contain rounded-lg bg-white p-1 border border-slate-200 shadow-xs shrink-0">
+                @else
+                    <div class="w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center text-white font-black shadow-md shadow-blue-500/20 shrink-0">
+                        <i class="ph ph-wrench text-2xl"></i>
+                    </div>
+                @endif
+                <div class="min-w-0">
+                    <h1 class="font-extrabold text-sm tracking-wider text-slate-900 uppercase truncate">{{ $storeDisplayName }}</h1>
+                    <p class="text-[11px] text-slate-500 font-medium truncate">
+                        {{ strcasecmp($branchName, $storeDisplayName) !== 0 ? "{$branchName} • Tracking Reparasi & Service Instrument" : 'Tracking Reparasi & Service Instrument' }}
+                    </p>
                 </div>
             </div>
             <span class="px-3 py-1 rounded-full text-xs  font-bold bg-blue-50 text-blue-700 border border-blue-200">
@@ -140,8 +149,17 @@
                     </div>
                     <div>
                         <span class="text-slate-400 block text-[11px]">Lokasi Cabang Service:</span>
-                        <span class="font-semibold text-slate-800">{{ $so->branch->name }}</span>
-                        <p class="text-[11px] text-slate-500 mt-0.5">{{ $so->branch->address }} | Telp: {{ $so->branch->phone }}</p>
+                        <span class="font-semibold text-slate-800">{{ $branchName }}</span>
+                        @php
+                            $branchContactLine = collect([
+                                $so->branch?->address,
+                                $so->branch?->city,
+                                filled($so->branch?->phone) ? 'Telp: ' . $so->branch->phone : null,
+                            ])->filter()->implode(' | ');
+                        @endphp
+                        @if ($branchContactLine !== '')
+                            <p class="text-[11px] text-slate-500 mt-0.5">{{ $branchContactLine }}</p>
+                        @endif
                     </div>
                     <div>
                         <span class="text-slate-400 block text-[11px]">Catatan Perbaikan:</span>
@@ -198,7 +216,7 @@
 
     <!-- Footer -->
     <footer class="border-t border-slate-200 bg-white py-6 text-center text-xs text-slate-500">
-        <p>&copy; {{ date('Y') }} {{ $so->branch->store_name ?: 'Diego Music Store ERP' }}. All rights reserved.</p>
+        <p>&copy; {{ date('Y') }} {{ $storeDisplayName }}{{ strcasecmp($branchName, $storeDisplayName) !== 0 ? " — {$branchName}" : '' }}. All rights reserved.</p>
         <p class="mt-1 text-[11px] text-slate-400">Sistem Informasi Layanan Service & Reparasi Instrument ERP</p>
     </footer>
 

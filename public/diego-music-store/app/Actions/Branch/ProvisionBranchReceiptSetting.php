@@ -12,18 +12,52 @@ class ProvisionBranchReceiptSetting
      * into a newly created or unprovisioned branch so its Struk & Tagihan work immediately while
      * remaining completely isolated per branch_id.
      */
-    public function execute(Branch $branch, ?ReceiptSetting $sourceTemplate = null): ReceiptSetting
+    public function execute(Branch $branch, ?ReceiptSetting $sourceTemplate = null, bool $repairIfBlank = false): ReceiptSetting
     {
         $existing = ReceiptSetting::query()->where('branch_id', $branch->id)->first();
-        if ($existing) {
+        if ($existing && (! $repairIfBlank || ! ReceiptSetting::hasAllBlankCategoryTexts($existing->category_settings))) {
             return $existing;
         }
 
-        $sourceTemplate ??= ReceiptSetting::query()
-            ->with('branch')
-            ->where('branch_id', '!=', $branch->id)
-            ->orderBy('branch_id')
-            ->first();
+        if ($existing) {
+            $legacyDefaults = $existing->legacyDefaultsArray();
+            $legacyDefaults['store_display_name'] = trim((string) ($legacyDefaults['store_display_name'] ?: ($branch->store_name ?: $branch->name)));
+            $legacyDefaults['invoice_footer_notes'] = ! empty($branch->bank_info)
+                ? trim((string) $branch->bank_info)
+                : trim((string) ($legacyDefaults['invoice_footer_notes'] ?? ''));
+
+            $repairedCategories = ReceiptSetting::normalizeCategorySettings(
+                is_array($existing->category_settings) ? $existing->category_settings : null,
+                $existing->paper_width ?: '80mm',
+                $legacyDefaults
+            );
+
+            $strukCfg = $repairedCategories['struk'];
+            $invoiceCfg = $repairedCategories['invoice'];
+
+            $existing->fill([
+                'store_display_name' => $strukCfg['store_display_name'],
+                'header_text' => $strukCfg['header_text'],
+                'footer_text' => $strukCfg['footer_text'],
+                'invoice_footer_notes' => $invoiceCfg['invoice_footer_notes'],
+                'category_settings' => $repairedCategories,
+            ]);
+            $existing->save();
+
+            return $existing;
+        }
+
+        if (! $sourceTemplate) {
+            $candidates = ReceiptSetting::query()
+                ->with('branch')
+                ->where('branch_id', '!=', $branch->id)
+                ->orderBy('branch_id')
+                ->get();
+
+            $sourceTemplate = $candidates->first(
+                fn (ReceiptSetting $candidate): bool => ! ReceiptSetting::hasAllBlankCategoryTexts($candidate->category_settings)
+            ) ?? $candidates->first();
+        }
 
         $newDisplayName = $branch->store_name ?: $branch->name;
         $replaceStoreNames = function (?string $text) use ($sourceTemplate, $newDisplayName): string {
@@ -65,7 +99,7 @@ class ProvisionBranchReceiptSetting
                     'footer_text' => $replaceStoreNames($cat['footer_text'] ?? ''),
                     'invoice_footer_notes' => ! empty($branch->bank_info)
                         ? trim((string) $branch->bank_info)
-                        : $replaceStoreNames($cat['invoice_footer_notes'] ?? ''),
+                        : '',
                     'show_logo' => (bool) ($cat['show_logo'] ?? true),
                     'show_customer' => (bool) ($cat['show_customer'] ?? true),
                     'show_cashier' => (bool) ($cat['show_cashier'] ?? true),

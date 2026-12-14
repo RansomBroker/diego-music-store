@@ -17,8 +17,8 @@ class PosCustomerPayments extends Component
 
     // ── Table & Filter State ───────────────────────────────────────────
     public string $search = '';
-    public string $statusFilter = ''; // '', 'draft', 'posted'
-    public string $sortField = 'payment_date';
+    public string $statusFilter = ''; // '', 'unpaid', 'completed'
+    public string $sortField = 'invoice_date';
     public string $sortDirection = 'desc';
     public int $perPage = 15;
 
@@ -42,7 +42,7 @@ class PosCustomerPayments extends Component
     protected $queryString = [
         'search' => ['except' => ''],
         'statusFilter' => ['except' => ''],
-        'sortField' => ['except' => 'payment_date'],
+        'sortField' => ['except' => 'invoice_date'],
         'sortDirection' => ['except' => 'desc'],
     ];
 
@@ -164,10 +164,15 @@ class PosCustomerPayments extends Component
         $unpaidSales = \App\Models\Sale::with(['customer.pricingTier', 'pricingTier', 'items.pricingTier'])
             ->where('branch_id', $activeBranchId)
             ->where('customer_id', $value)
+            ->where('status', '!=', 'cancelled')
             ->where(function ($q) {
-                $q->where('payment_method', 'like', '%piutang%')
-                  
-                  ->orWhere('status', '!=', 'completed');
+                $q->whereRaw('LOWER(payment_method) LIKE ?', ['%piutang%'])
+                    ->orWhereRaw('LOWER(TRIM(payment_method)) = ?', ['credit'])
+                    ->orWhereHas('payments.paymentMethod', function ($pmq): void {
+                        $pmq->whereRaw('LOWER(code) = ?', ['credit'])
+                            ->orWhereRaw('LOWER(name) LIKE ?', ['%piutang%']);
+                    })
+                    ->orWhereIn('status', ['pending', 'unpaid', 'partial']);
             })
             ->get();
 
@@ -378,12 +383,58 @@ class PosCustomerPayments extends Component
         $this->settlementHistory = [];
     }
 
+    /**
+     * Scope query strictly to customer receivable (Piutang / AR) sales for the active branch.
+     */
+    protected function applyReceivableSaleScope(\Illuminate\Database\Eloquent\Builder $query, ?int $branchId): void
+    {
+        $piutangAccount = ($branchId ? \App\Helpers\AccountHelper::findByCode('111301001', $branchId) : null)
+            ?? Account::where('code', '1-1200')
+                ->when($branchId, fn ($q) => $q->where('branch_id', $branchId))
+                ->first()
+            ?? Account::where('code', '1-1200')->first();
+
+        $piutangAccountIds = array_values(array_unique(array_filter([$piutangAccount?->id])));
+
+        $query->where('status', '!=', 'cancelled')
+            ->where(function (\Illuminate\Database\Eloquent\Builder $q) use ($piutangAccountIds): void {
+                $q->whereRaw('LOWER(payment_method) LIKE ?', ['%piutang%'])
+                    ->orWhereRaw('LOWER(TRIM(payment_method)) = ?', ['credit'])
+                    ->orWhereHas('payments.paymentMethod', function ($pmq): void {
+                        $pmq->whereRaw('LOWER(code) = ?', ['credit'])
+                            ->orWhereRaw('LOWER(name) LIKE ?', ['%piutang%']);
+                    })
+                    ->orWhereIn('status', ['pending', 'unpaid', 'partial']);
+
+                if ($piutangAccountIds !== []) {
+                    $q->orWhereExists(function ($sub) use ($piutangAccountIds): void {
+                        $sub->selectRaw('1')
+                            ->from('journal_entries')
+                            ->join('journal_items', 'journal_items.journal_entry_id', '=', 'journal_entries.id')
+                            ->whereIn('journal_entries.reference_type', ['Sales', 'AR_Payment'])
+                            ->whereColumn('journal_entries.reference_id', 'sales.id')
+                            ->whereIn('journal_items.account_id', $piutangAccountIds);
+                    });
+                }
+            });
+    }
+
     // ── Render ───────────────────────────────────────────────────────────
     public function render()
     {
         $activeBranchId = \App\Helpers\BranchHelper::getActiveBranchId();
-        $salesPiutang = \App\Models\Sale::with(['customer.pricingTier', 'pricingTier', 'items.pricingTier', 'branch'])
-            ->where('branch_id', $activeBranchId)
+
+        $allowedSortFields = ['invoice_number', 'invoice_date', 'grand_total', 'created_at'];
+        $mappedSortField = $this->sortField === 'payment_date' ? 'invoice_date' : $this->sortField;
+        $orderCol = in_array($mappedSortField, $allowedSortFields, true) ? $mappedSortField : 'invoice_date';
+        $orderDir = strtolower($this->sortDirection) === 'asc' ? 'asc' : 'desc';
+
+        $salesQuery = \App\Models\Sale::with(['customer.pricingTier', 'pricingTier', 'items.pricingTier', 'branch'])
+            ->where('branch_id', $activeBranchId);
+
+        $this->applyReceivableSaleScope($salesQuery, $activeBranchId);
+
+        $salesPiutang = $salesQuery
             ->when($this->statusFilter, function ($q) {
                 if ($this->statusFilter === 'completed') {
                     $q->where('status', 'completed');
@@ -397,7 +448,8 @@ class PosCustomerPayments extends Component
                         ->orWhereHas('customer', fn ($customerQuery) => $customerQuery->where('name', 'like', "%{$this->search}%"));
                 });
             })
-            ->latest()
+            ->orderBy($orderCol, $orderDir)
+            ->orderBy('id', $orderDir)
             ->paginate($this->perPage > 0 ? $this->perPage : 1000);
 
         $branch = $activeBranchId ? Branch::find($activeBranchId) : null;
@@ -417,10 +469,15 @@ class PosCustomerPayments extends Component
 
         $paymentMethodsData = \App\Models\PaymentMethod::where('is_active', true)->orderBy('name')->get();
 
+        $receivableCustomerSales = \App\Models\Sale::query()
+            ->where('branch_id', $activeBranchId)
+            ->whereNotNull('customer_id');
+        $this->applyReceivableSaleScope($receivableCustomerSales, $activeBranchId);
+
         return view('livewire.pos-customer-payments', [
             'payments' => $salesPiutang,
             'customers' => \App\Models\Customer::with('pricingTier')
-                ->whereIn('id', \App\Models\Sale::query()->where('branch_id', $activeBranchId)->whereNotNull('customer_id')->distinct()->pluck('customer_id'))
+                ->whereIn('id', $receivableCustomerSales->distinct()->pluck('customer_id'))
                 ->orderBy('name')->get(),
             'accounts' => $accounts,
             'paymentMethodsData' => $paymentMethodsData,

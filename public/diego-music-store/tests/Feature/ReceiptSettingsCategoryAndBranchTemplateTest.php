@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Actions\Branch\CreateBranch;
+use App\Actions\Branch\ProvisionBranchReceiptSetting;
 use App\Livewire\PosReceiptSettings;
 use App\Models\ReceiptSetting;
 use App\Models\User;
@@ -113,6 +114,128 @@ class ReceiptSettingsCategoryAndBranchTemplateTest extends TestCase
         $this->assertSame(36, $primarySetting->getLogoSizeFor('struk'));
         $this->assertSame('80mm', $branch2Setting->getPaperWidthFor('struk'));
         $this->assertSame(60, $branch2Setting->getLogoSizeFor('struk'));
+    }
+
+    public function test_new_branch_without_bank_info_does_not_inherit_primary_branch_bank_info(): void
+    {
+        $ownerRole = Role::firstOrCreate(['name' => 'owner', 'guard_name' => 'web']);
+        $owner = User::factory()->create(['is_active' => true]);
+        $owner->assignRole($ownerRole);
+
+        $primary = CreateBranch::execute([
+            'name' => 'DIEGO MUSIC STORE PONTIANAK',
+            'store_name' => 'Diego Music Store',
+            'bank_info' => 'BCA 8855124927 an MERDI HANDIKA',
+        ]);
+
+        $this->actingAs($owner);
+        session(['pos_active_branch_id' => $primary->id]);
+
+        Livewire::test(PosReceiptSettings::class)
+            ->call('setTab', 'design')
+            ->call('selectCategory', 'invoice')
+            ->set('category_settings.invoice.invoice_footer_notes', 'BCA 8855124927 an MERDI HANDIKA')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $branch2 = CreateBranch::execute([
+            'name' => 'SOFT GUITAR STORE',
+            'store_name' => 'SOFT GUITAR STORE',
+            'bank_info' => null,
+        ]);
+
+        $branch2Setting = ReceiptSetting::where('branch_id', $branch2->id)->firstOrFail();
+        $this->assertSame('SOFT GUITAR STORE', $branch2Setting->store_display_name);
+
+        foreach (array_keys(ReceiptSetting::CATEGORIES) as $catKey) {
+            $cfg = $branch2Setting->getCategoryConfig($catKey);
+            $this->assertSame('SOFT GUITAR STORE', $cfg['store_display_name']);
+            $this->assertSame('', $cfg['invoice_footer_notes']);
+        }
+    }
+
+    public function test_blank_category_settings_falls_back_to_legacy_and_repairs_only_blank_branch(): void
+    {
+        $branchA = CreateBranch::execute([
+            'name' => 'DIEGO MUSIC STORE PONTIANAK',
+            'store_name' => 'DIEGO MUSIC STORE',
+            'bank_info' => 'BCA 8855124927 an MERDI HANDIKA',
+        ]);
+
+        $settingA = ReceiptSetting::where('branch_id', $branchA->id)->firstOrFail();
+        $catsA = ReceiptSetting::defaultCategorySettings('80mm', [
+            'store_display_name' => 'DIEGO MUSIC STORE',
+            'header_text' => '',
+            'footer_text' => 'Footer Cabang Utama',
+            'invoice_footer_notes' => 'BCA 8855124927 an MERDI HANDIKA',
+        ]);
+        $settingA->update([
+            'store_display_name' => 'DIEGO MUSIC STORE',
+            'header_text' => '',
+            'footer_text' => 'Footer Cabang Utama',
+            'invoice_footer_notes' => 'BCA 8855124927 an MERDI HANDIKA',
+            'category_settings' => $catsA,
+        ]);
+
+        $branchB = CreateBranch::execute([
+            'name' => 'SOFT GUITAR STORE',
+            'store_name' => 'SOFT GUITAR STORE',
+            'bank_info' => null,
+        ]);
+
+        $blankCats = [];
+        foreach (array_keys(ReceiptSetting::CATEGORIES) as $catKey) {
+            $blankCats[$catKey] = [
+                'paper_width' => in_array($catKey, ['invoice', 'penawaran'], true) ? 'A4' : '80mm',
+                'logo_size' => in_array($catKey, ['invoice', 'penawaran'], true) ? 56 : 44,
+                'store_display_name' => '',
+                'header_text' => '',
+                'footer_text' => '',
+                'invoice_footer_notes' => '',
+                'show_logo' => true,
+                'show_customer' => true,
+                'show_cashier' => true,
+                'show_tax_details' => true,
+            ];
+        }
+
+        $settingB = ReceiptSetting::where('branch_id', $branchB->id)->firstOrFail();
+        $settingB->update([
+            'store_display_name' => 'SOFT GUITAR STORE',
+            'header_text' => 'Terima Kasih Atas Kunjungan Anda',
+            'footer_text' => 'Footer Soft Guitar',
+            'invoice_footer_notes' => null,
+            'category_settings' => $blankCats,
+        ]);
+
+        // Live fallback while still blank
+        $this->assertSame('SOFT GUITAR STORE', $settingB->getCategoryConfig('struk')['store_display_name']);
+        $this->assertSame('Terima Kasih Atas Kunjungan Anda', $settingB->getCategoryConfig('invoice')['header_text']);
+        $this->assertSame('Footer Soft Guitar', $settingB->getCategoryConfig('penawaran')['footer_text']);
+        $this->assertSame('', $settingB->getCategoryConfig('invoice')['invoice_footer_notes']);
+
+        // Intentional blank header_text on Branch A must NOT fall back
+        $this->assertSame('', $settingA->getCategoryConfig('struk')['header_text']);
+
+        // Repair both branches via ProvisionBranchReceiptSetting(..., repairIfBlank: true)
+        $provisioner = app(ProvisionBranchReceiptSetting::class);
+        $provisioner->execute($branchA, repairIfBlank: true);
+        $provisioner->execute($branchB, repairIfBlank: true);
+
+        $settingA->refresh();
+        $settingB->refresh();
+
+        $this->assertSame('Footer Cabang Utama', $settingA->getCategoryConfig('struk')['footer_text']);
+        $this->assertSame('BCA 8855124927 an MERDI HANDIKA', $settingA->getCategoryConfig('invoice')['invoice_footer_notes']);
+        $this->assertSame('', $settingA->getCategoryConfig('struk')['header_text']);
+
+        foreach (array_keys(ReceiptSetting::CATEGORIES) as $catKey) {
+            $cfg = $settingB->category_settings[$catKey] ?? [];
+            $this->assertSame('SOFT GUITAR STORE', $cfg['store_display_name'] ?? null);
+            $this->assertSame('Terima Kasih Atas Kunjungan Anda', $cfg['header_text'] ?? null);
+            $this->assertSame('Footer Soft Guitar', $cfg['footer_text'] ?? null);
+            $this->assertSame('', $cfg['invoice_footer_notes'] ?? null);
+        }
     }
 }
 

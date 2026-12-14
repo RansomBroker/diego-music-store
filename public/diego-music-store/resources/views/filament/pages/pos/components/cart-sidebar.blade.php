@@ -160,6 +160,18 @@
                     <span>Tambah Produk</span>
                 </button>
 
+                @if ($canPosTransactions)
+                    <!-- Tombol Daftar Transaksi -->
+                    <a
+                        href="/pos/transactions?fromDate={{ now()->format('Y-m-d') }}&toDate={{ now()->format('Y-m-d') }}"
+                        title="Daftar Transaksi Hari Ini"
+                        class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 dark:bg-indigo-600 dark:hover:bg-indigo-500 text-white font-bold transition-all active:scale-[0.98] flex-shrink-0 border border-indigo-500/30 shadow-xs text-xs"
+                    >
+                        <i class="ph-bold ph-list-dashes text-sm"></i>
+                        <span>Daftar Transaksi</span>
+                    </a>
+                @endif
+
                 <!-- Tombol Dropdown Option -->
                 <div
                     class="relative"
@@ -196,17 +208,6 @@
                     >
                         <!-- Grup Aksi Transaksi -->
                         <div class="px-1.5 space-y-0.5">
-                            @if ($canPosTransactions)
-                                <a
-                                    href="/pos/transactions?fromDate={{ now()->format('Y-m-d') }}&toDate={{ now()->format('Y-m-d') }}"
-                                    @click="moreOpen = false"
-                                    class="w-full px-2.5 py-2 rounded-lg text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700/70 flex items-center gap-2.5 transition-colors"
-                                >
-                                    <i class="ph-bold ph-list-dashes text-base text-indigo-500 dark:text-indigo-400"></i>
-                                    <span>Transaksi</span>
-                                </a>
-                            @endif
-
                             @if ($canPosHold)
                                 <button
                                     type="button"

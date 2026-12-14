@@ -60,7 +60,7 @@
                                 <x-pos.table.td rowspan="{{ $item['rowspan'] }}" class="font-bold text-slate-900 dark:text-white whitespace-nowrap border-r border-slate-400 dark:border-slate-600 align-top">
                                     {{ $item['invoice_date'] }}
                                     @if (!empty($item['invoice_time']))
-                                        <span class="ml-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400">{{ $item['invoice_time'] }}</span>
+                                        <span class="block mt-0.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400">{{ $item['invoice_time'] }}</span>
                                     @endif
                                 </x-pos.table.td>
                                 <x-pos.table.td rowspan="{{ $item['rowspan'] }}" class="font-bold text-slate-900 dark:text-white whitespace-nowrap border-r border-slate-400 dark:border-slate-600 align-top">
@@ -167,7 +167,7 @@
                             <x-pos.table.td class="font-bold text-slate-800 dark:text-slate-200 whitespace-nowrap">
                                 {{ $nota['date'] }}
                                 @if (!empty($nota['invoice_time']))
-                                    <span class="ml-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400">{{ $nota['invoice_time'] }}</span>
+                                    <span class="block mt-0.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400">{{ $nota['invoice_time'] }}</span>
                                 @endif
                             </x-pos.table.td>
                             <x-pos.table.td class="font-bold text-slate-900 dark:text-white"><span class="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-bold text-slate-800 dark:text-slate-200">{{ $nota['sale_category'] }}</span></x-pos.table.td>
