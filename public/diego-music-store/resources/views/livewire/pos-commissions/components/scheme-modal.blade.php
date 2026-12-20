@@ -4,7 +4,7 @@
     title="{{ $editingSchemeId ? 'Edit Skema Komisi' : 'Tambah Skema Komisi Baru' }}"
     subtitle="Atur kriteria kalkulasi komisi sales untuk cabang dan produk/kategori"
     icon="ph-percent"
-    maxWidth="md"
+    maxWidth="lg"
 >
     <form wire:submit.prevent="saveScheme" class="space-y-4">
         <!-- Nama Skema -->
@@ -137,6 +137,75 @@
             placeholder="0"
             icon="ph-chart-line-up"
         />
+
+        <!-- Tingkatan / Tier Komisi (Opsional - Non-Stacking) -->
+        <div class="p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950/60 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-200">
+                        Tingkatan / Tier Komisi (Opsional — Non-Stacking)
+                    </label>
+                    <p class="text-[10px] text-slate-500 dark:text-slate-400">
+                        Hanya 1 tier tertinggi yang tercapai yang dipakai (tier di bawahnya otomatis hangus, tidak dobel).
+                    </p>
+                </div>
+                <x-pos.utility.button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    icon="ph-plus"
+                    wire:click="addSchemeTierRow"
+                >
+                    Tambah Tier
+                </x-pos.utility.button>
+            </div>
+
+            @if (!empty($schemeTiers))
+                <div class="space-y-2">
+                    @foreach ($schemeTiers as $idx => $tierRow)
+                        <div class="grid grid-cols-12 gap-2 items-end bg-white dark:bg-slate-900 p-2 rounded-lg border border-slate-200 dark:border-slate-800">
+                            <div class="col-span-4">
+                                <x-pos.form.input
+                                    label="Nama Tier"
+                                    model="schemeTiers.{{ $idx }}.name"
+                                    placeholder="Tier {{ $idx + 1 }}"
+                                    size="sm"
+                                />
+                            </div>
+                            <div class="col-span-4">
+                                <x-pos.form.input
+                                    label="Min. Omzet (Rp)"
+                                    type="currency"
+                                    model="schemeTiers.{{ $idx }}.min_monthly_sales"
+                                    placeholder="45.000.000"
+                                    size="sm"
+                                />
+                            </div>
+                            <div class="col-span-3">
+                                <x-pos.form.input
+                                    label="{{ $calculationType === 'percentage' ? 'Tarif (%)' : 'Nominal (Rp)' }}"
+                                    type="number"
+                                    step="0.01"
+                                    model="schemeTiers.{{ $idx }}.rate"
+                                    placeholder="0.25"
+                                    size="sm"
+                                />
+                            </div>
+                            <div class="col-span-1 flex justify-end pb-0.5">
+                                <x-pos.utility.button
+                                    type="button"
+                                    variant="danger"
+                                    size="sm"
+                                    icon="ph-trash"
+                                    wire:click="removeSchemeTierRow({{ $idx }})"
+                                    title="Hapus Tier"
+                                />
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+            @endif
+        </div>
 
         <!-- Status Aktif Toggle -->
         <x-pos.form.toggle

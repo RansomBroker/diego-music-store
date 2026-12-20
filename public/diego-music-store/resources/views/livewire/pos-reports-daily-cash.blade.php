@@ -54,13 +54,10 @@
                         </div>
                     </div>
 
-                    <!-- Common Filter Toolbar Card -->
-                    @include('livewire.pos-reports-daily-cash.components.filter-card')
-
                     <!-- KPI Cards -->
                     @include('livewire.pos-reports-daily-cash.components.summary-cards')
 
-                    <!-- Table Card -->
+                    <!-- Table Card (with integrated Filter Toolbar) -->
                     @include('livewire.pos-reports-daily-cash.components.cash-table')
 
                 </div>

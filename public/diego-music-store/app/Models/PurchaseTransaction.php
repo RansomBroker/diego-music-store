@@ -19,6 +19,7 @@ class PurchaseTransaction extends Model
         'branch_id',
         'warehouse_id',
         'purchase_type', // Tunai, Kredit
+        'payment_account_id',
         'invoice_number',
         'delivery_note_number',
         'invoice_date',
@@ -117,6 +118,11 @@ class PurchaseTransaction extends Model
     public function supplier(): BelongsTo
     {
         return $this->belongsTo(Supplier::class);
+    }
+
+    public function paymentAccount(): BelongsTo
+    {
+        return $this->belongsTo(Account::class, 'payment_account_id');
     }
 
     public function branch(): BelongsTo

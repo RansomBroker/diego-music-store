@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -71,6 +72,36 @@ class CashTransaction extends Model
     public function poster(): BelongsTo
     {
         return $this->belongsTo(User::class, 'posted_by');
+    }
+
+    /**
+     * Scope to transactions belonging exclusively to Front Office petty-cash cashier sessions,
+     * excluding Backoffice entries (cash_session_id IS NULL) and Bank accounts (1112% / 1-11%).
+     */
+    public function scopeFrontOfficePettyCash(Builder $query): Builder
+    {
+        $isBankAccount = static function (Builder $accountQuery): void {
+            $accountQuery->where(function (Builder $q): void {
+                $q->where('code', 'like', '1112%')
+                    ->orWhere('code', 'like', '1-11%')
+                    ->orWhereRaw("LOWER(COALESCE(account_subtype, '')) = ?", ['bank']);
+            });
+        };
+
+        $inTypes = ['in', 'inflow', 'cash_in'];
+
+        return $query
+            ->whereNotNull('cash_session_id')
+            ->where(function (Builder $q) use ($inTypes, $isBankAccount): void {
+                $q->where(function (Builder $inQ) use ($inTypes, $isBankAccount): void {
+                    $inQ->whereIn('type', $inTypes)
+                        ->whereDoesntHave('destinationAccount', $isBankAccount);
+                })->orWhere(function (Builder $outQ) use ($inTypes, $isBankAccount): void {
+                    $outQ->where(function (Builder $typeQ) use ($inTypes): void {
+                        $typeQ->whereNotIn('type', $inTypes)->orWhereNull('type');
+                    })->whereDoesntHave('sourceAccount', $isBankAccount);
+                });
+            });
     }
 
     public static function generateTransactionNo(?int $branchId = null): string

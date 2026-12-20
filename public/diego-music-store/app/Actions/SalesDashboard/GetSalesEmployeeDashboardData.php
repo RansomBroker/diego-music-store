@@ -46,7 +46,9 @@ class GetSalesEmployeeDashboardData
                 ?: \App\Models\Branch::first()?->id;
         }
 
-        $activeSchemes = CommissionScheme::where('is_active', true)
+        $activeSchemes = CommissionScheme::with('employees')
+            ->where('is_active', true)
+            ->where(fn ($q) => $q->where('applies_to', '!=', 'product')->orWhereNull('applies_to'))
             ->where(function ($q) use ($employeeId, $branchId) {
                 if ($employeeId) {
                     $q->where('employee_id', $employeeId)
@@ -67,12 +69,30 @@ class GetSalesEmployeeDashboardData
                       ->whereDoesntHave('employees');
                 });
             })
+            ->orderByDesc('id')
             ->get();
 
+        // Prioritize employee-specific scheme before branch/global fallback
+        $primaryScheme = null;
+        if ($employeeId) {
+            $primaryScheme = $activeSchemes->first(
+                fn ($s) => (int) $s->employee_id === (int) $employeeId
+                    || $s->employees->contains('id', $employeeId)
+            );
+        }
+        if (! $primaryScheme) {
+            $primaryScheme = $activeSchemes->first(
+                fn ($s) => $s->employee_id === null && $s->employees->isEmpty()
+            ) ?: $activeSchemes->first();
+        }
+
+        $primaryTiers = $primaryScheme ? $primaryScheme->getNormalizedTiers() : [];
         $targetSchemes = $activeSchemes->filter(fn($s) => (float)$s->min_monthly_sales_target > 0)->sortBy('min_monthly_sales_target');
 
         $monthlyTarget = 25000000.0; // Default target
-        if ($targetSchemes->isNotEmpty()) {
+        if (! empty($primaryTiers)) {
+            $monthlyTarget = (float) $primaryTiers[0]['min_monthly_sales'];
+        } elseif ($targetSchemes->isNotEmpty()) {
             $monthlyTarget = (float) $targetSchemes->first()->min_monthly_sales_target;
         }
 
@@ -121,16 +141,42 @@ class GetSalesEmployeeDashboardData
         // 4. Sisa Target Unlock Tier Komisi Berdasarkan Skema Riil
         $customTiers = [];
         $tierIndex = 1;
-        foreach ($targetSchemes as $ts) {
-            $customTiers[] = [
-                'tier'      => $tierIndex++,
-                'name'      => $ts->name,
-                'min_sales' => (float) $ts->min_monthly_sales_target,
-                'rate'      => (float) $ts->rate,
-            ];
+        if (! empty($primaryTiers)) {
+            foreach ($primaryTiers as $pt) {
+                $customTiers[] = [
+                    'tier'      => $tierIndex++,
+                    'name'      => $pt['name'],
+                    'min_sales' => (float) $pt['min_monthly_sales'],
+                    'rate'      => (float) $pt['rate'],
+                ];
+            }
+        } else {
+            foreach ($targetSchemes as $ts) {
+                $customTiers[] = [
+                    'tier'      => $tierIndex++,
+                    'name'      => $ts->name,
+                    'min_sales' => (float) $ts->min_monthly_sales_target,
+                    'rate'      => (float) $ts->rate,
+                ];
+            }
         }
-        $baseRate = (float) ($activeSchemes->first()?->rate ?? 0.0);
+
+        // Only apply base rate when scheme has no minimum monthly target/tier requirement
+        $baseRate = empty($customTiers) ? (float) ($primaryScheme?->rate ?? 0.0) : 0.0;
         $tierInfo = SalesEmployeeDashboardHelper::calculateCommissionTierProgress($monthlySales, !empty($customTiers) ? $customTiers : null, $baseRate);
+
+        $isCommissionLocked = (bool) ($tierInfo['is_locked'] ?? false);
+        $firstTierRate = (float) ($tierInfo['first_tier_rate'] ?? 0.0);
+        $estimatedCommission = ($isCommissionLocked && $firstTierRate > 0)
+            ? (float) round($monthlySales * ($firstTierRate / 100))
+            : $monthlyCommission;
+
+        $commissionStatus = [
+            'is_locked'        => $isCommissionLocked,
+            'estimated_amount' => $estimatedCommission,
+            'unlock_target'    => (float) (($tierInfo['first_tier_target'] ?? 0.0) ?: $monthlyTarget),
+            'first_tier_rate'  => $firstTierRate,
+        ];
 
         // 5. Leaderboard Top 3 Sales
         $leaderboard = $this->getTopSalesLeaderboard($startOfMonth, $endOfMonth);
@@ -160,6 +206,7 @@ class GetSalesEmployeeDashboardData
                 'status'           => $dailyStatus,
             ],
             'monthlyCommission'      => $monthlyCommission,
+            'commissionStatus'       => $commissionStatus,
             'tierInfo'               => $tierInfo,
             'leaderboard'            => $leaderboard,
             'focusProducts'          => $focusProducts,

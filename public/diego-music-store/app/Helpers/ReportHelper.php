@@ -374,7 +374,8 @@ class ReportHelper
      */
     public static function getDailyCashReport(?string $dateFrom, ?string $dateTo, ?int $branchId = null): array
     {
-        $query = CashTransaction::with(['creator', 'user', 'cashSession.branch', 'sourceAccount', 'destinationAccount'])
+        $query = CashTransaction::frontOfficePettyCash()
+            ->with(['creator', 'user', 'cashSession.branch', 'sourceAccount', 'destinationAccount'])
             ->where(function ($q) {
                 $q->where('status', 'posted')->orWhereNull('status');
             });

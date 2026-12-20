@@ -29,6 +29,18 @@ class CreatePurchaseTransaction
                 $transactionNo = PurchaseTransaction::generateTransactionNo();
             }
 
+            $paymentAccountId = ($data['purchase_type'] ?? null) === PurchaseTransaction::TYPE_TUNAI && ! empty($data['payment_account_id'])
+                ? (int) $data['payment_account_id']
+                : null;
+            if ($paymentAccountId !== null) {
+                $validPaymentAccount = \App\Helpers\AccountHelper::cashAndBankQuery((int) $data['branch_id'])
+                    ->where('id', $paymentAccountId)
+                    ->exists();
+                if (! $validPaymentAccount) {
+                    throw new \InvalidArgumentException('Akun Kas/Bank pembayaran tidak valid untuk cabang yang dipilih.');
+                }
+            }
+
             // 1. Create the base record
             $pt = PurchaseTransaction::create([
                 'transaction_no' => $transactionNo,
@@ -38,6 +50,7 @@ class CreatePurchaseTransaction
                 'branch_id' => $data['branch_id'],
                 'warehouse_id' => $data['warehouse_id'] ?? $data['branch_id'], // fallback to branch if warehouse is empty
                 'purchase_type' => $data['purchase_type'],
+                'payment_account_id' => $paymentAccountId,
                 'invoice_number' => $data['invoice_number'] ?? null,
                 'delivery_note_number' => $data['delivery_note_number'] ?? null,
                 'invoice_date' => $data['invoice_date'] ?? null,
@@ -95,6 +108,11 @@ class CreatePurchaseTransaction
                 $updateMaster = (bool) ($item['update_cost_price'] ?? false);
                 if ($updateMaster && $variant && $sellingPrice !== null && $sellingPrice > 0 && $pt->branch_id) {
                     $this->syncBranchSellingPrice($variant, (int) $pt->branch_id, $sellingPrice);
+                }
+
+                if ($updateMaster && $variant && $pt->branch_id && ! empty($item['pending_tier_prices']) && is_array($item['pending_tier_prices'])) {
+                    app(\App\Actions\Product\UpdateProductVariantTierPrices::class)
+                        ->execute($variant->id, $item['pending_tier_prices'], (int) $pt->branch_id);
                 }
 
                 $subtotal += $itemSubtotalBeforeTax;

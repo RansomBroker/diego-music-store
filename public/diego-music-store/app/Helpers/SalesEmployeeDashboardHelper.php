@@ -69,11 +69,17 @@ class SalesEmployeeDashboardHelper
             $tierProgress = 100;
         }
 
+        $isLocked = ($currentTier === null && $defaultBaseRate <= 0.0 && !empty($tiers));
         $currentRate = $currentTier ? (float) $currentTier['rate'] : $defaultBaseRate;
-        $currentTierName = $currentTier ? $currentTier['name'] : ($defaultBaseRate > 0 ? 'Tier Dasar' : 'Belum Capai Tier Min.');
+        $currentTierName = $currentTier
+            ? $currentTier['name']
+            : ($defaultBaseRate > 0 ? 'Tier Dasar' : 'Terkunci');
         $maxTierName = end($tiers)['name'] ?? 'Maksimum';
 
         return [
+            'is_locked'         => $isLocked,
+            'first_tier_rate'   => (float) ($tiers[0]['rate'] ?? 0.0),
+            'first_tier_target' => (float) ($tiers[0]['min_sales'] ?? 0.0),
             'current_tier'      => $currentTierName,
             'current_rate'      => $currentRate,
             'next_tier'         => $nextTier ? $nextTier['name'] : "Maksimum Tier ({$maxTierName})",

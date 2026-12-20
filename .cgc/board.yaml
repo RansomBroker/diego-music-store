@@ -18,7 +18,7 @@ columns:
 - id: done
   label: Done
   description: Selesai & terverifikasi
-next_task_number: 44
+next_task_number: 47
 tasks:
 - id: TASK-001
   prd_id: PRD-001-sensor-harga-menyeluruh-front-office-sesuai-pric
@@ -20352,4 +20352,1635 @@ tasks:
     submitted_at: '2026-12-14T01:30:54.325724+00:00'
   created_at: '2026-12-14T01:29:39.694412+00:00'
   updated_at: '2026-12-14T01:30:59.475883+00:00'
-updated_at: '2026-12-14T01:30:59.483385+00:00'
+- id: TASK-044
+  prd_id: PRD-044-komisi-sales-bertingkat-non-stacking-multi-tier-
+  epic_id: ''
+  title: Komisi Sales Bertingkat (Non-Stacking Multi-Tier) & Status Terkunci Dashboard
+    Sales
+  summary: 'Mendukung skema komisi sales bertingkat (non-stacking tier) di dalam satu
+    skema komisi: saat sales menembus tier lebih tinggi (mis. Tier 2 0.35%), tier
+    bawah (Tier 1 0.25%) hangus agar tidak terjadi komisi dobel, serta menampilkan
+    status te'
+  status: done
+  priority: high
+  assignee: ''
+  claimed_by: ''
+  claimed_at: ''
+  entities:
+  - CommissionScheme
+  - SalesCommissionLog
+  - Sale
+  affected_pages:
+  - surface: 'Filament Resource: CommissionSchemeResource'
+    surface_type: filament_resource
+    path: app/Filament/Resources/CommissionSchemes/CommissionSchemeResource.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - CommissionScheme
+    - SaleCategory
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    - min_monthly_sales_target
+    - name
+    - rate
+    lines:
+    - 22
+    - 113
+    - 128
+  - surface: 'Livewire: PosCommissions'
+    surface_type: livewire_component
+    path: app/Livewire/PosCommissions.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - CommissionScheme
+    - SaleCategory
+    - SalesCommissionLog
+    - commission_scheme_employee
+    access_types:
+    - READS
+    - WRITES
+    matched_fields:
+    - branch_id
+    - commission_amount
+    - min_monthly_sales_target
+    - name
+    - rate
+    lines:
+    - 92
+    - 101
+    - 158
+    - 208
+    - 231
+  - surface: 'Action/Service: GetSalesEmployeeDashboardData'
+    surface_type: action_service
+    path: app/Actions/SalesDashboard/GetSalesEmployeeDashboardData.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - CommissionScheme
+    - Sale
+    - SalesCommissionLog
+    access_types:
+    - READS
+    matched_fields:
+    - branch_id
+    - commission_amount
+    - grand_total
+    - invoice_date
+    - min_monthly_sales_target
+    - rate
+    - sales_rep_id
+    - status
+    lines:
+    - 45
+    - 49
+    - 79
+    - 82
+    - 88
+  - surface: 'Filament Resource: SalesCommissionResource'
+    surface_type: filament_resource
+    path: app/Filament/Resources/SalesCommissions/SalesCommissionResource.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - SalesCommissionLog
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - commission_amount
+    lines:
+    - 25
+    - 84
+    - 95
+  - surface: 'Livewire: FrontOfficeDashboard'
+    surface_type: livewire_component
+    path: app/Livewire/FrontOfficeDashboard.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - CommissionScheme
+    - SalesCommissionLog
+    access_types:
+    - READS
+    matched_fields:
+    - commission_amount
+    - min_monthly_sales_target
+    lines:
+    - 91
+    - 96
+    - 102
+  - surface: 'Action/Service: ApproveGroupCommission'
+    surface_type: action_service
+    path: app/Actions/Commission/ApproveGroupCommission.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - SalesCommissionLog
+    access_types:
+    - WRITES
+    matched_fields:
+    - commission_amount
+    lines:
+    - 48
+  - surface: 'Action/Service: CalculateSaleCommission'
+    surface_type: action_service
+    path: app/Actions/Commission/CalculateSaleCommission.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - CommissionScheme
+    - Sale
+    - SalesCommissionLog
+    access_types:
+    - READS
+    - WRITES
+    matched_fields:
+    - branch_id
+    - commission_amount
+    - grand_total
+    - invoice_date
+    - invoice_number
+    - notes
+    - rate
+    - status
+    lines:
+    - 16
+    - 18
+    - 19
+    - 21
+    - 28
+  - surface: 'Action/Service: EvaluateGroupCommission'
+    surface_type: action_service
+    path: app/Actions/Commission/EvaluateGroupCommission.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Sale
+    - SalesCommissionLog
+    access_types:
+    - READS
+    matched_fields:
+    - commission_amount
+    - grand_total
+    - sales_rep_id
+    - status
+    lines:
+    - 56
+    - 63
+  - surface: 'Action/Service: RecalculateCommissionRecap'
+    surface_type: action_service
+    path: app/Actions/Commission/RecalculateCommissionRecap.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - SalesCommissionLog
+    access_types:
+    - READS
+    matched_fields:
+    - commission_amount
+    lines:
+    - 32
+  - surface: 'Action/Service: GenerateMonthlyPayroll'
+    surface_type: action_service
+    path: app/Actions/Payroll/GenerateMonthlyPayroll.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - SalesCommissionLog
+    access_types:
+    - READS
+    matched_fields:
+    - commission_amount
+    lines:
+    - 70
+  - surface: 'Filament Resource: FocusProductResource'
+    surface_type: filament_resource
+    path: app/Filament/Resources/FocusProductResource.php
+    stack: laravel
+    confidence: medium
+    match_level: entity_usage
+    matched_entities:
+    - Sale
+    - SaleItem
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    - product_variant_id
+    - status
+    lines:
+    - 276
+    - 278
+  - surface: 'Filament Page: ListSalesReturns'
+    surface_type: filament_page
+    path: app/Filament/Resources/SalesReturns/Pages/ListSalesReturns.php
+    stack: laravel
+    confidence: medium
+    match_level: entity_usage
+    matched_entities:
+    - Sale
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    - id
+    - invoice_number
+    - reason
+    - return_items
+    - sale_id
+    - status
+    lines:
+    - 34
+    - 66
+  - surface: 'Livewire: POS'
+    surface_type: livewire_component
+    path: app/Livewire/POS.php
+    stack: laravel
+    confidence: medium
+    match_level: entity_usage
+    matched_entities:
+    - Sale
+    - SaleCategory
+    - SalesQuotation
+    access_types:
+    - READS
+    matched_fields:
+    - branch_id
+    - cash_session_id
+    - customer_id
+    - customer_name
+    - discount_amount
+    - discount_type
+    - discount_value
+    - grand_total
+    lines:
+    - 192
+    - 226
+    - 447
+    - 1181
+    - 1245
+  - surface: 'Livewire: POSCashSession'
+    surface_type: livewire_component
+    path: app/Livewire/POSCashSession.php
+    stack: laravel
+    confidence: medium
+    match_level: entity_usage
+    matched_entities:
+    - Sale
+    access_types:
+    - READS
+    matched_fields:
+    - branch_id
+    - cash_session_id
+    - grand_total
+    - notes
+    - status
+    lines:
+    - 504
+  - surface: 'Livewire: POSTransactions'
+    surface_type: livewire_component
+    path: app/Livewire/POSTransactions.php
+    stack: laravel
+    confidence: medium
+    match_level: entity_usage
+    matched_entities:
+    - Sale
+    access_types:
+    - READS
+    matched_fields:
+    - branch_id
+    - cash_session_id
+    - customer_id
+    - invoice_date
+    - invoice_number
+    - payment_method
+    - status
+    lines:
+    - 33
+    - 37
+    - 43
+    - 188
+    - 216
+  - surface: 'Livewire: PosBranchPerformance'
+    surface_type: livewire_component
+    path: app/Livewire/PosBranchPerformance.php
+    stack: laravel
+    confidence: medium
+    match_level: entity_usage
+    matched_entities:
+    - Sale
+    - SaleItem
+    access_types:
+    - READS
+    matched_fields:
+    - branch_id
+    - cogs_total
+    - grand_total
+    - payment_method
+    - quantity
+    - sale_id
+    - status
+    lines:
+    - 75
+    - 87
+    - 131
+    - 148
+    - 157
+  - surface: 'Livewire: PosCustomerPayments'
+    surface_type: livewire_component
+    path: app/Livewire/PosCustomerPayments.php
+    stack: laravel
+    confidence: medium
+    match_level: entity_usage
+    matched_entities:
+    - Sale
+    access_types:
+    - READS
+    matched_fields:
+    - branch_id
+    - customer_id
+    - grand_total
+    - invoice_date
+    - invoice_number
+    - notes
+    - payment_method
+    - status
+    lines:
+    - 164
+    - 296
+    - 335
+    - 432
+    - 472
+  - surface: 'Livewire: PosPaymentMethods'
+    surface_type: livewire_component
+    path: app/Livewire/PosPaymentMethods.php
+    stack: laravel
+    confidence: medium
+    match_level: entity_usage
+    matched_entities:
+    - Sale
+    access_types:
+    - READS
+    matched_fields:
+    - branch_id
+    - payment_method
+    lines:
+    - 194
+  - surface: 'Livewire: PosReports'
+    surface_type: livewire_component
+    path: app/Livewire/PosReports.php
+    stack: laravel
+    confidence: medium
+    match_level: entity_usage
+    matched_entities:
+    - Sale
+    - SaleCategory
+    access_types:
+    - READS
+    matched_fields:
+    - branch_id
+    - name
+    - sale_category
+    - show_in_sales_report_default
+    lines:
+    - 76
+    - 91
+    - 231
+    - 240
+  - surface: 'Livewire: PosReportsArAging'
+    surface_type: livewire_component
+    path: app/Livewire/PosReportsArAging.php
+    stack: laravel
+    confidence: medium
+    match_level: entity_usage
+    matched_entities:
+    - Sale
+    access_types:
+    - READS
+    matched_fields:
+    - branch_id
+    - invoice_date
+    lines:
+    - 53
+    - 73
+    - 93
+  checklist:
+  - text: Skema komisi mendukung multi-tier (Tier 1, Tier 2, dst.) di dalam 1 skema
+      di Front Office (`PosCommissions`) & Backoffice (`CommissionSchemeResource`)
+    done: true
+  - text: Kalkulasi komisi memakai 1 tier tertinggi yang tercapai (tier bawah hangus,
+      tidak dobel); bila omzet bulanan belum mencapai Tier 1, komisi terkunci (0 cair)
+    done: true
+  - text: Saat omzet bulanan menembus Tier 1 atau naik ke Tier 2, seluruh log pending
+      bulan berjalan otomatis tersinkron ke rate tier tertinggi
+    done: true
+  - text: Kartu Komisi Penjualan Bulan Ini di Dashboard Sales tampil abu-abu/terkunci
+      dengan estimasi potensi saat Tier 1 belum tercapai, dan aktif berwarna saat
+      sudah unlock
+    done: true
+  - text: Test otomatis mencakup skenario 2 cabang (isolasi cabang), belum capai Tier
+      1, unlock Tier 1, naik Tier 2 (Tier 1 hangus), dan backward compatibility skema
+      tanpa tier
+    done: true
+  revisions:
+  - author: ai
+    type: status_note
+    message: Memulai implementasi komisi bertingkat (non-stacking multi-tier) dan
+      status terkunci di Dashboard Sales.
+    created_at: '2026-12-18T09:34:52.964881+00:00'
+  test_evidence:
+  - changed_files:
+    - database/migrations/2026_12_18_100000_add_tiers_to_commission_schemes_table.php
+    - app/Models/CommissionScheme.php
+    - app/Actions/Commission/CalculateSaleCommission.php
+    - app/Actions/Commission/RecalculateCommissionRecap.php
+    - app/Helpers/SalesEmployeeDashboardHelper.php
+    - app/Actions/SalesDashboard/GetSalesEmployeeDashboardData.php
+    - resources/views/livewire/sales-employee-dashboard-widgets/components/kpi-cards.blade.php
+    - app/Livewire/PosCommissions.php
+    - resources/views/livewire/pos-commissions/components/scheme-modal.blade.php
+    - resources/views/livewire/pos-commissions/components/schemes-table.blade.php
+    - app/Filament/Resources/CommissionSchemes/CommissionSchemeResource.php
+    - tests/Feature/Actions/TieredCommissionTest.php
+    test_summary: PHPUnit CalculateSaleCommissionTest, RecalculateCommissionRecapTest,
+      TieredCommissionTest, dan GetSalesEmployeeDashboardDataTest lulus (7 tests,
+      51 assertions). Syntax PHP dan Blade view:cache lulus tanpa error.
+    impact_verified:
+    - note: Mendukung input & tampilan multi-tier dalam 1 skema serta tombol Hitung
+        Ulang Skema
+      path: app/Livewire/PosCommissions.php
+      surface: Manajemen Komisi Sales (Front Office)
+      verified: true
+    - note: Mendukung Repeater tiers pada form & ringkasan tier di tabel Skema Komisi
+      path: app/Filament/Resources/CommissionSchemes/CommissionSchemeResource.php
+      surface: Skema & Aturan Komisi (Backoffice Filament)
+      verified: true
+    - note: Menampilkan status terkunci hitam-putih dengan estimasi potensi saat Tier
+        1 belum tercapai, serta aktif saat unlock
+      path: resources/views/livewire/sales-employee-dashboard-widgets/components/kpi-cards.blade.php
+      surface: Dashboard Sales (KPI Card Komisi)
+      verified: true
+    submitted_at: '2026-12-18T09:36:39.430100+00:00'
+  created_at: '2026-12-18T09:33:43.505346+00:00'
+  updated_at: '2026-12-18T09:36:39.430130+00:00'
+- id: TASK-045
+  prd_id: PRD-045-validasi-inline-perubahan-harga-master-pricing-t
+  epic_id: ''
+  title: Validasi Inline Perubahan Harga Master & Pricing Tier pada Transaksi Pembelian
+  summary: Membuka edit bebas untuk Harga Beli, Harga Jual Dasar, dan Harga Pricing
+    Tier pada item Transaksi Pembelian, lalu menampilkan error/validasi inline per
+    item (dan mencegah simpan) apabila ada perubahan harga jual dasar atau harga tier
+    sementara toggle Update Master belum diaktifkan.
+  status: done
+  priority: high
+  task_type: improvement
+  assignee: ''
+  claimed_by: ''
+  claimed_at: ''
+  entities:
+  - PurchaseTransaction
+  - PurchaseTransactionDetail
+  - ProductVariant
+  - ProductBranchPrice
+  - PricingTier
+  - ProductTierPrice
+  affected_pages:
+  - surface: 'Contract (Resolusi Akun COA Dinamis (Tanpa Hardcode Nama/ID Akun) &
+      Jurnal Terisolasi Cabang): EnsureBranchCoaAccounts'
+    surface_type: domain_contract
+    path: app/Actions/Branch/EnsureBranchCoaAccounts.php
+    stack: guardrail
+    confidence: high
+    match_level: domain_contract
+    matched_entities: []
+    access_types:
+    - CONTRACT_REQUIRED
+    pinned: true
+    via: GR-ACCOUNTING-COA-DYNAMIC
+  - surface: 'Contract (Resolusi Akun COA Dinamis (Tanpa Hardcode Nama/ID Akun) &
+      Jurnal Terisolasi Cabang): AccountHelper'
+    surface_type: domain_contract
+    path: app/Helpers/AccountHelper.php
+    stack: guardrail
+    confidence: high
+    match_level: domain_contract
+    matched_entities: []
+    access_types:
+    - CONTRACT_REQUIRED
+    pinned: true
+    via: GR-ACCOUNTING-COA-DYNAMIC
+  - surface: 'Contract (Resolusi Akun COA Dinamis (Tanpa Hardcode Nama/ID Akun) &
+      Jurnal Terisolasi Cabang): Account'
+    surface_type: domain_contract
+    path: app/Models/Account.php
+    stack: guardrail
+    confidence: high
+    match_level: domain_contract
+    matched_entities: []
+    access_types:
+    - CONTRACT_REQUIRED
+    pinned: true
+    via: GR-ACCOUNTING-COA-DYNAMIC
+  - surface: 'Action/Service: CreatePurchaseTransaction'
+    surface_type: action_service
+    path: app/Actions/Procurement/CreatePurchaseTransaction.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - ProductBranchPrice
+    - ProductVariant
+    - PurchaseTransaction
+    - PurchaseTransactionDetail
+    access_types:
+    - READS
+    - WRITES
+    matched_fields:
+    - branch_id
+    - price
+    - selling_price
+    - update_cost_price
+    lines:
+    - 16
+    - 18
+    - 29
+    - 33
+    - 44
+  - surface: 'Action/Service: UpdatePurchaseTransaction'
+    surface_type: action_service
+    path: app/Actions/Procurement/UpdatePurchaseTransaction.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - ProductBranchPrice
+    - ProductVariant
+    - PurchaseTransaction
+    - PurchaseTransactionDetail
+    access_types:
+    - READS
+    - WRITES
+    matched_fields:
+    - branch_id
+    - price
+    - selling_price
+    - update_cost_price
+    lines:
+    - 17
+    - 19
+    - 21
+    - 58
+    - 89
+  - surface: 'Action/Service: PostPurchaseTransaction'
+    surface_type: action_service
+    path: app/Actions/Procurement/PostPurchaseTransaction.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - ProductBranchPrice
+    - PurchaseTransaction
+    - PurchaseTransactionDetail
+    access_types:
+    - READS
+    - WRITES
+    matched_fields:
+    - branch_id
+    - price
+    - update_cost_price
+    lines:
+    - 17
+    - 18
+    - 20
+    - 96
+    - 99
+  - surface: 'Filament Resource: ProductForm'
+    surface_type: filament_resource
+    path: app/Filament/Resources/Products/Schemas/ProductForm.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - PricingTier
+    - ProductVariant
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    - price
+    lines:
+    - 47
+    - 51
+    - 174
+    - 284
+    - 381
+  - surface: 'Filament Resource: PurchaseOrderForm'
+    surface_type: filament_resource
+    path: app/Filament/Resources/PurchaseOrders/Schemas/PurchaseOrderForm.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - ProductVariant
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - price
+    lines:
+    - 154
+    - 188
+    - 204
+    - 233
+  - surface: 'Filament Resource: PurchaseTransactionForm'
+    surface_type: filament_resource
+    path: app/Filament/Resources/PurchaseTransactions/Schemas/PurchaseTransactionForm.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - PricingTier
+    - ProductVariant
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    - price
+    lines:
+    - 290
+    - 324
+    - 340
+    - 369
+    - 531
+  - surface: 'Filament Resource: SalesInvoiceForm'
+    surface_type: filament_resource
+    path: app/Filament/Resources/SalesInvoices/Schemas/SalesInvoiceForm.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - ProductVariant
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - price
+    lines:
+    - 170
+    - 187
+    - 194
+    - 207
+  - surface: 'Filament Resource: SalesQuotationForm'
+    surface_type: filament_resource
+    path: app/Filament/Resources/SalesQuotations/Schemas/SalesQuotationForm.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - ProductVariant
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - price
+    lines:
+    - 150
+    - 167
+    - 174
+    - 187
+  - surface: 'Livewire: POS'
+    surface_type: livewire_component
+    path: app/Livewire/POS.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - PricingTier
+    - ProductVariant
+    access_types:
+    - READS
+    matched_fields:
+    - branch_id
+    - price
+    lines:
+    - 238
+    - 254
+    - 597
+    - 686
+    - 1274
+  - surface: 'Livewire: PosBarcodePrint'
+    surface_type: livewire_component
+    path: app/Livewire/PosBarcodePrint.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - ProductVariant
+    access_types:
+    - READS
+    matched_fields:
+    - price
+    lines:
+    - 74
+    - 155
+    - 262
+  - surface: 'Livewire: PosSalesQuotations'
+    surface_type: livewire_component
+    path: app/Livewire/PosSalesQuotations.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - ProductVariant
+    access_types:
+    - READS
+    matched_fields:
+    - price
+    lines:
+    - 232
+    - 538
+    - 550
+  - surface: 'Livewire: WithCartManagement'
+    surface_type: livewire_component
+    path: app/Livewire/Traits/POS/WithCartManagement.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - ProductVariant
+    access_types:
+    - READS
+    matched_fields:
+    - branch_id
+    - price
+    lines:
+    - 21
+    - 37
+    - 39
+    - 128
+    - 184
+  - surface: 'Blade View: filament.pages.reports.purchase-report'
+    surface_type: blade_view
+    path: resources/views/filament/pages/reports/purchase-report.blade.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - PurchaseTransaction
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - price
+    via: app/Filament/Pages/Reports/PurchaseReport.php
+  - surface: 'Blade View: livewire.pos-sales-quotations'
+    surface_type: blade_view
+    path: resources/views/livewire/pos-sales-quotations.blade.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - ProductVariant
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - price
+    via: app/Livewire/PosSalesQuotations.php
+  - surface: 'Export/Report: ReportHelper'
+    surface_type: export_report
+    path: app/Helpers/ReportHelper.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - ProductVariant
+    access_types:
+    - READS
+    matched_fields:
+    - price
+    lines:
+    - 434
+  - surface: 'Action/Service: SyncBranchDisplayHpp'
+    surface_type: action_service
+    path: app/Actions/Inventory/SyncBranchDisplayHpp.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - PricingTier
+    - ProductBranchPrice
+    - ProductTierPrice
+    - ProductVariant
+    access_types:
+    - READS
+    - WRITES
+    matched_fields:
+    - branch_id
+    - price
+    lines:
+    - 15
+    - 25
+    - 40
+    - 53
+    - 72
+  - surface: 'Action/Service: CreatePurchaseOrder'
+    surface_type: action_service
+    path: app/Actions/Procurement/CreatePurchaseOrder.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - ProductVariant
+    access_types:
+    - READS
+    matched_fields:
+    - price
+    lines:
+    - 73
+  - surface: 'Action/Service: GetProductPurchasePriceHistory'
+    surface_type: action_service
+    path: app/Actions/Procurement/GetProductPurchasePriceHistory.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - ProductVariant
+    - PurchaseTransaction
+    - PurchaseTransactionDetail
+    access_types:
+    - READS
+    matched_fields:
+    - branch_id
+    - price
+    lines:
+    - 46
+    - 57
+    - 59
+    - 191
+    - 192
+  - surface: 'Action/Service: UpdatePurchaseOrder'
+    surface_type: action_service
+    path: app/Actions/Procurement/UpdatePurchaseOrder.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - ProductVariant
+    access_types:
+    - READS
+    matched_fields:
+    - price
+    lines:
+    - 66
+  - surface: 'Action/Service: CreateProduct'
+    surface_type: action_service
+    path: app/Actions/Product/CreateProduct.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - ProductBranchPrice
+    - ProductVariant
+    access_types:
+    - WRITES
+    matched_fields:
+    - branch_id
+    - price
+    lines:
+    - 52
+    - 85
+    - 98
+    - 131
+    - 174
+  checklist:
+  - text: Input Harga Beli, Harga Jual Dasar, dan form harga di modal Pricing Tiers
+      selalu editable walau toggle 'Update Master?' belum aktif
+    done: true
+  - text: Perubahan harga di modal Pricing Tiers disimpan ke state baris item (draft)
+      dan hanya menulis ke master DB saat transaksi disimpan dengan 'Update Master?'
+      aktif
+    done: true
+  - text: Error inline tampil jelas di baris item saat Harga Jual Dasar berubah tetapi
+      'Update Master?' belum aktif
+    done: true
+  - text: Error inline tampil jelas di baris item saat minimal 1 Harga Pricing Tier
+      berubah tetapi 'Update Master?' belum aktif
+    done: true
+  - text: Form Transaksi Pembelian memblokir submit (validasi gagal) selama masih
+      ada item dengan perubahan harga yang belum mengaktifkan 'Update Master?'
+    done: true
+  - text: Ketika toggle 'Update Master?' diaktifkan (atau harga dikembalikan ke nilai
+      master), error inline hilang dan transaksi dapat disimpan serta memperbarui
+      harga master & tier cabang terkait
+    done: true
+  - text: Feature test mencakup skenario 2 cabang (isolasi cabang), validasi error
+      inline/submit ditolak saat toggle OFF, serta sukses update master & tier saat
+      toggle ON
+    done: true
+  - text: '[Guardrail GR-AUTO-BRANCH-PRICING] Harga Jual, Harga Beli & HPP Produk
+      Wajib Per Cabang: Dilarang membaca/menulis harga utama langsung dari kolom global
+      product_variants (price/cost_price/hpp) untuk shared SKU. Wajib gunakan ProductVariant::getBranchPricing($branchId),
+      priceForBranch($branchId), costPriceForBranch($branchId), dan hppForBranch($branchId).'
+    done: true
+  - text: '[Guardrail GR-AUTO-MULTI-BRANCH] Isolasi Ketat Multi-Cabang (Query, Dropdown,
+      Setting & Cache): Setiap query daftar, dropdown pilihan produk/kategori/tier
+      (termasuk PO, Pembelian, Transfer, & POS), validasi unique/exists, cache key,
+      dan provisioning cabang baru wajib ter-scope ke branch_id cabang aktif/terpilih.
+      Wajib sertakan test 2 cabang (Cabang A vs Cabang B).'
+    done: true
+  - text: '[Guardrail GR-ACCOUNTING-COA-DYNAMIC] Resolusi Akun COA Dinamis (Tanpa
+      Hardcode Nama/ID Akun) & Jurnal Terisolasi Cabang: Dilarang keras lookup akun
+      COA berdasarkan nama string mentah (Account::where(''name'', ...)) atau hardcode
+      account_id angka. Wajib resolve akun per branch_id berurutan via: (1) FK/setting
+      entitas (Branch/PaymentMethod/Product/Supplier/EnsureBranchCoaAccounts), (2)
+      AccountHelper::findByCode($code, $branchId), atau (3) classification/account_subtype
+      dengan is_header=false. Setiap jurnal wajib balanced (debit == credit), ter-scope
+      branch_id, dan menghormati MonthlyClosing.'
+    done: true
+  - text: 'Update PurchaseTransactionForm.php: buka readOnly/disabled pada price,
+      selling_price, dan modal view_pricing_tiers; simpan perubahan tier ke state
+      item (pending_tier_prices)'
+    done: true
+  - text: Tambahkan deteksi perubahan harga (selling_price & pending_tier_prices vs
+      master cabang) beserta tampilan error inline di baris item + validasi submit
+      Filament
+    done: true
+  - text: Update CreatePurchaseTransaction & UpdatePurchaseTransaction Action untuk
+      ikut mengeksekusi UpdateProductVariantTierPrices saat update_cost_price = true
+      dan pending_tier_prices tersedia (dalam DB::transaction)
+    done: true
+  - text: Update/tambahkan Feature Test (termasuk isolasi 2 cabang) dan verifikasi
+      seluruh test terkait lulus
+    done: true
+  revisions:
+  - author: ai
+    type: status_note
+    message: 'Konfirmasi user: perubahan Harga Beli juga ikut memicu error inline
+      wajib aktifkan Update Master?, sama seperti Harga Jual Dasar dan Harga Pricing
+      Tier.'
+    created_at: '2026-12-19T04:32:04.751213+00:00'
+  - author: ai
+    type: status_note
+    message: Mulai implementasi TASK-045 sesuai konfirmasi user (Harga Beli + Harga
+      Jual Dasar + Harga Pricing Tier).
+    created_at: '2026-12-19T04:32:05.334125+00:00'
+  test_evidence:
+  - changed_files:
+    - public/diego-music-store/app/Helpers/PurchasePriceChangeHelper.php
+    - public/diego-music-store/resources/views/backoffice/purchase-transactions/item-price-change-warning.blade.php
+    - public/diego-music-store/app/Filament/Resources/PurchaseTransactions/Schemas/PurchaseTransactionForm.php
+    - public/diego-music-store/app/Actions/Procurement/CreatePurchaseTransaction.php
+    - public/diego-music-store/app/Actions/Procurement/UpdatePurchaseTransaction.php
+    - public/diego-music-store/tests/Feature/PurchaseTransactionPricingTiersModalTest.php
+    test_summary: 'php -l passed on all 4 PHP files. PHPUnit: PurchaseTransactionPricingTiersModalTest
+      (5 tests), PurchaseTransactionSellingPriceUpdateTest (1 test), PurchaseOrderDownPaymentTest
+      (3 tests) -> 9 passed (76 assertions) in 5.83s. Includes 2-branch isolation
+      and censored tier exclusion checks.'
+    impact_verified:
+    - note: Editable price, selling_price, and draft pending_tier_prices modal with
+        inline warning banner and submit validation rule on update_cost_price.
+      path: app/Filament/Resources/PurchaseTransactions/Schemas/PurchaseTransactionForm.php
+      surface: 'Filament Resource: PurchaseTransactionForm'
+      verified: true
+    - note: Persists pending_tier_prices atomically via UpdateProductVariantTierPrices
+        only when update_cost_price = true and scoped to branch_id.
+      path: app/Actions/Procurement/CreatePurchaseTransaction.php
+      surface: 'Action/Service: CreatePurchaseTransaction'
+      verified: true
+    - note: Persists pending_tier_prices atomically via UpdateProductVariantTierPrices
+        only when update_cost_price = true and scoped to branch_id.
+      path: app/Actions/Procurement/UpdatePurchaseTransaction.php
+      surface: 'Action/Service: UpdatePurchaseTransaction'
+      verified: true
+    - note: Branch-scoped detection of buy price, base selling price, and non-censored
+        tier price changes.
+      path: app/Helpers/PurchasePriceChangeHelper.php
+      surface: 'Helper: PurchasePriceChangeHelper'
+      verified: true
+    submitted_at: '2026-12-19T04:33:11.627285+00:00'
+  - changed_files:
+    - .cgc/uat/TASK-045.mjs
+    test_summary: '[Business-Flow UAT TASK-045] FAILED: 3/4 steps (144.38s) | Videos:
+      1 file(s) | Screenshots: 1 file(s)'
+    impact_verified:
+    - path: .cgc/uat-evidence/TASK-045-recording.webm
+      verified: false
+      note: '[Video] Recording'
+    - path: .cgc/uat-evidence/TASK-045-01-inline-error-beli-jual.png
+      verified: false
+      note: 01 Inline Error Beli Jual
+    submitted_at: '2026-12-19T04:39:00.553921+00:00'
+  - changed_files:
+    - .cgc/uat/TASK-045.mjs
+    test_summary: '[Business-Flow UAT TASK-045] FAILED: 3/4 steps (119.08s) | Videos:
+      1 file(s) | Screenshots: 5 file(s)'
+    impact_verified:
+    - path: .cgc/uat-evidence/TASK-045-recording.webm
+      verified: false
+      note: '[Video] Recording'
+    - path: .cgc/uat-evidence/TASK-045-01-inline-error-beli-jual.png
+      verified: false
+      note: 01 Inline Error Beli Jual
+    - path: .cgc/uat-evidence/TASK-045-02-overlay-modal-tier.png
+      verified: false
+      note: 02 Overlay Modal Tier
+    - path: .cgc/uat-evidence/TASK-045-03-inline-error-tier-only.png
+      verified: false
+      note: 03 Inline Error Tier Only
+    - path: .cgc/uat-evidence/TASK-045-04-revert-clears-error.png
+      verified: false
+      note: 04 Revert Clears Error
+    - path: .cgc/uat-evidence/TASK-045-05-update-master-on-ready.png
+      verified: false
+      note: 05 Update Master On Ready
+    submitted_at: '2026-12-19T04:41:29.053692+00:00'
+  - changed_files:
+    - .cgc/uat/TASK-045.mjs
+    test_summary: '[Business-Flow UAT TASK-045] PASSED: 7/7 steps (94.6s) | COA/DB
+      Checks: 1/1 passed | Videos: 1 file(s) | Screenshots: 6 file(s)'
+    impact_verified:
+    - path: .cgc/uat-evidence/TASK-045-recording.webm
+      verified: true
+      note: '[Video] Rekaman Video UAT TASK-045'
+    - path: .cgc/uat-evidence/TASK-045-01-inline-error-beli-jual.png
+      verified: true
+      note: 'Test 1: Harga Beli & Jual berubah saat Update Master OFF -> error inline
+        tampil & Create diblokir'
+    - path: .cgc/uat-evidence/TASK-045-02-overlay-modal-tier.png
+      verified: true
+      note: 'Test 2: Modal Pricing Tiers tampil overlay di atas modal induk & tier
+        sensor disembunyikan'
+    - path: .cgc/uat-evidence/TASK-045-03-inline-error-tier-only.png
+      verified: true
+      note: 'Test 2: Hanya Pricing Tier berubah -> error inline tampil & Create diblokir
+        (DB belum berubah)'
+    - path: .cgc/uat-evidence/TASK-045-04-revert-clears-error.png
+      verified: true
+      note: 'Test 3 (Edge Case): Revert semua harga ke master -> error inline hilang
+        otomatis'
+    - path: .cgc/uat-evidence/TASK-045-05-update-master-on-ready.png
+      verified: true
+      note: 'Test 4: Update Master ON -> error inline hilang & siap simpan atomik'
+    - path: .cgc/uat-evidence/TASK-045-06-edit-validation-blocked.png
+      verified: true
+      note: 'Test 5 (Edge Case): Edit transaksi dengan Update Master OFF -> Save diblokir'
+    submitted_at: '2026-12-19T04:43:34.755608+00:00'
+  created_at: '2026-12-19T04:29:15.821825+00:00'
+  updated_at: '2026-12-19T04:43:34.755643+00:00'
+- id: TASK-046
+  prd_id: PRD-046-pilih-akun-kas-bank-pada-transaksi-pembelian-tun
+  epic_id: ''
+  title: Pilih Akun Kas/Bank pada Transaksi Pembelian Tunai
+  summary: Pada Transaksi Pembelian dengan Jenis Pembelian Tunai (Cash), pengguna
+    sebelumnya tidak diminta memilih akun Kas/Bank sehingga jurnal posting selalu
+    mengkredit akun default 111101001 (KAS).
+  status: testing
+  priority: medium
+  task_type: feature
+  assignee: ''
+  claimed_by: ''
+  claimed_at: ''
+  entities:
+  - PurchaseTransaction
+  - Account
+  - JournalEntry
+  affected_pages:
+  - surface: 'Action/Service: EnsureBranchCoaAccounts'
+    surface_type: action_service
+    path: app/Actions/Branch/EnsureBranchCoaAccounts.php
+    stack: laravel
+    confidence: high
+    match_level: domain_contract
+    matched_entities:
+    - Account
+    - JournalEntry
+    access_types:
+    - CONTRACT_REQUIRED
+    - READS
+    - WRITES
+    matched_fields:
+    - branch_id
+    lines:
+    - 64
+    - 65
+    - 103
+    - 107
+    - 412
+    pinned: true
+    via: GR-ACCOUNTING-COA-DYNAMIC
+  - surface: AccountHelper
+    surface_type: php_module
+    path: app/Helpers/AccountHelper.php
+    stack: laravel
+    confidence: high
+    match_level: domain_contract
+    matched_entities:
+    - Account
+    access_types:
+    - CONTRACT_REQUIRED
+    - READS
+    - WRITES
+    matched_fields:
+    - branch_id
+    lines:
+    - 59
+    - 85
+    - 94
+    - 106
+    - 124
+    pinned: true
+    via: GR-ACCOUNTING-COA-DYNAMIC
+  - surface: 'Contract (Resolusi Akun COA Dinamis (Tanpa Hardcode Nama/ID Akun) &
+      Jurnal Terisolasi Cabang): Account'
+    surface_type: domain_contract
+    path: app/Models/Account.php
+    stack: guardrail
+    confidence: high
+    match_level: domain_contract
+    matched_entities: []
+    access_types:
+    - CONTRACT_REQUIRED
+    pinned: true
+    via: GR-ACCOUNTING-COA-DYNAMIC
+  - surface: 'Filament Page: PurchaseReport'
+    surface_type: filament_page
+    path: app/Filament/Pages/Reports/PurchaseReport.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - PurchaseTransaction
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    - purchase_type
+    lines:
+    - 67
+  - surface: 'Filament Page: ListPurchaseReturns'
+    surface_type: filament_page
+    path: app/Filament/Resources/PurchaseReturns/Pages/ListPurchaseReturns.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Account
+    - PurchaseTransaction
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    - purchase_type
+    lines:
+    - 47
+    - 75
+    - 80
+    - 109
+    - 150
+  - surface: 'Filament Resource: SupplierPaymentForm'
+    surface_type: filament_resource
+    path: app/Filament/Resources/SupplierPayments/Schemas/SupplierPaymentForm.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - PurchaseTransaction
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    - purchase_type
+    lines:
+    - 344
+    - 346
+    - 379
+  - surface: 'Blade View: filament.components.purchase-return-partial-form'
+    surface_type: blade_view
+    path: resources/views/filament/components/purchase-return-partial-form.blade.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Account
+    - PurchaseTransaction
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - purchase_type
+    lines:
+    - 3
+    via: app/Filament/Resources/PurchaseReturns/Pages/ListPurchaseReturns.php
+  - surface: 'Blade View: filament.pages.reports.purchase-report'
+    surface_type: blade_view
+    path: resources/views/filament/pages/reports/purchase-report.blade.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - PurchaseTransaction
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - purchase_type
+    via: app/Filament/Pages/Reports/PurchaseReport.php
+  - surface: 'Export/Report: GenerateVendorLedgerReport'
+    surface_type: export_report
+    path: app/Actions/Accounting/GenerateVendorLedgerReport.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - PurchaseTransaction
+    access_types:
+    - READS
+    matched_fields:
+    - branch_id
+    - purchase_type
+    lines:
+    - 51
+    - 73
+  - surface: 'Export/Report: GenerateAccountsPayableReport'
+    surface_type: export_report
+    path: app/Actions/Procurement/GenerateAccountsPayableReport.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - PurchaseTransaction
+    access_types:
+    - READS
+    matched_fields:
+    - branch_id
+    - purchase_type
+    lines:
+    - 35
+    - 37
+    - 210
+  - surface: 'Export/Report: GeneratePurchaseReport'
+    surface_type: export_report
+    path: app/Actions/Procurement/GeneratePurchaseReport.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - PurchaseTransaction
+    access_types:
+    - READS
+    matched_fields:
+    - branch_id
+    - purchase_type
+    lines:
+    - 40
+  - surface: 'Action/Service: GetOwnerDashboardData'
+    surface_type: action_service
+    path: app/Actions/OwnerDashboard/GetOwnerDashboardData.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - PurchaseTransaction
+    access_types:
+    - READS
+    matched_fields:
+    - branch_id
+    - purchase_type
+    lines:
+    - 224
+    - 225
+    - 317
+  - surface: 'Action/Service: CreatePurchaseTransaction'
+    surface_type: action_service
+    path: app/Actions/Procurement/CreatePurchaseTransaction.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - PurchaseTransaction
+    - PurchaseTransactionDetail
+    access_types:
+    - READS
+    - WRITES
+    matched_fields:
+    - branch_id
+    - discount
+    - discount_type
+    - discount_value
+    - price
+    - product_variant_id
+    - purchase_transaction_id
+    - purchase_type
+    lines:
+    - 16
+    - 18
+    - 29
+    - 33
+    - 44
+  - surface: 'Action/Service: EvaluatePoFinancialHealth'
+    surface_type: action_service
+    path: app/Actions/Procurement/EvaluatePoFinancialHealth.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - PurchaseTransaction
+    access_types:
+    - READS
+    matched_fields:
+    - branch_id
+    - purchase_type
+    lines:
+    - 66
+  - surface: 'Action/Service: PostPurchaseTransaction'
+    surface_type: action_service
+    path: app/Actions/Procurement/PostPurchaseTransaction.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Account
+    - JournalEntry
+    - PurchaseTransaction
+    - PurchaseTransactionDetail
+    access_types:
+    - READS
+    - WRITES
+    matched_fields:
+    - branch_id
+    - discount
+    - discount_type
+    - discount_value
+    - price
+    - product_variant_id
+    - purchase_type
+    - qty_bonus
+    lines:
+    - 17
+    - 18
+    - 20
+    - 28
+    - 173
+  - surface: 'Action/Service: ResetPurchaseTransactions'
+    surface_type: action_service
+    path: app/Actions/Procurement/ResetPurchaseTransactions.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - JournalEntry
+    - PurchaseTransaction
+    - PurchaseTransactionDetail
+    access_types:
+    - READS
+    - WRITES
+    matched_fields:
+    - branch_id
+    - product_variant_id
+    - purchase_transaction_id
+    - purchase_type
+    lines:
+    - 38
+    - 157
+    - 187
+    - 229
+    - 230
+  - surface: 'Action/Service: UpdatePurchaseTransaction'
+    surface_type: action_service
+    path: app/Actions/Procurement/UpdatePurchaseTransaction.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - PurchaseTransaction
+    - PurchaseTransactionDetail
+    access_types:
+    - READS
+    - WRITES
+    matched_fields:
+    - branch_id
+    - discount
+    - discount_type
+    - discount_value
+    - price
+    - product_variant_id
+    - purchase_transaction_id
+    - purchase_type
+    lines:
+    - 17
+    - 19
+    - 21
+    - 58
+    - 93
+  - surface: 'Action/Service: ResetProductsForImport'
+    surface_type: action_service
+    path: app/Actions/Product/ResetProductsForImport.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - JournalEntry
+    - PurchaseTransaction
+    - PurchaseTransactionDetail
+    access_types:
+    - READS
+    - WRITES
+    matched_fields:
+    - purchase_transaction_id
+    - purchase_type
+    - reference_id
+    - reference_type
+    - status
+    lines:
+    - 151
+    - 169
+    - 219
+    - 236
+    - 272
+  - surface: 'Action/Service: CreatePurchaseReturn'
+    surface_type: action_service
+    path: app/Actions/Purchases/CreatePurchaseReturn.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Account
+    - PurchaseTransaction
+    - PurchaseTransactionDetail
+    access_types:
+    - READS
+    matched_fields:
+    - branch_id
+    - price
+    - product_variant_id
+    - purchase_transaction_id
+    - purchase_type
+    lines:
+    - 29
+    - 53
+    - 92
+  - surface: 'Action/Service: ImportSupplierDebts'
+    surface_type: action_service
+    path: app/Actions/Supplier/ImportSupplierDebts.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - Account
+    - JournalEntry
+    - PurchaseTransaction
+    access_types:
+    - READS
+    - WRITES
+    matched_fields:
+    - branch_id
+    - purchase_type
+    lines:
+    - 135
+    - 136
+    - 160
+    - 161
+    - 162
+  - surface: 'Filament Page: MonthlyClosingPage'
+    surface_type: filament_page
+    path: app/Filament/Pages/Accounting/MonthlyClosingPage.php
+    stack: laravel
+    confidence: medium
+    match_level: entity_usage
+    matched_entities:
+    - JournalEntry
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    lines:
+    - 189
+    - 288
+    - 290
+    - 302
+  - surface: 'Filament Page: BalanceSheet'
+    surface_type: filament_page
+    path: app/Filament/Pages/Reports/BalanceSheet.php
+    stack: laravel
+    confidence: medium
+    match_level: entity_usage
+    matched_entities:
+    - Account
+    - JournalEntry
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    lines:
+    - 165
+    - 174
+    - 181
+  - surface: 'Filament Page: GeneralLedger'
+    surface_type: filament_page
+    path: app/Filament/Pages/Reports/GeneralLedger.php
+    stack: laravel
+    confidence: medium
+    match_level: entity_usage
+    matched_entities:
+    - Account
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    lines:
+    - 115
+  checklist:
+  - text: '[Guardrail GR-ACCOUNTING-COA-DYNAMIC] Resolusi Akun COA Dinamis (Tanpa
+      Hardcode Nama/ID Akun) & Jurnal Terisolasi Cabang: Dilarang keras lookup akun
+      COA berdasarkan nama string mentah (Account::where(''name'', ...)) atau hardcode
+      account_id angka. Wajib resolve akun per branch_id berurutan via: (1) FK/setting
+      entitas (Branch/PaymentMethod/Product/Supplier/EnsureBranchCoaAccounts), (2)
+      AccountHelper::findByCode($code, $branchId), atau (3) classification/account_subtype
+      dengan is_header=false. Setiap jurnal wajib balanced (debit == credit), ter-scope
+      branch_id, dan menghormati MonthlyClosing.'
+    done: true
+  - text: '[Guardrail GR-AUTO-BRANCH-PRICING] Harga Jual, Harga Beli & HPP Produk
+      Wajib Per Cabang: Dilarang membaca/menulis harga utama langsung dari kolom global
+      product_variants (price/cost_price/hpp) untuk shared SKU. Wajib gunakan ProductVariant::getBranchPricing($branchId),
+      priceForBranch($branchId), costPriceForBranch($branchId), dan hppForBranch($branchId).'
+    done: true
+  - text: '[Guardrail GR-AUTO-MULTI-BRANCH] Isolasi Ketat Multi-Cabang (Query, Dropdown,
+      Setting & Cache): Setiap query daftar, dropdown pilihan produk/kategori/tier
+      (termasuk PO, Pembelian, Transfer, & POS), validasi unique/exists, cache key,
+      dan provisioning cabang baru wajib ter-scope ke branch_id cabang aktif/terpilih.
+      Wajib sertakan test 2 cabang (Cabang A vs Cabang B).'
+    done: true
+  revisions:
+  - author: ai
+    type: status_note
+    message: Memulai implementasi payment_account_id untuk transaksi pembelian Tunai.
+    created_at: '2026-12-20T10:58:03.058406+00:00'
+  test_evidence:
+  - changed_files:
+    - public/diego-music-store/database/migrations/2026_12_20_180000_add_payment_account_id_to_purchase_transactions_table.php
+    - public/diego-music-store/app/Models/PurchaseTransaction.php
+    - public/diego-music-store/app/Filament/Resources/PurchaseTransactions/Schemas/PurchaseTransactionForm.php
+    - public/diego-music-store/app/Filament/Resources/PurchaseTransactions/Tables/PurchaseTransactionsTable.php
+    - public/diego-music-store/app/Actions/Procurement/CreatePurchaseTransaction.php
+    - public/diego-music-store/app/Actions/Procurement/UpdatePurchaseTransaction.php
+    - public/diego-music-store/app/Actions/Procurement/PostPurchaseTransaction.php
+    - public/diego-music-store/tests/Feature/Filament/RupiahInputAutoformatFormsTest.php
+    - public/diego-music-store/tests/Feature/Purchases/PurchaseTransactionCashPaymentAccountTest.php
+    test_summary: 'php -l bersih pada 8 file PHP; migrasi 2026_12_20_180000_add_payment_account_id_to_purchase_transactions_table
+      berhasil; view:clear berhasil; PurchaseTransactionCashPaymentAccountTest & RupiahInputAutoformatFormsTest:
+      11 passed (60 assertions) dalam 67.73s termasuk isolasi 2 cabang.'
+    impact_verified:
+    - note: Dropdown wajib Akun Pembayaran (Kas/Bank) untuk Tunai ter-filter branch_id
+        dan clear saat pindah cabang/jenis
+      path: app/Filament/Resources/PurchaseTransactions/Schemas/PurchaseTransactionForm.php
+      surface: form
+      verified: true
+    - note: Menampilkan nama akun Kas/Bank di bawah badge Tunai
+      path: app/Filament/Resources/PurchaseTransactions/Tables/PurchaseTransactionsTable.php
+      surface: table
+      verified: true
+    - note: Validasi isolasi cabang dan persist payment_account_id
+      path: app/Actions/Procurement/CreatePurchaseTransaction.php
+      surface: action
+      verified: true
+    - note: Clear payment_account_id saat ganti ke Kredit/Konsinyasi dan validasi
+        cabang
+      path: app/Actions/Procurement/UpdatePurchaseTransaction.php
+      surface: action
+      verified: true
+    - note: Kredit jurnal mengarah ke payment_account_id pilihan (fallback 111101001
+        untuk data lama)
+      path: app/Actions/Procurement/PostPurchaseTransaction.php
+      surface: journal
+      verified: true
+    submitted_at: '2026-12-20T11:00:11.811282+00:00'
+  created_at: '2026-12-20T10:57:45.626905+00:00'
+  updated_at: '2026-12-20T11:00:11.812721+00:00'
+updated_at: '2026-12-20T11:00:11.813276+00:00'

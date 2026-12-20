@@ -1,0 +1,31 @@
+task_id: TASK-045
+title: 'UAT TASK-045: Validasi Inline Perubahan Harga Beli, Harga Jual Dasar & Pricing
+  Tier (5 Skenario + Edge Cases)'
+summary: Pengujian live UI + video recording untuk 5 skenario validasi inline perubahan
+  harga master & pricing tier pada Transaksi Pembelian BO (overlay modal, draft tier,
+  blokir submit, revert ke master, save atomik & isolasi 2 cabang, serta edge case
+  edit transaksi).
+script_file: .cgc/uat/TASK-045.mjs
+command: ''
+cwd: ''
+base_url: http://diego.localhost
+retention_policy: cleanup_all
+flow_steps:
+- 'Test 1: Edit Harga Beli & Harga Jual Dasar saat Update Master OFF -> error inline
+  tampil & submit Create diblokir'
+- 'Test 2: Edit Harga Pricing Tier di modal overlay saat Update Master OFF -> modal
+  induk tetap terbuka, draft tidak menulis DB, error inline tampil & submit diblokir'
+- 'Test 3: Edge Case revert semua harga (Beli, Jual, Tier) kembali ke nilai master
+  -> error inline otomatis hilang'
+- 'Test 4: Ubah ke-3 harga + aktifkan Update Master ON -> error inline hilang, transaksi
+  tersimpan, master & tier Cabang A terupdate atomik, Cabang B & tier sensor terisolasi'
+- 'Test 5: Edge Case Edit transaksi tersimpan -> ubah harga & matikan Update Master
+  memicu error inline + blokir Save, nyalakan Update Master -> Save sukses & cleanup'
+coa_checks:
+- Perubahan harga di modal Pricing Tiers tidak menulis ke ProductTierPrice sebelum
+  transaksi disimpan dengan Update Master ON
+- Saat Update Master ON & disimpan, Harga Jual Dasar dan Pricing Tier non-sensor Cabang
+  A terupdate atomik
+- 'Isolasi 2 cabang ketat: Harga Jual Dasar & Pricing Tier Cabang B serta tier censor_prices=true
+  tidak berubah'
+updated_at: '2026-12-19T04:36:29.976966+00:00'

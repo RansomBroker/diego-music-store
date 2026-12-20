@@ -7,6 +7,11 @@
             </h3>
             <p class="text-[11px] text-slate-500 dark:text-slate-400">Grafik area perbandingan omzet vs pasokan barang</p>
         </div>
+        @if(!empty($salesVsPurchasesChart['period_label']))
+            <span class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-slate-200/70 dark:bg-slate-700/70 text-slate-600 dark:text-slate-300">
+                {{ $salesVsPurchasesChart['period_label'] }}
+            </span>
+        @endif
     </div>
     <div class="h-64">
         <canvas id="salesVsPurchasesChartCanvas"></canvas>

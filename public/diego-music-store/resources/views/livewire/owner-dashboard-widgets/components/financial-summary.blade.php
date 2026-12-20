@@ -111,10 +111,19 @@
             Rp {{ number_format($financialSummary['saldo_kas_laci'] ?? 0, 0, ',', '.') }}
         </div>
         <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-            @if (($financialSummary['active_cash_sessions_count'] ?? 0) > 0)
-                Dari {{ $financialSummary['active_cash_sessions_count'] }} sesi kasir aktif
+            @php
+                $activeSessions = (int) ($financialSummary['active_cash_sessions_count'] ?? 0);
+                $closedSessions = (int) ($financialSummary['latest_closed_sessions_count'] ?? 0);
+                $closedAtLabel = $financialSummary['latest_closed_session_at'] ?? null;
+            @endphp
+            @if ($activeSessions > 0 && $closedSessions > 0)
+                Dari {{ $activeSessions }} sesi aktif &amp; {{ $closedSessions }} sesi terakhir
+            @elseif ($activeSessions > 0)
+                Dari {{ $activeSessions }} sesi kasir aktif
+            @elseif ($closedSessions > 0)
+                Dari sesi terakhir{{ $closedAtLabel ? ' (tutup ' . $closedAtLabel . ')' : '' }}
             @else
-                Belum ada sesi kasir aktif
+                Belum ada sesi kasir
             @endif
         </div>
     </div>

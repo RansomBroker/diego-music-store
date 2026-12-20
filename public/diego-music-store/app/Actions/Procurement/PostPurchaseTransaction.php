@@ -353,8 +353,16 @@ class PostPurchaseTransaction
                     );
                     $payNotes = $dpAmount > 0 ? "Sisa {$payableName} (Setelah Potong DP)" : $payableName;
                 } else {
-                    $payAccId = $resolveAccount('111101001', 'KAS');
-                    $payNotes = 'Kas/Bank Tunai';
+                    $paymentAccount = $pt->payment_account_id
+                        ? \App\Models\Account::find($pt->payment_account_id)
+                        : null;
+                    if ($paymentAccount) {
+                        $payAccId = $paymentAccount->id;
+                        $payNotes = "Pembayaran Tunai via [{$paymentAccount->code}] {$paymentAccount->name}";
+                    } else {
+                        $payAccId = $resolveAccount('111101001', 'KAS');
+                        $payNotes = 'Kas/Bank Tunai';
+                    }
                 }
 
                 \App\Models\JournalItem::create([

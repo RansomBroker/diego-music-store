@@ -1,5 +1,5 @@
-<!-- Common Filter Toolbar Card -->
-<div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm space-y-3">
+<!-- Integrated Filter Toolbar -->
+<div class="px-6 py-3.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/20">
     <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         
         <!-- Date Range & Branch Filters -->

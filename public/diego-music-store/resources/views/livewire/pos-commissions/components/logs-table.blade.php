@@ -10,18 +10,33 @@
             <p class="text-xs text-slate-400 mt-0.5">Riwayat pencatatan komisi otomatis dari setiap transaksi POS</p>
         </div>
 
-        <div class="w-full sm:w-64">
-            <x-pos.form.dropdown
-                model="selectedEmployeeId"
-                :live="true"
-                icon="ph-user"
-                placeholder="Semua Staf Karyawan"
-                size="sm"
-            >
-                @foreach ($employees as $e)
-                    <option value="{{ $e->id }}">{{ $e->name }} ({{ $e->nik }})</option>
-                @endforeach
-            </x-pos.form.dropdown>
+        <div class="flex flex-wrap items-center gap-3 w-full sm:w-auto">
+            <div class="w-full sm:w-64">
+                <x-pos.form.dropdown
+                    model="selectedEmployeeId"
+                    :live="true"
+                    icon="ph-user"
+                    placeholder="Semua Staf Karyawan"
+                    size="sm"
+                >
+                    @foreach ($employees as $e)
+                        <option value="{{ $e->id }}">{{ $e->name }} ({{ $e->nik }})</option>
+                    @endforeach
+                </x-pos.form.dropdown>
+            </div>
+
+            @if (\App\Helpers\PermissionHelper::can(Auth::user(), 'fo.commissions.manage'))
+                <x-pos.utility.button
+                    type="button"
+                    variant="warning"
+                    size="sm"
+                    icon="ph-arrows-clockwise"
+                    wire:click="recalculatePeriodRecap"
+                    wire:confirm="Reset & sinkronkan komisi berstatus Pending pada periode ini agar mengikuti Skema & Aturan Komisi terbaru?"
+                >
+                    Reset & Sinkronkan Skema
+                </x-pos.utility.button>
+            @endif
         </div>
     </div>
 

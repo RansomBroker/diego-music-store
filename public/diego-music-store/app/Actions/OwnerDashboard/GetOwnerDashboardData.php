@@ -178,17 +178,46 @@ class GetOwnerDashboardData
         }
         $totalPengeluaranHarian = (float) $dailyExpenseQuery->sum('amount');
 
-        // Saldo Kas Laci Terkini (Sesi Kasir Aktif)
-        $openSessionsQuery = CashSession::query()->where('status', 'open');
-        if ($branchId) {
-            $openSessionsQuery->where('branch_id', $branchId);
-        }
-        $openSessions = $openSessionsQuery->get();
+        // Saldo Kas Laci Terkini (Sesi Kasir Aktif, atau fallback ke sesi terakhir yang ditutup per cabang)
+        $targetBranchIds = $branchId
+            ? [$branchId]
+            : Branch::where('is_active', true)->pluck('id')->map(fn ($id) => (int) $id)->all();
+
         $saldoKasLaci = 0.0;
-        foreach ($openSessions as $session) {
-            $cashSales = SaleHelper::getSessionCashSalesSum($session);
-            $cashTotals = CashSessionHelper::getSessionCashTotals($session);
-            $saldoKasLaci += ((float) $session->opening_cash + (float) $cashSales + (float) $cashTotals['cash_in'] - (float) $cashTotals['total_out']);
+        $activeSessionsCount = 0;
+        $latestClosedSessionsCount = 0;
+        $latestClosedAt = null;
+
+        foreach ($targetBranchIds as $targetBranchId) {
+            $branchOpenSessions = CashSession::query()
+                ->where('branch_id', $targetBranchId)
+                ->where('status', 'open')
+                ->get();
+
+            if ($branchOpenSessions->isNotEmpty()) {
+                $activeSessionsCount += $branchOpenSessions->count();
+                foreach ($branchOpenSessions as $session) {
+                    $cashSales = SaleHelper::getSessionCashSalesSum($session);
+                    $cashTotals = CashSessionHelper::getSessionCashTotals($session);
+                    $saldoKasLaci += ((float) $session->opening_cash + (float) $cashSales + (float) $cashTotals['cash_in'] - (float) $cashTotals['total_out']);
+                }
+            } else {
+                $lastClosed = CashSession::query()
+                    ->where('branch_id', $targetBranchId)
+                    ->where('status', 'closed')
+                    ->orderByDesc('closed_at')
+                    ->orderByDesc('id')
+                    ->first();
+
+                if ($lastClosed) {
+                    $latestClosedSessionsCount++;
+                    $saldoKasLaci += (float) ($lastClosed->actual_cash ?? $lastClosed->expected_cash ?? 0);
+                    $closedAt = $lastClosed->closed_at ? Carbon::parse($lastClosed->closed_at) : null;
+                    if ($closedAt && (! $latestClosedAt || $closedAt->gt($latestClosedAt))) {
+                        $latestClosedAt = $closedAt;
+                    }
+                }
+            }
         }
 
         // Accounts Payable (Unpaid credit & consignment purchases)
@@ -220,8 +249,10 @@ class GetOwnerDashboardData
             'laba_kotor_est'             => $this->calculateGrossProfit($sales),
             'total_penjualan_harian'     => $totalPenjualanHarian,
             'total_pengeluaran_harian'   => $totalPengeluaranHarian,
-            'saldo_kas_laci'             => $saldoKasLaci,
-            'active_cash_sessions_count' => $openSessions->count(),
+            'saldo_kas_laci'               => $saldoKasLaci,
+            'active_cash_sessions_count'   => $activeSessionsCount,
+            'latest_closed_sessions_count' => $latestClosedSessionsCount,
+            'latest_closed_session_at'     => $latestClosedAt ? $latestClosedAt->format('d M Y H:i') : null,
         ];
     }
 
@@ -255,12 +286,22 @@ class GetOwnerDashboardData
         $salesData = [];
         $purchasesData = [];
 
-        $current = $dateFrom->copy()->startOfMonth();
-        $end = $dateTo->copy()->endOfMonth();
+        $isSingleYear = $dateFrom->year === $dateTo->year;
+
+        if ($isSingleYear) {
+            $current = $dateTo->copy()->startOfYear();
+            $end = $dateTo->copy()->endOfYear();
+            $periodLabel = 'Tahun ' . $dateTo->year;
+        } else {
+            $current = $dateFrom->copy()->startOfMonth();
+            $end = $dateTo->copy()->endOfMonth();
+            $periodLabel = $current->translatedFormat('M Y') . ' - ' . $end->translatedFormat('M Y');
+        }
 
         while ($current->lte($end)) {
-            $monthKey = $current->format('Y-m');
-            $monthLabel = $current->translatedFormat('M Y');
+            $monthLabel = $isSingleYear
+                ? $current->translatedFormat('M')
+                : $current->translatedFormat('M Y');
             $months[] = $monthLabel;
 
             // Monthly sales sum
@@ -285,9 +326,10 @@ class GetOwnerDashboardData
         }
 
         return [
-            'labels'    => $months,
-            'sales'     => $salesData,
-            'purchases' => $purchasesData,
+            'period_label' => $periodLabel,
+            'labels'       => $months,
+            'sales'        => $salesData,
+            'purchases'    => $purchasesData,
         ];
     }
 

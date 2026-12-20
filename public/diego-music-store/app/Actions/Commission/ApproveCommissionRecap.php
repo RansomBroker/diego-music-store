@@ -27,7 +27,8 @@ class ApproveCommissionRecap
             $query = SalesCommissionLog::where('employee_id', $employeeId)
                 ->whereYear('date', $year)
                 ->whereMonth('date', $month)
-                ->where('status', 'pending');
+                ->where('status', 'pending')
+                ->where('commission_amount', '>', 0);
 
             $count = $query->count();
 

@@ -22,6 +22,10 @@ class FormatHelperTest extends TestCase
         $this->assertSame(0.0, FormatHelper::parseRupiah(null));
         $this->assertSame(1500000.0, FormatHelper::parseRupiah(1500000));
         $this->assertSame(1500000.0, FormatHelper::parseRupiah(1500000.0));
+        $this->assertSame(4597500.0, FormatHelper::parseRupiah('4.597.500'));
+        $this->assertSame(4597500.0, FormatHelper::parseRupiah('4597500'));
+        $this->assertSame(4597500.0, FormatHelper::parseRupiah('4597.500'));
+        $this->assertSame(4597500.0, FormatHelper::parseRupiah('4597500.00'));
     }
 
     public function test_parse_nullable_rupiah_returns_null_for_empty_and_clean_numbers_for_values(): void

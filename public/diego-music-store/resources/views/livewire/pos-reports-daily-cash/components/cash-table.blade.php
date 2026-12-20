@@ -4,6 +4,8 @@
         Mutasi BUKU KAS HARIAN POS
     </div>
 
+    @include('livewire.pos-reports-daily-cash.components.filter-card')
+
     <x-pos.table.container>
         <x-pos.table>
             <thead class="bg-slate-50 dark:bg-slate-800/40 border-b border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 font-medium">

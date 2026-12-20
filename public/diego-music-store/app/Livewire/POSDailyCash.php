@@ -528,7 +528,7 @@ class POSDailyCash extends Component
         abort_unless(PermissionHelper::can(Auth::user(), ['fo.daily_cash.edit', 'bo.cash_transactions.edit']), 403);
         $branchId = $this->resolveAuthorizedBranchId();
 
-        $tx = CashTransaction::query()
+        $tx = CashTransaction::frontOfficePettyCash()
             ->with(['sourceAccount', 'destinationAccount'])
             ->where('branch_id', $branchId)
             ->findOrFail($transactionId);
@@ -569,7 +569,7 @@ class POSDailyCash extends Component
         $branchId = $this->resolveAuthorizedBranchId();
         $this->checkActiveSession();
 
-        $tx = CashTransaction::query()
+        $tx = CashTransaction::frontOfficePettyCash()
             ->with(['destinationAccount'])
             ->where('branch_id', $branchId)
             ->findOrFail((int) $this->editingTransactionId);
@@ -667,7 +667,7 @@ class POSDailyCash extends Component
         abort_unless(PermissionHelper::can(Auth::user(), ['fo.daily_cash.delete', 'bo.cash_transactions.delete']), 403);
         $branchId = $this->resolveAuthorizedBranchId();
 
-        $tx = CashTransaction::query()
+        $tx = CashTransaction::frontOfficePettyCash()
             ->where('branch_id', $branchId)
             ->findOrFail($transactionId);
 
@@ -685,7 +685,7 @@ class POSDailyCash extends Component
         $branchId = $this->resolveAuthorizedBranchId();
 
         try {
-            $tx = CashTransaction::query()
+            $tx = CashTransaction::frontOfficePettyCash()
                 ->where('branch_id', $branchId)
                 ->findOrFail((int) $this->deletingTransactionId);
 
@@ -725,7 +725,7 @@ class POSDailyCash extends Component
         $branchId = $this->resolveAuthorizedBranchId();
         $this->checkActiveSession();
 
-        $baseQuery = CashTransaction::query()
+        $baseQuery = CashTransaction::frontOfficePettyCash()
             ->with(['sourceAccount', 'destinationAccount', 'cashSession'])
             ->where('branch_id', $branchId)
             ->when($this->selectedSessionId === 'active', function ($query) {
@@ -788,7 +788,7 @@ class POSDailyCash extends Component
             ->limit(30)
             ->get();
 
-        $usedAccountIds = CashTransaction::query()
+        $usedAccountIds = CashTransaction::frontOfficePettyCash()
             ->where('branch_id', $branchId)
             ->get(['type', 'source_account_id', 'destination_account_id'])
             ->toBase()

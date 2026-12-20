@@ -108,17 +108,15 @@ class ReceiptFormatterHelper
         $lines[] = $singleDivider;
         $lines[] = self::leftRight('Total Qty', $totalQty . ' Item', $width);
 
-        foreach ($sale->getReceiptPaymentLines() as $paymentLine) {
-            if ($paymentLine['amount'] !== null) {
-                $lines[] = self::leftRight(
-                    (string) $paymentLine['name'],
-                    'Rp ' . number_format((int) $paymentLine['amount'], 0, ',', '.'),
-                    $width
-                );
-            } else {
-                $lines[] = self::leftRight('Pembayaran', (string) $paymentLine['name'], $width);
-            }
+        $paymentMethodLabel = collect($sale->getReceiptPaymentLines())
+            ->pluck('name')
+            ->filter()
+            ->unique()
+            ->implode(', ');
+        if ($paymentMethodLabel === '') {
+            $paymentMethodLabel = trim((string) ($sale->payment_method_display ?: 'Cash'));
         }
+        $lines[] = self::leftRight('Pembayaran', $paymentMethodLabel, $width);
 
         if ($sale->usesCashPayment()) {
             $paidAmount = (int) ($sale->paid_amount ?? 0);

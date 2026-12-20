@@ -152,9 +152,11 @@
     <div data-frozen-header style="position: relative; z-index: 25; will-change: transform;">Nama Varian</div>
     <div data-frozen-header style="position: relative; z-index: 25; will-change: transform;">SKU</div>
     <div data-frozen-header style="position: relative; z-index: 25; will-change: transform;">Barcode</div>
-    <div>Harga Jual</div>
     @if($canViewCost)
     <div>Harga Beli</div>
+    @endif
+    <div>Harga Jual</div>
+    @if($canViewCost)
     <div>Est. Ongkir</div>
     <div>HPP</div>
     @endif

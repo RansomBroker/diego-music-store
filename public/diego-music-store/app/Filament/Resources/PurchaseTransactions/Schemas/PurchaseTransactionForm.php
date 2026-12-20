@@ -19,6 +19,7 @@ use App\Models\Unit;
 use App\Helpers\AccountHelper;
 use App\Helpers\FormatHelper;
 use App\Helpers\BranchHelper;
+use App\Helpers\PurchasePriceChangeHelper;
 use Filament\Forms\Get;
 
 class PurchaseTransactionForm
@@ -28,8 +29,10 @@ class PurchaseTransactionForm
         return $schema
             ->components([
                 Section::make('Informasi Utama Transaksi')
+                    ->compact()
+                    ->columnSpanFull()
                     ->schema([
-                        Grid::make(3)
+                        Grid::make(['default' => 1, 'sm' => 2, 'md' => 3, 'lg' => 6])
                             ->schema([
                                 TextInput::make('transaction_no')
                                     ->label('No. Transaksi')
@@ -84,6 +87,7 @@ class PurchaseTransactionForm
                                                 if ($poTerm && preg_match('/(\d+)\s*Hari/i', $poTerm, $matches)) {
                                                     $days = intval($matches[1]);
                                                     $set('purchase_type', 'Kredit');
+                                                    $set('payment_account_id', null);
                                                     $set('tempo_days', $days);
                                                     $txDate = $get('transaction_date') ?? now()->format('Y-m-d');
                                                     $set('due_date', \Carbon\Carbon::parse($txDate)->addDays($days)->format('Y-m-d'));
@@ -110,6 +114,7 @@ class PurchaseTransactionForm
                                                         'price' => $item->price,
                                                         'selling_price' => $item->productVariant?->priceForBranch((int) $po->branch_id) ?? 0,
                                                         'update_cost_price' => $priceChangedFromMaster,
+                                                        'pending_tier_prices' => [],
                                                         'discount_value' => $item->discount_value,
                                                         'tax_rate' => $item->tax_rate,
                                                     ];
@@ -143,6 +148,7 @@ class PurchaseTransactionForm
                                     ->options(fn () => BranchHelper::getAllowedBranchesQuery()->orderBy('name')->pluck('name', 'id'))
                                     ->default(fn () => BranchHelper::getActiveBranchId())
                                     ->live()
+                                    ->afterStateUpdated(fn ($set) => $set('payment_account_id', null))
                                     ->required()
                                     ->searchable()
                                     ->preload(),
@@ -169,6 +175,37 @@ class PurchaseTransactionForm
                                         if ($state !== 'Kredit') {
                                             $set('tempo_days', null);
                                             $set('due_date', null);
+                                        }
+                                        if ($state !== \App\Models\PurchaseTransaction::TYPE_TUNAI) {
+                                            $set('payment_account_id', null);
+                                        }
+                                    }),
+
+                                Select::make('payment_account_id')
+                                    ->label('Akun Pembayaran (Kas / Bank)')
+                                    ->placeholder('Pilih Akun Kas / Bank')
+                                    ->options(function ($get): array {
+                                        $branchId = $get('branch_id') ? (int) $get('branch_id') : BranchHelper::getActiveBranchId();
+
+                                        return AccountHelper::cashAndBankQuery($branchId)
+                                            ->get()
+                                            ->mapWithKeys(fn (\App\Models\Account $acc) => [
+                                                $acc->id => "[{$acc->code}] {$acc->name}",
+                                            ])
+                                            ->toArray();
+                                    })
+                                    ->searchable()
+                                    ->preload()
+                                    ->visible(fn ($get): bool => ($get('purchase_type') ?? \App\Models\PurchaseTransaction::TYPE_TUNAI) === \App\Models\PurchaseTransaction::TYPE_TUNAI)
+                                    ->required(fn ($get): bool => ($get('purchase_type') ?? \App\Models\PurchaseTransaction::TYPE_TUNAI) === \App\Models\PurchaseTransaction::TYPE_TUNAI)
+                                    ->rule(fn ($get): \Closure => function (string $attribute, $value, \Closure $fail) use ($get): void {
+                                        if (empty($value) || ($get('purchase_type') ?? \App\Models\PurchaseTransaction::TYPE_TUNAI) !== \App\Models\PurchaseTransaction::TYPE_TUNAI) {
+                                            return;
+                                        }
+                                        $branchId = $get('branch_id') ? (int) $get('branch_id') : BranchHelper::getActiveBranchId();
+                                        $valid = AccountHelper::cashAndBankQuery($branchId)->where('id', (int) $value)->exists();
+                                        if (! $valid) {
+                                            $fail('Akun Kas/Bank pembayaran tidak valid untuk cabang yang dipilih.');
                                         }
                                     }),
 
@@ -259,118 +296,20 @@ class PurchaseTransactionForm
                                     ->selectablePlaceholder(false)
                                     ->live(),
                             ]),
-                    ])
-                    ->columnSpanFull(),
+                    ]),
 
-                Section::make('Informasi Pengiriman (Logistik)')
+                Section::make('Daftar Barang Transaksi')
+                    ->compact()
+                    ->contained(false)
+                    ->columnSpanFull()
+                    ->extraAttributes(['class' => 'min-w-0'])
                     ->schema([
-                        Grid::make(3)
-                            ->schema([
-                                Select::make('shipping_borne_by')
-                                    ->label('Pembebanan Ongkir')
-                                    ->options([
-                                        'self_direct' => 'Langsung (Ditagih Supplier)',
-                                        'third_party' => 'Pihak Ke-3 (Ekspedisi / Vendor)',
-                                        'supplier' => 'Ditanggung Supplier (Free Ongkir)',
-                                    ])
-                                    ->default('self_direct')
-                                    ->required()
-                                    ->live()
-                                    ->afterStateUpdated(function ($state, callable $set) {
-                                        if ($state !== 'third_party') {
-                                            $set('shipping_vendor_id', null);
-                                            $set('shipping_carrier_name', null);
-                                            $set('shipping_payment_account_id', null);
-                                        }
-                                        if ($state === 'supplier') {
-                                            $set('shipping_cost', 0);
-                                        }
-                                    }),
-
-                                Select::make('shipping_vendor_id')
-                                    ->label('Vendor Ekspedisi (Pihak Ke-3)')
-                                    ->options(fn () => \App\Models\Supplier::query()
-                                        ->whereRaw('UPPER(status) = ?', [\App\Models\Supplier::STATUS_VENDOR])
-                                        ->orderBy('name')
-                                        ->get()
-                                        ->mapWithKeys(fn (\App\Models\Supplier $vendor) => [
-                                            $vendor->id => "{$vendor->name} ({$vendor->resolvePayableAccountCode()} - {$vendor->resolvePayableAccountName()})",
-                                        ]))
-                                    ->searchable()
-                                    ->preload()
-                                    ->live()
-                                    ->placeholder('Pilih Vendor dari Master')
-                                    ->required(fn ($get) => $get('shipping_borne_by') === 'third_party')
-                                    ->visible(fn ($get) => $get('shipping_borne_by') === 'third_party')
-                                    ->afterStateUpdated(function ($state, callable $set, $get) {
-                                        if (empty($state)) {
-                                            $set('shipping_carrier_name', null);
-                                            $set('shipping_payment_account_id', null);
-                                            return;
-                                        }
-
-                                        $vendor = \App\Models\Supplier::find($state);
-                                        if ($vendor) {
-                                            $branchId = $get('branch_id') ? (int) $get('branch_id') : BranchHelper::getActiveBranchId();
-                                            $accId = AccountHelper::resolveAccountId(
-                                                $vendor->resolvePayableAccountCode(),
-                                                $vendor->resolvePayableAccountName(),
-                                                'liability',
-                                                $branchId
-                                            );
-                                            $set('shipping_carrier_name', $vendor->name);
-                                            $set('shipping_payment_account_id', $accId);
-                                        }
-                                    }),
-
-                                Placeholder::make('shipping_vendor_coa_preview')
-                                    ->label('Akun COA Ongkir (Otomatis dari Vendor)')
-                                    ->content(function ($get): string {
-                                        $vendorId = $get('shipping_vendor_id');
-                                        if (empty($vendorId)) {
-                                            return 'Pilih vendor untuk menampilkan COA otomatis.';
-                                        }
-                                        $vendor = \App\Models\Supplier::find($vendorId);
-                                        if (! $vendor) {
-                                            return '-';
-                                        }
-
-                                        return "[{$vendor->resolvePayableAccountCode()}] {$vendor->resolvePayableAccountName()}";
-                                    })
-                                    ->visible(fn ($get) => $get('shipping_borne_by') === 'third_party'),
-
-                                \Filament\Forms\Components\Hidden::make('shipping_carrier_name')
-                                    ->dehydrated(),
-
-                                \Filament\Forms\Components\Hidden::make('shipping_payment_account_id')
-                                    ->dehydrated(),
-
-                                TextInput::make('shipping_receipt_no')
-                                    ->label('No. Resi Ekspedisi')
-                                    ->placeholder('Contoh: JNT-123456789 / Resi Kargo')
-                                    ->maxLength(100)
-                                    ->visible(fn ($get) => $get('shipping_borne_by') !== 'supplier'),
-
-                                TextInput::make('shipping_cost')
-                                    ->label('Biaya Kirim (Ongkir)')
-                                    ->rupiah()
-                                    ->default(0)
-                                    ->required(fn ($get) => $get('shipping_borne_by') !== 'supplier')
-                                    ->visible(fn ($get) => $get('shipping_borne_by') !== 'supplier')
-                                    ->reactive(),
-                            ]),
-                    ])
-                    ->columnSpanFull(),
-
-                 Section::make('Daftar Barang Transaksi')
-                    ->schema([
-
                         Group::make([
                             Placeholder::make('items_headers')
                                 ->hiddenLabel()
                                 ->content(fn () => view('backoffice.purchase-transactions.items-table-header'))
                                 ->extraAttributes([
-                                    'style' => 'min-width: 1775px;'
+                                    'style' => 'min-width: 1145px;'
                                 ]),
 
                             Repeater::make('items')
@@ -464,6 +403,7 @@ class PurchaseTransactionForm
                                             })
                                             ->live()
                                             ->afterStateUpdated(function ($state, callable $set, $get) {
+                                                $set('pending_tier_prices', []);
                                                 if ($state) {
                                                     $variant = ProductVariant::find($state);
                                                     if ($variant) {
@@ -514,7 +454,7 @@ class PurchaseTransactionForm
                                             ->numeric()
                                             ->required()
                                             ->default(1)
-                                            ->live()
+                                            ->live(onBlur: true)
                                             ->afterStateUpdated(function ($state, $get, $set) {
                                                 $unitId = $get('unit_id');
                                                 if ($state && $unitId) {
@@ -534,7 +474,7 @@ class PurchaseTransactionForm
                                              ->placeholder('Qty Bonus')
                                              ->numeric()
                                              ->default(0)
-                                             ->live()
+                                             ->live(onBlur: true)
                                              ->afterStateUpdated(function ($state, $get, $set) {
                                                  $unitId = $get('unit_id');
                                                  if ($unitId) {
@@ -554,7 +494,7 @@ class PurchaseTransactionForm
                                             ->hiddenLabel()
                                             ->placeholder('Qty Terkecil')
                                             ->numeric()
-                                            ->live()
+                                            ->live(onBlur: true)
                                             ->suffix(function ($get) {
                                                 $unitId = $get('unit_id');
                                                 if ($unitId) {
@@ -593,27 +533,25 @@ class PurchaseTransactionForm
                                             ->placeholder('Harga Beli')
                                             ->rupiah()
                                             ->required()
-                                            ->reactive()
-                                            ->readOnly(fn ($get) => !$get('update_cost_price')),
+                                            ->live(onBlur: true),
 
                                         TextInput::make('selling_price')
                                             ->hiddenLabel()
                                             ->placeholder('Harga Jual Dasar')
                                             ->rupiah()
                                             ->default(0)
-                                            ->readOnly(fn ($get) => ! $get('update_cost_price'))
+                                            ->live(onBlur: true)
                                             ->suffixAction(
                                                 \Filament\Actions\Action::make('view_pricing_tiers')
                                                     ->icon('heroicon-m-information-circle')
                                                     ->color('info')
-                                                    ->tooltip(fn ($get) => $get('update_cost_price')
-                                                        ? 'Lihat & Update Harga Pricing Tiers'
-                                                        : 'Lihat Harga Pricing Tiers (Aktifkan Update Master untuk mengedit)')
+                                                    ->tooltip('Lihat & Update Harga Pricing Tiers')
                                                     ->modalHeading('Detail Perbandingan & Update Pricing Tiers')
                                                     ->modalWidth('5xl')
+                                                    ->overlayParentActions()
                                                     ->modalSubmitActionLabel('Simpan Harga Tier')
                                                     ->modalCancelActionLabel('Tutup')
-                                                    ->modalSubmitAction(fn ($get) => (empty($get('product_variant_id')) || ! $get('update_cost_price')) ? false : null)
+                                                    ->modalSubmitAction(fn ($get) => empty($get('product_variant_id')) ? false : null)
                                                     ->modalContent(fn ($get) => view('backoffice.purchase-transactions.pricing-tiers-comparison', [
                                                         'variantId' => $get('product_variant_id'),
                                                         'newPrice' => (int) round(FormatHelper::parseRupiah($get('price'))),
@@ -635,8 +573,13 @@ class PurchaseTransactionForm
                                                         $newBuyPrice = (int) round(FormatHelper::parseRupiah($get('price')));
                                                         $tiers = \App\Models\PricingTier::query()
                                                             ->forBranch($branchId)
+                                                            ->where('censor_prices', false)
                                                             ->orderBy('id')
                                                             ->get();
+
+                                                        $pendingByTierId = collect($get('pending_tier_prices') ?? [])
+                                                            ->filter(fn ($row) => is_array($row) && isset($row['pricing_tier_id']))
+                                                            ->keyBy(fn ($row) => (int) $row['pricing_tier_id']);
 
                                                         $rows = [];
                                                         foreach ($tiers as $tier) {
@@ -644,6 +587,10 @@ class PurchaseTransactionForm
                                                             $suggestedPrice = ($tier->isFollowHppMode() && $newBuyPrice > 0)
                                                                 ? $newBuyPrice
                                                                 : $currentTierPrice;
+
+                                                            if ($pendingByTierId->has((int) $tier->id)) {
+                                                                $suggestedPrice = max(0, (int) round(FormatHelper::parseRupiah($pendingByTierId->get((int) $tier->id)['new_price'] ?? $suggestedPrice)));
+                                                            }
 
                                                             $modeHint = ! $tier->isFollowHppMode() && $tier->resolvedPricingMode() === \App\Models\PricingTier::MODE_MANUAL
                                                                 ? ''
@@ -664,14 +611,10 @@ class PurchaseTransactionForm
                                                             return [];
                                                         }
 
-                                                        $canEditMaster = (bool) $get('update_cost_price');
-
                                                         return [
                                                             Repeater::make('tier_prices')
                                                                 ->label('Daftar Harga Pricing Tiers')
-                                                                ->helperText($canEditMaster
-                                                                    ? 'Pricing tier dengan status sensor harga tidak ditampilkan. Perubahan akan langsung memperbarui master harga tier varian ini.'
-                                                                    : 'Mode Lihat Saja — aktifkan toggle "Update Master?" terlebih dahulu untuk mengubah harga Pricing Tiers.')
+                                                                ->helperText('Pricing tier dengan status sensor harga tidak ditampilkan. Perubahan disimpan sebagai draft pada baris item dan akan diterapkan ke master saat Transaksi Pembelian disimpan dengan toggle "Update Master?" aktif.')
                                                                 ->addable(false)
                                                                 ->deletable(false)
                                                                 ->reorderable(false)
@@ -691,34 +634,50 @@ class PurchaseTransactionForm
                                                                                 ->label('Harga Baru')
                                                                                 ->rupiah()
                                                                                 ->minValue(0)
-                                                                                ->required($canEditMaster)
-                                                                                ->disabled(! $canEditMaster)
-                                                                                ->dehydrated($canEditMaster),
+                                                                                ->required(),
                                                                         ]),
                                                                 ]),
                                                         ];
                                                     })
-                                                    ->action(function (array $data, $get): void {
+                                                    ->action(function (array $data, $get, $set): void {
                                                         $variantId = $get('product_variant_id');
-                                                        if (empty($variantId) || ! $get('update_cost_price')) {
+                                                        if (empty($variantId)) {
                                                             return;
                                                         }
 
+                                                        $tierPrices = $data['tier_prices'] ?? [];
+                                                        $set('pending_tier_prices', $tierPrices);
+
                                                         $branchId = (int) ($get('../../branch_id') ?: BranchHelper::getActiveBranchId());
-                                                        app(\App\Actions\Product\UpdateProductVariantTierPrices::class)
-                                                            ->execute((int) $variantId, $data['tier_prices'] ?? [], $branchId);
+                                                        $eval = PurchasePriceChangeHelper::evaluateItem([
+                                                            'product_variant_id' => $variantId,
+                                                            'price' => $get('price'),
+                                                            'selling_price' => $get('selling_price'),
+                                                            'pending_tier_prices' => $tierPrices,
+                                                        ], $branchId);
+
+                                                        if (! (bool) $get('update_cost_price') && $eval['tier_prices_changed']) {
+                                                            \Filament\Notifications\Notification::make()
+                                                                ->title('Harga Pricing Tiers diubah (Draft)')
+                                                                ->body('Aktifkan toggle "Update Master?" pada baris item agar perubahan harga tier dapat disimpan ke master.')
+                                                                ->warning()
+                                                                ->send();
+
+                                                            return;
+                                                        }
 
                                                         \Filament\Notifications\Notification::make()
-                                                            ->title('Harga Pricing Tiers berhasil diperbarui')
+                                                            ->title('Draft Harga Pricing Tiers disimpan')
+                                                            ->body('Harga tier akan diperbarui ke master saat Transaksi Pembelian disimpan.')
                                                             ->success()
                                                             ->send();
                                                     })
                                             ),
 
                                         Toggle::make('update_cost_price')
-                                             ->hiddenLabel()
-                                             ->default(false)
-                                             ->live(),
+                                            ->hiddenLabel()
+                                            ->default(false)
+                                            ->live(),
 
                                         TextInput::make('discount_value')
                                             ->hiddenLabel()
@@ -727,7 +686,7 @@ class PurchaseTransactionForm
                                             ->default(0)
                                             ->prefix(fn ($get) => $get('../../item_discount_type') === 'percent' ? null : 'Rp')
                                             ->suffix(fn ($get) => $get('../../item_discount_type') === 'percent' ? '%' : null)
-                                            ->reactive(),
+                                            ->live(onBlur: true),
 
                                         Placeholder::make('item_subtotal')
                                             ->hiddenLabel()
@@ -748,11 +707,69 @@ class PurchaseTransactionForm
                                     ->columns(1)
                                     ->extraAttributes([
                                         'class' => 'pt-items-grid'
-                                    ])
+                                    ]),
+
+                                    Hidden::make('pending_tier_prices')
+                                        ->default([]),
+
+                                    Placeholder::make('master_price_change_warning')
+                                        ->hiddenLabel()
+                                        ->visible(function ($get): bool {
+                                            if ((bool) $get('update_cost_price') || empty($get('product_variant_id'))) {
+                                                return false;
+                                            }
+
+                                            $branchId = (int) ($get('../../branch_id') ?: BranchHelper::getActiveBranchId());
+
+                                            return PurchasePriceChangeHelper::evaluateItem([
+                                                'product_variant_id' => $get('product_variant_id'),
+                                                'price' => $get('price'),
+                                                'selling_price' => $get('selling_price'),
+                                                'pending_tier_prices' => $get('pending_tier_prices') ?? [],
+                                            ], $branchId)['has_changes'];
+                                        })
+                                        ->content(function ($get) {
+                                            $branchId = (int) ($get('../../branch_id') ?: BranchHelper::getActiveBranchId());
+                                            $eval = PurchasePriceChangeHelper::evaluateItem([
+                                                'product_variant_id' => $get('product_variant_id'),
+                                                'price' => $get('price'),
+                                                'selling_price' => $get('selling_price'),
+                                                'pending_tier_prices' => $get('pending_tier_prices') ?? [],
+                                            ], $branchId);
+
+                                            return view('backoffice.purchase-transactions.item-price-change-warning', [
+                                                'message' => $eval['message'],
+                                            ]);
+                                        }),
                                 ])
                                 ->minItems(1)
+                                ->rule(fn ($get): \Closure => function (string $attribute, $value, \Closure $fail) use ($get): void {
+                                    if (! is_array($value)) {
+                                        return;
+                                    }
+
+                                    $branchId = (int) ($get('branch_id') ?: BranchHelper::getActiveBranchId());
+
+                                    foreach ($value as $item) {
+                                        if (! is_array($item) || (bool) ($item['update_cost_price'] ?? false)) {
+                                            continue;
+                                        }
+
+                                        $eval = PurchasePriceChangeHelper::evaluateItem([
+                                            'product_variant_id' => $item['product_variant_id'] ?? null,
+                                            'price' => $item['price'] ?? 0,
+                                            'selling_price' => $item['selling_price'] ?? 0,
+                                            'pending_tier_prices' => $item['pending_tier_prices'] ?? [],
+                                        ], $branchId);
+
+                                        if ($eval['has_changes']) {
+                                            $fail("Masih ada item dengan perubahan harga master yang belum mengaktifkan 'Update Master?'.");
+                                            return;
+                                        }
+                                    }
+                                })
                                 ->extraAttributes([
-                                    'style' => 'min-width: 1775px;'
+                                    'style' => 'min-width: 1145px;'
                                 ]),
                         ])
                         ->extraAttributes([
@@ -811,133 +828,244 @@ class PurchaseTransactionForm
                             }",
                             'x-on:scroll' => "\$el.querySelectorAll('[data-frozen-header]').forEach(function(el){ el.style.transform = 'translateX(' + \$el.scrollLeft + 'px)'; }); syncPanels();",
                         ]),
-                    ])
-                    ->columnSpanFull(),
+                    ]),
 
-                Section::make('Pajak & Diskon Global (Header)')
+                Grid::make(['default' => 1, 'lg' => 12])
+                    ->columnSpanFull()
                     ->schema([
-                        Hidden::make('tax_mode')->default('GLOBAL'),
-                        Grid::make(3)
-                            ->schema([
-                                Select::make('discount_type')
-                                    ->label('Tipe Diskon Global')
-                                    ->options([
-                                        'fixed' => 'Nominal (Rp)',
-                                        'percent' => 'Persentase (%)',
-                                    ])
-                                    ->default('fixed')
-                                    ->selectablePlaceholder(false)
-                                    ->live(),
+                        Group::make([
+                            Section::make('Pajak & Diskon Global (Header)')
+                                ->compact()
+                                ->schema([
+                                    Hidden::make('tax_mode')->default('GLOBAL'),
+                                    Grid::make(['default' => 1, 'sm' => 2])
+                                        ->schema([
+                                            Select::make('discount_type')
+                                                ->label('Tipe Diskon Global')
+                                                ->options([
+                                                    'fixed' => 'Nominal (Rp)',
+                                                    'percent' => 'Persentase (%)',
+                                                ])
+                                                ->default('fixed')
+                                                ->selectablePlaceholder(false)
+                                                ->live(),
 
-                                TextInput::make('discount_value')
-                                    ->label('Diskon Global')
-                                    ->rupiah(prefix: false, condition: fn ($get): bool => $get('discount_type') !== 'percent')
-                                    ->default(0)
-                                    ->prefix(fn ($get) => $get('discount_type') === 'percent' ? null : 'Rp')
-                                    ->suffix(fn ($get) => $get('discount_type') === 'percent' ? '%' : null)
-                                    ->reactive(),
+                                            TextInput::make('discount_value')
+                                                ->label('Diskon Global')
+                                                ->rupiah(prefix: false, condition: fn ($get): bool => $get('discount_type') !== 'percent')
+                                                ->default(0)
+                                                ->prefix(fn ($get) => $get('discount_type') === 'percent' ? null : 'Rp')
+                                                ->suffix(fn ($get) => $get('discount_type') === 'percent' ? '%' : null)
+                                                ->live(onBlur: true),
 
-                                TextInput::make('tax_rate')
-                                    ->label('PPN Global (%)')
-                                    ->numeric()
-                                    ->default(0)
-                                    ->suffix('%')
-                                    ->visible(fn ($get) => $get('enable_tax'))
-                                    ->reactive(),
+                                            TextInput::make('tax_rate')
+                                                ->label('PPN Global (%)')
+                                                ->numeric()
+                                                ->default(0)
+                                                ->suffix('%')
+                                                ->visible(fn ($get) => $get('enable_tax'))
+                                                ->live(onBlur: true),
 
-                                TextInput::make('other_cost')
-                                    ->label('Biaya Lain-Lain')
-                                    ->rupiah()
-                                    ->default(0)
-                                    ->visible(fn ($get) => $get('enable_tax'))
-                                    ->reactive(),
+                                            TextInput::make('other_cost')
+                                                ->label('Biaya Lain-Lain')
+                                                ->rupiah()
+                                                ->default(0)
+                                                ->visible(fn ($get) => $get('enable_tax'))
+                                                ->live(onBlur: true),
 
-                                TextInput::make('pph_amount')
-                                    ->label('Potongan PPh')
-                                    ->rupiah()
-                                    ->default(0)
-                                    ->visible(fn ($get) => $get('enable_tax'))
-                                    ->reactive(),
-                            ]),
-                    ])
-                    ->columnSpanFull(),
+                                            TextInput::make('pph_amount')
+                                                ->label('Potongan PPh')
+                                                ->rupiah()
+                                                ->default(0)
+                                                ->visible(fn ($get) => $get('enable_tax'))
+                                                ->live(onBlur: true),
+                                        ]),
+                                ]),
 
+                            Section::make('Informasi Pengiriman (Logistik)')
+                                ->compact()
+                                ->schema([
+                                    Grid::make(['default' => 1, 'sm' => 2])
+                                        ->schema([
+                                            Select::make('shipping_borne_by')
+                                                ->label('Pembebanan Ongkir')
+                                                ->options([
+                                                    'self_direct' => 'Langsung (Ditagih Supplier)',
+                                                    'third_party' => 'Pihak Ke-3 (Ekspedisi / Vendor)',
+                                                    'supplier' => 'Ditanggung Supplier (Free Ongkir)',
+                                                ])
+                                                ->default('self_direct')
+                                                ->required()
+                                                ->live()
+                                                ->afterStateUpdated(function ($state, callable $set) {
+                                                    if ($state !== 'third_party') {
+                                                        $set('shipping_vendor_id', null);
+                                                        $set('shipping_carrier_name', null);
+                                                        $set('shipping_payment_account_id', null);
+                                                    }
+                                                    if ($state === 'supplier') {
+                                                        $set('shipping_cost', 0);
+                                                    }
+                                                }),
+
+                                            Select::make('shipping_vendor_id')
+                                                ->label('Vendor Ekspedisi (Pihak Ke-3)')
+                                                ->options(fn () => \App\Models\Supplier::query()
+                                                    ->whereRaw('UPPER(status) = ?', [\App\Models\Supplier::STATUS_VENDOR])
+                                                    ->orderBy('name')
+                                                    ->get()
+                                                    ->mapWithKeys(fn (\App\Models\Supplier $vendor) => [
+                                                        $vendor->id => "{$vendor->name} ({$vendor->resolvePayableAccountCode()} - {$vendor->resolvePayableAccountName()})",
+                                                    ]))
+                                                ->searchable()
+                                                ->preload()
+                                                ->live()
+                                                ->placeholder('Pilih Vendor dari Master')
+                                                ->required(fn ($get) => $get('shipping_borne_by') === 'third_party')
+                                                ->visible(fn ($get) => $get('shipping_borne_by') === 'third_party')
+                                                ->afterStateUpdated(function ($state, callable $set, $get) {
+                                                    if (empty($state)) {
+                                                        $set('shipping_carrier_name', null);
+                                                        $set('shipping_payment_account_id', null);
+                                                        return;
+                                                    }
+
+                                                    $vendor = \App\Models\Supplier::find($state);
+                                                    if ($vendor) {
+                                                        $branchId = $get('branch_id') ? (int) $get('branch_id') : BranchHelper::getActiveBranchId();
+                                                        $accId = AccountHelper::resolveAccountId(
+                                                            $vendor->resolvePayableAccountCode(),
+                                                            $vendor->resolvePayableAccountName(),
+                                                            'liability',
+                                                            $branchId
+                                                        );
+                                                        $set('shipping_carrier_name', $vendor->name);
+                                                        $set('shipping_payment_account_id', $accId);
+                                                    }
+                                                }),
+
+                                            Placeholder::make('shipping_vendor_coa_preview')
+                                                ->label('Akun COA Ongkir (Otomatis dari Vendor)')
+                                                ->content(function ($get): string {
+                                                    $vendorId = $get('shipping_vendor_id');
+                                                    if (empty($vendorId)) {
+                                                        return 'Pilih vendor untuk menampilkan COA otomatis.';
+                                                    }
+                                                    $vendor = \App\Models\Supplier::find($vendorId);
+                                                    if (! $vendor) {
+                                                        return '-';
+                                                    }
+
+                                                    return "[{$vendor->resolvePayableAccountCode()}] {$vendor->resolvePayableAccountName()}";
+                                                })
+                                                ->visible(fn ($get) => $get('shipping_borne_by') === 'third_party'),
+
+                                            \Filament\Forms\Components\Hidden::make('shipping_carrier_name')
+                                                ->dehydrated(),
+
+                                            \Filament\Forms\Components\Hidden::make('shipping_payment_account_id')
+                                                ->dehydrated(),
+
+                                            TextInput::make('shipping_receipt_no')
+                                                ->label('No. Resi Ekspedisi')
+                                                ->placeholder('Contoh: JNT-123456789 / Resi Kargo')
+                                                ->maxLength(100)
+                                                ->visible(fn ($get) => $get('shipping_borne_by') !== 'supplier'),
+
+                                            TextInput::make('shipping_cost')
+                                                ->label('Biaya Kirim (Ongkir)')
+                                                ->rupiah()
+                                                ->default(0)
+                                                ->required(fn ($get) => $get('shipping_borne_by') !== 'supplier')
+                                                ->visible(fn ($get) => $get('shipping_borne_by') !== 'supplier')
+                                                ->live(onBlur: true),
+                                        ]),
+                                ]),
+                        ])
+                        ->columnSpan(['default' => 1, 'lg' => 6])
+                        ->extraAttributes(['class' => 'min-w-0']),
+
+                        Group::make([
                 Section::make('Ringkasan Pembayaran & Akuntansi')
+                    ->compact()
                     ->schema([
                         Placeholder::make('total_summary_header')
-                            ->label('')
-                            ->content(function ($get) {
-                                $items = $get('items') ?? [];
-                                $globalTaxRate = intval($get('tax_rate') ?? 0);
-                                $subtotal = 0;
-                                $taxAmount = 0;
-                                $uomTotals = [];
-                                $baseUnitTotals = [];
-                                
-                                foreach ($items as $item) {
-                                    $qty = intval($item['qty_received'] ?? 0);
-                                    $price = (int) round(FormatHelper::parseRupiah($item['price'] ?? 0));
-                                    $itemDiscType = $get('item_discount_type') ?? 'fixed';
-                                    $itemDiscVal = $itemDiscType === 'percent'
-                                        ? (float) ($item['discount_value'] ?? 0)
-                                        : (int) round(FormatHelper::parseRupiah($item['discount_value'] ?? 0));
-                                    $disc = $itemDiscType === 'percent' ? (int) round(($qty * $price) * ($itemDiscVal / 100)) : $itemDiscVal;
-                                    
-                                    $subtotalBeforeTax = ($qty * $price) - $disc;
-                                    $itemTaxAmount = (int) round($subtotalBeforeTax * ($globalTaxRate / 100));
-                                    
-                                    $subtotal += $subtotalBeforeTax;
-                                    $taxAmount += $itemTaxAmount;
-
-                                    $unitId = $item['unit_id'] ?? null;
-                                    if ($qty > 0 && $unitId) {
-                                        $unit = Unit::find($unitId);
-                                        if ($unit) {
-                                            $uomTotals[$unit->name] = ($uomTotals[$unit->name] ?? 0) + $qty;
+                            ->hiddenLabel()
+                                        ->content(function ($get) {
+                                            $items = $get('items') ?? [];
+                                            $globalTaxRate = intval($get('tax_rate') ?? 0);
+                                            $subtotal = 0;
+                                            $taxAmount = 0;
+                                            $uomTotals = [];
+                                            $baseUnitTotals = [];
                                             
-                                            $baseUnit = $unit->baseUnit ?: $unit;
-                                            $convertedQty = $qty * ($unit->conversion_factor ?? 1);
-                                            $baseUnitTotals[$baseUnit->code] = ($baseUnitTotals[$baseUnit->code] ?? 0) + $convertedQty;
-                                        }
-                                    }
-                                }
-                                
-                                $physicalQtyString = collect($uomTotals)->map(fn($q, $u) => "{$q} {$u}")->implode(', ') ?: '-';
-                                $smallestQtyString = collect($baseUnitTotals)->map(fn($q, $c) => "{$q} {$c}")->implode(', ') ?: '-';
-                                
-                                $discHeaderType = $get('discount_type') ?? 'fixed';
-                                $discHeaderVal = $discHeaderType === 'percent'
-                                    ? (float) ($get('discount_value') ?? 0)
-                                    : (int) round(FormatHelper::parseRupiah($get('discount_value')));
-                                $discount = $discHeaderType === 'percent' ? (int) round($subtotal * ($discHeaderVal / 100)) : $discHeaderVal;
-                                $shippingCost = (int) round(FormatHelper::parseRupiah($get('shipping_cost')));
-                                $otherCost = (int) round(FormatHelper::parseRupiah($get('other_cost')));
-                                $pphAmount = (int) round(FormatHelper::parseRupiah($get('pph_amount')));
-                                $shippingBorneBy = $get('shipping_borne_by') ?? 'self_direct';
-                                
-                                $shippingCostInGrandTotal = ($shippingBorneBy === 'self_direct') ? $shippingCost : 0;
-                                $grandTotal = $subtotal - $discount + $taxAmount + $shippingCostInGrandTotal + $otherCost - $pphAmount;
-                                $downPaymentAmount = (int) round(FormatHelper::parseRupiah($get('down_payment_amount')));
-                                $netPayable = max(0, $grandTotal - $downPaymentAmount);
-                                
-                                return view('backoffice.purchase-transactions.summary-placeholder', [
-                                    'subtotal' => $subtotal,
-                                    'taxAmount' => $taxAmount,
-                                    'discount' => $discount,
-                                    'shippingCost' => $shippingCost,
-                                    'otherCost' => $otherCost,
-                                    'pphAmount' => $pphAmount,
-                                    'shippingBorneBy' => $shippingBorneBy,
-                                    'grandTotal' => $grandTotal,
-                                    'downPaymentAmount' => $downPaymentAmount,
-                                    'netPayable' => $netPayable,
-                                    'physicalQtyString' => $physicalQtyString,
-                                    'smallestQtyString' => $smallestQtyString,
-                                ]);
-                            })
-                            ->columnSpanFull(),
-                    ])
-                    ->columnSpanFull(),
+                                            foreach ($items as $item) {
+                                                $qty = intval($item['qty_received'] ?? 0);
+                                                $price = (int) round(FormatHelper::parseRupiah($item['price'] ?? 0));
+                                                $itemDiscType = $get('item_discount_type') ?? 'fixed';
+                                                $itemDiscVal = $itemDiscType === 'percent'
+                                                    ? (float) ($item['discount_value'] ?? 0)
+                                                    : (int) round(FormatHelper::parseRupiah($item['discount_value'] ?? 0));
+                                                $disc = $itemDiscType === 'percent' ? (int) round(($qty * $price) * ($itemDiscVal / 100)) : $itemDiscVal;
+                                                
+                                                $subtotalBeforeTax = ($qty * $price) - $disc;
+                                                $itemTaxAmount = (int) round($subtotalBeforeTax * ($globalTaxRate / 100));
+                                                
+                                                $subtotal += $subtotalBeforeTax;
+                                                $taxAmount += $itemTaxAmount;
+
+                                                $unitId = $item['unit_id'] ?? null;
+                                                if ($qty > 0 && $unitId) {
+                                                    $unit = Unit::find($unitId);
+                                                    if ($unit) {
+                                                        $uomTotals[$unit->name] = ($uomTotals[$unit->name] ?? 0) + $qty;
+                                                        
+                                                        $baseUnit = $unit->baseUnit ?: $unit;
+                                                        $convertedQty = $qty * ($unit->conversion_factor ?? 1);
+                                                        $baseUnitTotals[$baseUnit->code] = ($baseUnitTotals[$baseUnit->code] ?? 0) + $convertedQty;
+                                                    }
+                                                }
+                                            }
+                                            
+                                            $physicalQtyString = collect($uomTotals)->map(fn($q, $u) => "{$q} {$u}")->implode(', ') ?: '-';
+                                            $smallestQtyString = collect($baseUnitTotals)->map(fn($q, $c) => "{$q} {$c}")->implode(', ') ?: '-';
+                                            
+                                            $discHeaderType = $get('discount_type') ?? 'fixed';
+                                            $discHeaderVal = $discHeaderType === 'percent'
+                                                ? (float) ($get('discount_value') ?? 0)
+                                                : (int) round(FormatHelper::parseRupiah($get('discount_value')));
+                                            $discount = $discHeaderType === 'percent' ? (int) round($subtotal * ($discHeaderVal / 100)) : $discHeaderVal;
+                                            $shippingCost = (int) round(FormatHelper::parseRupiah($get('shipping_cost')));
+                                            $otherCost = (int) round(FormatHelper::parseRupiah($get('other_cost')));
+                                            $pphAmount = (int) round(FormatHelper::parseRupiah($get('pph_amount')));
+                                            $shippingBorneBy = $get('shipping_borne_by') ?? 'self_direct';
+                                            
+                                            $shippingCostInGrandTotal = ($shippingBorneBy === 'self_direct') ? $shippingCost : 0;
+                                            $grandTotal = $subtotal - $discount + $taxAmount + $shippingCostInGrandTotal + $otherCost - $pphAmount;
+                                            $downPaymentAmount = (int) round(FormatHelper::parseRupiah($get('down_payment_amount')));
+                                            $netPayable = max(0, $grandTotal - $downPaymentAmount);
+                                            
+                                            return view('backoffice.purchase-transactions.summary-placeholder', [
+                                                'subtotal' => $subtotal,
+                                                'taxAmount' => $taxAmount,
+                                                'discount' => $discount,
+                                                'shippingCost' => $shippingCost,
+                                                'otherCost' => $otherCost,
+                                                'pphAmount' => $pphAmount,
+                                                'shippingBorneBy' => $shippingBorneBy,
+                                                'grandTotal' => $grandTotal,
+                                                'downPaymentAmount' => $downPaymentAmount,
+                                                'netPayable' => $netPayable,
+                                                'physicalQtyString' => $physicalQtyString,
+                                                'smallestQtyString' => $smallestQtyString,
+                                            ]);
+                                        })
+                                        ->columnSpanFull(),
+                                ]),
+                        ])
+                        ->columnSpan(['default' => 1, 'lg' => 6])
+                        ->extraAttributes(['class' => 'min-w-0']),
+                    ]),
             ]);
     }
 }

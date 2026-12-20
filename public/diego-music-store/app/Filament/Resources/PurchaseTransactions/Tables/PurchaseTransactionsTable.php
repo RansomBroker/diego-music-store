@@ -74,7 +74,8 @@ class PurchaseTransactionsTable
                         'Kredit' => 'warning',
                         'Konsinyasi' => 'info',
                         default => 'gray',
-                    }),
+                    })
+                    ->description(fn (Model $record): ?string => $record->purchase_type === \App\Models\PurchaseTransaction::TYPE_TUNAI && $record->paymentAccount ? $record->paymentAccount->name : null),
 
                 TextColumn::make('grand_total')
                     ->label('Grand Total')

@@ -22,12 +22,9 @@ use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
-use Filament\Schemas\Components\Tabs;
-use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Components\Text;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
-use Filament\Support\Enums\Width;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\Rules\Unique;
 
@@ -70,18 +67,20 @@ class ProductForm
         return $schema
             ->columns(1)
             ->components([
-                Tabs::make('Product Details')
-                    ->columnSpan('full')
-                    ->maxWidth(Width::Full)
-                    ->tabs([
-                        Tab::make('Informasi Umum')
-                            ->schema([
-                                Grid::make(2)
-                                    ->schema([
-                                        TextInput::make('name')
-                                            ->required()
-                                            ->maxLength(255)
-                                            ->label('Nama Produk'),
+                Grid::make(['default' => 1, 'lg' => 12])
+                    ->columnSpanFull()
+                    ->schema([
+                        Group::make([
+                            Section::make('Informasi Umum')
+                                ->compact()
+                                ->schema([
+                                    Grid::make(['default' => 1, 'sm' => 2])
+                                        ->schema([
+                                            TextInput::make('name')
+                                                ->required()
+                                                ->maxLength(255)
+                                                ->columnSpanFull()
+                                                ->label('Nama Produk'),
 
                                         Select::make('type')
                                             ->required()
@@ -90,6 +89,7 @@ class ProductForm
                                                 'bundle' => 'Produk Bundling',
                                                 'service' => 'Jasa / Layanan',
                                             ])
+                                            ->default('physical')
                                             ->reactive()
                                             ->label('Tipe Produk'),
 
@@ -130,15 +130,19 @@ class ProductForm
                                             ->inline(false),
                                     ]),
 
-                                Textarea::make('description')
-                                    ->rows(3)
-                                    ->maxLength(1000)
-                                    ->label('Deskripsi Produk'),
-                            ]),
+                                    Textarea::make('description')
+                                        ->rows(2)
+                                        ->maxLength(1000)
+                                        ->label('Deskripsi Produk'),
+                                ]),
+                        ])
+                        ->columnSpan(['default' => 1, 'lg' => 5]),
 
-                        Tab::make('Varian / Spesifikasi')
-                            ->visible(fn ($get): bool => $get('type') === 'physical')
-                            ->schema([
+                        Group::make([
+                Section::make('Varian / Spesifikasi & Harga')
+                    ->compact()
+                    ->visible(fn ($get): bool => ($get('type') ?? 'physical') === 'physical')
+                    ->schema([
                                 Toggle::make('has_variants')
                                     ->label('Produk ini memiliki beberapa varian (warna, ukuran, dll.)')
                                     ->reactive(),
@@ -180,16 +184,6 @@ class ProductForm
                                                     ->hiddenLabel()
                                                     ->placeholder('Barcode'),
 
-                                                TextInput::make('price')
-                                                    ->rupiah()
-                                                    ->required()
-                                                    ->live(onBlur: true)
-                                                    ->afterStateUpdated(function ($get, $set) use ($pricingTiers): void {
-                                                        self::syncAutoTierPrices($get, $set, $pricingTiers);
-                                                    })
-                                                    ->hiddenLabel()
-                                                    ->placeholder('Harga Jual'),
-
                                                 TextInput::make('cost_price')
                                                     ->rupiah()
                                                     ->required(fn () => \App\Helpers\PermissionHelper::can(auth()->user(), 'inventory.view_cost'))
@@ -203,6 +197,16 @@ class ProductForm
                                                     ->hiddenLabel()
                                                     ->placeholder('Harga Beli')
                                                     ->visible(fn () => \App\Helpers\PermissionHelper::can(auth()->user(), 'inventory.view_cost')),
+
+                                                TextInput::make('price')
+                                                    ->rupiah()
+                                                    ->required()
+                                                    ->live(onBlur: true)
+                                                    ->afterStateUpdated(function ($get, $set) use ($pricingTiers): void {
+                                                        self::syncAutoTierPrices($get, $set, $pricingTiers);
+                                                    })
+                                                    ->hiddenLabel()
+                                                    ->placeholder('Harga Jual'),
 
                                                 TextInput::make('estimated_shipping')
                                                     ->rupiah()
@@ -221,22 +225,22 @@ class ProductForm
                                                     ->visible(fn () => \App\Helpers\PermissionHelper::can(auth()->user(), 'inventory.view_cost')),
 
                                                 TextInput::make('discount_value')
-                                                    ->rupiah(prefix: false, condition: fn ($get): bool => ($get('discount_type') ?? 'fixed') !== 'percent')
+                                                    ->rupiah(prefix: false, condition: fn ($get): bool => ($get('discount_type') ?? 'percent') !== 'percent')
                                                     ->default(0)
                                                     ->hiddenLabel()
                                                     ->placeholder('Diskon')
                                                     ->prefixAction(
                                                         Action::make('toggleDiscountType')
                                                             ->link()
-                                                            ->label(fn ($get) => $get('discount_type') === 'percent' ? '%' : 'Rp')
+                                                            ->label(fn ($get) => ($get('discount_type') ?? 'percent') === 'percent' ? '%' : 'Rp')
                                                             ->action(function ($set, $get) {
-                                                                $newType = $get('discount_type') === 'percent' ? 'fixed' : 'percent';
+                                                                $newType = ($get('discount_type') ?? 'percent') === 'percent' ? 'fixed' : 'percent';
                                                                 $set('discount_type', $newType);
                                                             })
                                                     ),
 
                                                 Hidden::make('discount_type')
-                                                    ->default('fixed'),
+                                                    ->default('percent'),
 
                                                 TextInput::make('tax_value')
                                                     ->rupiah(prefix: false, condition: fn ($get): bool => ($get('tax_type') ?? 'percent') !== 'percent')
@@ -277,7 +281,7 @@ class ProductForm
                                 ]),
 
                                 // If has_variants = false
-                                Grid::make(3)
+                                Grid::make(['default' => 1, 'sm' => 2, 'xl' => 3])
                                     ->visible(fn ($get): bool => ! $get('has_variants'))
                                     ->schema([
                                         TextInput::make('sku')
@@ -290,16 +294,7 @@ class ProductForm
                                             ->default(fn () => ProductHelper::generateUniqueBarcode())
                                             ->label('Barcode EAN/UPC'),
 
-                                        TextInput::make('price')
-                                            ->rupiah()
-                                            ->required(fn ($get): bool => ! $get('has_variants'))
-                                            ->live(onBlur: true)
-                                            ->afterStateUpdated(function ($get, $set) use ($pricingTiers): void {
-                                                self::syncAutoTierPrices($get, $set, $pricingTiers);
-                                            })
-                                            ->label('Harga Jual Dasar'),
-
-                                         TextInput::make('cost_price')
+                                        TextInput::make('cost_price')
                                             ->rupiah()
                                             ->required(fn ($get): bool => ! $get('has_variants') && \App\Helpers\PermissionHelper::can(auth()->user(), 'inventory.view_cost'))
                                             ->live(onBlur: true)
@@ -311,6 +306,15 @@ class ProductForm
                                             })
                                             ->label('Harga Beli Dasar')
                                             ->visible(fn () => \App\Helpers\PermissionHelper::can(auth()->user(), 'inventory.view_cost')),
+
+                                        TextInput::make('price')
+                                            ->rupiah()
+                                            ->required(fn ($get): bool => ! $get('has_variants'))
+                                            ->live(onBlur: true)
+                                            ->afterStateUpdated(function ($get, $set) use ($pricingTiers): void {
+                                                self::syncAutoTierPrices($get, $set, $pricingTiers);
+                                            })
+                                            ->label('Harga Jual Dasar'),
 
                                         TextInput::make('estimated_shipping')
                                             ->rupiah()
@@ -327,21 +331,21 @@ class ProductForm
                                             ->visible(fn () => \App\Helpers\PermissionHelper::can(auth()->user(), 'inventory.view_cost')),
 
                                         TextInput::make('discount_value')
-                                            ->rupiah(prefix: false, condition: fn ($get): bool => ($get('discount_type') ?? 'fixed') !== 'percent')
+                                            ->rupiah(prefix: false, condition: fn ($get): bool => ($get('discount_type') ?? 'percent') !== 'percent')
                                             ->default(0)
                                             ->label('Diskon Produk')
                                             ->prefixAction(
                                                 Action::make('toggleSingleDiscountType')
                                                     ->link()
-                                                    ->label(fn ($get) => $get('discount_type') === 'percent' ? '%' : 'Rp')
+                                                    ->label(fn ($get) => ($get('discount_type') ?? 'percent') === 'percent' ? '%' : 'Rp')
                                                     ->action(function ($set, $get) {
-                                                        $newType = $get('discount_type') === 'percent' ? 'fixed' : 'percent';
+                                                        $newType = ($get('discount_type') ?? 'percent') === 'percent' ? 'fixed' : 'percent';
                                                         $set('discount_type', $newType);
                                                     })
                                             ),
 
                                         Hidden::make('discount_type')
-                                            ->default('fixed'),
+                                            ->default('percent'),
 
                                         TextInput::make('tax_value')
                                             ->rupiah(prefix: false, condition: fn ($get): bool => ($get('tax_type') ?? 'percent') !== 'percent')
@@ -366,16 +370,17 @@ class ProductForm
                                         ->hiddenLabel()
                                         ->content(fn () => new \Illuminate\Support\HtmlString('<div class="text-sm font-semibold text-gray-900 dark:text-gray-100 mb-3 mt-6 border-b pb-2 border-gray-200 dark:border-gray-700">Harga Tingkatan (Tier Prices)</div>')),
                                     ...$singleTierOverrides,
-                                    Grid::make(3)
+                                    Grid::make(['default' => 1, 'sm' => 2, 'xl' => 3])
                                         ->schema($singleTierFields),
                                 ])
                                 ->visible(fn ($get): bool => ! $get('has_variants')),
                             ]),
 
-                        Tab::make('Detail Jasa')
-                            ->visible(fn ($get): bool => $get('type') === 'service')
-                            ->schema([
-                                Grid::make(3)
+                Section::make('Detail Jasa & Harga')
+                    ->compact()
+                    ->visible(fn ($get): bool => $get('type') === 'service')
+                    ->schema([
+                                Grid::make(['default' => 1, 'sm' => 2, 'xl' => 3])
                                     ->schema([
                                         TextInput::make('sku')
                                             ->unique(ProductVariant::class, 'sku', ignoreRecord: false, modifyRuleUsing: $skuUniqueRule)
@@ -387,6 +392,11 @@ class ProductForm
                                             ->default(fn () => ProductHelper::generateUniqueBarcode())
                                             ->label('Barcode EAN/UPC'),
 
+                                        TextInput::make('cost_price')
+                                            ->rupiah()
+                                            ->label('Biaya/Modal Jasa')
+                                            ->visible(fn () => \App\Helpers\PermissionHelper::can(auth()->user(), 'inventory.view_cost')),
+
                                         TextInput::make('price')
                                             ->rupiah()
                                             ->required(fn ($get): bool => $get('type') === 'service')
@@ -395,11 +405,6 @@ class ProductForm
                                                 self::syncAutoTierPrices($get, $set, $pricingTiers);
                                             })
                                             ->label('Harga Jual Dasar'),
-
-                                        TextInput::make('cost_price')
-                                            ->rupiah()
-                                            ->label('Biaya/Modal Jasa')
-                                            ->visible(fn () => \App\Helpers\PermissionHelper::can(auth()->user(), 'inventory.view_cost')),
 
                                         TextInput::make('hpp')
                                             ->rupiah()
@@ -411,21 +416,21 @@ class ProductForm
                                             ->visible(fn () => \App\Helpers\PermissionHelper::can(auth()->user(), 'inventory.view_cost')),
 
                                         TextInput::make('discount_value')
-                                            ->rupiah(prefix: false, condition: fn ($get): bool => ($get('discount_type') ?? 'fixed') !== 'percent')
+                                            ->rupiah(prefix: false, condition: fn ($get): bool => ($get('discount_type') ?? 'percent') !== 'percent')
                                             ->default(0)
                                             ->label('Diskon Jasa')
                                             ->prefixAction(
                                                 Action::make('toggleJasaDiscountType')
                                                     ->link()
-                                                    ->label(fn ($get) => $get('discount_type') === 'percent' ? '%' : 'Rp')
+                                                    ->label(fn ($get) => ($get('discount_type') ?? 'percent') === 'percent' ? '%' : 'Rp')
                                                     ->action(function ($set, $get) {
-                                                        $newType = $get('discount_type') === 'percent' ? 'fixed' : 'percent';
+                                                        $newType = ($get('discount_type') ?? 'percent') === 'percent' ? 'fixed' : 'percent';
                                                         $set('discount_type', $newType);
                                                     })
                                             ),
 
                                         Hidden::make('discount_type')
-                                            ->default('fixed'),
+                                            ->default('percent'),
 
                                         TextInput::make('tax_value')
                                             ->rupiah(prefix: false, condition: fn ($get): bool => ($get('tax_type') ?? 'percent') !== 'percent')
@@ -446,16 +451,18 @@ class ProductForm
                                     ]),
 
                                 Section::make('Harga Tingkatan (Tier Prices) untuk Jasa')
+                                    ->compact()
                                     ->schema([
                                         ...$serviceTierOverrides,
-                                        Grid::make(3)->schema($serviceTierFields),
+                                        Grid::make(['default' => 1, 'sm' => 2, 'xl' => 3])->schema($serviceTierFields),
                                     ]),
                             ]),
 
-                        Tab::make('Komponen Bundling')
-                            ->visible(fn ($get): bool => $get('type') === 'bundle')
-                            ->schema([
-                                Grid::make(3)
+                Section::make('Komponen Bundling & Harga')
+                    ->compact()
+                    ->visible(fn ($get): bool => $get('type') === 'bundle')
+                    ->schema([
+                                Grid::make(['default' => 1, 'sm' => 2, 'xl' => 3])
                                     ->schema([
                                         TextInput::make('sku')
                                             ->unique(ProductVariant::class, 'sku', ignoreRecord: false, modifyRuleUsing: $skuUniqueRule)
@@ -467,6 +474,11 @@ class ProductForm
                                             ->default(fn () => ProductHelper::generateUniqueBarcode())
                                             ->label('Barcode EAN/UPC'),
 
+                                        TextInput::make('cost_price')
+                                            ->rupiah()
+                                            ->label('Harga Beli Dasar Paket')
+                                            ->visible(fn () => \App\Helpers\PermissionHelper::can(auth()->user(), 'inventory.view_cost')),
+
                                         TextInput::make('price')
                                             ->rupiah()
                                             ->required(fn ($get): bool => $get('type') === 'bundle')
@@ -475,11 +487,6 @@ class ProductForm
                                                 self::syncAutoTierPrices($get, $set, $pricingTiers);
                                             })
                                             ->label('Harga Jual Paket'),
-
-                                        TextInput::make('cost_price')
-                                            ->rupiah()
-                                            ->label('Harga Beli Dasar Paket')
-                                            ->visible(fn () => \App\Helpers\PermissionHelper::can(auth()->user(), 'inventory.view_cost')),
 
                                         TextInput::make('hpp')
                                             ->rupiah()
@@ -491,21 +498,21 @@ class ProductForm
                                             ->visible(fn () => \App\Helpers\PermissionHelper::can(auth()->user(), 'inventory.view_cost')),
 
                                         TextInput::make('discount_value')
-                                            ->rupiah(prefix: false, condition: fn ($get): bool => ($get('discount_type') ?? 'fixed') !== 'percent')
+                                            ->rupiah(prefix: false, condition: fn ($get): bool => ($get('discount_type') ?? 'percent') !== 'percent')
                                             ->default(0)
                                             ->label('Diskon Paket')
                                             ->prefixAction(
                                                 Action::make('toggleBundleDiscountType')
                                                     ->link()
-                                                    ->label(fn ($get) => $get('discount_type') === 'percent' ? '%' : 'Rp')
+                                                    ->label(fn ($get) => ($get('discount_type') ?? 'percent') === 'percent' ? '%' : 'Rp')
                                                     ->action(function ($set, $get) {
-                                                        $newType = $get('discount_type') === 'percent' ? 'fixed' : 'percent';
+                                                        $newType = ($get('discount_type') ?? 'percent') === 'percent' ? 'fixed' : 'percent';
                                                         $set('discount_type', $newType);
                                                     })
                                             ),
 
                                         Hidden::make('discount_type')
-                                            ->default('fixed'),
+                                            ->default('percent'),
 
                                         TextInput::make('tax_value')
                                             ->rupiah(prefix: false, condition: fn ($get): bool => ($get('tax_type') ?? 'percent') !== 'percent')
@@ -530,7 +537,7 @@ class ProductForm
                                         ->hiddenLabel()
                                         ->content(fn () => new \Illuminate\Support\HtmlString('<div class="text-sm font-semibold text-gray-900 dark:text-gray-100 mb-3 mt-6 border-b pb-2 border-gray-200 dark:border-gray-700">Harga Tingkatan (Tier Prices) untuk Paket</div>')),
                                     ...$bundleTierOverrides,
-                                    Grid::make(3)
+                                    Grid::make(['default' => 1, 'sm' => 2, 'xl' => 3])
                                         ->schema($bundleTierFields),
                                  ]),
 
@@ -583,10 +590,17 @@ class ProductForm
                                     'x-on:scroll' => "\$el.querySelectorAll('[data-frozen-header]').forEach(function(el){ el.style.transform = 'translateX(' + \$el.scrollLeft + 'px)'; })",
                                 ]),
                             ]),
-                        Tab::make('Akuntansi')
+                        ])
+                        ->columnSpan(['default' => 1, 'lg' => 7]),
+                    ]),
+                Section::make('Akuntansi (COA)')
+                    ->compact()
+                    ->collapsible()
+                    ->columnSpanFull()
+                    ->hidden()
+                    ->schema([
+                        Grid::make(['default' => 1, 'sm' => 3])
                             ->schema([
-                                Grid::make(3)
-                                    ->schema([
                                         Select::make('inventory_account_id')
                                             ->label('Akun Persediaan')
                                             ->options(function () {
@@ -633,9 +647,12 @@ class ProductForm
                                             ->preload(),
                                     ]),
                             ]),
-                        Tab::make('Kartu Stok')
-                            ->visible(fn (string $context): bool => $context === 'edit')
-                            ->schema([
+                Section::make('Kartu Stok')
+                    ->compact()
+                    ->collapsible()
+                    ->columnSpanFull()
+                    ->visible(fn (string $context): bool => $context === 'edit')
+                    ->schema([
                                 Placeholder::make('stock_movement_history')
                                     ->label('Riwayat Pergerakan Stok (Kartu Stok)')
                                     ->content(function ($record) {
@@ -666,7 +683,6 @@ class ProductForm
                                             'fifoLayers' => $fifoLayers,
                                         ]);
                                     })
-                            ]),
                     ]),
             ]);
     }

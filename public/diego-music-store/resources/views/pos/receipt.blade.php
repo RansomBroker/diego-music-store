@@ -275,18 +275,21 @@
     </div>
 
     <!-- Metode & Rincian Bayar -->
+    @php
+        $paymentMethodLabel = collect($sale->getReceiptPaymentLines())
+            ->pluck('name')
+            ->filter()
+            ->unique()
+            ->implode(', ');
+        if ($paymentMethodLabel === '') {
+            $paymentMethodLabel = trim((string) ($sale->payment_method_display ?: 'Cash'));
+        }
+    @endphp
     <div class="section">
-        @foreach ($sale->getReceiptPaymentLines() as $paymentLine)
-            <div class="row">
-                @if ($paymentLine['amount'] !== null)
-                    <span>{{ $paymentLine['name'] }}:</span>
-                    <span class="nowrap semibold">Rp {{ number_format($paymentLine['amount'], 0, ',', '.') }}</span>
-                @else
-                    <span>Pembayaran:</span>
-                    <span class="bold">{{ $paymentLine['name'] }}</span>
-                @endif
-            </div>
-        @endforeach
+        <div class="row">
+            <span>Pembayaran:</span>
+            <span class="bold">{{ $paymentMethodLabel }}</span>
+        </div>
 
         @if ($sale->usesCashPayment())
             @if ((int) ($sale->paid_amount ?? 0) > 0)

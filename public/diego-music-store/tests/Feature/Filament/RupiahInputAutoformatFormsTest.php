@@ -201,6 +201,7 @@ class RupiahInputAutoformatFormsTest extends TestCase
 
     public function test_purchase_transaction_form_handles_rupiah_formatted_inputs_and_reactive_subtotal(): void
     {
+        $cashAccountId = \App\Helpers\AccountHelper::cashAndBankQuery($this->branch->id)->value('id');
         $lw = Livewire::test(CreatePurchaseTransaction::class);
         $itemKey = array_key_first($lw->get('data.items') ?? []);
 
@@ -209,6 +210,7 @@ class RupiahInputAutoformatFormsTest extends TestCase
             ->set('data.branch_id', $this->branch->id)
             ->set('data.warehouse_id', $this->branch->id)
             ->set('data.purchase_type', 'Tunai')
+            ->set('data.payment_account_id', $cashAccountId)
             ->set('data.invoice_number', 'PINV-RPH-001')
             ->set('data.shipping_borne_by', 'self_direct')
             ->set('data.shipping_cost', '250.000')
@@ -270,5 +272,58 @@ class RupiahInputAutoformatFormsTest extends TestCase
             ->mountTableAction('edit', $invoice)
             ->assertSet('mountedActions.0.data.shipping_cost', '50.000')
             ->assertSet('mountedActions.0.data.discount_value', '100.000');
+    }
+
+    public function test_purchase_forms_preserve_4597500_price_in_subtotal_and_database(): void
+    {
+        $poLw = Livewire::test(CreatePurchaseOrder::class);
+        $poItemKey = array_key_first($poLw->get('data.items') ?? []);
+
+        $poLw->set('data.po_number', 'PO-RPH-4597500')
+            ->set('data.order_date', now()->toDateString())
+            ->set('data.supplier_id', $this->supplier->id)
+            ->set('data.branch_id', $this->branch->id)
+            ->set('data.warehouse_id', $this->branch->id)
+            ->set('data.status', 'draft')
+            ->set('data.shipping_borne_by', 'self_direct')
+            ->set("data.items.{$poItemKey}.product_variant_id", $this->variant->id)
+            ->set("data.items.{$poItemKey}.unit_id", $this->unit->id)
+            ->set("data.items.{$poItemKey}.quantity", 1)
+            ->set("data.items.{$poItemKey}.price", '4597500')
+            ->assertSee('Rp 4.597.500')
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $this->assertDatabaseHas('purchase_orders', [
+            'supplier_id' => $this->supplier->id,
+            'grand_total' => 4597500,
+        ]);
+
+        $cashAccountId = \App\Helpers\AccountHelper::cashAndBankQuery($this->branch->id)->value('id');
+        $ptLw = Livewire::test(CreatePurchaseTransaction::class);
+        $ptItemKey = array_key_first($ptLw->get('data.items') ?? []);
+
+        $ptLw->set('data.transaction_date', now()->toDateString())
+            ->set('data.supplier_id', $this->supplier->id)
+            ->set('data.branch_id', $this->branch->id)
+            ->set('data.warehouse_id', $this->branch->id)
+            ->set('data.purchase_type', 'Tunai')
+            ->set('data.payment_account_id', $cashAccountId)
+            ->set('data.invoice_number', 'PINV-RPH-4597500')
+            ->set('data.shipping_borne_by', 'self_direct')
+            ->set("data.items.{$ptItemKey}.product_variant_id", $this->variant->id)
+            ->set("data.items.{$ptItemKey}.unit_id", $this->unit->id)
+            ->set("data.items.{$ptItemKey}.qty_received", 1)
+            ->set("data.items.{$ptItemKey}.qty_bonus", 0)
+            ->set("data.items.{$ptItemKey}.update_cost_price", true)
+            ->set("data.items.{$ptItemKey}.price", '4.597.500')
+            ->assertSee('Rp 4.597.500')
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $this->assertDatabaseHas('purchase_transactions', [
+            'invoice_number' => 'PINV-RPH-4597500',
+            'grand_total' => 4597500,
+        ]);
     }
 }

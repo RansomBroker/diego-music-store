@@ -2,8 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Helpers\ReceiptFormatterHelper;
 use App\Models\Branch;
+use App\Models\PaymentMethod;
 use App\Models\Sale;
+use App\Models\SalePayment;
 use App\Models\User;
 use App\Models\Account;
 use App\Models\Product;
@@ -192,8 +195,8 @@ class POSReceiptTest extends TestCase
         $response->assertSeeInOrder([
             'Kasir:',
             'Kasir Sesi Pagi',
-            'Metode & Rincian Bayar:',
-            'TUNAI',
+            'Pembayaran:',
+            'Tunai',
             'Sales:',
             'Budi Sales',
         ]);
@@ -206,7 +209,7 @@ class POSReceiptTest extends TestCase
 
         $this->assertStringContainsString('Kasir Sesi Pagi', $pdfHtml);
         $this->assertStringContainsString('Budi Sales', $pdfHtml);
-        $this->assertLessThan(strpos($pdfHtml, 'Budi Sales'), strpos($pdfHtml, 'TUNAI'));
+        $this->assertLessThan(strpos($pdfHtml, 'Budi Sales'), stripos($pdfHtml, 'Tunai'));
     }
 
     public function test_receipt_displays_change_for_cash_payments_and_omits_for_non_cash(): void
@@ -349,5 +352,107 @@ class POSReceiptTest extends TestCase
         ])->render();
         $this->assertStringContainsString('Pusat Penjualan Alat Musik Terlengkap di Pontianak', $pdfHtml);
         $this->assertStringContainsString('Instragram : @diegomusicstore', $pdfHtml);
+    }
+
+    public function test_receipt_displays_payment_method_name_without_amount_for_single_and_split_payments(): void
+    {
+        $ownerRole = \Spatie\Permission\Models\Role::firstOrCreate(['name' => 'owner', 'guard_name' => 'web']);
+        $user = User::factory()->create(['name' => 'Kasir Struk']);
+        $user->assignRole($ownerRole);
+
+        $branch = Branch::create([
+            'name' => 'Cabang Pusat',
+            'store_name' => 'Diego Music Store',
+            'is_active' => true,
+        ]);
+        $user->branches()->attach($branch->id);
+
+        $qrisMethod = PaymentMethod::create([
+            'name' => 'QRIS BCA',
+            'code' => 'qris_bca_test',
+            'is_active' => true,
+            'is_default' => false,
+        ]);
+        $cashMethod = PaymentMethod::create([
+            'name' => 'Cash',
+            'code' => 'cash_test',
+            'is_active' => true,
+            'is_default' => true,
+        ]);
+
+        // 1. Non-cash QRIS BCA -> Pembayaran: QRIS BCA (tanpa nominal di baris metode)
+        $qrisSale = Sale::create([
+            'branch_id' => $branch->id,
+            'sales_rep_id' => $user->id,
+            'invoice_number' => 'INV-QRIS-NOAMT-01',
+            'invoice_date' => now()->toDateString(),
+            'subtotal' => 200000,
+            'discount_amount' => 0,
+            'tax_amount' => 0,
+            'grand_total' => 200000,
+            'paid_amount' => 200000,
+            'change_amount' => 0,
+            'payment_method' => 'QRIS BCA',
+            'status' => 'completed',
+            'created_by' => $user->id,
+        ]);
+        SalePayment::create([
+            'sale_id' => $qrisSale->id,
+            'payment_method_id' => $qrisMethod->id,
+            'amount' => 200000,
+        ]);
+
+        $this->actingAs($user);
+
+        $qrisHtml = $this->get(route('pos.receipt', $qrisSale->id))->assertOk()->getContent();
+        $this->assertStringContainsString('Pembayaran:', $qrisHtml);
+        $this->assertStringContainsString('QRIS BCA', $qrisHtml);
+        $this->assertStringNotContainsString('QRIS BCA:', $qrisHtml);
+
+        $qrisPdf = view('pos.receipt-pdf', [
+            'sale' => $qrisSale->fresh(['branch', 'customer', 'salesRep', 'creator', 'cashSession.user', 'items.variant.product', 'items.salesRep', 'payments.paymentMethod.parent']),
+            'setting' => null,
+        ])->render();
+        $this->assertStringContainsString('Pembayaran', $qrisPdf);
+        $this->assertStringContainsString('QRIS BCA', $qrisPdf);
+        $this->assertStringNotContainsString('QRIS BCA:', $qrisPdf);
+
+        $qrisRaw = ReceiptFormatterHelper::formatThermalText(
+            $qrisSale->fresh(['branch', 'customer', 'salesRep', 'creator', 'cashSession.user', 'items.variant.product', 'items.salesRep', 'payments.paymentMethod.parent']),
+            null
+        );
+        $this->assertMatchesRegularExpression('/Pembayaran\s+QRIS BCA/', $qrisRaw);
+        $this->assertStringNotContainsString('QRIS BCA:', $qrisRaw);
+
+        // 2. Cash -> Pembayaran: Cash (tanpa nominal), Dibayar & Kembalian tetap tampil
+        $cashSale = Sale::create([
+            'branch_id' => $branch->id,
+            'sales_rep_id' => $user->id,
+            'invoice_number' => 'INV-CASH-NOAMT-01',
+            'invoice_date' => now()->toDateString(),
+            'subtotal' => 200000,
+            'discount_amount' => 0,
+            'tax_amount' => 0,
+            'grand_total' => 200000,
+            'paid_amount' => 250000,
+            'change_amount' => 50000,
+            'payment_method' => 'cash',
+            'status' => 'completed',
+            'created_by' => $user->id,
+        ]);
+        SalePayment::create([
+            'sale_id' => $cashSale->id,
+            'payment_method_id' => $cashMethod->id,
+            'amount' => 200000,
+        ]);
+
+        $cashHtml = $this->get(route('pos.receipt', $cashSale->id))->assertOk()->getContent();
+        $this->assertStringContainsString('Pembayaran:', $cashHtml);
+        $this->assertStringContainsString('Cash', $cashHtml);
+        $this->assertStringNotContainsString('Cash:', $cashHtml);
+        $this->assertStringContainsString('Dibayar:', $cashHtml);
+        $this->assertStringContainsString('Rp 250.000', $cashHtml);
+        $this->assertStringContainsString('Kembalian:', $cashHtml);
+        $this->assertStringContainsString('Rp 50.000', $cashHtml);
     }
 }

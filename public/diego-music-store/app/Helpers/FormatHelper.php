@@ -76,7 +76,7 @@ class FormatHelper
         } elseif ($hasDot) {
             // Multiple dots (1.500.000) or Indonesian thousand format (250.000) -> strip dots.
             // Single dot like SQL decimal "1500000.00" or "2.5" stays decimal point.
-            if (substr_count($cleaned, '.') > 1 || preg_match('/^\-?\d{1,3}\.\d{3}$/', $cleaned)) {
+            if (substr_count($cleaned, '.') > 1 || preg_match('/^\-?\d+\.\d{3}$/', $cleaned)) {
                 $cleaned = str_replace('.', '', $cleaned);
             }
         }

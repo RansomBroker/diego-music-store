@@ -5,7 +5,9 @@ namespace App\Livewire;
 use App\Actions\Commission\ApproveCommissionRecap;
 use App\Actions\Commission\ApproveGroupCommission;
 use App\Actions\Commission\EvaluateGroupCommission;
+use App\Actions\Commission\RecalculateCommissionRecap;
 use App\Helpers\BranchHelper;
+use App\Helpers\FormatHelper;
 use App\Helpers\PermissionHelper;
 use App\Models\Branch;
 use App\Models\CommissionGroup;
@@ -60,6 +62,7 @@ class PosCommissions extends Component
     public ?int $targetSaleCategoryId = null;
     public array $targetEmployeeIds = [];
     public float|string $minMonthlySalesTarget = 0;
+    public array $schemeTiers = [];
     public bool $isActive = true;
 
     // ── Modal & Form State (Commission Group) ────────────────────────────
@@ -104,6 +107,13 @@ class PosCommissions extends Component
                 $this->targetEmployeeIds[] = (int) $scheme->employee_id;
             }
             $this->minMonthlySalesTarget = (float) $scheme->min_monthly_sales_target;
+            $this->schemeTiers = is_array($scheme->tiers)
+                ? collect($scheme->tiers)->map(fn ($t) => [
+                    'name' => (string) ($t['name'] ?? ''),
+                    'min_monthly_sales' => (int) round((float) ($t['min_monthly_sales'] ?? 0)),
+                    'rate' => (float) ($t['rate'] ?? 0),
+                ])->values()->toArray()
+                : [];
             $this->isActive = $scheme->is_active;
         }
         $this->showSchemeModal = true;
@@ -120,7 +130,24 @@ class PosCommissions extends Component
         $this->targetSaleCategoryId = null;
         $this->targetEmployeeIds = [];
         $this->minMonthlySalesTarget = 0;
+        $this->schemeTiers = [];
         $this->isActive = true;
+    }
+
+    public function addSchemeTierRow(): void
+    {
+        $nextIndex = count($this->schemeTiers) + 1;
+        $this->schemeTiers[] = [
+            'name' => "Tier {$nextIndex}",
+            'min_monthly_sales' => '',
+            'rate' => '',
+        ];
+    }
+
+    public function removeSchemeTierRow(int $index): void
+    {
+        unset($this->schemeTiers[$index]);
+        $this->schemeTiers = array_values($this->schemeTiers);
     }
 
     public function saveScheme(): void
@@ -131,9 +158,36 @@ class PosCommissions extends Component
             $this->rate = $cleaned !== '' ? (float) $cleaned : 0;
         }
         if (is_string($this->minMonthlySalesTarget)) {
-            $cleaned = preg_replace('/[^\d.]/', '', str_replace(',', '.', $this->minMonthlySalesTarget));
-            $this->minMonthlySalesTarget = $cleaned !== '' ? (float) $cleaned : 0;
+            $this->minMonthlySalesTarget = FormatHelper::parseRupiah($this->minMonthlySalesTarget);
         }
+
+        $normalizedTiers = [];
+        foreach ($this->schemeTiers as $idx => $tierRow) {
+            if (! is_array($tierRow)) {
+                continue;
+            }
+            $name = trim((string) ($tierRow['name'] ?? ''));
+            $minSales = FormatHelper::parseRupiah($tierRow['min_monthly_sales'] ?? 0);
+            $rawRate = (string) ($tierRow['rate'] ?? 0);
+            $rateClean = preg_replace('/[^\d.]/', '', str_replace(',', '.', $rawRate));
+            $tierRate = $rateClean !== '' ? (float) $rateClean : 0.0;
+
+            if ($name === '' && $minSales <= 0 && $tierRate <= 0) {
+                continue;
+            }
+
+            $normalizedTiers[] = [
+                'name' => $name !== '' ? $name : 'Tier ' . ($idx + 1),
+                'min_monthly_sales' => max(0.0, (float) $minSales),
+                'rate' => max(0.0, (float) $tierRate),
+            ];
+        }
+
+        usort(
+            $normalizedTiers,
+            fn (array $a, array $b): int => $a['min_monthly_sales'] <=> $b['min_monthly_sales']
+        );
+        $this->schemeTiers = $normalizedTiers;
 
         $targetBranchId = $this->filterBranchId ?: BranchHelper::getActiveBranchId();
 
@@ -150,10 +204,17 @@ class PosCommissions extends Component
             'targetEmployeeIds' => 'nullable|array',
             'targetEmployeeIds.*' => 'exists:employees,id',
             'minMonthlySalesTarget' => 'nullable|numeric|min:0',
+            'schemeTiers' => 'nullable|array',
+            'schemeTiers.*.name' => 'required|string|max:100',
+            'schemeTiers.*.min_monthly_sales' => 'required|numeric|min:0',
+            'schemeTiers.*.rate' => 'required|numeric|min:0',
             'isActive' => 'boolean',
         ]);
 
         try {
+            $effectiveRate = ! empty($normalizedTiers) ? $normalizedTiers[0]['rate'] : $this->rate;
+            $effectiveMinTarget = ! empty($normalizedTiers) ? $normalizedTiers[0]['min_monthly_sales'] : ($this->minMonthlySalesTarget ?: 0);
+
             $scheme = CommissionScheme::updateOrCreate(
                 ['id' => $this->editingSchemeId],
                 [
@@ -161,11 +222,12 @@ class PosCommissions extends Component
                     'employee_id' => count($this->targetEmployeeIds) === 1 ? $this->targetEmployeeIds[0] : null,
                     'name' => $this->schemeName,
                     'calculation_type' => $this->calculationType,
-                    'rate' => $this->rate,
+                    'rate' => $effectiveRate,
                     'applies_to' => $this->appliesTo,
                     'target_product_id' => $this->targetProductId,
                     'target_sale_category_id' => $this->targetSaleCategoryId,
-                    'min_monthly_sales_target' => $this->minMonthlySalesTarget ?: 0,
+                    'min_monthly_sales_target' => $effectiveMinTarget,
+                    'tiers' => ! empty($normalizedTiers) ? $normalizedTiers : null,
                     'is_active' => $this->isActive,
                 ]
             );
@@ -255,6 +317,24 @@ class PosCommissions extends Component
             $employee = Employee::find($employeeId);
             $empName = $employee ? $employee->name : 'Karyawan';
 
+            if ($count === 0) {
+                $msg = "Tidak ada komisi pending yang siap disetujui untuk {$empName} (target omzet Tier 1 belum tercapai / masih terkunci).";
+
+                $this->dispatch('toast', [
+                    'type' => 'warning',
+                    'title' => 'Komisi Belum Dapat Disetujui',
+                    'body' => $msg,
+                ]);
+
+                Notification::make()
+                    ->title('Komisi Belum Dapat Disetujui')
+                    ->body($msg)
+                    ->warning()
+                    ->send();
+
+                return;
+            }
+
             $this->dispatch('toast', [
                 'type' => 'success',
                 'title' => 'Rekap Komisi Disetujui',
@@ -272,6 +352,48 @@ class PosCommissions extends Component
                 'title' => 'Gagal Disetujui',
                 'body' => $e->getMessage()
             ]);
+        }
+    }
+
+    public function recalculatePeriodRecap(): void
+    {
+        abort_unless($this->isManagementUser(), 403);
+        try {
+            $yearMonth = $this->filterMonth ?: now()->format('Y-m');
+            $employeeId = $this->activeTab === 'logs' ? $this->selectedEmployeeId : null;
+            $result = app(RecalculateCommissionRecap::class)->execute($yearMonth, $this->filterBranchId, $employeeId);
+
+            $totalUpdated = $result['recalculated_count'] + $result['zeroed_count'];
+            $prevFmt = 'Rp ' . number_format((float) $result['previous_total'], 0, ',', '.');
+            $newFmt = 'Rp ' . number_format((float) $result['new_total'], 0, ',', '.');
+
+            $body = $totalUpdated > 0
+                ? "Sebanyak {$totalUpdated} transaksi pending periode {$yearMonth} dihitung ulang ({$prevFmt} → {$newFmt})."
+                : "Tidak ada transaksi komisi berstatus pending pada periode {$yearMonth} untuk dihitung ulang.";
+
+            $this->dispatch('toast', [
+                'type' => $totalUpdated > 0 ? 'success' : 'info',
+                'title' => 'Reset & Sinkronisasi Skema Selesai',
+                'body' => $body,
+            ]);
+
+            Notification::make()
+                ->title('Reset & Sinkronisasi Skema Selesai')
+                ->body($body)
+                ->status($totalUpdated > 0 ? 'success' : 'info')
+                ->send();
+        } catch (Throwable $e) {
+            $this->dispatch('toast', [
+                'type' => 'danger',
+                'title' => 'Gagal Menghitung Ulang',
+                'body' => $e->getMessage(),
+            ]);
+
+            Notification::make()
+                ->title('Gagal Menghitung Ulang')
+                ->body($e->getMessage())
+                ->danger()
+                ->send();
         }
     }
 

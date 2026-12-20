@@ -198,10 +198,10 @@ class PosReceiptInfoAndHeaderFixTest extends TestCase
         $this->assertStringNotContainsString('Tgl:', $receiptHtml);
         $this->assertStringNotContainsString('DMS-P-9981', $receiptHtml);
         $this->assertStringContainsString('Keyboard Yamaha PSR (SX700)', $receiptHtml);
-        $this->assertStringContainsString('Cash:', $receiptHtml);
-        $this->assertStringContainsString('Rp 150.000', $receiptHtml);
-        $this->assertStringContainsString('QRIS:', $receiptHtml);
-        $this->assertStringContainsString('Rp 100.000', $receiptHtml);
+        $this->assertStringContainsString('Pembayaran:', $receiptHtml);
+        $this->assertStringContainsString('Cash, QRIS', $receiptHtml);
+        $this->assertStringNotContainsString('Cash:', $receiptHtml);
+        $this->assertStringNotContainsString('QRIS:', $receiptHtml);
         $this->assertStringContainsString('Dibayar:', $receiptHtml);
         $this->assertStringNotContainsString('Akun Kas COA Laci Pusat', $receiptHtml);
         $this->assertStringNotContainsString('Akun Bank BCA COA 8899', $receiptHtml);

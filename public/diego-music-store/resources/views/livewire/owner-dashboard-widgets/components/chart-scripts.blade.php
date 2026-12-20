@@ -97,7 +97,9 @@
                             borderColor: '#10b981',
                             backgroundColor: 'rgba(16, 185, 129, 0.15)',
                             fill: true,
-                            tension: 0.3
+                            tension: 0.35,
+                            pointRadius: 3,
+                            pointHoverRadius: 5
                         },
                         {
                             label: 'Pembelian (Pasokan)',
@@ -105,7 +107,9 @@
                             borderColor: '#f59e0b',
                             backgroundColor: 'rgba(245, 158, 11, 0.15)',
                             fill: true,
-                            tension: 0.3
+                            tension: 0.35,
+                            pointRadius: 3,
+                            pointHoverRadius: 5
                         }
                     ]
                 },
@@ -115,7 +119,7 @@
                     plugins: { legend: { labels: { color: theme.textColor } } },
                     scales: {
                         x: { ticks: { color: theme.textColor }, grid: { color: theme.gridColor } },
-                        y: { ticks: { color: theme.textColor }, grid: { color: theme.gridColor } }
+                        y: { beginAtZero: true, ticks: { color: theme.textColor }, grid: { color: theme.gridColor } }
                     }
                 }
             });

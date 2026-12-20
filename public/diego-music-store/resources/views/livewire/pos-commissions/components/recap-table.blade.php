@@ -30,13 +30,25 @@
             </div>
         </div>
 
-        <div class="flex items-center gap-3">
+        <div class="flex flex-wrap items-center gap-3">
             <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">
                 Periode: <span class=" text-slate-900 dark:text-slate-100 font-semibold">{{ \Carbon\Carbon::parse($filterMonth . '-01')->translatedFormat('F Y') }}</span>
             </span>
             <x-pos.utility.pill variant="primary" size="sm">
                 TOTAL: {{ count($recapData) }} STAF
             </x-pos.utility.pill>
+            @if (\App\Helpers\PermissionHelper::can(Auth::user(), 'fo.commissions.manage'))
+                <x-pos.utility.button
+                    type="button"
+                    variant="warning"
+                    size="sm"
+                    icon="ph-arrows-clockwise"
+                    wire:click="recalculatePeriodRecap"
+                    wire:confirm="Reset & sinkronkan seluruh komisi berstatus Pending pada periode ini agar mengikuti Skema & Aturan Komisi terbaru?"
+                >
+                    Reset & Sinkronkan Skema
+                </x-pos.utility.button>
+            @endif
         </div>
     </div>
 
@@ -77,7 +89,12 @@
                                 <span class="text-amber-600 dark:text-amber-400">Rp {{ number_format($row['pending_total'], 0, ',', '.') }}</span>
                             </x-pos.table.td>
                             <x-pos.table.td class="text-center">
-                                @if ($row['pending_count'] > 0 && \App\Helpers\PermissionHelper::can(Auth::user(), 'fo.commissions.manage'))
+                                @if ($row['pending_count'] > 0 && $row['pending_total'] <= 0)
+                                    <x-pos.utility.pill variant="default" size="sm" title="Target minimal omzet Tier 1 belum tercapai">
+                                        <i class="ph-bold ph-lock-simple mr-1"></i>
+                                        Terkunci (Rp 0)
+                                    </x-pos.utility.pill>
+                                @elseif ($row['pending_count'] > 0 && \App\Helpers\PermissionHelper::can(Auth::user(), 'fo.commissions.manage'))
                                     <x-pos.utility.button
                                         type="button"
                                         variant="success"

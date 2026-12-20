@@ -132,6 +132,32 @@ class CommissionSchemeResource extends Resource
                     ->label('Minimal Omset Bulanan')
                     ->rupiah()
                     ->default(0),
+                Forms\Components\Repeater::make('tiers')
+                    ->label('Tingkatan / Tier Komisi (Opsional — Non-Stacking)')
+                    ->helperText('Jika diisi, hanya 1 tier tertinggi yang syarat minimal omzetnya tercapai yang digunakan (tier bawah otomatis hangus).')
+                    ->schema([
+                        Forms\Components\TextInput::make('name')
+                            ->label('Nama Tier')
+                            ->required()
+                            ->placeholder('Tier 1')
+                            ->maxLength(100),
+                        Forms\Components\TextInput::make('min_monthly_sales')
+                            ->label('Min. Omzet Bulanan')
+                            ->rupiah()
+                            ->required()
+                            ->default(0),
+                        Forms\Components\TextInput::make('rate')
+                            ->label('Tarif / Nominal')
+                            ->numeric()
+                            ->step(0.01)
+                            ->required()
+                            ->default(0),
+                    ])
+                    ->columns(3)
+                    ->columnSpanFull()
+                    ->defaultItems(0)
+                    ->reorderable(false)
+                    ->nullable(),
                 Forms\Components\Toggle::make('is_active')
                     ->label('Aktif')
                     ->default(true),
@@ -156,7 +182,16 @@ class CommissionSchemeResource extends Resource
                     ->formatStateUsing(fn ($state) => $state === 'percentage' ? 'Persentase (%)' : 'Flat (Rp)'),
                 Tables\Columns\TextColumn::make('rate')
                     ->label('Rate')
-                    ->formatStateUsing(fn ($record) => $record->calculation_type === 'percentage' ? $record->rate . '%' : 'Rp ' . number_format($record->rate, 0, ',', '.')),
+                    ->formatStateUsing(function ($record) {
+                        if (! empty($record->tiers)) {
+                            $tiers = $record->getNormalizedTiers();
+                            return count($tiers) . ' Tier (' . collect($tiers)->map(fn ($t) => $record->calculation_type === 'percentage' ? $t['rate'] . '%' : 'Rp ' . number_format($t['rate'], 0, ',', '.'))->implode(' → ') . ')';
+                        }
+
+                        return $record->calculation_type === 'percentage'
+                            ? $record->rate . '%'
+                            : 'Rp ' . number_format($record->rate, 0, ',', '.');
+                    }),
                 Tables\Columns\TextColumn::make('applies_to')
                     ->label('Target Penerapan')
                     ->badge(),

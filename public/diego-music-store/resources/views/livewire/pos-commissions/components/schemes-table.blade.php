@@ -70,11 +70,27 @@
                                     {{ $sch->calculation_type === 'percentage' ? 'Persentase (%)' : 'Flat Nominal (Rp)' }}
                                 </x-pos.utility.pill>
                             </x-pos.table.td>
-                            <x-pos.table.td class="text-right  font-medium text-slate-800 dark:text-slate-200">
-                                @if ($sch->calculation_type === 'percentage')
+                            <x-pos.table.td class="text-right font-medium text-slate-800 dark:text-slate-200">
+                                @if (!empty($sch->tiers))
+                                    <div class="space-y-0.5 text-[11px]">
+                                        @foreach ($sch->getNormalizedTiers() as $t)
+                                            <div>
+                                                <span class="font-bold text-slate-700 dark:text-slate-300">{{ $t['name'] }}:</span>
+                                                <span>{{ $sch->calculation_type === 'percentage' ? $t['rate'] . '%' : 'Rp ' . number_format($t['rate'], 0, ',', '.') }}</span>
+                                                <span class="text-[10px] text-slate-400">(≥ Rp {{ number_format($t['min_monthly_sales'], 0, ',', '.') }})</span>
+                                            </div>
+                                        @endforeach
+                                    </div>
+                                @elseif ($sch->calculation_type === 'percentage')
                                     {{ $sch->rate }}%
+                                    @if ((float) $sch->min_monthly_sales_target > 0)
+                                        <div class="text-[10px] text-slate-400">Min. Rp {{ number_format($sch->min_monthly_sales_target, 0, ',', '.') }}</div>
+                                    @endif
                                 @else
                                     Rp {{ number_format($sch->rate, 0, ',', '.') }}
+                                    @if ((float) $sch->min_monthly_sales_target > 0)
+                                        <div class="text-[10px] text-slate-400">Min. Rp {{ number_format($sch->min_monthly_sales_target, 0, ',', '.') }}</div>
+                                    @endif
                                 @endif
                             </x-pos.table.td>
                             <x-pos.table.td class="text-slate-600 dark:text-slate-400 capitalize font-normal">
