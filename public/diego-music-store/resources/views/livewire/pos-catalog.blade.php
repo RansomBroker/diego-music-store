@@ -15,6 +15,27 @@
                     </p>
                 </div>
 
+                @if (! empty($activeDiscountEvent))
+                    <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-rose-900 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-100">
+                        <div class="flex items-center gap-3">
+                            <span class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-rose-600 text-white">
+                                <i class="ph-bold ph-tag text-lg"></i>
+                            </span>
+                            <div>
+                                <div class="text-sm font-black">
+                                    Event Promo Aktif: {{ $activeDiscountEvent->name }}
+                                </div>
+                                @if ($activeDiscountEvent->description)
+                                    <div class="text-xs text-rose-700 dark:text-rose-300">{{ $activeDiscountEvent->description }}</div>
+                                @endif
+                            </div>
+                        </div>
+                        <span class="inline-flex items-center rounded-full bg-rose-600 px-3 py-1 text-xs font-black uppercase tracking-wide text-white">
+                            Diskon {{ $activeDiscountEvent->formatMaxDiscountLabel() }}
+                        </span>
+                    </div>
+                @endif
+
                 <div class="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 md:grid-cols-[minmax(0,1fr)_240px_120px]">
                     <label class="block">
                         <span class="mb-1 block text-xs font-semibold text-slate-500">Cari produk, SKU, barcode, merek</span>
@@ -56,7 +77,7 @@
                             <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
                                 @forelse ($products as $product)
                                     @foreach ($product->variants as $variant)
-                                        @php($pricing = $variantPricing[$variant->id] ?? \App\Helpers\ProductHelper::calculateCatalogPricingSummary($product, $variant, $branch->id))
+                                        @php($pricing = $variantPricing[$variant->id] ?? \App\Helpers\ProductHelper::calculateCatalogPricingSummary($product, $variant, $branch->id, $activeDiscountEvent ?? null))
                                         <tr wire:key="catalog-variant-{{ $variant->id }}" class="align-top">
                                             <td class="px-4 py-3">
                                                 <div class="font-semibold text-slate-900 dark:text-white">{{ $product->name }}</div>
@@ -74,7 +95,12 @@
                                                     <div class="text-xs text-slate-400 line-through">
                                                         Rp {{ number_format($pricing['base_price'], 0, ',', '.') }}
                                                     </div>
-                                                    <div class="mt-0.5 flex items-center justify-end gap-1.5">
+                                                    <div class="mt-0.5 flex flex-wrap items-center justify-end gap-1.5">
+                                                        @if (! empty($pricing['is_event_discount']) && ! empty($pricing['event_name']))
+                                                            <span class="inline-flex items-center rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold text-amber-700 dark:bg-amber-950/50 dark:text-amber-300">
+                                                                {{ $pricing['event_name'] }}
+                                                            </span>
+                                                        @endif
                                                         <span class="inline-flex items-center rounded bg-rose-50 px-1.5 py-0.5 text-[11px] font-bold text-rose-600 dark:bg-rose-950/50 dark:text-rose-300">
                                                             Diskon {{ $pricing['discount_label'] }}
                                                         </span>

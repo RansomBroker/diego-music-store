@@ -7,6 +7,7 @@ use App\Models\Branch;
 use App\Models\ReceiptSetting;
 use App\Actions\Setting\UpdateReceiptSettings;
 use App\Helpers\PermissionHelper;
+use App\Helpers\ReceiptFormatterHelper;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 use Filament\Notifications\Notification;
@@ -42,6 +43,35 @@ class PosReceiptSettings extends Component
     {
         if (array_key_exists($category, ReceiptSetting::CATEGORIES)) {
             $this->selectedCategory = $category;
+        }
+    }
+
+    public function updatedCategorySettings($value, string $key): void
+    {
+        if ($key === 'barcode.layout') {
+            $preset = ReceiptSetting::barcodePresetDimensions((string) $value);
+            if ($preset !== null) {
+                $this->category_settings['barcode'] = array_merge(
+                    ReceiptSetting::normalizeBarcodeSettings($this->category_settings['barcode'] ?? null),
+                    $preset,
+                    ['layout' => (string) $value]
+                );
+            }
+
+            return;
+        }
+
+        $dimensionKeys = [
+            'barcode.label_width',
+            'barcode.label_height',
+            'barcode.columns',
+            'barcode.gap_x',
+            'barcode.gap_y',
+            'barcode.font_size',
+            'barcode.barcode_height',
+        ];
+        if (in_array($key, $dimensionKeys, true)) {
+            $this->category_settings['barcode']['layout'] = 'custom';
         }
     }
 
@@ -103,8 +133,9 @@ class PosReceiptSettings extends Component
     {
         abort_unless(PermissionHelper::can(Auth::user(), 'fo.receipt_settings.edit'), 403);
         $validPaperWidths = implode(',', array_keys(ReceiptSetting::PAPER_WIDTH_OPTIONS));
+        $validBarcodeLayouts = implode(',', array_keys(ReceiptSetting::BARCODE_LAYOUT_OPTIONS));
         $rules = [];
-        foreach (array_keys(ReceiptSetting::CATEGORIES) as $catKey) {
+        foreach (array_keys(ReceiptSetting::DOCUMENT_CATEGORIES) as $catKey) {
             $rules["category_settings.{$catKey}.paper_width"] = "required|in:{$validPaperWidths}";
             $rules["category_settings.{$catKey}.logo_size"] = 'required|integer|min:20|max:140';
             $rules["category_settings.{$catKey}.store_display_name"] = 'nullable|string|max:255';
@@ -112,6 +143,18 @@ class PosReceiptSettings extends Component
             $rules["category_settings.{$catKey}.footer_text"] = 'nullable|string|max:500';
             $rules["category_settings.{$catKey}.invoice_footer_notes"] = 'nullable|string|max:1000';
         }
+        $rules['category_settings.barcode.layout'] = "required|in:{$validBarcodeLayouts}";
+        $rules['category_settings.barcode.label_width'] = 'required|integer|min:10|max:200';
+        $rules['category_settings.barcode.label_height'] = 'required|integer|min:10|max:200';
+        $rules['category_settings.barcode.columns'] = 'required|integer|min:1|max:5';
+        $rules['category_settings.barcode.gap_x'] = 'required|integer|min:0|max:50';
+        $rules['category_settings.barcode.gap_y'] = 'required|integer|min:0|max:50';
+        $rules['category_settings.barcode.font_size'] = 'required|integer|min:7|max:16';
+        $rules['category_settings.barcode.barcode_height'] = 'required|integer|min:20|max:70';
+        $rules['category_settings.barcode.show_store'] = 'boolean';
+        $rules['category_settings.barcode.show_name'] = 'boolean';
+        $rules['category_settings.barcode.show_price'] = 'boolean';
+        $rules['category_settings.barcode.show_code'] = 'boolean';
         $this->validate($rules);
 
         $normalized = ReceiptSetting::normalizeCategorySettings($this->category_settings, $this->paper_width);
@@ -150,9 +193,28 @@ class PosReceiptSettings extends Component
             ? Storage::url($branch->logo_path)
             : null;
 
+        $normalized = ReceiptSetting::normalizeCategorySettings(
+            $this->category_settings ?: null,
+            $this->paper_width ?: '80mm',
+            [
+                'store_display_name' => $this->store_display_name,
+                'header_text' => $this->header_text,
+                'footer_text' => $this->footer_text,
+                'invoice_footer_notes' => $this->invoice_footer_notes,
+                'show_logo' => $this->show_logo,
+                'show_customer' => $this->show_customer,
+                'show_cashier' => $this->show_cashier,
+                'show_tax_details' => $this->show_tax_details,
+            ]
+        );
+
         return view('livewire.pos-receipt-settings', [
             'branch' => $branch,
             'selectedLogoUrl' => $selectedLogoUrl,
+            'normalizedCategorySettings' => $normalized,
+            'testReceiptText' => ReceiptFormatterHelper::formatTestReceiptText($branch, $normalized['struk']),
+            'testInvoiceText' => ReceiptFormatterHelper::formatTestInvoiceText($branch, $normalized['invoice']),
+            'testBarcodeTspl' => ReceiptFormatterHelper::formatTestBarcodeTspl($branch, $normalized['barcode']),
         ])->layout('layouts.pos', ['title' => 'Setting Struk & Invoice — POS']);
     }
 }

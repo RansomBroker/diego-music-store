@@ -15,6 +15,7 @@ class ProductSearchModal extends Component
     use WithPagination;
 
     public bool $show = false;
+    public string $mode = 'pos';
     public $branchId = null;
     public $pricingTierId = null;
     public string $search = '';
@@ -29,8 +30,10 @@ class ProductSearchModal extends Component
         $branchId = null,
         $pricingTierId = null,
         array $initialCartQuantities = [],
-        array $initialCategoryCounts = ['Semua' => 0]
+        array $initialCategoryCounts = ['Semua' => 0],
+        string $mode = 'pos'
     ): void {
+        $this->mode = in_array($mode, ['pos', 'barcode'], true) ? $mode : 'pos';
         $this->branchId = $branchId;
         $this->pricingTierId = $pricingTierId;
         $this->cartQuantities = $initialCartQuantities;
@@ -49,11 +52,34 @@ class ProductSearchModal extends Component
     #[On('open-pos-product-search')]
     public function openModal($pricingTierId = null, ?array $cartQuantities = null, ?array $categoryCounts = null): void
     {
+        if ($this->mode !== 'pos') {
+            return;
+        }
+
         $this->show = true;
 
         if ($pricingTierId !== null) {
             $this->pricingTierId = $pricingTierId;
         }
+        if ($cartQuantities !== null) {
+            $this->cartQuantities = $cartQuantities;
+        }
+        if ($categoryCounts !== null) {
+            $this->categoryCounts = $categoryCounts;
+        }
+
+        $this->resetPage('modalProductPage');
+    }
+
+    #[On('open-barcode-product-search')]
+    public function openBarcodeModal(?array $cartQuantities = null, ?array $categoryCounts = null): void
+    {
+        if ($this->mode !== 'barcode') {
+            return;
+        }
+
+        $this->show = true;
+
         if ($cartQuantities !== null) {
             $this->cartQuantities = $cartQuantities;
         }
@@ -198,6 +224,15 @@ class ProductSearchModal extends Component
             Auth::user(),
             $this->branchId ? (int) $this->branchId : null
         );
+    }
+
+    public function getActiveDiscountEventProperty(): ?\App\Models\DiscountEvent
+    {
+        if ($this->shouldCensorPrices || ! $this->branchId) {
+            return null;
+        }
+
+        return \App\Models\DiscountEvent::activeForBranch((int) $this->branchId);
     }
 
     public function render()

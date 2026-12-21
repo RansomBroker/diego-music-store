@@ -239,6 +239,14 @@ class Branch extends Model
     }
 
     /**
+     * Get the discount events belonging to this branch.
+     */
+    public function discountEvents(): HasMany
+    {
+        return $this->hasMany(DiscountEvent::class);
+    }
+
+    /**
      * Get the receipt & invoice template configuration for this branch.
      */
     public function receiptSetting(): HasOne

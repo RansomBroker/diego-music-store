@@ -43,6 +43,9 @@ class CreatePaymentMethod
                 'account_id' => $data['account_id'] ?? null,
                 'is_active' => $data['is_active'] ?? true,
                 'is_default' => $isDefault,
+                'quick_amounts' => $parentId !== null
+                    ? null
+                    : PaymentMethod::normalizeQuickAmounts(is_array($data['quick_amounts'] ?? null) ? $data['quick_amounts'] : null),
             ]);
         });
     }

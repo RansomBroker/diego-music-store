@@ -3,6 +3,7 @@
 namespace App\Actions\Branch;
 
 use App\Models\Branch;
+use App\Models\DiscountEvent;
 use App\Models\PricingTier;
 use App\Models\SaleCategory;
 use App\Models\ProductVariant;
@@ -136,6 +137,33 @@ class CreateBranch
                 );
             }
             SaleCategory::forgetBranchCache((int) $branch->id);
+
+            // 4d. Clone branch-isolated operational master data (DiscountEvent, cloned inactive for safety)
+            $templateEventBranchId = Branch::query()
+                ->where('id', '!=', $branch->id)
+                ->whereHas('discountEvents')
+                ->orderBy('id')
+                ->value('id');
+
+            $templateEvents = $templateEventBranchId
+                ? DiscountEvent::query()->where('branch_id', $templateEventBranchId)->orderBy('id')->get()
+                : collect();
+
+            foreach ($templateEvents as $templateEvent) {
+                DiscountEvent::firstOrCreate(
+                    [
+                        'branch_id' => $branch->id,
+                        'name' => $templateEvent->name,
+                    ],
+                    [
+                        'min_margin_percent' => (float) $templateEvent->min_margin_percent,
+                        'max_discount_percent' => (float) $templateEvent->max_discount_percent,
+                        'is_active' => false,
+                        'description' => $templateEvent->description,
+                    ]
+                );
+            }
+            DiscountEvent::forgetBranchCache((int) $branch->id);
 
             if (! empty($data['regenerate_skus_on_save'])) {
                 $skuRegenerationResult = app(RegenerateBranchProductSkus::class)->execute(

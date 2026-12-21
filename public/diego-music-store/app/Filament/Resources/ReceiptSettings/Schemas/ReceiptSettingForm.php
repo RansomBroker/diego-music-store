@@ -22,7 +22,7 @@ class ReceiptSettingForm
         $categoryFields = [];
         $defaults = ReceiptSetting::defaultCategorySettings('80mm');
 
-        foreach (ReceiptSetting::CATEGORIES as $catKey => $catLabel) {
+        foreach (ReceiptSetting::DOCUMENT_CATEGORIES as $catKey => $catLabel) {
             $isCat = fn ($get) => ($get('active_category') ?: 'struk') === $catKey;
 
             $categoryFields[] = Select::make("category_settings.{$catKey}.paper_width")
@@ -122,6 +122,66 @@ class ReceiptSettingForm
                     ->visible($isCat)
                     ->dehydratedWhenHidden();
             }
+        }
+
+        $isBarcode = fn ($get) => ($get('active_category') ?: 'struk') === 'barcode';
+        $barcodeDefaults = ReceiptSetting::defaultBarcodeSettings();
+
+        $categoryFields[] = Select::make('category_settings.barcode.layout')
+            ->label('Preset Tata Letak Stiker Barcode')
+            ->options(ReceiptSetting::BARCODE_LAYOUT_OPTIONS)
+            ->default($barcodeDefaults['layout'])
+            ->selectablePlaceholder(false)
+            ->required()
+            ->live()
+            ->columnSpanFull()
+            ->visible($isBarcode)
+            ->dehydratedWhenHidden()
+            ->afterStateUpdated(function ($state, callable $set) {
+                $preset = ReceiptSetting::barcodePresetDimensions((string) $state);
+                if ($preset !== null) {
+                    foreach ($preset as $dimKey => $dimVal) {
+                        $set("category_settings.barcode.{$dimKey}", $dimVal);
+                    }
+                }
+            });
+
+        $barcodeNumberFields = [
+            'label_width' => ['label' => 'Lebar Stiker (mm)', 'min' => 10, 'max' => 200],
+            'label_height' => ['label' => 'Tinggi Stiker (mm)', 'min' => 10, 'max' => 200],
+            'columns' => ['label' => 'Kolom (1-5)', 'min' => 1, 'max' => 5],
+            'gap_x' => ['label' => 'Jarak X (mm)', 'min' => 0, 'max' => 50],
+            'gap_y' => ['label' => 'Jarak Y (mm)', 'min' => 0, 'max' => 50],
+            'font_size' => ['label' => 'Ukuran Font (px)', 'min' => 7, 'max' => 16],
+            'barcode_height' => ['label' => 'Tinggi Barcode (px)', 'min' => 20, 'max' => 70],
+        ];
+        foreach ($barcodeNumberFields as $bKey => $meta) {
+            $categoryFields[] = TextInput::make("category_settings.barcode.{$bKey}")
+                ->label($meta['label'])
+                ->numeric()
+                ->minValue($meta['min'])
+                ->maxValue($meta['max'])
+                ->default($barcodeDefaults[$bKey])
+                ->required()
+                ->live(onBlur: true)
+                ->visible($isBarcode)
+                ->dehydratedWhenHidden()
+                ->afterStateUpdated(fn (callable $set) => $set('category_settings.barcode.layout', 'custom'));
+        }
+
+        $barcodeToggles = [
+            'show_store' => 'Tampilkan Nama Toko',
+            'show_name' => 'Tampilkan Nama Produk',
+            'show_price' => 'Tampilkan Harga Jual',
+            'show_code' => 'Tampilkan Kode SKU',
+        ];
+        foreach ($barcodeToggles as $tKey => $tLabel) {
+            $categoryFields[] = Toggle::make("category_settings.barcode.{$tKey}")
+                ->label($tLabel)
+                ->default($barcodeDefaults[$tKey])
+                ->live()
+                ->visible($isBarcode)
+                ->dehydratedWhenHidden();
         }
 
         return $schema

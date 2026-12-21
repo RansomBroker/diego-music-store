@@ -7,6 +7,8 @@ use Livewire\WithPagination;
 use App\Models\ProductVariant;
 use App\Models\Customer;
 use App\Models\Branch;
+use App\Models\DiscountEvent;
+use App\Actions\DiscountEvent\CalculateVariantEventDiscount;
 use App\Actions\Sales\CreatePOSSale;
 use App\Actions\Customer\CreateCustomer;
 use Illuminate\Support\Facades\Auth;
@@ -594,15 +596,30 @@ class POS extends Component
             return;
         }
 
+        $activeEvent = DiscountEvent::activeForBranch($this->selectedBranchId ? (int) $this->selectedBranchId : null);
         $variants = ProductVariant::with([
+            'product:id,name,type',
             'tierPrices',
             'branchPrices' => fn ($q) => $q->where('branch_id', $this->selectedBranchId),
+            'branchStocks' => fn ($q) => $q->where('branch_id', $this->selectedBranchId),
         ])->whereIn('id', array_keys($this->cart))->get()->keyBy('id');
         foreach ($this->cart as $variantId => $item) {
             $variant = $variants->get($variantId);
             if ($variant) {
+                $newPrice = $variant->priceForTier($value, $this->selectedBranchId);
                 $this->cart[$variantId]['pricing_tier_id'] = $value;
-                $this->cart[$variantId]['price'] = $variant->priceForTier($value, $this->selectedBranchId);
+                $this->cart[$variantId]['price'] = $newPrice;
+                if ($activeEvent !== null) {
+                    $eventCalc = CalculateVariantEventDiscount::execute(
+                        $variant,
+                        $this->selectedBranchId ? (int) $this->selectedBranchId : null,
+                        (int) $newPrice,
+                        $activeEvent
+                    );
+                    $this->cart[$variantId]['discount_value'] = $eventCalc['has_discount'] ? (int) $eventCalc['discount_percent'] : 0;
+                    $this->cart[$variantId]['discount_type'] = 'percent';
+                    $this->cart[$variantId]['discount_event_name'] = $eventCalc['has_discount'] ? $activeEvent->name : null;
+                }
                 $this->recalculateItemDiscountAmount($variantId);
             }
         }

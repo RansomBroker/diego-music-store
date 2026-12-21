@@ -6,6 +6,7 @@ use App\Helpers\BranchHelper;
 use App\Helpers\PermissionHelper;
 use App\Helpers\ProductHelper;
 use App\Models\Branch;
+use App\Models\DiscountEvent;
 use App\Models\Product;
 use App\Models\ProductBranchStock;
 use Illuminate\Database\Eloquent\Builder;
@@ -91,10 +92,17 @@ class PosCatalog extends Component
             ->orderBy('category')
             ->pluck('category');
 
+        $activeDiscountEvent = DiscountEvent::activeForBranch($branch->id);
+
         $variantPricing = [];
         foreach ($products as $product) {
             foreach ($product->variants as $variant) {
-                $variantPricing[$variant->id] = ProductHelper::calculateCatalogPricingSummary($product, $variant, $branch->id);
+                $variantPricing[$variant->id] = ProductHelper::calculateCatalogPricingSummary(
+                    $product,
+                    $variant,
+                    $branch->id,
+                    $activeDiscountEvent
+                );
             }
         }
 
@@ -103,6 +111,7 @@ class PosCatalog extends Component
         return view('livewire.pos-catalog', [
             'products' => $products,
             'variantPricing' => $variantPricing,
+            'activeDiscountEvent' => $activeDiscountEvent,
             'otherBranchStocks' => $otherBranchStocks,
             'categories' => $categories,
             'branch' => $branch,

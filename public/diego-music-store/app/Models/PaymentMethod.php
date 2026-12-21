@@ -18,13 +18,54 @@ class PaymentMethod extends Model
         'account_id',
         'is_active',
         'is_default',
+        'quick_amounts',
     ];
 
     protected $casts = [
         'is_active' => 'boolean',
         'is_default' => 'boolean',
         'parent_id' => 'integer',
+        'quick_amounts' => 'array',
     ];
+
+    /**
+     * Normalize quick cash amount buttons: positive unique integers sorted ascending.
+     */
+    public static function normalizeQuickAmounts(?array $amounts): ?array
+    {
+        if (! is_array($amounts) || empty($amounts)) {
+            return null;
+        }
+
+        $clean = [];
+        foreach ($amounts as $val) {
+            $numeric = is_numeric($val)
+                ? (int) round((float) $val)
+                : (int) \App\Helpers\FormatHelper::parseRupiah($val);
+
+            if ($numeric > 0) {
+                $clean[$numeric] = $numeric;
+            }
+        }
+
+        if (empty($clean)) {
+            return null;
+        }
+
+        ksort($clean, SORT_NUMERIC);
+
+        return array_values($clean);
+    }
+
+    /**
+     * Return normalized quick amount buttons as a list of integers (empty array if none).
+     *
+     * @return array<int, int>
+     */
+    public function getQuickAmountsList(): array
+    {
+        return self::normalizeQuickAmounts(is_array($this->quick_amounts) ? $this->quick_amounts : null) ?? [];
+    }
 
     public function account(): BelongsTo
     {

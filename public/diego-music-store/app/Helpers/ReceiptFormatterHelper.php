@@ -2,6 +2,7 @@
 
 namespace App\Helpers;
 
+use App\Models\Branch;
 use App\Models\ReceiptSetting;
 use App\Models\Sale;
 
@@ -140,6 +141,255 @@ class ReceiptFormatterHelper
         }
 
         return implode("\n", $lines);
+    }
+
+    /**
+     * Format contoh Struk uji coba mengikuti pengaturan Desain & Format kategori 'struk'.
+     */
+    public static function formatTestReceiptText(?Branch $branch, array $strukCfg): string
+    {
+        $paperWidth = (string) ($strukCfg['paper_width'] ?? '80mm');
+        $width = self::resolveLineWidth($paperWidth);
+        $doubleDivider = str_repeat('=', $width);
+        $singleDivider = str_repeat('-', $width);
+
+        $storeName = strtoupper(trim((string) (
+            filled($strukCfg['store_display_name'] ?? null)
+                ? $strukCfg['store_display_name']
+                : ($branch?->store_name ?: ($branch?->name ?: 'Diego Music Store'))
+        )));
+
+        $lines = [];
+        foreach (self::wrapCenter($storeName, $width) as $line) {
+            $lines[] = $line;
+        }
+
+        $headerNote = trim((string) ($strukCfg['header_text'] ?? ''));
+        if ($headerNote !== '') {
+            foreach (self::wrapCenter($headerNote, $width) as $line) {
+                $lines[] = $line;
+            }
+        }
+
+        if (! empty($branch?->name) && strtoupper(trim($branch->name)) !== $storeName) {
+            foreach (self::wrapCenter($branch->name, $width) as $line) {
+                $lines[] = $line;
+            }
+        }
+        if (! empty($branch?->address)) {
+            foreach (self::wrapCenter($branch->address, $width) as $line) {
+                $lines[] = $line;
+            }
+        }
+        if (! empty($branch?->phone)) {
+            foreach (self::wrapCenter('Telp: ' . $branch->phone, $width) as $line) {
+                $lines[] = $line;
+            }
+        }
+
+        $lines[] = $doubleDivider;
+        foreach (self::wrapCenter('*** UJI COBA CETAK STRUK ***', $width) as $line) {
+            $lines[] = $line;
+        }
+        $lines[] = $singleDivider;
+        $lines[] = self::leftRight('No. Faktur', 'INV-TEST-0001', $width);
+        $lines[] = self::leftRight('Tanggal', now()->format('d/m/Y H:i'), $width);
+
+        if ((bool) ($strukCfg['show_cashier'] ?? true)) {
+            $lines[] = self::leftRight('Kasir', 'Kasir Uji Coba', $width);
+        }
+        if ((bool) ($strukCfg['show_customer'] ?? true)) {
+            $lines[] = self::leftRight('Pelanggan', 'Umum / Walk-in', $width);
+        }
+
+        $subtotal = 1750000;
+        $showTax = (bool) ($strukCfg['show_tax_details'] ?? true);
+        $tax = $showTax ? (int) round($subtotal * 0.11) : 0;
+        $grandTotal = $subtotal + $tax;
+
+        $lines[] = $singleDivider;
+        $lines[] = 'Rincian Belanja:';
+        $lines[] = 'Gitar Yamaha F310';
+        $lines[] = self::leftRight('  1 x 1.750.000', 'Rp ' . number_format($subtotal, 0, ',', '.'), $width);
+
+        $lines[] = $singleDivider;
+        $lines[] = self::leftRight('Subtotal', 'Rp ' . number_format($subtotal, 0, ',', '.'), $width);
+        if ($showTax) {
+            $lines[] = self::leftRight('PPN (11%)', 'Rp ' . number_format($tax, 0, ',', '.'), $width);
+        }
+
+        $lines[] = $doubleDivider;
+        $lines[] = self::leftRight('TOTAL AKHIR', 'Rp ' . number_format($grandTotal, 0, ',', '.'), $width);
+        $lines[] = $singleDivider;
+        $lines[] = self::leftRight('Pembayaran', 'Cash', $width);
+        $lines[] = self::leftRight('Format Kertas', $paperWidth, $width);
+        $lines[] = $singleDivider;
+
+        $footerNote = trim((string) ($strukCfg['footer_text'] ?? ''));
+        if ($footerNote === '') {
+            $footerNote = 'Terima Kasih atas Kunjungan Anda.';
+        }
+        foreach (self::wrapCenter($footerNote, $width) as $line) {
+            $lines[] = $line;
+        }
+
+        return implode("\n", $lines);
+    }
+
+    /**
+     * Format contoh Kwitansi / Invoice uji coba mengikuti pengaturan Desain & Format kategori 'invoice'.
+     */
+    public static function formatTestInvoiceText(?Branch $branch, array $invoiceCfg): string
+    {
+        $paperWidth = (string) ($invoiceCfg['paper_width'] ?? 'A4');
+        $width = self::resolveLineWidth($paperWidth);
+        $doubleDivider = str_repeat('=', $width);
+        $singleDivider = str_repeat('-', $width);
+
+        $storeName = strtoupper(trim((string) (
+            filled($invoiceCfg['store_display_name'] ?? null)
+                ? $invoiceCfg['store_display_name']
+                : ($branch?->store_name ?: ($branch?->name ?: 'Diego Music Store'))
+        )));
+
+        $lines = [];
+        $lines[] = $doubleDivider;
+        foreach (self::wrapCenter($storeName, $width) as $line) {
+            $lines[] = $line;
+        }
+
+        $headerNote = trim((string) ($invoiceCfg['header_text'] ?? ''));
+        if ($headerNote !== '') {
+            foreach (self::wrapCenter($headerNote, $width) as $line) {
+                $lines[] = $line;
+            }
+        }
+
+        if (! empty($branch?->name) && strtoupper(trim($branch->name)) !== $storeName) {
+            foreach (self::wrapCenter($branch->name, $width) as $line) {
+                $lines[] = $line;
+            }
+        }
+        if (! empty($branch?->address)) {
+            foreach (self::wrapCenter($branch->address, $width) as $line) {
+                $lines[] = $line;
+            }
+        }
+        if (! empty($branch?->phone)) {
+            foreach (self::wrapCenter('Telp: ' . $branch->phone, $width) as $line) {
+                $lines[] = $line;
+            }
+        }
+
+        $lines[] = $doubleDivider;
+        foreach (self::wrapCenter('KWITANSI / INVOICE (UJI COBA)', $width) as $line) {
+            $lines[] = $line;
+        }
+        $lines[] = $singleDivider;
+        $lines[] = self::leftRight('No. Invoice', 'INV-TEST-0001', $width);
+        $lines[] = self::leftRight('Tanggal', now()->format('d/m/Y H:i'), $width);
+        $lines[] = self::leftRight('Format Kertas', $paperWidth, $width);
+
+        if ((bool) ($invoiceCfg['show_cashier'] ?? true)) {
+            $lines[] = self::leftRight('Kasir / Admin', 'Admin Uji Coba', $width);
+        }
+        if ((bool) ($invoiceCfg['show_customer'] ?? true)) {
+            $lines[] = self::leftRight('Pelanggan', 'Pelanggan Uji Coba', $width);
+        }
+
+        $subtotal = 1750000;
+        $showTax = (bool) ($invoiceCfg['show_tax_details'] ?? true);
+        $tax = $showTax ? (int) round($subtotal * 0.11) : 0;
+        $grandTotal = $subtotal + $tax;
+
+        $lines[] = $singleDivider;
+        $lines[] = self::leftRight('Produk / Item', 'Total', $width);
+        $lines[] = $singleDivider;
+        $lines[] = self::leftRight('Gitar Yamaha F310 (1 x Rp 1.750.000)', 'Rp ' . number_format($subtotal, 0, ',', '.'), $width);
+
+        $lines[] = $singleDivider;
+        $lines[] = self::leftRight('Subtotal', 'Rp ' . number_format($subtotal, 0, ',', '.'), $width);
+        if ($showTax) {
+            $lines[] = self::leftRight('PPN (11%)', 'Rp ' . number_format($tax, 0, ',', '.'), $width);
+        }
+
+        $lines[] = $doubleDivider;
+        $lines[] = self::leftRight('TOTAL INVOICE', 'Rp ' . number_format($grandTotal, 0, ',', '.'), $width);
+        $lines[] = $doubleDivider;
+
+        $invoiceFooterNotes = trim((string) ($invoiceCfg['invoice_footer_notes'] ?? ''));
+        if ($invoiceFooterNotes !== '') {
+            $lines[] = 'Catatan Pembayaran / Rekening:';
+            foreach (self::wrapLeft($invoiceFooterNotes, $width) as $noteLine) {
+                $lines[] = $noteLine;
+            }
+            $lines[] = $singleDivider;
+        }
+
+        $footerNote = trim((string) ($invoiceCfg['footer_text'] ?? ''));
+        if ($footerNote === '') {
+            $footerNote = 'Terima Kasih atas Kepercayaan Anda.';
+        }
+        foreach (self::wrapCenter($footerNote, $width) as $line) {
+            $lines[] = $line;
+        }
+
+        return implode("\n", $lines);
+    }
+
+    /**
+     * Format perintah TSPL label barcode uji coba mengikuti pengaturan Desain & Format kategori 'barcode'.
+     */
+    public static function formatTestBarcodeTspl(?Branch $branch, array $barcodeCfg): string
+    {
+        $cfg = ReceiptSetting::normalizeBarcodeSettings($barcodeCfg);
+        $storeName = trim((string) ($branch?->store_name ?: ($branch?->name ?: 'Diego Music Store')));
+        $safeStore = mb_substr(str_replace('"', "'", $storeName), 0, 24);
+        $safeProduct = 'Gitar Yamaha F310';
+        $code = 'SKU-10023';
+        $priceText = 'Rp 1.750.000';
+
+        $lines = [
+            "SIZE {$cfg['label_width']} mm, {$cfg['label_height']} mm",
+            "GAP {$cfg['gap_y']} mm, 0 mm",
+            'DIRECTION 1',
+            'CLS',
+        ];
+
+        $y = 12;
+        if ($cfg['show_store']) {
+            $lines[] = "TEXT 20,{$y},\"2\",0,1,1,\"{$safeStore}\"";
+            $y += 22;
+        }
+        if ($cfg['show_name']) {
+            $lines[] = "TEXT 20,{$y},\"2\",0,1,1,\"{$safeProduct}\"";
+            $y += 24;
+        }
+
+        $lines[] = "BARCODE 20,{$y},\"128\",{$cfg['barcode_height']},0,0,2,2,\"{$code}\"";
+        $y += (int) $cfg['barcode_height'] + 8;
+
+        if ($cfg['show_code']) {
+            $lines[] = "TEXT 20,{$y},\"2\",0,1,1,\"{$code}\"";
+            $y += 22;
+        }
+        if ($cfg['show_price']) {
+            $lines[] = "TEXT 20,{$y},\"3\",0,1,1,\"{$priceText}\"";
+        }
+
+        $lines[] = 'PRINT 1,1';
+
+        return implode("\n", $lines) . "\n";
+    }
+
+    private static function resolveLineWidth(string $paperWidth): int
+    {
+        return match ($paperWidth) {
+            '58mm' => 32,
+            '80mm' => 48,
+            'A5' => 64,
+            default => 72,
+        };
     }
 
     private static function leftRight(string $left, string $right, int $width): string

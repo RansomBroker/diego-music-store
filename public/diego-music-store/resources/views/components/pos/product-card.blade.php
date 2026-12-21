@@ -25,6 +25,11 @@
 
     $price = ($selectedPricingTierId && is_numeric($selectedPricingTierId)) ? $variant->priceForTier((int)$selectedPricingTierId, $selectedBranchId ? (int) $selectedBranchId : null) : $variant->priceForBranch($selectedBranchId ? (int) $selectedBranchId : null);
     $isCensored = (bool) $censorPrices || \App\Helpers\PriceCensorHelper::isPricingTierCensored($selectedPricingTierId, Auth::user(), $selectedBranchId ? (int) $selectedBranchId : null);
+    $activeDiscountEvent = (!$isCensored && $selectedBranchId) ? \App\Models\DiscountEvent::activeForBranch((int) $selectedBranchId) : null;
+    $eventDiscount = $activeDiscountEvent
+        ? \App\Actions\DiscountEvent\CalculateVariantEventDiscount::execute($variant, (int) $selectedBranchId, (int) $price, $activeDiscountEvent)
+        : null;
+    $hasEventDiscount = $eventDiscount && $eventDiscount['has_discount'];
 @endphp
 
 <div 
@@ -73,7 +78,19 @@
     </div>
     
     <div class="px-1 mt-4 flex items-center justify-between gap-1 flex-wrap">
-        <span class="font-bold text-primary dark:text-blue-400 text-sm whitespace-nowrap">{{ $isCensored ? '****' : 'Rp ' . number_format($price, 0, ',', '.') }}</span>
+        <div class="flex flex-col leading-tight">
+            @if ($isCensored)
+                <span class="font-bold text-primary dark:text-blue-400 text-sm whitespace-nowrap">****</span>
+            @elseif ($hasEventDiscount)
+                <div class="flex items-center gap-1">
+                    <span class="text-[10px] text-slate-400 line-through whitespace-nowrap">Rp {{ number_format($price, 0, ',', '.') }}</span>
+                    <span class="text-[9px] font-black bg-rose-500 text-white px-1 py-0.5 rounded leading-none">-{{ $eventDiscount['discount_percent'] }}%</span>
+                </div>
+                <span class="font-bold text-emerald-600 dark:text-emerald-400 text-sm whitespace-nowrap">Rp {{ number_format($eventDiscount['net_price'], 0, ',', '.') }}</span>
+            @else
+                <span class="font-bold text-primary dark:text-blue-400 text-sm whitespace-nowrap">Rp {{ number_format($price, 0, ',', '.') }}</span>
+            @endif
+        </div>
         
         @if ($isOutOfStock)
             <span class="text-xs font-black text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 px-2.5 py-1.5 rounded-xl border border-rose-200/50 dark:border-rose-900/40">Habis</span>

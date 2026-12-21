@@ -5,15 +5,18 @@
     printers: [],
     selectedReceiptPrinter: '',
     selectedBarcodePrinter: '',
+    selectedInvoicePrinter: '',
     directPrintEnabled: true,
     logs: [],
     isTestingReceipt: false,
     isTestingBarcode: false,
+    isTestingInvoice: false,
 
     init() {
         this.agentUrl = localStorage.getItem('diego_pos_agent_url') || 'http://127.0.0.1:18920';
         this.selectedReceiptPrinter = localStorage.getItem('diego_pos_receipt_printer') || '';
         this.selectedBarcodePrinter = localStorage.getItem('diego_pos_barcode_printer') || '';
+        this.selectedInvoicePrinter = localStorage.getItem('diego_pos_invoice_printer') || '';
         const savedDirect = localStorage.getItem('diego_pos_direct_print_enabled');
         this.directPrintEnabled = savedDirect !== null ? savedDirect === 'true' : true;
         if (savedDirect === null) {
@@ -64,6 +67,10 @@
                     const barcodeP = this.printers.find(p => /xprinter|zebra|barcode|tsc|label|panda/i.test(p)) || this.printers[0];
                     this.selectedBarcodePrinter = barcodeP;
                 }
+                if (!this.selectedInvoicePrinter && this.printers.length > 0) {
+                    const invoiceP = this.printers.find(p => /lx-|lq-|dot|matrix|laser|inkjet|canon|hp|brother|epson l|a4|a5/i.test(p)) || this.printers[0];
+                    this.selectedInvoicePrinter = invoiceP;
+                }
             }
         } catch (e) {
             this.addLog('Gagal membaca daftar printer: ' + e.message);
@@ -74,6 +81,7 @@
         localStorage.setItem('diego_pos_agent_url', this.getBaseUrl());
         localStorage.setItem('diego_pos_receipt_printer', this.selectedReceiptPrinter);
         localStorage.setItem('diego_pos_barcode_printer', this.selectedBarcodePrinter);
+        localStorage.setItem('diego_pos_invoice_printer', this.selectedInvoicePrinter);
         localStorage.setItem('diego_pos_direct_print_enabled', this.directPrintEnabled ? 'true' : 'false');
         this.addLog('💾 Konfigurasi printer & agent berhasil disimpan di browser komputer ini.');
         
@@ -84,18 +92,23 @@
         });
     },
 
-    async testPrintReceipt() {
+    async testPrintReceipt(rawText = '') {
         if (!this.selectedReceiptPrinter) {
             alert('Silakan pilih printer struk kasir terlebih dahulu.');
             return;
         }
         this.isTestingReceipt = true;
-        this.addLog(`Mengirim sample struk uji coba ke printer [${this.selectedReceiptPrinter}]...`);
+        this.addLog(`Mengirim sample struk sesuai desain aktif ke printer [${this.selectedReceiptPrinter}]...`);
         try {
-            const res = await fetch(`${this.getBaseUrl()}/api/test/receipt`, {
+            const res = await fetch(`${this.getBaseUrl()}/api/print/receipt`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ printer: this.selectedReceiptPrinter })
+                body: JSON.stringify({
+                    printer: this.selectedReceiptPrinter,
+                    raw_text: rawText,
+                    title: 'Test Cetak Struk',
+                    cut: true
+                })
             });
             const data = await res.json();
             if (res.ok && data.status === 'success') {
@@ -110,18 +123,22 @@
         }
     },
 
-    async testPrintBarcode() {
+    async testPrintBarcode(tsplCommands = '') {
         if (!this.selectedBarcodePrinter) {
             alert('Silakan pilih printer label barcode terlebih dahulu.');
             return;
         }
         this.isTestingBarcode = true;
-        this.addLog(`Mengirim sample 1 label barcode uji coba ke printer [${this.selectedBarcodePrinter}]...`);
+        this.addLog(`Mengirim sample 1 label barcode sesuai format aktif ke printer [${this.selectedBarcodePrinter}]...`);
         try {
-            const res = await fetch(`${this.getBaseUrl()}/api/test/barcode`, {
+            const res = await fetch(`${this.getBaseUrl()}/api/print/barcode`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ printer: this.selectedBarcodePrinter })
+                body: JSON.stringify({
+                    printer: this.selectedBarcodePrinter,
+                    raw_commands: tsplCommands,
+                    title: 'Test Cetak Barcode'
+                })
             });
             const data = await res.json();
             if (res.ok && data.status === 'success') {
@@ -133,6 +150,37 @@
             this.addLog(`❌ Error koneksi: ${e.message}`);
         } finally {
             this.isTestingBarcode = false;
+        }
+    },
+
+    async testPrintInvoice(rawText = '') {
+        if (!this.selectedInvoicePrinter) {
+            alert('Silakan pilih printer kwitansi / invoice terlebih dahulu.');
+            return;
+        }
+        this.isTestingInvoice = true;
+        this.addLog(`Mengirim sample kwitansi / invoice sesuai desain aktif ke printer [${this.selectedInvoicePrinter}]...`);
+        try {
+            const res = await fetch(`${this.getBaseUrl()}/api/print/invoice`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    printer: this.selectedInvoicePrinter,
+                    raw_text: rawText,
+                    title: 'Test Cetak Kwitansi / Invoice',
+                    form_feed: true
+                })
+            });
+            const data = await res.json();
+            if (res.ok && data.status === 'success') {
+                this.addLog(`✅ SUKSES: Kwitansi / invoice uji coba tercetak di [${this.selectedInvoicePrinter}].`);
+            } else {
+                this.addLog(`❌ GAGAL: ${data.message || 'Terjadi kesalahan'}`);
+            }
+        } catch (e) {
+            this.addLog(`❌ Error koneksi: ${e.message}`);
+        } finally {
+            this.isTestingInvoice = false;
         }
     },
 
@@ -297,6 +345,25 @@
                 </p>
             </div>
 
+            <!-- Printer Kwitansi / Invoice -->
+            <div class="space-y-1.5">
+                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300">
+                    Printer Kwitansi / Invoice (A4 / A5 / Dot Matrix)
+                </label>
+                <div class="relative">
+                    <select x-model="selectedInvoicePrinter"
+                            class="w-full text-xs font-semibold rounded-xl border-slate-350 dark:border-slate-650 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white p-2.5 focus:ring-primary focus:border-primary">
+                        <option value="">-- Pilih Printer Kwitansi / Invoice --</option>
+                        <template x-for="p in printers" :key="p">
+                            <option :value="p" x-text="p" :selected="p === selectedInvoicePrinter"></option>
+                        </template>
+                    </select>
+                </div>
+                <p class="text-[11px] text-slate-400 dark:text-slate-500">
+                    Pilih printer dokumen/kwitansi (misal: EPSON LX-310/LQ-310, Canon/HP/Epson A4/A5).
+                </p>
+            </div>
+
             <!-- Direct Print Toggle Checkbox -->
             <div class="pt-2 border-t border-slate-100 dark:border-slate-700">
                 <label class="flex items-start gap-3 cursor-pointer">
@@ -344,11 +411,17 @@
             <!-- Test Action Cards -->
             <div class="space-y-3">
                 <!-- Test Card 1: Struk Kasir -->
+                @php
+                    $strukPaper = $normalizedCategorySettings['struk']['paper_width'] ?? '80mm';
+                    $invoicePaper = $normalizedCategorySettings['invoice']['paper_width'] ?? 'A4';
+                    $barcodeCfg = $normalizedCategorySettings['barcode'] ?? \App\Models\ReceiptSetting::defaultBarcodeSettings();
+                @endphp
                 <div class="p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/40 flex items-center justify-between gap-3">
                     <div>
                         <span class="text-xs font-bold text-slate-900 dark:text-white block">Uji Coba Printer Struk Thermal</span>
                         <span class="text-[11px] text-slate-500 dark:text-slate-400 block">
                             Target: <span class="font-semibold text-slate-700 dark:text-slate-300" x-text="selectedReceiptPrinter || '(Belum dipilih)'"></span>
+                            • Format: <span class="font-semibold text-slate-700 dark:text-slate-300">{{ $strukPaper }}</span>
                         </span>
                     </div>
                     <x-pos.utility.button
@@ -356,7 +429,7 @@
                         variant="success"
                         size="sm"
                         icon="ph-receipt"
-                        @click="testPrintReceipt()"
+                        @click="testPrintReceipt(@js($testReceiptText ?? ''))"
                         ::disabled="!selectedReceiptPrinter || agentStatus !== 'online' || isTestingReceipt"
                     >
                         <span x-text="isTestingReceipt ? 'Mencetak...' : 'Test Cetak Struk'"></span>
@@ -369,6 +442,7 @@
                         <span class="text-xs font-bold text-slate-900 dark:text-white block">Uji Coba Printer Label Barcode</span>
                         <span class="text-[11px] text-slate-500 dark:text-slate-400 block">
                             Target: <span class="font-semibold text-slate-700 dark:text-slate-300" x-text="selectedBarcodePrinter || '(Belum dipilih)'"></span>
+                            • Format: <span class="font-semibold text-slate-700 dark:text-slate-300">{{ $barcodeCfg['label_width'] }}x{{ $barcodeCfg['label_height'] }}mm ({{ $barcodeCfg['columns'] }} Col)</span>
                         </span>
                     </div>
                     <x-pos.utility.button
@@ -376,10 +450,31 @@
                         variant="info"
                         size="sm"
                         icon="ph-barcode"
-                        @click="testPrintBarcode()"
+                        @click="testPrintBarcode(@js($testBarcodeTspl ?? ''))"
                         ::disabled="!selectedBarcodePrinter || agentStatus !== 'online' || isTestingBarcode"
                     >
                         <span x-text="isTestingBarcode ? 'Mencetak...' : 'Test Cetak Barcode'"></span>
+                    </x-pos.utility.button>
+                </div>
+
+                <!-- Test Card 3: Kwitansi / Invoice -->
+                <div class="p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/40 flex items-center justify-between gap-3">
+                    <div>
+                        <span class="text-xs font-bold text-slate-900 dark:text-white block">Uji Coba Printer Kwitansi / Invoice</span>
+                        <span class="text-[11px] text-slate-500 dark:text-slate-400 block">
+                            Target: <span class="font-semibold text-slate-700 dark:text-slate-300" x-text="selectedInvoicePrinter || '(Belum dipilih)'"></span>
+                            • Format: <span class="font-semibold text-slate-700 dark:text-slate-300">{{ $invoicePaper }}</span>
+                        </span>
+                    </div>
+                    <x-pos.utility.button
+                        type="button"
+                        variant="primary"
+                        size="sm"
+                        icon="ph-file-text"
+                        @click="testPrintInvoice(@js($testInvoiceText ?? ''))"
+                        ::disabled="!selectedInvoicePrinter || agentStatus !== 'online' || isTestingInvoice"
+                    >
+                        <span x-text="isTestingInvoice ? 'Mencetak...' : 'Test Cetak Kwitansi'"></span>
                     </x-pos.utility.button>
                 </div>
             </div>

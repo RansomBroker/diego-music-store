@@ -27,7 +27,7 @@
             box-sizing: border-box;
         }
         body {
-            font-family: {{ $isThermal ? "'DejaVu Sans Mono', monospace" : "'DejaVu Sans', sans-serif" }};
+            font-family: 'Helvetica', 'Arial', sans-serif;
             font-size: {{ $baseFontSize }};
             line-height: 1.45;
             color: #334155;
@@ -226,7 +226,7 @@
                 </td>
                 <td style="width: 40%; vertical-align: top; text-align: right;">
                     <div class="doc-title">PENAWARAN HARGA</div>
-                    <div style="font-family: 'DejaVu Sans Mono', monospace; color: #475569; font-weight: bold;">{{ $quotation->quotation_number }}</div>
+                    <div style="color: #475569; font-weight: bold;">{{ $quotation->quotation_number }}</div>
                     <div class="muted">{{ $quotation->quotation_date?->format('d M Y') ?? '-' }}</div>
                     @if ($quotation->valid_until)
                         <div class="muted" style="font-size: 10.5px;">Berlaku s/d {{ $quotation->valid_until->format('d M Y') }}</div>

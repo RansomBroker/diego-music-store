@@ -89,7 +89,7 @@ class ProvisionBranchReceiptSetting
             );
 
             $clonedCategorySettings = [];
-            foreach (array_keys(ReceiptSetting::CATEGORIES) as $catKey) {
+            foreach (array_keys(ReceiptSetting::DOCUMENT_CATEGORIES) as $catKey) {
                 $cat = $sourceCats[$catKey];
                 $clonedCategorySettings[$catKey] = [
                     'paper_width' => $cat['paper_width'],
@@ -106,6 +106,9 @@ class ProvisionBranchReceiptSetting
                     'show_tax_details' => (bool) ($cat['show_tax_details'] ?? true),
                 ];
             }
+            $clonedCategorySettings['barcode'] = ReceiptSetting::normalizeBarcodeSettings(
+                is_array($sourceCats['barcode'] ?? null) ? $sourceCats['barcode'] : null
+            );
 
             $strukCfg = $clonedCategorySettings['struk'];
             $invoiceCfg = $clonedCategorySettings['invoice'];

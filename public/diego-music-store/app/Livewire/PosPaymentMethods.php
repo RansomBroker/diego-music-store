@@ -41,6 +41,8 @@ class PosPaymentMethods extends Component
     public ?int $account_id = null;
     public bool $is_active = true;
     public bool $is_default = false;
+    public array $quick_amounts = [];
+    public string $quickAmountInput = '';
 
     // ── State Konfirmasi Hapus ───────────────────────────────────────────
     public bool $showDeleteModal = false;
@@ -78,7 +80,7 @@ class PosPaymentMethods extends Component
     public function openCreate(): void
     {
         abort_unless(PermissionHelper::can(Auth::user(), 'fo.payment_methods.create'), 403);
-        $this->reset(['name', 'code', 'parent_id', 'account_id', 'is_active', 'is_default', 'editingId', 'isEditing', 'editingHasChildren']);
+        $this->reset(['name', 'code', 'parent_id', 'account_id', 'is_active', 'is_default', 'quick_amounts', 'quickAmountInput', 'editingId', 'isEditing', 'editingHasChildren']);
         $this->showModal = true;
     }
 
@@ -97,8 +99,31 @@ class PosPaymentMethods extends Component
         $this->account_id         = $this->editingHasChildren ? null : $method->account_id;
         $this->is_active          = (bool) $method->is_active;
         $this->is_default         = (bool) $method->is_default;
+        $this->quick_amounts      = $method->getQuickAmountsList();
+        $this->quickAmountInput   = '';
 
         $this->showModal = true;
+    }
+
+    public function addQuickAmount(): void
+    {
+        $parsed = (int) \App\Helpers\FormatHelper::parseRupiah($this->quickAmountInput);
+        if ($parsed <= 0) {
+            $this->addError('quickAmountInput', 'Nominal cepat harus lebih dari 0.');
+            return;
+        }
+
+        $this->resetErrorBag('quickAmountInput');
+        $this->quick_amounts = PaymentMethod::normalizeQuickAmounts(array_merge($this->quick_amounts, [$parsed])) ?? [];
+        $this->quickAmountInput = '';
+    }
+
+    public function removeQuickAmount(int $index): void
+    {
+        if (array_key_exists($index, $this->quick_amounts)) {
+            unset($this->quick_amounts[$index]);
+            $this->quick_amounts = array_values($this->quick_amounts);
+        }
     }
 
     // ── Simpan (Create / Update) ─────────────────────────────────────────
@@ -122,6 +147,8 @@ class PosPaymentMethods extends Component
             'account_id' => ($this->parent_id ? 'required' : 'nullable') . '|exists:accounts,id',
             'is_active' => 'boolean',
             'is_default' => 'boolean',
+            'quick_amounts' => 'nullable|array',
+            'quick_amounts.*' => 'integer|min:1',
         ];
 
         $this->validate($rules, [
@@ -138,6 +165,7 @@ class PosPaymentMethods extends Component
             'account_id' => $this->account_id,
             'is_active' => $this->is_active,
             'is_default' => $this->parent_id ? $this->is_default : false,
+            'quick_amounts' => $this->parent_id ? null : PaymentMethod::normalizeQuickAmounts($this->quick_amounts),
         ];
 
         if ($this->isEditing) {

@@ -341,6 +341,16 @@
                         </div>
                     </div>
                 @elseif ($method === 'cash')
+                    @php
+                        $quickAmounts = $dbMethod ? $dbMethod->getQuickAmountsList() : [];
+                        $otherSumForCash = 0;
+                        foreach ($selectedPaymentMethods as $otherMethod) {
+                            if ($otherMethod !== 'cash') {
+                                $otherSumForCash += intval($paymentAmounts[$otherMethod] ?? ($otherMethod === 'debit' ? $amountDebit : ($otherMethod === 'credit' ? $amountCredit : 0)));
+                            }
+                        }
+                        $exactCashAmount = max(0, (int) $grandTotal - $otherSumForCash);
+                    @endphp
                     <div class="relative">
                         <span class="absolute left-4 top-1/2 -translate-y-1/2 font-bold text-slate-400 dark:text-slate-500 text-sm z-10">Rp</span>
                         <x-money-input 
@@ -349,6 +359,27 @@
                             class="w-full pl-10 pr-4 py-2.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl outline-none font-bold text-base focus:ring-2 focus:ring-primary-light dark:focus:ring-blue-955 text-slate-800 dark:text-slate-100" 
                             placeholder="0" />
                     </div>
+                    @if (! empty($quickAmounts))
+                        <div class="flex flex-wrap gap-1.5 mt-2.5" wire:key="cash-quick-amounts">
+                            <button
+                                type="button"
+                                wire:click="setExactAmount('cash')"
+                                class="px-2.5 py-1.5 rounded-lg text-xs font-bold border transition-all cursor-pointer {{ (int) $amountCash === $exactCashAmount ? 'bg-primary text-white border-primary shadow-sm' : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-primary hover:text-primary dark:hover:border-blue-500 dark:hover:text-blue-400' }}"
+                            >
+                                Uang Pas
+                            </button>
+                            @foreach ($quickAmounts as $nominal)
+                                <button
+                                    type="button"
+                                    wire:key="cash-quick-btn-{{ $nominal }}"
+                                    wire:click="setQuickAmount('cash', {{ (int) $nominal }})"
+                                    class="px-2.5 py-1.5 rounded-lg text-xs font-bold border transition-all cursor-pointer {{ (int) $amountCash === (int) $nominal ? 'bg-primary text-white border-primary shadow-sm' : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-primary hover:text-primary dark:hover:border-blue-500 dark:hover:text-blue-400' }}"
+                                >
+                                    Rp {{ number_format((int) $nominal, 0, ',', '.') }}
+                                </button>
+                            @endforeach
+                        </div>
+                    @endif
                 @elseif ($method === 'credit')
                     <div class="relative">
                         <span class="absolute left-4 top-1/2 -translate-y-1/2 font-bold text-slate-400 dark:text-slate-500 text-sm z-10">Rp</span>

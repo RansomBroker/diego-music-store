@@ -432,6 +432,15 @@ return [
                                 'bo.pricing_tiers.delete' => 'Hapus',
                             ],
                         ],
+                        'bo_discount_events' => [
+                            'label' => 'Event Diskon',
+                            'permissions' => [
+                                'bo.discount_events.view' => 'Tampil & Lihat',
+                                'bo.discount_events.create' => 'Tambah',
+                                'bo.discount_events.edit' => 'Ubah',
+                                'bo.discount_events.delete' => 'Hapus',
+                            ],
+                        ],
                         'bo_receipt_settings' => [
                             'label' => 'Struk & Tagihan',
                             'permissions' => [

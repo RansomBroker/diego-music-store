@@ -10,11 +10,26 @@ class ReceiptSetting extends Model
 {
     use HasFactory;
 
+    public const DOCUMENT_CATEGORIES = [
+        'struk' => 'Struk',
+        'bill' => 'Tagihan (Bill)',
+        'invoice' => 'Invoice',
+        'penawaran' => 'Penawaran',
+    ];
+
     public const CATEGORIES = [
         'struk' => 'Struk',
         'bill' => 'Tagihan (Bill)',
         'invoice' => 'Invoice',
         'penawaran' => 'Penawaran',
+        'barcode' => 'Barcode Produk',
+    ];
+
+    public const BARCODE_LAYOUT_OPTIONS = [
+        '3col' => '3 Kolom per Baris (Stiker 33 x 18 mm)',
+        '2col' => '2 Kolom per Baris (Stiker 40 x 22 mm)',
+        '1col' => '1 Kolom / Label Thermal (50 x 30 mm)',
+        'custom' => 'Manual / Custom Setting',
     ];
 
     public const PAPER_WIDTH_OPTIONS = [
@@ -46,6 +61,90 @@ class ReceiptSetting extends Model
         'show_cashier' => 'boolean',
         'show_tax_details' => 'boolean',
     ];
+
+    public static function defaultBarcodeSettings(): array
+    {
+        return [
+            'layout' => '3col',
+            'label_width' => 33,
+            'label_height' => 18,
+            'columns' => 3,
+            'gap_x' => 3,
+            'gap_y' => 3,
+            'font_size' => 10,
+            'barcode_height' => 35,
+            'show_store' => true,
+            'show_name' => true,
+            'show_price' => true,
+            'show_code' => true,
+        ];
+    }
+
+    public static function barcodePresetDimensions(string $layout): ?array
+    {
+        return match ($layout) {
+            '3col' => [
+                'label_width' => 33,
+                'label_height' => 18,
+                'columns' => 3,
+                'gap_x' => 3,
+                'gap_y' => 3,
+                'font_size' => 10,
+                'barcode_height' => 35,
+            ],
+            '2col' => [
+                'label_width' => 40,
+                'label_height' => 22,
+                'columns' => 2,
+                'gap_x' => 4,
+                'gap_y' => 4,
+                'font_size' => 11,
+                'barcode_height' => 40,
+            ],
+            '1col' => [
+                'label_width' => 50,
+                'label_height' => 30,
+                'columns' => 1,
+                'gap_x' => 0,
+                'gap_y' => 5,
+                'font_size' => 12,
+                'barcode_height' => 45,
+            ],
+            default => null,
+        };
+    }
+
+    public static function normalizeBarcodeSettings(?array $input): array
+    {
+        $defaults = self::defaultBarcodeSettings();
+        $raw = is_array($input) ? $input : [];
+
+        $layout = (string) ($raw['layout'] ?? $defaults['layout']);
+        if (! array_key_exists($layout, self::BARCODE_LAYOUT_OPTIONS)) {
+            $layout = $defaults['layout'];
+        }
+
+        $clampInt = static function (string $key, int $min, int $max) use ($raw, $defaults): int {
+            $val = isset($raw[$key]) && is_numeric($raw[$key]) ? (int) $raw[$key] : $defaults[$key];
+
+            return max($min, min($max, $val));
+        };
+
+        return [
+            'layout' => $layout,
+            'label_width' => $clampInt('label_width', 10, 200),
+            'label_height' => $clampInt('label_height', 10, 200),
+            'columns' => $clampInt('columns', 1, 5),
+            'gap_x' => $clampInt('gap_x', 0, 50),
+            'gap_y' => $clampInt('gap_y', 0, 50),
+            'font_size' => $clampInt('font_size', 7, 16),
+            'barcode_height' => $clampInt('barcode_height', 20, 70),
+            'show_store' => array_key_exists('show_store', $raw) ? (bool) $raw['show_store'] : $defaults['show_store'],
+            'show_name' => array_key_exists('show_name', $raw) ? (bool) $raw['show_name'] : $defaults['show_name'],
+            'show_price' => array_key_exists('show_price', $raw) ? (bool) $raw['show_price'] : $defaults['show_price'],
+            'show_code' => array_key_exists('show_code', $raw) ? (bool) $raw['show_code'] : $defaults['show_code'],
+        ];
+    }
 
     public static function defaultCategorySettings(?string $legacyPaperWidth = '80mm', array $legacyDefaults = []): array
     {
@@ -81,6 +180,7 @@ class ReceiptSetting extends Model
                 'paper_width' => 'A4',
                 'logo_size' => 56,
             ]),
+            'barcode' => self::defaultBarcodeSettings(),
         ];
     }
 
@@ -97,7 +197,7 @@ class ReceiptSetting extends Model
             'invoice_footer_notes',
         ];
 
-        foreach (array_keys(self::CATEGORIES) as $key) {
+        foreach (array_keys(self::DOCUMENT_CATEGORIES) as $key) {
             $raw = is_array($input[$key] ?? null) ? $input[$key] : [];
             foreach ($textFields as $field) {
                 if (trim((string) ($raw[$field] ?? '')) !== '') {
@@ -115,7 +215,7 @@ class ReceiptSetting extends Model
         $useLegacyTextFallback = self::hasAllBlankCategoryTexts($input);
         $result = [];
 
-        foreach (array_keys(self::CATEGORIES) as $key) {
+        foreach (array_keys(self::DOCUMENT_CATEGORIES) as $key) {
             $raw = is_array($input[$key] ?? null) ? $input[$key] : [];
             $paper = $raw['paper_width'] ?? $defaults[$key]['paper_width'];
             if (! array_key_exists($paper, self::PAPER_WIDTH_OPTIONS)) {
@@ -156,6 +256,10 @@ class ReceiptSetting extends Model
             ];
         }
 
+        $result['barcode'] = self::normalizeBarcodeSettings(
+            is_array($input['barcode'] ?? null) ? $input['barcode'] : null
+        );
+
         return $result;
     }
 
@@ -182,6 +286,13 @@ class ReceiptSetting extends Model
         );
 
         return $normalized[$category] ?? $normalized['struk'];
+    }
+
+    public function getBarcodeConfig(): array
+    {
+        return self::normalizeBarcodeSettings(
+            is_array($this->category_settings['barcode'] ?? null) ? $this->category_settings['barcode'] : null
+        );
     }
 
     public function getPaperWidthFor(string $category): string

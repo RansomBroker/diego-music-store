@@ -471,6 +471,7 @@ features:
       - app/Actions/Branch/EnsureBranchCoaAccounts.php
       - app/Actions/Store/UpdateBranchProfile.php
       - app/Actions/Setting/UpdateReceiptSettings.php
+      - app/Actions/Setting/UpdateBarcodePrintSettings.php
       - app/Actions/Settings/CreateDatabaseBackup.php
       - app/Filament/Resources/Branches/
       - app/Filament/Resources/ReceiptSettings/
@@ -685,4 +686,26 @@ features:
       - app/Livewire/PosReports.php
       - app/Livewire/PosReportsSales.php
       - app/Filament/Pages/Dashboard.php
+
+  - id: discount-event
+    name: "Event Diskon Dinamis Berbasis Margin (Up To X%)"
+    description: "Master event diskon per cabang berbasis minimal margin keuntungan netto & batas maksimal diskon (Up To X%), otomatis tampil di Katalog Produk dan memotong harga di POS Kasir."
+    keywords:
+      - event diskon
+      - promo event
+      - diskon up to
+      - diskon margin
+      - diskon nataru
+      - diskon natal
+      - tahun baru
+      - discount event
+    entry_points:
+      - app/Models/DiscountEvent.php
+      - app/Actions/DiscountEvent/CalculateVariantEventDiscount.php
+      - app/Actions/DiscountEvent/SaveDiscountEvent.php
+      - app/Actions/DiscountEvent/ToggleDiscountEventActive.php
+      - app/Actions/DiscountEvent/DeleteDiscountEvent.php
+      - app/Filament/Resources/DiscountEvents/
+      - app/Livewire/PosCatalog.php
+      - app/Helpers/ProductHelper.php
 

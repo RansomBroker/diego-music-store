@@ -19,10 +19,23 @@
     }
 @endphp
 
+@php
+    $isBarcodeMode = ($mode ?? 'pos') === 'barcode';
+    $modalTitle = $isBarcodeMode ? 'Tambah Produk Barcode' : 'Tambah Produk';
+    $modalSubtitle = $isBarcodeMode ? 'Cari dan pilih produk untuk ditambahkan ke antrean cetak' : 'Cari dan pilih produk untuk ditambahkan ke keranjang';
+    $addEventName = $isBarcodeMode ? 'barcode-add-variant' : 'pos-add-to-cart';
+    $setQtyEventName = $isBarcodeMode ? 'barcode-set-variant-qty' : 'pos-set-cart-qty';
+    $syncEventName = $isBarcodeMode ? 'barcode-queue-synced' : 'pos-cart-synced';
+    $allowOutOfStock = $isBarcodeMode;
+@endphp
+
 <div
     x-data="{
         cartQuantities: @js($cartQuantities),
         categoryCounts: @js($categoryCounts),
+        addEventName: @js($addEventName),
+        setQtyEventName: @js($setQtyEventName),
+        allowOutOfStock: @js($allowOutOfStock),
         qtyTimers: {},
         qtyFor(id) {
             return parseInt(this.cartQuantities[String(id)] ?? 0, 10) || 0;
@@ -33,30 +46,30 @@
         addProduct(variantId, maxStock, isService) {
             const key = String(variantId);
             const current = this.qtyFor(variantId);
-            if (!isService && maxStock <= current) {
-                Livewire.dispatch('pos-add-to-cart', { variantId: variantId });
+            if (!this.allowOutOfStock && !isService && maxStock <= current) {
+                Livewire.dispatch(this.addEventName, { variantId: variantId });
                 return;
             }
             this.cartQuantities[key] = current + 1;
-            Livewire.dispatch('pos-add-to-cart', { variantId: variantId });
+            Livewire.dispatch(this.addEventName, { variantId: variantId });
         },
         changeProductQty(variantId, diff, maxStock, isService) {
             const key = String(variantId);
             const current = this.qtyFor(variantId);
             let next = current + diff;
             if (next < 0) next = 0;
-            if (!isService && diff > 0 && next > maxStock) {
-                Livewire.dispatch('pos-set-cart-qty', { variantId: variantId, qty: next });
+            if (!this.allowOutOfStock && !isService && diff > 0 && next > maxStock) {
+                Livewire.dispatch(this.setQtyEventName, { variantId: variantId, qty: next });
                 return;
             }
             this.cartQuantities[key] = next;
             clearTimeout(this.qtyTimers[key]);
             this.qtyTimers[key] = setTimeout(() => {
-                Livewire.dispatch('pos-set-cart-qty', { variantId: variantId, qty: next });
+                Livewire.dispatch(this.setQtyEventName, { variantId: variantId, qty: next });
             }, 250);
         }
     }"
-    @pos-cart-synced.window="cartQuantities = $event.detail.quantities || {}; categoryCounts = $event.detail.categoryCounts || { Semua: 0 };"
+    {{ '@' . $syncEventName }}.window="cartQuantities = $event.detail.quantities || {}; categoryCounts = $event.detail.categoryCounts || { Semua: 0 };"
 >
     @if ($show)
         @php
@@ -131,10 +144,21 @@
                 <!-- Modal Header -->
                 <div class="px-6 py-5 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between flex-shrink-0">
                     <div>
-                        <h3 class="text-lg font-bold text-slate-955 dark:text-white">Tambah Produk</h3>
-                        <p class="text-xs text-slate-700 dark:text-slate-300 font-semibold mt-0.5">Cari dan pilih produk untuk ditambahkan ke keranjang</p>
+                        <h3 class="text-lg font-bold text-slate-955 dark:text-white">{{ $modalTitle }}</h3>
+                        <p class="text-xs text-slate-700 dark:text-slate-300 font-semibold mt-0.5">{{ $modalSubtitle }}</p>
                     </div>
                     <div class="flex items-center gap-3">
+                        @if ($isBarcodeMode)
+                            <x-pos.utility.button
+                                type="button"
+                                variant="primary"
+                                size="sm"
+                                icon="ph-plus-circle"
+                                @click="Livewire.dispatch('barcode-add-all-products')"
+                            >
+                                Tambah Semua Produk
+                            </x-pos.utility.button>
+                        @endif
                         <div class="flex bg-slate-100 dark:bg-slate-900 rounded-lg p-1 border border-slate-200 dark:border-slate-700">
                             <button
                                 type="button"
@@ -274,6 +298,9 @@
                 </div>
 
                 <!-- Product Grid / List -->
+                @php
+                    $activeDiscountEvent = $this->activeDiscountEvent;
+                @endphp
                 <div class="flex-1 overflow-y-auto px-6 pb-6">
                     @if ($products->isEmpty())
                         <div class="flex flex-col items-center justify-center py-16 text-slate-400">
@@ -289,6 +316,7 @@
                                     $isService = $product->isService();
                                     $isBundle = $product->isBundle();
                                     $isOutOfStock = !$isService && $stock <= 0;
+                                    $isDisabled = !$allowOutOfStock && $isOutOfStock;
                                     $emoji = $isService ? '🛠️' : ($isBundle ? '📦' : '🎸');
                                     $nameLower = strtolower($product->name . ' ' . ($variant->name ?? ''));
                                     if (str_contains($nameLower, 'drum') || str_contains($nameLower, 'stick')) {
@@ -301,16 +329,20 @@
                                     $price = ($pricingTierId && is_numeric($pricingTierId))
                                         ? $variant->priceForTier((int) $pricingTierId, $branchId ? (int) $branchId : null)
                                         : $variant->priceForBranch($branchId ? (int) $branchId : null);
+                                    $eventDiscount = $activeDiscountEvent
+                                        ? \App\Actions\DiscountEvent\CalculateVariantEventDiscount::execute($variant, (int) $branchId, (int) $price, $activeDiscountEvent)
+                                        : null;
+                                    $hasEventDiscount = $eventDiscount && ($eventDiscount['has_discount'] ?? false);
                                 @endphp
                                 <div
                                     wire:key="modal-prod-card-{{ $variant->id }}"
                                     tabindex="0"
-                                    @if (!$isOutOfStock)
+                                    @if (!$isDisabled)
                                         @click="addProduct({{ $variant->id }}, {{ (int) $stock }}, {{ $isService ? 'true' : 'false' }})"
                                         @keydown.enter.prevent="addProduct({{ $variant->id }}, {{ (int) $stock }}, {{ $isService ? 'true' : 'false' }})"
                                     @endif
-                                    :class="qtyFor({{ $variant->id }}) > 0 && !{{ $isOutOfStock ? 'true' : 'false' }} ? 'bg-blue-50/30 dark:bg-blue-950/20 border-primary dark:border-blue-500 shadow-blue-500/5' : ''"
-                                    class="pos-product-item outline-none focus:ring-4 focus:ring-primary/50 focus:border-primary p-3 rounded-2xl shadow-sm border transition-all flex flex-col justify-between {{ $isOutOfStock ? 'opacity-40 saturate-50 bg-slate-100/60 dark:bg-slate-800/40 border-slate-200 dark:border-slate-700 pointer-events-none cursor-not-allowed select-none' : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:shadow-md hover:border-primary dark:hover:border-blue-500 cursor-pointer group' }}"
+                                    :class="qtyFor({{ $variant->id }}) > 0 && !{{ $isDisabled ? 'true' : 'false' }} ? 'bg-blue-50/30 dark:bg-blue-950/20 border-primary dark:border-blue-500 shadow-blue-500/5' : ''"
+                                    class="pos-product-item outline-none focus:ring-4 focus:ring-primary/50 focus:border-primary p-3 rounded-2xl shadow-sm border transition-all flex flex-col justify-between {{ $isDisabled ? 'opacity-40 saturate-50 bg-slate-100/60 dark:bg-slate-800/40 border-slate-200 dark:border-slate-700 pointer-events-none cursor-not-allowed select-none' : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:shadow-md hover:border-primary dark:hover:border-blue-500 cursor-pointer group' }}"
                                 >
                                     <div>
                                         <div class="aspect-[4/3] w-full bg-slate-100 dark:bg-slate-700 rounded-xl mb-3 flex items-center justify-center text-4xl group-hover:scale-[1.02] transition-transform relative overflow-hidden">
@@ -354,9 +386,21 @@
                                     </div>
 
                                     <div class="px-1 mt-4 flex items-center justify-between gap-1 flex-wrap">
-                                        <span class="font-bold text-primary dark:text-blue-400 text-sm whitespace-nowrap">{{ $this->shouldCensorPrices ? '****' : 'Rp ' . number_format($price, 0, ',', '.') }}</span>
+                                        <div class="flex flex-col leading-tight">
+                                            @if ($this->shouldCensorPrices)
+                                                <span class="font-bold text-primary dark:text-blue-400 text-sm whitespace-nowrap">****</span>
+                                            @elseif ($hasEventDiscount)
+                                                <div class="flex items-center gap-1">
+                                                    <span class="text-[10px] text-slate-400 line-through whitespace-nowrap">Rp {{ number_format($price, 0, ',', '.') }}</span>
+                                                    <span class="text-[9px] font-black bg-rose-500 text-white px-1 py-0.5 rounded leading-none">-{{ $eventDiscount['discount_percent'] }}%</span>
+                                                </div>
+                                                <span class="font-bold text-emerald-600 dark:text-emerald-400 text-sm whitespace-nowrap">Rp {{ number_format($eventDiscount['net_price'], 0, ',', '.') }}</span>
+                                            @else
+                                                <span class="font-bold text-primary dark:text-blue-400 text-sm whitespace-nowrap">Rp {{ number_format($price, 0, ',', '.') }}</span>
+                                            @endif
+                                        </div>
 
-                                        @if ($isOutOfStock)
+                                        @if ($isDisabled)
                                             <span class="text-xs font-black text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 px-2.5 py-1.5 rounded-xl border border-rose-200/50 dark:border-rose-900/40">Habis</span>
                                         @else
                                             <div
@@ -403,6 +447,7 @@
                                     $isService = $product->isService();
                                     $isBundle = $product->isBundle();
                                     $isOutOfStock = !$isService && $stock <= 0;
+                                    $isDisabled = !$allowOutOfStock && $isOutOfStock;
                                     $emoji = $isService ? '🛠️' : ($isBundle ? '📦' : '🎸');
                                     $nameLower = strtolower($product->name . ' ' . ($variant->name ?? ''));
                                     if (str_contains($nameLower, 'drum') || str_contains($nameLower, 'stick')) {
@@ -415,16 +460,20 @@
                                     $price = ($pricingTierId && is_numeric($pricingTierId))
                                         ? $variant->priceForTier((int) $pricingTierId, $branchId ? (int) $branchId : null)
                                         : $variant->priceForBranch($branchId ? (int) $branchId : null);
+                                    $eventDiscount = $activeDiscountEvent
+                                        ? \App\Actions\DiscountEvent\CalculateVariantEventDiscount::execute($variant, (int) $branchId, (int) $price, $activeDiscountEvent)
+                                        : null;
+                                    $hasEventDiscount = $eventDiscount && ($eventDiscount['has_discount'] ?? false);
                                 @endphp
                                 <div
                                     wire:key="modal-prod-list-{{ $variant->id }}"
                                     tabindex="0"
-                                    @if (!$isOutOfStock)
+                                    @if (!$isDisabled)
                                         @click="addProduct({{ $variant->id }}, {{ (int) $stock }}, {{ $isService ? 'true' : 'false' }})"
                                         @keydown.enter.prevent="addProduct({{ $variant->id }}, {{ (int) $stock }}, {{ $isService ? 'true' : 'false' }})"
                                     @endif
-                                    :class="qtyFor({{ $variant->id }}) > 0 && !{{ $isOutOfStock ? 'true' : 'false' }} ? 'bg-blue-50/30 dark:bg-blue-950/20 border-primary dark:border-blue-500 shadow-blue-500/5' : ''"
-                                    class="pos-product-item outline-none focus:ring-4 focus:ring-primary/50 focus:border-primary p-3 rounded-2xl shadow-sm border transition-all flex items-center justify-between gap-4 {{ $isOutOfStock ? 'opacity-40 saturate-50 bg-slate-100/60 dark:bg-slate-800/40 border-slate-200 dark:border-slate-700 pointer-events-none cursor-not-allowed select-none' : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:shadow-md hover:border-primary dark:hover:border-blue-500 cursor-pointer group' }}"
+                                    :class="qtyFor({{ $variant->id }}) > 0 && !{{ $isDisabled ? 'true' : 'false' }} ? 'bg-blue-50/30 dark:bg-blue-950/20 border-primary dark:border-blue-500 shadow-blue-500/5' : ''"
+                                    class="pos-product-item outline-none focus:ring-4 focus:ring-primary/50 focus:border-primary p-3 rounded-2xl shadow-sm border transition-all flex items-center justify-between gap-4 {{ $isDisabled ? 'opacity-40 saturate-50 bg-slate-100/60 dark:bg-slate-800/40 border-slate-200 dark:border-slate-700 pointer-events-none cursor-not-allowed select-none' : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:shadow-md hover:border-primary dark:hover:border-blue-500 cursor-pointer group' }}"
                                 >
                                     <div class="flex items-center gap-4 flex-1 overflow-hidden">
                                         <div class="w-14 h-14 shrink-0 bg-slate-100 dark:bg-slate-700 rounded-xl flex items-center justify-center text-3xl group-hover:scale-105 transition-transform relative overflow-hidden">
@@ -469,9 +518,21 @@
                                     </div>
 
                                     <div class="flex items-center gap-4 shrink-0">
-                                        <span class="font-bold text-primary dark:text-blue-400 text-sm whitespace-nowrap">{{ $this->shouldCensorPrices ? '****' : 'Rp ' . number_format($price, 0, ',', '.') }}</span>
+                                        <div class="flex flex-col items-end leading-tight">
+                                            @if ($this->shouldCensorPrices)
+                                                <span class="font-bold text-primary dark:text-blue-400 text-sm whitespace-nowrap">****</span>
+                                            @elseif ($hasEventDiscount)
+                                                <div class="flex items-center gap-1">
+                                                    <span class="text-[10px] text-slate-400 line-through whitespace-nowrap">Rp {{ number_format($price, 0, ',', '.') }}</span>
+                                                    <span class="text-[9px] font-black bg-rose-500 text-white px-1 py-0.5 rounded leading-none">-{{ $eventDiscount['discount_percent'] }}%</span>
+                                                </div>
+                                                <span class="font-bold text-emerald-600 dark:text-emerald-400 text-sm whitespace-nowrap">Rp {{ number_format($eventDiscount['net_price'], 0, ',', '.') }}</span>
+                                            @else
+                                                <span class="font-bold text-primary dark:text-blue-400 text-sm whitespace-nowrap">Rp {{ number_format($price, 0, ',', '.') }}</span>
+                                            @endif
+                                        </div>
 
-                                        @if ($isOutOfStock)
+                                        @if ($isDisabled)
                                             <span class="text-xs font-black text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 px-2.5 py-1.5 rounded-xl border border-rose-200/50 dark:border-rose-900/40">Habis</span>
                                         @else
                                             <div

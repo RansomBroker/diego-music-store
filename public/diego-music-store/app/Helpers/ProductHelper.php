@@ -3,9 +3,11 @@
 namespace App\Helpers;
 
 use App\Actions\Branch\RegenerateBranchProductSkus;
+use App\Actions\DiscountEvent\CalculateVariantEventDiscount;
 use App\Actions\Product\ReserveNextSku;
 use App\Actions\Product\SyncSkuSequenceFromExisting;
 use App\Models\Branch;
+use App\Models\DiscountEvent;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\SkuSequence;
@@ -252,6 +254,10 @@ class ProductHelper
      */
     public static function getBarcodePrintFormSchema(): array
     {
+        $branchId = auth()->check() ? BranchHelper::getActiveBranchId() : null;
+        $setting = $branchId ? \App\Models\ReceiptSetting::where('branch_id', $branchId)->first() : null;
+        $cfg = $setting ? $setting->getBarcodeConfig() : \App\Models\ReceiptSetting::defaultBarcodeSettings();
+
         return [
             \Filament\Forms\Components\Select::make('layout')
                 ->label('Format Kertas & Label')
@@ -261,7 +267,7 @@ class ProductHelper
                     '1col' => '1 Kolom (50 x 30 mm)',
                     'custom' => 'Kustom',
                 ])
-                ->default('3col')
+                ->default($cfg['layout'])
                 ->reactive()
                 ->afterStateUpdated(function ($state, $set) {
                     if ($state === '3col') {
@@ -296,43 +302,43 @@ class ProductHelper
                     \Filament\Forms\Components\TextInput::make('label_width')
                         ->numeric()
                         ->label('Lebar Label (mm)')
-                        ->default(33)
+                        ->default((int) $cfg['label_width'])
                         ->required()
                         ->reactive(),
                     \Filament\Forms\Components\TextInput::make('label_height')
                         ->numeric()
                         ->label('Tinggi Label (mm)')
-                        ->default(18)
+                        ->default((int) $cfg['label_height'])
                         ->required()
                         ->reactive(),
                     \Filament\Forms\Components\TextInput::make('columns')
                         ->numeric()
                         ->label('Kolom')
-                        ->default(3)
+                        ->default((int) $cfg['columns'])
                         ->required()
                         ->reactive(),
                     \Filament\Forms\Components\TextInput::make('gap_x')
                         ->numeric()
                         ->label('Jarak X (mm)')
-                        ->default(3)
+                        ->default((int) $cfg['gap_x'])
                         ->required()
                         ->reactive(),
                     \Filament\Forms\Components\TextInput::make('gap_y')
                         ->numeric()
                         ->label('Jarak Y (mm)')
-                        ->default(3)
+                        ->default((int) $cfg['gap_y'])
                         ->required()
                         ->reactive(),
                     \Filament\Forms\Components\TextInput::make('font_size')
                         ->numeric()
                         ->label('Ukuran Font (px)')
-                        ->default(10)
+                        ->default((int) $cfg['font_size'])
                         ->required()
                         ->reactive(),
                     \Filament\Forms\Components\TextInput::make('barcode_height')
                         ->numeric()
                         ->label('Tinggi Barcode (px)')
-                        ->default(35)
+                        ->default((int) $cfg['barcode_height'])
                         ->required()
                         ->reactive(),
                 ]),
@@ -341,16 +347,16 @@ class ProductHelper
                 ->schema([
                     \Filament\Forms\Components\Toggle::make('show_store')
                         ->label('Nama Toko')
-                        ->default(true),
+                        ->default((bool) $cfg['show_store']),
                     \Filament\Forms\Components\Toggle::make('show_name')
                         ->label('Nama Produk')
-                        ->default(true),
+                        ->default((bool) $cfg['show_name']),
                     \Filament\Forms\Components\Toggle::make('show_price')
                         ->label('Harga')
-                        ->default(true),
+                        ->default((bool) $cfg['show_price']),
                     \Filament\Forms\Components\Toggle::make('show_code')
                         ->label('Kode Barcode')
-                        ->default(true),
+                        ->default((bool) $cfg['show_code']),
                 ]),
         ];
     }
@@ -503,27 +509,48 @@ class ProductHelper
      *     has_discount: bool,
      *     discount_label: string,
      *     net_price: int,
+     *     is_event_discount: bool,
+     *     event_name: ?string,
      *     display_title: string,
      *     copy_text: string
      * }
      */
-    public static function calculateCatalogPricingSummary(Product $product, ProductVariant $variant, ?int $branchId = null): array
-    {
+    public static function calculateCatalogPricingSummary(
+        Product $product,
+        ProductVariant $variant,
+        ?int $branchId = null,
+        ?DiscountEvent $activeEvent = null
+    ): array {
         $pricing = $variant->getBranchPricing($branchId);
         $basePrice = max(0, (int) ($pricing['price'] ?? 0));
-        $discountValue = max(0.0, (float) ($pricing['discount_value'] ?? 0));
-        $discountType = ($pricing['discount_type'] ?? 'fixed') === 'percent' ? 'percent' : 'fixed';
+        $event = $activeEvent ?? ($branchId ? DiscountEvent::activeForBranch($branchId) : null);
+        $isEventDiscount = false;
+        $eventName = null;
 
-        if ($discountValue <= 0) {
-            $discountAmount = 0;
-        } elseif ($discountType === 'percent') {
-            $discountAmount = (int) round($basePrice * ($discountValue / 100));
+        if ($event !== null) {
+            $eventCalc = CalculateVariantEventDiscount::execute($variant, $branchId, $basePrice, $event);
+            $discountType = 'percent';
+            $discountValue = (float) $eventCalc['discount_percent'];
+            $discountAmount = (int) $eventCalc['discount_amount'];
+            $hasDiscount = (bool) $eventCalc['has_discount'];
+            $netPrice = (int) $eventCalc['net_price'];
+            $isEventDiscount = $hasDiscount;
+            $eventName = $hasDiscount ? $event->name : null;
         } else {
-            $discountAmount = (int) round($discountValue);
-        }
+            $discountValue = max(0.0, (float) ($pricing['discount_value'] ?? 0));
+            $discountType = ($pricing['discount_type'] ?? 'fixed') === 'percent' ? 'percent' : 'fixed';
 
-        $hasDiscount = $discountValue > 0 && $discountAmount > 0;
-        $netPrice = max(0, $basePrice - $discountAmount);
+            if ($discountValue <= 0) {
+                $discountAmount = 0;
+            } elseif ($discountType === 'percent') {
+                $discountAmount = (int) round($basePrice * ($discountValue / 100));
+            } else {
+                $discountAmount = (int) round($discountValue);
+            }
+
+            $hasDiscount = $discountValue > 0 && $discountAmount > 0;
+            $netPrice = max(0, $basePrice - $discountAmount);
+        }
 
         $variantName = trim((string) ($variant->name ?? ''));
         $hasMeaningfulVariant = $variantName !== '' && strcasecmp($variantName, 'default') !== 0;
@@ -543,12 +570,14 @@ class ProductHelper
         }
 
         if ($hasDiscount) {
-            $copyText = implode("\n", [
-                $displayTitle,
-                'Harga Normal: ' . FormatHelper::rupiah($basePrice),
-                'Diskon: ' . $discountLabel,
-                'Harga Netto: ' . FormatHelper::rupiah($netPrice),
-            ]);
+            $lines = [$displayTitle];
+            if ($isEventDiscount && $eventName) {
+                $lines[] = 'Promo: ' . $eventName;
+            }
+            $lines[] = 'Harga Normal: ' . FormatHelper::rupiah($basePrice);
+            $lines[] = 'Diskon: ' . $discountLabel;
+            $lines[] = 'Harga Netto: ' . FormatHelper::rupiah($netPrice);
+            $copyText = implode("\n", $lines);
         } else {
             $copyText = implode("\n", [
                 $displayTitle,
@@ -564,6 +593,8 @@ class ProductHelper
             'has_discount' => $hasDiscount,
             'discount_label' => $discountLabel,
             'net_price' => $netPrice,
+            'is_event_discount' => $isEventDiscount,
+            'event_name' => $eventName,
             'display_title' => $displayTitle,
             'copy_text' => $copyText,
         ];

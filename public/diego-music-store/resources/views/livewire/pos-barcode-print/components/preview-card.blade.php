@@ -10,7 +10,7 @@
         style="width: {{ min($labelWidth * 4, 260) }}px; padding: 6px;"
     >
         @if ($showStoreName)
-            <div class="font-bold uppercase tracking-wider truncate" style="font-size: {{ max($fontSize - 2, 7) }}px;">Diego Music Store</div>
+            <div class="font-bold uppercase tracking-wider truncate" style="font-size: {{ max($fontSize - 2, 7) }}px;">{{ $storeDisplayName ?? 'Diego Music Store' }}</div>
         @endif
         @if ($showProductName)
             <div class="font-bold truncate" style="font-size: {{ $fontSize }}px;">Gitar Yamaha F310</div>

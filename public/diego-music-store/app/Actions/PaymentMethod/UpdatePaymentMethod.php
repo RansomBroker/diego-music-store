@@ -53,6 +53,12 @@ class UpdatePaymentMethod
                     ->update(['account_id' => null]);
             }
 
+            $quickAmounts = $parentId !== null
+                ? null
+                : (array_key_exists('quick_amounts', $data)
+                    ? PaymentMethod::normalizeQuickAmounts(is_array($data['quick_amounts']) ? $data['quick_amounts'] : null)
+                    : $paymentMethod->quick_amounts);
+
             $paymentMethod->update([
                 'name' => $data['name'] ?? $paymentMethod->name,
                 'code' => $code,
@@ -60,6 +66,7 @@ class UpdatePaymentMethod
                 'account_id' => $accountId,
                 'is_active' => array_key_exists('is_active', $data) ? $data['is_active'] : $paymentMethod->is_active,
                 'is_default' => $isDefault,
+                'quick_amounts' => $quickAmounts,
             ]);
 
             return $paymentMethod;

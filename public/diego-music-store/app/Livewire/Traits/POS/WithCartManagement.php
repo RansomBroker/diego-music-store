@@ -2,7 +2,9 @@
 
 namespace App\Livewire\Traits\POS;
 
+use App\Actions\DiscountEvent\CalculateVariantEventDiscount;
 use App\Helpers\PermissionHelper;
+use App\Models\DiscountEvent;
 use App\Models\ProductVariant;
 use Filament\Notifications\Notification;
 use Illuminate\Support\Facades\Auth;
@@ -73,12 +75,30 @@ trait WithCartManagement
 
             $branchPricing = $variant->getBranchPricing($this->selectedBranchId);
             $branchSku = $variant->branchStocks->firstWhere('branch_id', $this->selectedBranchId)?->branch_sku ?: $variant->sku;
+            $unitPrice = $variant->priceForTier($tierId, $this->selectedBranchId);
+            $activeEvent = DiscountEvent::activeForBranch($this->selectedBranchId ? (int) $this->selectedBranchId : null);
+
+            if ($activeEvent !== null) {
+                $eventCalc = CalculateVariantEventDiscount::execute(
+                    $variant,
+                    $this->selectedBranchId ? (int) $this->selectedBranchId : null,
+                    (int) $unitPrice,
+                    $activeEvent
+                );
+                $discountValue = $eventCalc['has_discount'] ? (int) $eventCalc['discount_percent'] : 0;
+                $discountType = 'percent';
+                $discountEventName = $eventCalc['has_discount'] ? $activeEvent->name : null;
+            } else {
+                $discountValue = $branchPricing['discount_value'] ?? 0;
+                $discountType = (!empty($branchPricing['discount_value']) && $branchPricing['discount_value'] > 0) ? ($branchPricing['discount_type'] ?? 'percent') : 'percent';
+                $discountEventName = null;
+            }
 
             $this->cart[$variantId] = [
                 'variant_id' => $variant->id,
                 'sku' => $branchSku,
                 'name' => $name,
-                'price' => $variant->priceForTier($tierId, $this->selectedBranchId),
+                'price' => $unitPrice,
                 'base_price' => (int) $branchPricing['price'],
                 'tier_prices' => $tierPricesMap,
                 'qty' => 1,
@@ -86,8 +106,9 @@ trait WithCartManagement
                 'category' => $variant->product->category ?? null,
                 'emoji' => $variant->product->isService() ? '🛠️' : ($variant->product->isBundle() ? '📦' : '🎸'),
                 'notes' => '',
-                'discount_value' => $branchPricing['discount_value'] ?? 0,
-                'discount_type' => (!empty($branchPricing['discount_value']) && $branchPricing['discount_value'] > 0) ? ($branchPricing['discount_type'] ?? 'percent') : 'percent',
+                'discount_value' => $discountValue,
+                'discount_type' => $discountType,
+                'discount_event_name' => $discountEventName,
                 'discount_amount' => 0,
                 'tax_value' => $branchPricing['tax_value'] ?? 0,
                 'tax_type' => $branchPricing['tax_type'] ?? 'percent',
@@ -223,26 +244,42 @@ trait WithCartManagement
         if (isset($this->cart[$variantId])) {
             $item = &$this->cart[$variantId];
             $price = $item['tier_prices'][$tierId] ?? null;
+            $variant = null;
+            $activeEvent = DiscountEvent::activeForBranch($this->selectedBranchId ? (int) $this->selectedBranchId : null);
 
-            if ($price === null) {
+            if ($price === null || $activeEvent !== null) {
                 $variant = ProductVariant::with([
+                    'product:id,name,type',
                     'tierPrices',
                     'branchPrices' => fn ($q) => $q->where('branch_id', $this->selectedBranchId),
                     'branchStocks' => fn ($q) => $q->where('branch_id', $this->selectedBranchId),
                 ])->find($variantId);
-                if ($variant) {
+                if ($variant && $price === null) {
                     $price = $variant->priceForTier($tierId, $this->selectedBranchId);
                     if (!isset($item['tier_prices'])) {
                         $item['tier_prices'] = [];
                     }
                     $item['tier_prices'][$tierId] = $price;
-                } else {
+                } elseif ($price === null) {
                     $price = $item['base_price'] ?? $item['price'];
                 }
             }
 
             $item['pricing_tier_id'] = $tierId;
             $item['price'] = $price;
+
+            if ($activeEvent !== null && $variant) {
+                $eventCalc = CalculateVariantEventDiscount::execute(
+                    $variant,
+                    $this->selectedBranchId ? (int) $this->selectedBranchId : null,
+                    (int) $price,
+                    $activeEvent
+                );
+                $item['discount_value'] = $eventCalc['has_discount'] ? (int) $eventCalc['discount_percent'] : 0;
+                $item['discount_type'] = 'percent';
+                $item['discount_event_name'] = $eventCalc['has_discount'] ? $activeEvent->name : null;
+            }
+
             $this->recalculateItemDiscountAmount($variantId);
             $this->recalculateItemTaxAmount($variantId);
             $this->selectedPricingTierId = 'custom';

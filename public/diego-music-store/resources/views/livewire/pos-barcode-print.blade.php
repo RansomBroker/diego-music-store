@@ -35,6 +35,12 @@
         </div>
     </main>
 
-    <!-- Product Search Modal -->
-    @include('livewire.pos-barcode-print.components.product-modal')
+    <!-- Product Search Modal (Shared with POS) -->
+    <livewire:pos.product-search-modal
+        mode="barcode"
+        :branch-id="$selectedBranchId"
+        :initial-cart-quantities="$queueQuantities"
+        :initial-category-counts="$queueCategoryCounts"
+        wire:key="barcode-product-search-modal-component"
+    />
 </div>

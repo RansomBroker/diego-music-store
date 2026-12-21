@@ -130,4 +130,18 @@
             </label>
         </div>
     </div>
+
+    <!-- Save Format Button -->
+    <div class="pt-3 border-t border-slate-200 dark:border-slate-800">
+        <x-pos.utility.button
+            type="button"
+            wire:click="saveFormatSettings"
+            variant="primary"
+            size="sm"
+            icon="ph-floppy-disk"
+            class="w-full"
+        >
+            Simpan Format Kertas &amp; Label
+        </x-pos.utility.button>
+    </div>
 </div>

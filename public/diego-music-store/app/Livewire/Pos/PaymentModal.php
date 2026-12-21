@@ -330,6 +330,26 @@ class PaymentModal extends Component
         $this->amountCredit = intval(\App\Helpers\FormatHelper::parseRupiah($this->paymentAmounts['credit'] ?? $this->amountCredit));
     }
 
+    public function setQuickAmount(string $method, int $amount): void
+    {
+        $val = max(0, $amount);
+        $this->setMethodAmount($method, $val);
+        $this->distributePaymentAmounts();
+        $this->autoBalancePayment($method, $val);
+    }
+
+    public function setExactAmount(string $method): void
+    {
+        $otherSum = 0;
+        foreach ($this->selectedPaymentMethods as $otherMethod) {
+            if ($otherMethod !== $method) {
+                $otherSum += $this->getMethodAmount($otherMethod);
+            }
+        }
+        $exact = max(0, (int) $this->grandTotal - $otherSum);
+        $this->setQuickAmount($method, $exact);
+    }
+
     public function updated($property, $value)
     {
         if (str_starts_with($property, 'paymentAmounts.')) {

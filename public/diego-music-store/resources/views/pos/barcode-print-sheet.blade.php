@@ -114,8 +114,9 @@
     @endif
 
     @php
-        $branch = auth()->user()?->branches()?->first();
-        $storeTitle = $branch?->store_name ?: 'Diego Music Store';
+        $activeBranchId = auth()->check() ? \App\Helpers\BranchHelper::getActiveBranchId() : null;
+        $branch = $activeBranchId ? \App\Models\Branch::find($activeBranchId) : auth()->user()?->branches()?->first();
+        $storeTitle = $branch?->store_name ?: ($branch?->name ?: 'Diego Music Store');
 
         $flatQueue = [];
         foreach ($queue as $item) {

@@ -47,6 +47,7 @@
     $bill = $resolveCat('bill');
     $invoice = $resolveCat('invoice');
     $penawaran = $resolveCat('penawaran');
+    $barcode = \App\Models\ReceiptSetting::normalizeBarcodeSettings($normalizedCats['barcode'] ?? null);
 
     $widthStyleFor = static fn (string $pw): string => match ($pw) {
         '58mm' => 'width: 240px;',
@@ -111,6 +112,16 @@
             class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer"
         >
             Penawaran ({{ $penawaran['paper_width'] }})
+        </button>
+        <button
+            type="button"
+            x-on:click="{{ $clickHandlerFor('barcode') }}"
+            :class="previewMode === 'barcode'
+                ? 'bg-blue-600 text-white shadow-sm'
+                : 'text-slate-600 dark:text-slate-300 hover:bg-white/80 dark:hover:bg-slate-700/60'"
+            class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer"
+        >
+            Barcode ({{ $barcode['label_width'] }}x{{ $barcode['label_height'] }}mm)
         </button>
     </div>
 
@@ -477,6 +488,40 @@
                     @endif
                 </div>
             @endif
+        </div>
+
+        <!-- 5. PREVIEW STIKER BARCODE PRODUK -->
+        <div x-show="previewMode === 'barcode'" x-cloak class="bg-slate-50 dark:bg-slate-800/40 rounded-xl border border-slate-200 dark:border-slate-700 p-5 space-y-3 mx-auto select-none">
+            <div class="flex items-center justify-between text-[11px]">
+                <span class="font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Pratinjau Stiker Barcode</span>
+                <span class="font-semibold text-slate-600 dark:text-slate-300">{{ $barcode['label_width'] }}x{{ $barcode['label_height'] }}mm | {{ $barcode['columns'] }} Col</span>
+            </div>
+            <div
+                class="bg-white border-2 border-slate-900 rounded-lg text-slate-900 text-center mx-auto space-y-1 shadow-md overflow-hidden transition-all duration-200"
+                style="width: {{ min($barcode['label_width'] * 4, 260) }}px; padding: 6px;"
+            >
+                @if ($barcode['show_store'])
+                    <div class="font-bold uppercase tracking-wider truncate" style="font-size: {{ max($barcode['font_size'] - 2, 7) }}px;">{{ $fallbackStoreName }}</div>
+                @endif
+                @if ($barcode['show_name'])
+                    <div class="font-bold truncate" style="font-size: {{ $barcode['font_size'] }}px;">Gitar Yamaha F310</div>
+                @endif
+
+                <div class="w-full flex items-center justify-center my-1" style="height: {{ $barcode['barcode_height'] }}px;">
+                    {!! \App\Helpers\BarcodeHelper::generateCode128Svg('SKU-10023', 180, $barcode['barcode_height']) !!}
+                </div>
+
+                @if ($barcode['show_code'])
+                    <div class="font-mono tracking-widest" style="font-size: {{ max($barcode['font_size'] - 2, 7) }}px;">SKU-10023</div>
+                @endif
+                @if ($barcode['show_price'])
+                    <div class="font-extrabold border-t border-slate-300 pt-0.5" style="font-size: {{ $barcode['font_size'] }}px;">Rp 1.750.000</div>
+                @endif
+            </div>
+            <div class="text-center text-[10px] text-slate-500 dark:text-slate-400">
+                Preset: <span class="font-semibold">{{ \App\Models\ReceiptSetting::BARCODE_LAYOUT_OPTIONS[$barcode['layout']] ?? $barcode['layout'] }}</span>
+                • Jarak X/Y: {{ $barcode['gap_x'] }}/{{ $barcode['gap_y'] }} mm
+            </div>
         </div>
     </div>
 </div>

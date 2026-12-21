@@ -111,6 +111,61 @@
                     <div class="w-9 h-5 bg-slate-200 dark:bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all dark:border-slate-600 peer-checked:bg-primary"></div>
                 </label>
             </div>
+        @else
+            <!-- Tombol Nominal Cepat POS (Opsional) -->
+            <div class="p-3.5 border border-slate-200 dark:border-slate-700 rounded-xl bg-slate-50/50 dark:bg-slate-950/40 space-y-2.5">
+                <div>
+                    <span class="block text-xs font-bold text-slate-700 dark:text-slate-300">Tombol Nominal Cepat POS (Opsional)</span>
+                    <span class="block text-[11px] text-slate-400 dark:text-slate-500">Daftar pecahan yang muncul di layar bayar POS dan langsung mengganti nilai nominal saat diklik.</span>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <div class="relative flex-1">
+                        <span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">Rp</span>
+                        <input
+                            type="text"
+                            inputmode="numeric"
+                            wire:model="quickAmountInput"
+                            @keydown.enter.prevent="$wire.addQuickAmount()"
+                            placeholder="Contoh: 50000"
+                            class="w-full pl-9 pr-3 py-2 bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg text-sm font-semibold text-slate-900 dark:text-white focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
+                        >
+                    </div>
+                    <x-pos.utility.button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        icon="ph-plus"
+                        wire:click="addQuickAmount"
+                    >
+                        Tambah
+                    </x-pos.utility.button>
+                </div>
+                @error('quickAmountInput') <span class="text-xs text-rose-500 block">{{ $message }}</span> @enderror
+
+                @if (! empty($quick_amounts))
+                    <div class="flex flex-wrap gap-1.5 pt-1">
+                        @foreach ($quick_amounts as $idx => $nominal)
+                            <span
+                                wire:key="quick-amount-chip-{{ $idx }}-{{ $nominal }}"
+                                class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 shadow-sm"
+                            >
+                                <span>Rp {{ number_format((int) $nominal, 0, ',', '.') }}</span>
+                                <button
+                                    type="button"
+                                    wire:click="removeQuickAmount({{ $idx }})"
+                                    class="text-slate-400 hover:text-rose-500 transition-colors cursor-pointer"
+                                    title="Hapus nominal"
+                                >
+                                    <i class="ph-bold ph-x text-[10px]"></i>
+                                </button>
+                            </span>
+                        @endforeach
+                    </div>
+                @else
+                    <div class="text-[11px] text-slate-400 italic">Belum ada tombol nominal cepat.</div>
+                @endif
+            </div>
         @endif
 
         <!-- Footer Buttons -->

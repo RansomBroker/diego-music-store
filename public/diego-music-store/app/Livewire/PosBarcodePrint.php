@@ -2,10 +2,14 @@
 
 namespace App\Livewire;
 
+use Livewire\Attributes\On;
 use Livewire\Component;
+use App\Actions\Setting\UpdateBarcodePrintSettings;
 use App\Models\ProductVariant;
 use App\Models\Branch;
+use App\Models\ReceiptSetting;
 use App\Helpers\BarcodeHelper;
+use App\Helpers\BranchHelper;
 use App\Helpers\PermissionHelper;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
@@ -46,11 +50,111 @@ class PosBarcodePrint extends Component
     public bool $showPrice = true;
     public bool $showCode = true;
 
+    public function mount(): void
+    {
+        $branchId = auth()->check() ? BranchHelper::getActiveBranchId() : null;
+        $setting = $branchId ? ReceiptSetting::where('branch_id', $branchId)->first() : null;
+        $cfg = $setting ? $setting->getBarcodeConfig() : ReceiptSetting::defaultBarcodeSettings();
+
+        $this->paperLayout = $cfg['layout'];
+        $this->labelWidth = (int) $cfg['label_width'];
+        $this->labelHeight = (int) $cfg['label_height'];
+        $this->columns = (int) $cfg['columns'];
+        $this->gapX = (int) $cfg['gap_x'];
+        $this->gapY = (int) $cfg['gap_y'];
+        $this->fontSize = (int) $cfg['font_size'];
+        $this->barcodeHeight = (int) $cfg['barcode_height'];
+        $this->showStoreName = (bool) $cfg['show_store'];
+        $this->showProductName = (bool) $cfg['show_name'];
+        $this->showPrice = (bool) $cfg['show_price'];
+        $this->showCode = (bool) $cfg['show_code'];
+    }
+
+    public function saveFormatSettings(UpdateBarcodePrintSettings $updateBarcodePrintSettings): void
+    {
+        $validLayouts = implode(',', array_keys(ReceiptSetting::BARCODE_LAYOUT_OPTIONS));
+        $this->validate([
+            'paperLayout' => "required|in:{$validLayouts}",
+            'labelWidth' => 'required|integer|min:10|max:200',
+            'labelHeight' => 'required|integer|min:10|max:200',
+            'columns' => 'required|integer|min:1|max:5',
+            'gapX' => 'required|integer|min:0|max:50',
+            'gapY' => 'required|integer|min:0|max:50',
+            'fontSize' => 'required|integer|min:7|max:16',
+            'barcodeHeight' => 'required|integer|min:20|max:70',
+        ]);
+
+        $branchId = auth()->check() ? BranchHelper::getActiveBranchId() : null;
+        $updateBarcodePrintSettings->execute($branchId, [
+            'layout' => $this->paperLayout,
+            'label_width' => $this->labelWidth,
+            'label_height' => $this->labelHeight,
+            'columns' => $this->columns,
+            'gap_x' => $this->gapX,
+            'gap_y' => $this->gapY,
+            'font_size' => $this->fontSize,
+            'barcode_height' => $this->barcodeHeight,
+            'show_store' => $this->showStoreName,
+            'show_name' => $this->showProductName,
+            'show_price' => $this->showPrice,
+            'show_code' => $this->showCode,
+        ]);
+
+        Notification::make()
+            ->title('Format Kertas & Label Disimpan')
+            ->body('Pengaturan label barcode berhasil disimpan untuk cabang ini.')
+            ->success()
+            ->send();
+        $this->dispatch('toast', type: 'success', title: 'Format Tersimpan', body: 'Format kertas & label barcode berhasil disimpan untuk cabang ini.');
+    }
+
     public function openProductModal(): void
     {
         $this->modalSearch = '';
         $this->activeCategory = 'Semua';
         $this->showProductModal = true;
+        $this->dispatch(
+            'open-barcode-product-search',
+            cartQuantities: $this->getQueueQuantities(),
+            categoryCounts: $this->getQueueCategoryCounts(),
+        );
+    }
+
+    public function getQueueQuantities(): array
+    {
+        $quantities = [];
+        foreach ($this->printQueue as $variantId => $item) {
+            $quantities[(string) $variantId] = (int) ($item['qty'] ?? 0);
+        }
+
+        return $quantities;
+    }
+
+    public function getQueueCategoryCounts(): array
+    {
+        $counts = ['Semua' => 0];
+        foreach ($this->printQueue as $item) {
+            $qty = (int) ($item['qty'] ?? 0);
+            if ($qty <= 0) {
+                continue;
+            }
+            $counts['Semua'] += $qty;
+            $cat = trim((string) ($item['category'] ?? ''));
+            if ($cat !== '') {
+                $counts[$cat] = ($counts[$cat] ?? 0) + $qty;
+            }
+        }
+
+        return $counts;
+    }
+
+    protected function syncModalQueue(): void
+    {
+        $this->dispatch(
+            'barcode-queue-synced',
+            quantities: $this->getQueueQuantities(),
+            categoryCounts: $this->getQueueCategoryCounts(),
+        );
     }
 
     public function closeProductModal(): void
@@ -68,6 +172,7 @@ class PosBarcodePrint extends Component
         $this->activeCategory = $category;
     }
 
+    #[On('barcode-add-all-products')]
     public function addAllProducts(): void
     {
         $branchId = auth()->check() ? \App\Helpers\BranchHelper::getActiveBranchId() : null;
@@ -94,11 +199,14 @@ class PosBarcodePrint extends Component
                     'sku'        => $variant->sku ?: '',
                     'barcode'    => $variant->barcode ?: '',
                     'price'      => $variant->priceForBranch($activeBranchId) ?: 0,
+                    'category'   => $variant->product->category ?? '',
                     'qty'        => 1,
                 ];
             }
             $addedCount++;
         }
+
+        $this->syncModalQueue();
 
         Notification::make()
             ->title('Berhasil Menambahkan Semua Produk')
@@ -149,6 +257,7 @@ class PosBarcodePrint extends Component
         $this->paperLayout = 'custom';
     }
 
+    #[On('barcode-add-variant')]
     public function addVariant(int $variantId): void
     {
         $activeBranchId = auth()->check() ? \App\Helpers\BranchHelper::getActiveBranchId() : null;
@@ -167,9 +276,12 @@ class PosBarcodePrint extends Component
                 'sku'        => $variant->sku ?: '',
                 'barcode'    => $variant->barcode ?: '',
                 'price'      => $variant->priceForBranch($activeBranchId) ?: 0,
+                'category'   => $variant->product->category ?? '',
                 'qty'        => 1,
             ];
         }
+
+        $this->syncModalQueue();
 
         Notification::make()
             ->title('Produk Ditambahkan')
@@ -179,24 +291,33 @@ class PosBarcodePrint extends Component
         $this->dispatch('toast', type: 'success', title: 'Produk Ditambahkan', body: "{$variant->product->name} berhasil ditambahkan ke antrean.");
     }
 
+    #[On('barcode-set-variant-qty')]
     public function updateQty(int $variantId, int $qty): void
     {
         if ($qty <= 0) {
             $this->removeVariant($variantId);
         } else {
-            $this->printQueue[$variantId]['qty'] = $qty;
+            if (! isset($this->printQueue[$variantId])) {
+                $this->addVariant($variantId);
+            }
+            if (isset($this->printQueue[$variantId])) {
+                $this->printQueue[$variantId]['qty'] = $qty;
+            }
+            $this->syncModalQueue();
         }
     }
 
     public function removeVariant(int $variantId): void
     {
         unset($this->printQueue[$variantId]);
+        $this->syncModalQueue();
     }
 
     public function clearQueue(): void
     {
         $this->printQueue = [];
         $this->queueSearch = '';
+        $this->syncModalQueue();
     }
 
     public function triggerPrint(): void
@@ -301,10 +422,13 @@ class PosBarcodePrint extends Component
             : null;
 
         return view('livewire.pos-barcode-print', [
-            'modalProducts'    => $modalProducts,
-            'filteredQueue'    => $filteredQueue,
-            'selectedLogoUrl'  => $selectedLogoUrl,
-            'selectedBranchId' => $userBranchId,
+            'modalProducts'       => $modalProducts,
+            'filteredQueue'       => $filteredQueue,
+            'selectedLogoUrl'     => $selectedLogoUrl,
+            'selectedBranchId'    => $userBranchId,
+            'storeDisplayName'    => $branch?->store_name ?: ($branch?->name ?: 'Diego Music Store'),
+            'queueQuantities'     => $this->getQueueQuantities(),
+            'queueCategoryCounts' => $this->getQueueCategoryCounts(),
         ])->layout('layouts.pos', ['title' => 'Cetak Barcode — POS']);
     }
 }
