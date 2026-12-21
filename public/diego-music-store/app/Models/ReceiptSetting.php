@@ -29,6 +29,7 @@ class ReceiptSetting extends Model
         '3col' => '3 Kolom per Baris (Stiker 33 x 15 mm)',
         '2col' => '2 Kolom per Baris (Stiker 40 x 22 mm)',
         '1col' => '1 Kolom / Label Thermal (50 x 30 mm)',
+        'a4' => 'Kertas A4 (3 Kolom, Label 55 x 40 mm)',
         'custom' => 'Manual / Custom Setting',
     ];
 
@@ -109,6 +110,15 @@ class ReceiptSetting extends Model
                 'columns' => 1,
                 'gap_x' => 0,
                 'gap_y' => 5,
+                'font_size' => 12,
+                'barcode_height' => 45,
+            ],
+            'a4' => [
+                'label_width' => 55,
+                'label_height' => 40,
+                'columns' => 3,
+                'gap_x' => 3,
+                'gap_y' => 4,
                 'font_size' => 12,
                 'barcode_height' => 45,
             ],

@@ -18,7 +18,7 @@ columns:
 - id: done
   label: Done
   description: Selesai & terverifikasi
-next_task_number: 50
+next_task_number: 51
 tasks:
 - id: TASK-001
   prd_id: PRD-001-sensor-harga-menyeluruh-front-office-sesuai-pric
@@ -23485,4 +23485,392 @@ tasks:
     submitted_at: '2026-12-21T03:56:53.705582+00:00'
   created_at: '2026-12-21T03:55:46.314160+00:00'
   updated_at: '2026-12-21T03:56:53.705621+00:00'
-updated_at: '2026-12-21T03:56:53.705955+00:00'
+- id: TASK-050
+  prd_id: PRD-050-pembatas-maksimal-potongan-nominal-di-event-disk
+  epic_id: ''
+  title: Pembatas Maksimal Potongan Nominal di Event Diskon
+  summary: Event diskon saat ini hanya membatasi diskon berdasarkan minimal margin
+    keuntungan netto dan persentase maksimal (Up To X%). Untuk produk bernilai tinggi,
+    nominal potongan bisa terlalu besar. Perlu pembatas maksimal potongan nominal
+    per ite
+  status: done
+  priority: medium
+  task_type: feature
+  assignee: ''
+  claimed_by: ''
+  claimed_at: ''
+  entities:
+  - DiscountEvent
+  - discount_events
+  affected_pages:
+  - surface: 'Filament Resource: DiscountEventForm'
+    surface_type: filament_resource
+    path: app/Filament/Resources/DiscountEvents/Schemas/DiscountEventForm.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - DiscountEvent
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - max_discount_percent
+    - min_margin_percent
+    lines:
+    - 38
+  - surface: 'Filament Resource: DiscountEventsTable'
+    surface_type: filament_resource
+    path: app/Filament/Resources/DiscountEvents/Tables/DiscountEventsTable.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - DiscountEvent
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - max_discount_percent
+    - min_margin_percent
+    lines:
+    - 42
+    - 46
+    - 71
+    - 73
+  - surface: 'Action/Service: CreateBranch'
+    surface_type: action_service
+    path: app/Actions/Branch/CreateBranch.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - DiscountEvent
+    access_types:
+    - READS
+    - WRITES
+    matched_fields:
+    - max_discount_percent
+    - min_margin_percent
+    lines:
+    - 141
+    - 149
+    - 153
+    - 166
+  - surface: 'Action/Service: CalculateVariantEventDiscount'
+    surface_type: action_service
+    path: app/Actions/DiscountEvent/CalculateVariantEventDiscount.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - DiscountEvent
+    access_types:
+    - READS
+    matched_fields:
+    - max_discount_percent
+    - min_margin_percent
+    lines:
+    - 3
+    - 33
+    - 35
+  - surface: 'Action/Service: SaveDiscountEvent'
+    surface_type: action_service
+    path: app/Actions/DiscountEvent/SaveDiscountEvent.php
+    stack: laravel
+    confidence: high
+    match_level: direct_field_usage
+    matched_entities:
+    - DiscountEvent
+    access_types:
+    - READS
+    - WRITES
+    matched_fields:
+    - max_discount_percent
+    - min_margin_percent
+    lines:
+    - 3
+    - 11
+    - 13
+    - 33
+  - surface: 'Filament Resource: DiscountEventResource'
+    surface_type: filament_resource
+    path: app/Filament/Resources/DiscountEvents/DiscountEventResource.php
+    stack: laravel
+    confidence: medium
+    match_level: entity_usage
+    matched_entities:
+    - DiscountEvent
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    lines:
+    - 24
+  - surface: 'Livewire: POS'
+    surface_type: livewire_component
+    path: app/Livewire/POS.php
+    stack: laravel
+    confidence: medium
+    match_level: entity_usage
+    matched_entities:
+    - DiscountEvent
+    access_types:
+    - READS
+    matched_fields:
+    - branch_id
+    - name
+    lines:
+    - 599
+  - surface: 'Livewire: ProductSearchModal'
+    surface_type: livewire_component
+    path: app/Livewire/Pos/ProductSearchModal.php
+    stack: laravel
+    confidence: medium
+    match_level: entity_usage
+    matched_entities:
+    - DiscountEvent
+    access_types:
+    - READS
+    matched_fields:
+    - branch_id
+    - name
+    lines:
+    - 235
+  - surface: 'Livewire: PosCatalog'
+    surface_type: livewire_component
+    path: app/Livewire/PosCatalog.php
+    stack: laravel
+    confidence: medium
+    match_level: entity_usage
+    matched_entities:
+    - DiscountEvent
+    access_types:
+    - READS
+    matched_fields:
+    - branch_id
+    - is_active
+    - name
+    lines:
+    - 95
+  - surface: 'Livewire: WithCartManagement'
+    surface_type: livewire_component
+    path: app/Livewire/Traits/POS/WithCartManagement.php
+    stack: laravel
+    confidence: medium
+    match_level: entity_usage
+    matched_entities:
+    - DiscountEvent
+    access_types:
+    - READS
+    matched_fields:
+    - branch_id
+    - is_active
+    - name
+    lines:
+    - 79
+    - 248
+  - surface: 'Blade View: components.pos.product-card'
+    surface_type: blade_view
+    path: resources/views/components/pos/product-card.blade.php
+    stack: laravel
+    confidence: medium
+    match_level: entity_usage
+    matched_entities:
+    - DiscountEvent
+    access_types:
+    - DISPLAYS
+    matched_fields:
+    - name
+    lines:
+    - 28
+  - surface: 'Blade View: components.pos.product-list-item'
+    surface_type: blade_view
+    path: resources/views/components/pos/product-list-item.blade.php
+    stack: laravel
+    confidence: medium
+    match_level: entity_usage
+    matched_entities:
+    - DiscountEvent
+    access_types:
+    - DISPLAYS
+    matched_fields:
+    - name
+    lines:
+    - 28
+  - surface: 'Blade View: livewire.pos-catalog'
+    surface_type: blade_view
+    path: resources/views/livewire/pos-catalog.blade.php
+    stack: laravel
+    confidence: medium
+    match_level: entity_usage
+    matched_entities:
+    - DiscountEvent
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - barcode
+    - base_price
+    - branch_name
+    - brand
+    - category
+    - copy_text
+    - description
+    - discount_label
+    via: app/Livewire/PosCatalog.php
+  - surface: 'Action/Service: DeleteDiscountEvent'
+    surface_type: action_service
+    path: app/Actions/DiscountEvent/DeleteDiscountEvent.php
+    stack: laravel
+    confidence: medium
+    match_level: entity_usage
+    matched_entities:
+    - DiscountEvent
+    access_types:
+    - READS
+    matched_fields:
+    - branch_id
+    lines:
+    - 3
+    - 10
+    - 15
+  - surface: 'Action/Service: ToggleDiscountEventActive'
+    surface_type: action_service
+    path: app/Actions/DiscountEvent/ToggleDiscountEventActive.php
+    stack: laravel
+    confidence: medium
+    match_level: entity_usage
+    matched_entities:
+    - DiscountEvent
+    access_types:
+    - READS
+    matched_fields:
+    - branch_id
+    - is_active
+    lines:
+    - 3
+    - 10
+    - 12
+    - 16
+  - surface: ProductHelper
+    surface_type: php_module
+    path: app/Helpers/ProductHelper.php
+    stack: laravel
+    confidence: medium
+    match_level: entity_usage
+    matched_entities:
+    - DiscountEvent
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    - name
+    lines:
+    - 524
+    - 528
+  - surface: 'Filament Page: ListDiscountEvents'
+    surface_type: filament_page
+    path: app/Filament/Resources/DiscountEvents/Pages/ListDiscountEvents.php
+    stack: laravel
+    confidence: low
+    match_level: model_reference_only
+    matched_entities:
+    - DiscountEvent
+    access_types:
+    - READS
+    lines:
+    - 20
+  checklist:
+  - text: '[Guardrail GR-AUTO-BRANCH-PRICING] Harga Jual, Harga Beli & HPP Produk
+      Wajib Per Cabang: Dilarang membaca/menulis harga utama langsung dari kolom global
+      product_variants (price/cost_price/hpp) untuk shared SKU. Wajib gunakan ProductVariant::getBranchPricing($branchId),
+      priceForBranch($branchId), costPriceForBranch($branchId), dan hppForBranch($branchId).'
+    done: true
+  - text: '[Guardrail GR-AUTO-MULTI-BRANCH] Isolasi Ketat Multi-Cabang (Query, Dropdown,
+      Setting & Cache): Setiap query daftar, dropdown pilihan produk/kategori/tier
+      (termasuk PO, Pembelian, Transfer, & POS), validasi unique/exists, cache key,
+      dan provisioning cabang baru wajib ter-scope ke branch_id cabang aktif/terpilih.
+      Wajib sertakan test 2 cabang (Cabang A vs Cabang B).'
+    done: true
+  - text: '[Guardrail GR-AUTO-FILAMENT-VIEW] Kustomisasi Tampilan Filament Wajib Pakai
+      Blade View: Dilarang menulis raw HTML string di dalam file PHP Filament (Resource/Form/Table/Modal).
+      Letakkan markup di Blade view terpisah (resources/views/) dan panggil via view(...).'
+    done: true
+  - text: Buat dan jalankan migrasi max_discount_amount di tabel discount_events
+    done: true
+  - text: Update model DiscountEvent ($fillable, $casts, formatMaxDiscountLabel)
+    done: true
+  - text: Update SaveDiscountEvent, CalculateVariantEventDiscount, dan CreateBranch
+    done: true
+  - text: Update DiscountEventForm dan DiscountEventsTable
+    done: true
+  - text: Update ProductHelper, WithCartManagement, POS, dan 3 Blade view POS
+    done: true
+  - text: Tambah dan jalankan Unit & Feature tests
+    done: true
+  - text: Update docs/cgc-features.yaml dan kirim evidence ke CGC
+    done: true
+  revisions:
+  - author: ai
+    type: status_note
+    message: Mulai implementasi pembatas maksimal potongan nominal (max_discount_amount)
+      pada Event Diskon.
+    created_at: '2026-12-21T12:35:23.089695+00:00'
+  test_evidence:
+  - changed_files:
+    - public/diego-music-store/database/migrations/2026_12_21_060000_add_max_discount_amount_to_discount_events_table.php
+    - public/diego-music-store/app/Models/DiscountEvent.php
+    - public/diego-music-store/app/Actions/DiscountEvent/SaveDiscountEvent.php
+    - public/diego-music-store/app/Actions/DiscountEvent/CalculateVariantEventDiscount.php
+    - public/diego-music-store/app/Actions/Branch/CreateBranch.php
+    - public/diego-music-store/app/Filament/Resources/DiscountEvents/Schemas/DiscountEventForm.php
+    - public/diego-music-store/app/Filament/Resources/DiscountEvents/Tables/DiscountEventsTable.php
+    - public/diego-music-store/app/Helpers/ProductHelper.php
+    - public/diego-music-store/app/Livewire/Traits/POS/WithCartManagement.php
+    - public/diego-music-store/app/Livewire/POS.php
+    - public/diego-music-store/resources/views/components/pos/product-card.blade.php
+    - public/diego-music-store/resources/views/components/pos/product-list-item.blade.php
+    - public/diego-music-store/resources/views/livewire/pos/product-search-modal.blade.php
+    - public/diego-music-store/tests/Unit/CalculateVariantEventDiscountTest.php
+    - public/diego-music-store/tests/Feature/DiscountEventTest.php
+    - docs/cgc-features.yaml
+    test_summary: 'Migrasi 2026_12_21_060000_add_max_discount_amount_to_discount_events_table
+      sukses (368.01ms). PHPUnit --filter="CalculateVariantEventDiscountTest|DiscountEventTest|PosCatalogNetPriceAndClipboardTest":
+      19 passed (141 assertions), 0 failures (exit code 1 akibat warning metadata
+      doc-comment bawaan pada file test lain).'
+    impact_verified:
+    - note: Tambah input Maksimal Potongan Nominal (Rp) dengan format Rupiah (opsional).
+      path: app/Filament/Resources/DiscountEvents/Schemas/DiscountEventForm.php
+      surface: 'Filament Resource: DiscountEventForm'
+      verified: true
+    - note: Tambah kolom Maks. Potongan dan hindari duplikasi label pada kolom Batas
+        Diskon.
+      path: app/Filament/Resources/DiscountEvents/Tables/DiscountEventsTable.php
+      surface: 'Filament Resource: DiscountEventsTable'
+      verified: true
+    - note: Menangani discount_type=fixed dan nominal cap Rp 1.500.000 pada summary
+        harga, banner, dan copy text (terverifikasi Livewire test).
+      path: app/Helpers/ProductHelper.php
+      surface: ProductHelper & PosCatalog
+      verified: true
+    - note: Keranjang POS otomatis menyimpan discount_type=fixed dan discount_value=nominal
+        cap saat terkena batas (terverifikasi Livewire test).
+      path: app/Livewire/Traits/POS/WithCartManagement.php
+      surface: 'Livewire: POS & WithCartManagement'
+      verified: true
+    - note: Badge diskon event menampilkan -Rp X saat is_amount_capped=true.
+      path: resources/views/components/pos/product-card.blade.php
+      surface: POS product-card, product-list-item & product-search-modal
+      verified: true
+    - note: Kloning cabang baru menyertakan max_discount_amount secara terisolasi
+        & nonaktif (terverifikasi Feature test).
+      path: app/Actions/Branch/CreateBranch.php
+      surface: 'Action: CreateBranch'
+      verified: true
+    submitted_at: '2026-12-21T12:36:15.257553+00:00'
+  created_at: '2026-12-21T12:35:06.406829+00:00'
+  updated_at: '2026-12-21T12:36:15.257606+00:00'
+updated_at: '2026-12-21T12:36:15.257985+00:00'

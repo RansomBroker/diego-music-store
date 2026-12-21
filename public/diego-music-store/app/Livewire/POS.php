@@ -616,8 +616,11 @@ class POS extends Component
                         (int) $newPrice,
                         $activeEvent
                     );
-                    $this->cart[$variantId]['discount_value'] = $eventCalc['has_discount'] ? (int) $eventCalc['discount_percent'] : 0;
-                    $this->cart[$variantId]['discount_type'] = 'percent';
+                    $isFixedEventDiscount = ($eventCalc['discount_type'] ?? 'percent') === 'fixed';
+                    $this->cart[$variantId]['discount_value'] = $eventCalc['has_discount']
+                        ? ($isFixedEventDiscount ? (int) $eventCalc['discount_amount'] : (int) $eventCalc['discount_percent'])
+                        : 0;
+                    $this->cart[$variantId]['discount_type'] = ($eventCalc['has_discount'] && $isFixedEventDiscount) ? 'fixed' : 'percent';
                     $this->cart[$variantId]['discount_event_name'] = $eventCalc['has_discount'] ? $activeEvent->name : null;
                 }
                 $this->recalculateItemDiscountAmount($variantId);

@@ -85,8 +85,11 @@ trait WithCartManagement
                     (int) $unitPrice,
                     $activeEvent
                 );
-                $discountValue = $eventCalc['has_discount'] ? (int) $eventCalc['discount_percent'] : 0;
-                $discountType = 'percent';
+                $isFixedEventDiscount = ($eventCalc['discount_type'] ?? 'percent') === 'fixed';
+                $discountValue = $eventCalc['has_discount']
+                    ? ($isFixedEventDiscount ? (int) $eventCalc['discount_amount'] : (int) $eventCalc['discount_percent'])
+                    : 0;
+                $discountType = ($eventCalc['has_discount'] && $isFixedEventDiscount) ? 'fixed' : 'percent';
                 $discountEventName = $eventCalc['has_discount'] ? $activeEvent->name : null;
             } else {
                 $discountValue = $branchPricing['discount_value'] ?? 0;
@@ -275,8 +278,11 @@ trait WithCartManagement
                     (int) $price,
                     $activeEvent
                 );
-                $item['discount_value'] = $eventCalc['has_discount'] ? (int) $eventCalc['discount_percent'] : 0;
-                $item['discount_type'] = 'percent';
+                $isFixedEventDiscount = ($eventCalc['discount_type'] ?? 'percent') === 'fixed';
+                $item['discount_value'] = $eventCalc['has_discount']
+                    ? ($isFixedEventDiscount ? (int) $eventCalc['discount_amount'] : (int) $eventCalc['discount_percent'])
+                    : 0;
+                $item['discount_type'] = ($eventCalc['has_discount'] && $isFixedEventDiscount) ? 'fixed' : 'percent';
                 $item['discount_event_name'] = $eventCalc['has_discount'] ? $activeEvent->name : null;
             }
 

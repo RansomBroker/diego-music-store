@@ -57,13 +57,18 @@ class CalculateVariantEventDiscountTest extends TestCase
         return $variant;
     }
 
-    private function makeEvent(float $minMarginPercent, float $maxDiscountPercent, string $name = 'Promo Nataru'): DiscountEvent
-    {
+    private function makeEvent(
+        float $minMarginPercent,
+        float $maxDiscountPercent,
+        string $name = 'Promo Nataru',
+        ?int $maxDiscountAmount = null
+    ): DiscountEvent {
         $event = new DiscountEvent([
             'branch_id' => 1,
             'name' => $name,
             'min_margin_percent' => $minMarginPercent,
             'max_discount_percent' => $maxDiscountPercent,
+            'max_discount_amount' => $maxDiscountAmount,
             'is_active' => true,
         ]);
         $event->id = 99;
@@ -175,5 +180,65 @@ class CalculateVariantEventDiscountTest extends TestCase
         $this->assertFalse($result['has_discount']);
         $this->assertSame(0, $result['discount_percent']);
         $this->assertSame(200000, $result['net_price']);
+    }
+
+    public function test_caps_discount_at_max_discount_amount(): void
+    {
+        // HPP = 4.000.000, Min Margin = 20% => minSellingPrice = 5.000.000
+        // Base Price = 10.000.000 => rawMaxDiscount = 50% => Rp 5.000.000 => capped at Rp 1.500.000
+        $variant = $this->makeVariant(price: 10000000, hpp: 4000000);
+        $event = $this->makeEvent(minMarginPercent: 20, maxDiscountPercent: 50, maxDiscountAmount: 1500000);
+
+        $result = CalculateVariantEventDiscount::execute($variant, 1, null, $event);
+
+        $this->assertTrue($result['has_discount']);
+        $this->assertTrue($result['is_amount_capped']);
+        $this->assertSame('fixed', $result['discount_type']);
+        $this->assertSame(1500000, $result['discount_amount']);
+        $this->assertSame(8500000, $result['net_price']);
+        $this->assertGreaterThanOrEqual(20.0, $result['actual_margin_percent']);
+    }
+
+    public function test_caps_discount_at_max_discount_amount_even_when_effective_percent_below_one_percent(): void
+    {
+        // HPP = 100.000.000, Min Margin = 20% => minSellingPrice = 125.000.000
+        // Base Price = 200.000.000 => capped at Rp 1.500.000 (0.75%)
+        $variant = $this->makeVariant(price: 200000000, hpp: 100000000);
+        $event = $this->makeEvent(minMarginPercent: 20, maxDiscountPercent: 50, maxDiscountAmount: 1500000);
+
+        $result = CalculateVariantEventDiscount::execute($variant, 1, null, $event);
+
+        $this->assertTrue($result['has_discount']);
+        $this->assertTrue($result['is_amount_capped']);
+        $this->assertSame('fixed', $result['discount_type']);
+        $this->assertSame(1500000, $result['discount_amount']);
+        $this->assertSame(198500000, $result['net_price']);
+    }
+
+    public function test_does_not_apply_amount_cap_when_calculated_discount_is_below_cap(): void
+    {
+        // HPP = 100.000, Base Price = 200.000 => 37% = Rp 74.000 (< Rp 1.500.000)
+        $variant = $this->makeVariant(price: 200000, hpp: 100000);
+        $event = $this->makeEvent(minMarginPercent: 20, maxDiscountPercent: 50, maxDiscountAmount: 1500000);
+
+        $result = CalculateVariantEventDiscount::execute($variant, 1, null, $event);
+
+        $this->assertTrue($result['has_discount']);
+        $this->assertFalse($result['is_amount_capped']);
+        $this->assertSame('percent', $result['discount_type']);
+        $this->assertSame(37, $result['discount_percent']);
+        $this->assertSame(74000, $result['discount_amount']);
+    }
+
+    public function test_does_not_grant_discount_when_margin_below_minimum_even_with_max_discount_amount(): void
+    {
+        $variant = $this->makeVariant(price: 120000, hpp: 100000);
+        $event = $this->makeEvent(minMarginPercent: 20, maxDiscountPercent: 50, maxDiscountAmount: 1500000);
+
+        $result = CalculateVariantEventDiscount::execute($variant, 1, null, $event);
+
+        $this->assertFalse($result['has_discount']);
+        $this->assertFalse($result['is_amount_capped']);
+        $this->assertSame(0, $result['discount_amount']);
     }
 }

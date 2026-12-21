@@ -415,6 +415,17 @@ class ProductHelper
                 'font_size'      => 10,
                 'barcode_height' => 35,
             ];
+        } elseif ($layout === 'a4') {
+            $params = [
+                'layout'         => 'a4',
+                'label_width'    => 55,
+                'label_height'   => 40,
+                'columns'        => 3,
+                'gap_x'          => 3,
+                'gap_y'          => 4,
+                'font_size'      => 12,
+                'barcode_height' => 45,
+            ];
         } else {
             $params = [
                 'layout'         => 'custom',
@@ -447,8 +458,11 @@ class ProductHelper
      */
     public static function generateBarcodePdfResponse(array $queue, array $data)
     {
-        $branch = auth()->user()?->branches()?->first();
-        $storeTitle = $branch?->store_name ?: 'Diego Music Store';
+        $activeBranchId = auth()->check() ? BranchHelper::getActiveBranchId() : null;
+        $branch = $activeBranchId
+            ? Branch::find($activeBranchId)
+            : auth()->user()?->branches()?->first();
+        $storeTitle = $branch?->store_name ?: ($branch?->name ?: 'Diego Music Store');
 
         $params = self::resolveLayoutParams($data);
 
@@ -456,8 +470,16 @@ class ProductHelper
         $labelHeight   = $params['label_height'];
         $columns       = $params['columns'];
 
-        $pdfBarcodeWidthMm  = round($labelWidth * 0.85, 1);
-        $pdfBarcodeHeightMm = round($labelHeight * 0.40, 1);
+        $hasPromoItem = collect($queue)->contains(
+            static fn ($item): bool => ! empty($item['has_event_discount'])
+                && isset($item['promo_price'])
+                && (int) $item['promo_price'] < (int) ($item['price'] ?? 0)
+        );
+
+        $pdfBarcodeWidthMm  = round($labelWidth * 0.88, 1);
+        $pdfBarcodeHeightMm = ($hasPromoItem || $params['layout'] === 'a4')
+            ? max(8, round($labelHeight * 0.25, 1))
+            : round($labelHeight * 0.38, 1);
 
         $viewData = array_merge($params, [
             'queue'              => $queue,
@@ -468,9 +490,18 @@ class ProductHelper
             'pdfBarcodeHeightMm' => $pdfBarcodeHeightMm,
         ]);
 
-        $orientation = $columns <= 1 ? 'landscape' : 'portrait';
+        $orientation = $params['layout'] === 'a4'
+            ? 'portrait'
+            : ($columns <= 1 ? 'landscape' : 'portrait');
+
+        $fontDir = storage_path('fonts');
+        if (! is_dir($fontDir)) {
+            @mkdir($fontDir, 0775, true);
+        }
 
         $pdf = \Barryvdh\DomPDF\Facade\Pdf::setOption('isRemoteEnabled', true)
+            ->setOption('fontDir', $fontDir)
+            ->setOption('fontCache', $fontDir)
             ->setOption('allowedProtocols', [
                 'data://' => ['rules' => []],
                 'file://' => ['rules' => []],
@@ -482,7 +513,8 @@ class ProductHelper
 
         return response()->streamDownload(
             fn () => print($pdf->output()),
-            'barcode-' . date('Y-m-d-H-i-s') . '.pdf'
+            'barcode-' . date('Y-m-d-H-i-s') . '.pdf',
+            ['Content-Type' => 'application/pdf']
         );
     }
 
@@ -531,8 +563,10 @@ class ProductHelper
 
         if ($event !== null) {
             $eventCalc = CalculateVariantEventDiscount::execute($variant, $branchId, $basePrice, $event);
-            $discountType = 'percent';
-            $discountValue = (float) $eventCalc['discount_percent'];
+            $discountType = ($eventCalc['discount_type'] ?? 'percent') === 'fixed' ? 'fixed' : 'percent';
+            $discountValue = $discountType === 'fixed'
+                ? (float) $eventCalc['discount_amount']
+                : (float) $eventCalc['discount_percent'];
             $discountAmount = (int) $eventCalc['discount_amount'];
             $hasDiscount = (bool) $eventCalc['has_discount'];
             $netPrice = (int) $eventCalc['net_price'];

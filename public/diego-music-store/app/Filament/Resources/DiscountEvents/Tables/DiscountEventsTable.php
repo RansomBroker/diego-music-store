@@ -5,6 +5,7 @@ namespace App\Filament\Resources\DiscountEvents\Tables;
 use App\Actions\DiscountEvent\DeleteDiscountEvent;
 use App\Actions\DiscountEvent\SaveDiscountEvent;
 use App\Actions\DiscountEvent\ToggleDiscountEventActive;
+use App\Helpers\FormatHelper;
 use App\Models\DiscountEvent;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
@@ -39,7 +40,14 @@ class DiscountEventsTable
                     ->badge()
                     ->color('success')
                     ->sortable()
-                    ->formatStateUsing(fn (DiscountEvent $record): string => $record->formatMaxDiscountLabel()),
+                    ->formatStateUsing(fn (DiscountEvent $record): string => $record->formatMaxDiscountLabel(includeNominalCap: false)),
+
+                TextColumn::make('max_discount_amount')
+                    ->label('Maks. Potongan')
+                    ->badge()
+                    ->color(fn ($state): string => $state && (int) $state > 0 ? 'warning' : 'gray')
+                    ->sortable()
+                    ->formatStateUsing(fn ($state): string => $state && (int) $state > 0 ? FormatHelper::rupiah((int) $state) : 'Tanpa batas'),
 
                 ToggleColumn::make('is_active')
                     ->label('Aktif')

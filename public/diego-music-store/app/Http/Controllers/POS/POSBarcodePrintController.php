@@ -7,10 +7,8 @@ use Illuminate\Http\Request;
 
 class POSBarcodePrintController extends Controller
 {
-    public function show(Request $request)
+    private function resolvePayload(Request $request): array
     {
-        abort_unless(\App\Helpers\PermissionHelper::canAccessFrontofficeFeature(auth()->user(), 'fo.barcode_print.view'), 403);
-
         $payload = null;
 
         if ($request->filled('token')) {
@@ -24,10 +22,30 @@ class POSBarcodePrintController extends Controller
             abort(404, 'Data barcode tidak ditemukan atau sesi pencetakan telah kedaluwarsa. Silakan cetak ulang.');
         }
 
+        return $payload;
+    }
+
+    public function show(Request $request)
+    {
+        abort_unless(\App\Helpers\PermissionHelper::canAccessFrontofficeFeature(auth()->user(), 'fo.barcode_print.view'), 403);
+
+        $payload = $this->resolvePayload($request);
         $params = \App\Helpers\ProductHelper::resolveLayoutParams($payload);
 
         return view('pos.barcode-print-sheet', array_merge($params, [
             'queue' => $payload['queue'] ?? [],
         ]));
+    }
+
+    public function downloadPdf(Request $request)
+    {
+        abort_unless(\App\Helpers\PermissionHelper::canAccessFrontofficeFeature(auth()->user(), 'fo.barcode_print.view'), 403);
+
+        $payload = $this->resolvePayload($request);
+
+        return \App\Helpers\ProductHelper::generateBarcodePdfResponse(
+            $payload['queue'] ?? [],
+            $payload
+        );
     }
 }

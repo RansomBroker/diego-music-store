@@ -30,30 +30,26 @@ class BarcodeHelper
     ];
 
     /**
-     * Generate Code128 SVG string.
+     * Build Code128 (Code B subset) bar/space width pattern string.
      */
-    public static function generateCode128Svg(string $text, int $width = 200, int $height = 50): string
+    private static function buildCode128Pattern(string $text): string
     {
         if (empty($text)) {
             $text = '000000';
         }
 
-        // Standard Code 128 Start B
         $startPattern = '211214'; // Start Code B
         $stopPattern  = '2331112'; // Stop Code
 
-        // Build pattern sequence
         $fullPattern = $startPattern;
-        
-        // Calculate checksum
         $checkSum = 104; // Start B value
-        
+
         $len = strlen($text);
         for ($i = 0; $i < $len; $i++) {
             $char = $text[$i];
             $pattern = self::$code128Patterns[$char] ?? self::$code128Patterns['?'];
             $fullPattern .= $pattern;
-            
+
             $val = ord($char) - 32;
             if ($val < 0 || $val > 95) {
                 $val = 31; // fallback
@@ -62,11 +58,20 @@ class BarcodeHelper
         }
 
         $checkValue = $checkSum % 103;
-        // Checkvalue pattern index
         $keys = array_keys(self::$code128Patterns);
         $checkChar = $keys[$checkValue % count($keys)] ?? '?';
         $fullPattern .= self::$code128Patterns[$checkChar] ?? '212321';
         $fullPattern .= $stopPattern;
+
+        return $fullPattern;
+    }
+
+    /**
+     * Generate Code128 SVG string.
+     */
+    public static function generateCode128Svg(string $text, int $width = 200, int $height = 50): string
+    {
+        $fullPattern = self::buildCode128Pattern($text);
 
         // Render SVG bars
         $totalModules = 0;
@@ -94,5 +99,43 @@ class BarcodeHelper
             $height,
             $rects
         );
+    }
+
+    /**
+     * Generate crisp 2-color Code128 PNG (base64 encoded) via GD for reliable DomPDF rendering.
+     */
+    public static function generateCode128PngBase64(string $text, int $scale = 3, int $height = 90): string
+    {
+        $fullPattern = self::buildCode128Pattern($text);
+        $scale = max(1, $scale);
+        $height = max(10, $height);
+
+        $totalModules = 0;
+        $pLen = strlen($fullPattern);
+        for ($i = 0; $i < $pLen; $i++) {
+            $totalModules += intval($fullPattern[$i]);
+        }
+
+        $imgWidth = max(1, $totalModules * $scale);
+        $img = imagecreate($imgWidth, $height);
+        $white = imagecolorallocate($img, 255, 255, 255);
+        $black = imagecolorallocate($img, 0, 0, 0);
+        imagefill($img, 0, 0, $white);
+
+        $x = 0;
+        for ($i = 0; $i < $pLen; $i++) {
+            $barWidth = intval($fullPattern[$i]) * $scale;
+            if ($i % 2 === 0 && $barWidth > 0) {
+                imagefilledrectangle($img, $x, 0, $x + $barWidth - 1, $height - 1, $black);
+            }
+            $x += $barWidth;
+        }
+
+        ob_start();
+        imagepng($img);
+        $png = (string) ob_get_clean();
+        imagedestroy($img);
+
+        return base64_encode($png);
     }
 }

@@ -8,27 +8,34 @@
         $__isPdf = $isPdf ?? false;
     @endphp
     <style>
+        @font-face {
+            font-family: 'Bebas Neue';
+            src: url("{{ $__isPdf ? 'file://' . public_path('fonts/BebasNeue-Regular.ttf') : asset('fonts/BebasNeue-Regular.ttf') }}") format('truetype');
+            font-weight: 400;
+            font-style: normal;
+        }
         * {
             margin: 0;
             padding: 0;
             box-sizing: border-box;
         }
         body {
-            font-family: Arial, Helvetica, sans-serif;
+            font-family: 'DejaVu Sans', Helvetica, Arial, sans-serif;
             margin: 0;
-            padding: 10px;
+            padding: {{ $__isPdf ? '0' : '10px' }};
             background: #fff;
             color: #000;
         }
         .label-card {
             border: 1.5px solid #111;
-            padding: 5px 6px;
+            padding: 5px 6px 6px 6px;
             text-align: center;
             box-sizing: border-box;
             background: #fff;
             page-break-inside: avoid;
             width: {{ $label_width }}mm;
             max-width: {{ $label_width }}mm;
+            min-height: {{ $label_height }}mm;
             overflow: hidden;
             display: inline-block;
             vertical-align: top;
@@ -53,12 +60,15 @@
             font-weight: bold;
             max-width: 100%;
             margin-top: 1px;
-            line-height: 1.2;
+            line-height: 1.25;
             @if (!$__isPdf)
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
             @else
+            height: {{ round($font_size * 3.0) }}px;
+            margin-bottom: 2px;
+            overflow: hidden;
             word-wrap: break-word;
             overflow-wrap: break-word;
             @endif
@@ -66,7 +76,7 @@
         .barcode-wrapper {
             width: 100%;
             text-align: center;
-            margin: 3px 0;
+            margin: 3px 0 2px 0;
         }
         .sku-code {
             font-family: 'Courier New', Courier, monospace;
@@ -83,13 +93,47 @@
             padding-top: 2px;
             line-height: 1.2;
         }
+        .sales-banner {
+            font-family: 'Bebas Neue', 'DejaVu Sans', Helvetica, sans-serif;
+            font-size: {{ $font_size + 16 }}px;
+            font-weight: 400;
+            color: #dc2626;
+            line-height: 0.95;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            margin-bottom: 2px;
+        }
+        .price-promo-wrapper {
+            border-top: 1px solid #333;
+            margin-top: 2px;
+            padding-top: 2px;
+            line-height: 1.15;
+        }
+        .price-normal-strike {
+            font-size: {{ max($font_size - 2, 8) }}px;
+            color: #64748b;
+            text-decoration: line-through;
+            font-weight: 600;
+            line-height: 1.1;
+        }
+        .price-promo {
+            font-size: {{ $font_size + 7 }}px;
+            font-weight: 900;
+            color: #dc2626;
+            line-height: 1.1;
+            margin-top: 1px;
+        }
         @page {
-            @if ($columns == 1)
+            @if (($layout ?? '') === 'a4')
+            size: A4 portrait;
+            margin: 8mm;
+            @elseif ($columns == 1)
             size: {{ $label_width }}mm {{ $label_height }}mm;
+            margin: 2mm 0mm;
             @else
             size: auto;
-            @endif
             margin: 2mm 0mm;
+            @endif
         }
         @media print {
             .no-print {
@@ -108,6 +152,7 @@
     <div class="no-print" style="margin-bottom: 20px; text-align: center; background: #f8fafc; padding: 12px; border-bottom: 1px solid #e2e8f0;">
         <button onclick="window.print()" style="padding: 8px 20px; font-weight: bold; font-size: 13px; cursor: pointer; background: #2563eb; color: #fff; border: none; border-radius: 6px;">CETAK PREVIEW BROWSER</button>
         <button id="directPrintBtn" onclick="directPrintViaAgent()" style="padding: 8px 20px; font-weight: bold; font-size: 13px; cursor: pointer; background: #059669; color: #fff; border: none; border-radius: 6px; margin-left: 8px;">⚡ DIRECT PRINT VIA AGENT</button>
+        <a href="{{ route('pos.barcode-print.pdf', request()->only(['token', 'data'])) }}" style="padding: 8px 20px; font-weight: bold; font-size: 13px; cursor: pointer; background: #dc2626; color: #fff; border: none; border-radius: 6px; margin-left: 8px; text-decoration: none; display: inline-block;">DOWNLOAD PDF</a>
         <button onclick="window.close()" style="padding: 8px 16px; font-size: 13px; cursor: pointer; margin-left: 8px; background: #64748b; color: #fff; border: none; border-radius: 6px;">TUTUP</button>
         <div id="agentStatusNotice" style="font-size: 11px; color: #64748b; margin-top: 6px;"></div>
     </div>
@@ -127,13 +172,22 @@
         }
     @endphp
 
-    <table style="width: 100%; border-collapse: separate; border-spacing: {{ $gap_x }}mm {{ $gap_y }}mm; border: none; margin: 0; padding: 0;">
+    <table style="width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: {{ $gap_x }}mm {{ $gap_y }}mm; border: none; margin: 0; padding: 0;">
         @foreach (array_chunk($flatQueue, $columns) as $rowItems)
             <tr>
                 @foreach ($rowItems as $item)
                     <td style="width: {{ 100 / $columns }}%; padding: 0; border: none; vertical-align: top; text-align: center;">
+                        @php
+                            $isPromoItem = !empty($item['has_event_discount'])
+                                && isset($item['promo_price'])
+                                && (int) $item['promo_price'] < (int) ($item['price'] ?? 0);
+                            $barcodeCode = filled($item['barcode'] ?? null) ? $item['barcode'] : ($item['sku'] ?? '00000');
+                            $skuDisplay = filled($item['sku'] ?? null) ? $item['sku'] : $barcodeCode;
+                        @endphp
                         <div class="label-card">
-                            @if ($show_store)
+                            @if ($isPromoItem)
+                                <div class="sales-banner">SALE</div>
+                            @elseif ($show_store)
                                 <div class="store-name">{{ $storeTitle }}</div>
                             @endif
                             @if ($show_name)
@@ -141,17 +195,13 @@
                             @endif
 
                             <div class="barcode-wrapper">
-                                @php
-                                    $barcodeCode = filled($item['barcode'] ?? null) ? $item['barcode'] : ($item['sku'] ?? '00000');
-                                @endphp
                                 @if ($__isPdf)
                                     @php
-                                        // PDF: large SVG viewBox for thick, clear bars
-                                        $svgContent = \App\Helpers\BarcodeHelper::generateCode128Svg($barcodeCode, 300, 120);
-                                        $imgW = $pdfBarcodeWidthMm ?? round($label_width * 0.85, 1);
-                                        $imgH = $pdfBarcodeHeightMm ?? round($label_height * 0.42, 1);
+                                        $imgW = $pdfBarcodeWidthMm ?? round($label_width * 0.88, 1);
+                                        $imgH = $pdfBarcodeHeightMm ?? max(8, round($label_height * 0.28, 1));
+                                        $pngBase64 = \App\Helpers\BarcodeHelper::generateCode128PngBase64($barcodeCode, 3, 90);
                                     @endphp
-                                    <img src="data:image/svg+xml;base64,{{ base64_encode($svgContent) }}"
+                                    <img src="data:image/png;base64,{{ $pngBase64 }}"
                                          style="width: {{ $imgW }}mm; height: {{ $imgH }}mm; display: block; margin: 0 auto;" />
                                 @else
                                     @php
@@ -163,10 +213,17 @@
                             </div>
 
                             @if ($show_code)
-                                <div class="sku-code">{{ $barcodeCode }}</div>
+                                <div class="sku-code">{{ $isPromoItem ? $skuDisplay : $barcodeCode }}</div>
                             @endif
                             @if ($show_price)
-                                <div class="price">Rp {{ number_format($item['price'] ?? 0, 0, ',', '.') }}</div>
+                                @if ($isPromoItem)
+                                    <div class="price-promo-wrapper">
+                                        <div class="price-normal-strike">Rp {{ number_format($item['price'] ?? 0, 0, ',', '.') }}</div>
+                                        <div class="price-promo">Rp {{ number_format($item['promo_price'], 0, ',', '.') }}</div>
+                                    </div>
+                                @else
+                                    <div class="price">Rp {{ number_format($item['price'] ?? 0, 0, ',', '.') }}</div>
+                                @endif
                             @endif
                         </div>
                     </td>
@@ -294,8 +351,11 @@
                 for (let col = 0; col < rowItems.length; col++) {
                     const item = rowItems[col];
                     const colOriginX = col * (labelWidth + gapX) * dotsPerMm;
-                    const hasPrice = Boolean(cfg.showPrice && item.price);
-                    const totalContentH = (cfg.showStore ? lineH : 0)
+                    const isPromo = Boolean(item.has_event_discount && item.promo_price != null && parseInt(item.promo_price, 10) < parseInt(item.price || 0, 10));
+                    const effectivePrice = isPromo ? parseInt(item.promo_price, 10) : parseInt(item.price || 0, 10);
+                    const hasPrice = Boolean(cfg.showPrice && effectivePrice);
+                    const showHeader = isPromo || cfg.showStore;
+                    const totalContentH = (showHeader ? lineH : 0)
                         + (cfg.showName ? lineH : 0)
                         + barH
                         + ((cfg.showCode || hasPrice) ? barGap : 0)
@@ -303,8 +363,8 @@
                         + (hasPrice ? glyphH : 0);
                     let y = Math.max(2, Math.floor((colHeightDots - totalContentH) / 2));
 
-                    if (cfg.showStore) {
-                        const st = sanitize(cfg.storeName);
+                    if (showHeader) {
+                        const st = sanitize(isPromo ? 'SALE' : cfg.storeName);
                         tspl += `TEXT ${centerTextX(colOriginX, st)},${Math.max(0, y + offsetYDots)},"${font}",0,1,1,"${st}"\n`;
                         y += lineH;
                     }
@@ -318,12 +378,12 @@
                     tspl += `BARCODE ${bx},${Math.max(0, y + offsetYDots)},"128",${barH},0,0,${itemNarrowBar},${itemNarrowBar},"${code}"\n`;
                     y += barH + barGap;
                     if (cfg.showCode) {
-                        const cd = sanitize(code);
+                        const cd = sanitize(isPromo ? (item.sku || code) : code);
                         tspl += `TEXT ${centerTextX(colOriginX, cd)},${Math.max(0, y + offsetYDots)},"${font}",0,1,1,"${cd}"\n`;
                         y += lineH;
                     }
                     if (hasPrice) {
-                        const priceText = sanitize(`Rp ${parseInt(item.price, 10).toLocaleString('id-ID')}`);
+                        const priceText = sanitize(`Rp ${effectivePrice.toLocaleString('id-ID')}`);
                         tspl += `TEXT ${centerTextX(colOriginX, priceText)},${Math.max(0, y + offsetYDots)},"${font}",0,1,1,"${priceText}"\n`;
                     }
                 }

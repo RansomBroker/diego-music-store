@@ -158,6 +158,7 @@ class CreateBranch
                     [
                         'min_margin_percent' => (float) $templateEvent->min_margin_percent,
                         'max_discount_percent' => (float) $templateEvent->max_discount_percent,
+                        'max_discount_amount' => $templateEvent->max_discount_amount !== null ? (int) $templateEvent->max_discount_amount : null,
                         'is_active' => false,
                         'description' => $templateEvent->description,
                     ]

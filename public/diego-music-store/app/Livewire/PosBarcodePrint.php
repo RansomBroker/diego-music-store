@@ -4,7 +4,9 @@ namespace App\Livewire;
 
 use Livewire\Attributes\On;
 use Livewire\Component;
+use App\Actions\DiscountEvent\CalculateVariantEventDiscount;
 use App\Actions\Setting\UpdateBarcodePrintSettings;
+use App\Models\DiscountEvent;
 use App\Models\ProductVariant;
 use App\Models\Branch;
 use App\Models\ReceiptSetting;
@@ -180,11 +182,39 @@ class PosBarcodePrint extends Component
         $this->activeCategory = $category;
     }
 
+    private function buildQueueItem(ProductVariant $variant, ?int $activeBranchId, ?DiscountEvent $activeEvent): array
+    {
+        $basePrice = (int) ($variant->priceForBranch($activeBranchId) ?: 0);
+        $eventCalc = $activeEvent
+            ? CalculateVariantEventDiscount::execute($variant, $activeBranchId, $basePrice, $activeEvent)
+            : null;
+        $hasEventDiscount = $eventCalc
+            && ! empty($eventCalc['has_discount'])
+            && (int) $eventCalc['net_price'] < $basePrice;
+
+        return [
+            'variant_id'         => $variant->id,
+            'name'               => $variant->product->name . ($variant->name ? ' (' . $variant->name . ')' : ''),
+            'sku'                => $variant->sku ?: '',
+            'barcode'            => $variant->barcode ?: '',
+            'price'              => $basePrice,
+            'has_event_discount' => $hasEventDiscount,
+            'promo_price'        => $hasEventDiscount ? (int) $eventCalc['net_price'] : null,
+            'event_name'         => $hasEventDiscount ? $activeEvent->name : null,
+            'category'           => $variant->product->category ?? '',
+            'qty'                => 1,
+        ];
+    }
+
     #[On('barcode-add-all-products')]
     public function addAllProducts(): void
     {
         $branchId = auth()->check() ? \App\Helpers\BranchHelper::getActiveBranchId() : null;
-        $variants = ProductVariant::with('product')
+        $variants = ProductVariant::with([
+            'product',
+            'branchPrices' => fn ($q) => $branchId ? $q->where('branch_id', $branchId) : $q,
+            'branchStocks' => fn ($q) => $branchId ? $q->where('branch_id', $branchId) : $q,
+        ])
             ->when($branchId, function ($q) use ($branchId) {
                 $q->whereHas('branchStocks', fn ($bs) => $bs->where('branch_id', $branchId));
             })
@@ -196,20 +226,13 @@ class PosBarcodePrint extends Component
         }
 
         $activeBranchId = auth()->check() ? \App\Helpers\BranchHelper::getActiveBranchId() : null;
+        $activeEvent = $activeBranchId ? DiscountEvent::activeForBranch((int) $activeBranchId) : null;
         $addedCount = 0;
         foreach ($variants as $variant) {
             if (isset($this->printQueue[$variant->id])) {
                 $this->printQueue[$variant->id]['qty']++;
             } else {
-                $this->printQueue[$variant->id] = [
-                    'variant_id' => $variant->id,
-                    'name'       => $variant->product->name . ($variant->name ? ' (' . $variant->name . ')' : ''),
-                    'sku'        => $variant->sku ?: '',
-                    'barcode'    => $variant->barcode ?: '',
-                    'price'      => $variant->priceForBranch($activeBranchId) ?: 0,
-                    'category'   => $variant->product->category ?? '',
-                    'qty'        => 1,
-                ];
+                $this->printQueue[$variant->id] = $this->buildQueueItem($variant, $activeBranchId, $activeEvent);
             }
             $addedCount++;
         }
@@ -226,37 +249,15 @@ class PosBarcodePrint extends Component
 
     public function updatedPaperLayout(string $value): void
     {
-        switch ($value) {
-            case '3col':
-                $this->labelWidth    = 33;
-                $this->labelHeight   = 15;
-                $this->columns       = 3;
-                $this->gapX          = 3;
-                $this->gapY          = 3;
-                $this->fontSize      = 10;
-                $this->barcodeHeight = 35;
-                break;
-            case '2col':
-                $this->labelWidth    = 40;
-                $this->labelHeight   = 22;
-                $this->columns       = 2;
-                $this->gapX          = 4;
-                $this->gapY          = 4;
-                $this->fontSize      = 11;
-                $this->barcodeHeight = 40;
-                break;
-            case '1col':
-                $this->labelWidth    = 50;
-                $this->labelHeight   = 30;
-                $this->columns       = 1;
-                $this->gapX          = 0;
-                $this->gapY          = 5;
-                $this->fontSize      = 12;
-                $this->barcodeHeight = 45;
-                break;
-            case 'custom':
-                // keep current dimensions
-                break;
+        $preset = ReceiptSetting::barcodePresetDimensions($value);
+        if ($preset !== null) {
+            $this->labelWidth    = (int) $preset['label_width'];
+            $this->labelHeight   = (int) $preset['label_height'];
+            $this->columns       = (int) $preset['columns'];
+            $this->gapX          = (int) $preset['gap_x'];
+            $this->gapY          = (int) $preset['gap_y'];
+            $this->fontSize      = (int) $preset['font_size'];
+            $this->barcodeHeight = (int) $preset['barcode_height'];
         }
     }
 
@@ -272,21 +273,15 @@ class PosBarcodePrint extends Component
         $variant = ProductVariant::with([
             'product',
             'branchPrices' => fn ($q) => $activeBranchId ? $q->where('branch_id', $activeBranchId) : $q,
+            'branchStocks' => fn ($q) => $activeBranchId ? $q->where('branch_id', $activeBranchId) : $q,
         ])->find($variantId);
         if (!$variant) return;
 
         if (isset($this->printQueue[$variantId])) {
             $this->printQueue[$variantId]['qty']++;
         } else {
-            $this->printQueue[$variantId] = [
-                'variant_id' => $variant->id,
-                'name'       => $variant->product->name . ($variant->name ? ' (' . $variant->name . ')' : ''),
-                'sku'        => $variant->sku ?: '',
-                'barcode'    => $variant->barcode ?: '',
-                'price'      => $variant->priceForBranch($activeBranchId) ?: 0,
-                'category'   => $variant->product->category ?? '',
-                'qty'        => 1,
-            ];
+            $activeEvent = $activeBranchId ? DiscountEvent::activeForBranch((int) $activeBranchId) : null;
+            $this->printQueue[$variantId] = $this->buildQueueItem($variant, $activeBranchId, $activeEvent);
         }
 
         $this->syncModalQueue();
@@ -328,14 +323,8 @@ class PosBarcodePrint extends Component
         $this->syncModalQueue();
     }
 
-    public function triggerPrint(): void
+    private function resolveCurrentLayoutParams(): array
     {
-        if (empty($this->printQueue)) {
-            Notification::make()->title('Antrean Cetak Kosong')->body('Pilih setidaknya satu produk untuk dicetak barcode.')->warning()->send();
-            $this->dispatch('toast', type: 'warning', title: 'Antrean Cetak Kosong', body: 'Pilih setidaknya satu produk untuk dicetak barcode.');
-            return;
-        }
-
         $raw = [
             'layout'         => $this->paperLayout,
             'label_width'    => $this->labelWidth,
@@ -352,13 +341,41 @@ class PosBarcodePrint extends Component
             'show_price'     => $this->showPrice,
             'show_code'      => $this->showCode,
         ];
-        $params = \App\Helpers\ProductHelper::resolveLayoutParams($raw);
+
+        return \App\Helpers\ProductHelper::resolveLayoutParams($raw);
+    }
+
+    public function triggerPrint(): void
+    {
+        if (empty($this->printQueue)) {
+            Notification::make()->title('Antrean Cetak Kosong')->body('Pilih setidaknya satu produk untuk dicetak barcode.')->warning()->send();
+            $this->dispatch('toast', type: 'warning', title: 'Antrean Cetak Kosong', body: 'Pilih setidaknya satu produk untuk dicetak barcode.');
+            return;
+        }
+
+        $params = $this->resolveCurrentLayoutParams();
 
         $token = \App\Helpers\ProductHelper::storeBarcodePrintPayload(array_merge($params, [
             'queue' => array_values($this->printQueue),
         ]));
 
         $this->js("window.open('/pos/barcode-print/sheet?token={$token}', '_blank')");
+    }
+
+    public function downloadPdf()
+    {
+        if (empty($this->printQueue)) {
+            Notification::make()->title('Antrean Cetak Kosong')->body('Pilih setidaknya satu produk untuk diunduh sebagai PDF.')->warning()->send();
+            $this->dispatch('toast', type: 'warning', title: 'Antrean Cetak Kosong', body: 'Pilih setidaknya satu produk untuk diunduh sebagai PDF.');
+            return null;
+        }
+
+        $params = $this->resolveCurrentLayoutParams();
+
+        return \App\Helpers\ProductHelper::generateBarcodePdfResponse(
+            array_values($this->printQueue),
+            $params
+        );
     }
 
     private function getCategoryOfVariant($variant): string
@@ -437,6 +454,7 @@ class PosBarcodePrint extends Component
             'selectedLogoUrl'     => $selectedLogoUrl,
             'selectedBranchId'    => $userBranchId,
             'storeDisplayName'    => $branch?->store_name ?: ($branch?->name ?: 'Diego Music Store'),
+            'activeDiscountEvent' => $userBranchId ? DiscountEvent::activeForBranch((int) $userBranchId) : null,
             'queueQuantities'     => $this->getQueueQuantities(),
             'queueCategoryCounts' => $this->getQueueCategoryCounts(),
         ])->layout('layouts.pos', ['title' => 'Cetak Barcode — POS']);

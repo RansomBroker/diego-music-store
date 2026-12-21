@@ -3,6 +3,7 @@
 namespace App\Actions\DiscountEvent;
 
 use App\Helpers\BranchHelper;
+use App\Helpers\FormatHelper;
 use App\Models\DiscountEvent;
 use Illuminate\Support\Facades\DB;
 
@@ -18,11 +19,20 @@ class SaveDiscountEvent
 
             $isActive = (bool) ($data['is_active'] ?? ($record?->is_active ?? false));
 
+            $rawMaxAmount = $data['max_discount_amount'] ?? null;
+            $parsedMaxAmount = is_string($rawMaxAmount)
+                ? FormatHelper::parseNullableRupiah($rawMaxAmount, 0)
+                : (is_numeric($rawMaxAmount) ? (float) $rawMaxAmount : null);
+            $maxDiscountAmount = ($parsedMaxAmount !== null && $parsedMaxAmount > 0)
+                ? (int) round($parsedMaxAmount)
+                : null;
+
             $payload = [
                 'branch_id' => $branchId,
                 'name' => trim((string) ($data['name'] ?? '')),
                 'min_margin_percent' => round(max(0.0, min(99.99, (float) ($data['min_margin_percent'] ?? 0))), 2),
                 'max_discount_percent' => round(max(0.0, min(100.0, (float) ($data['max_discount_percent'] ?? 0))), 2),
+                'max_discount_amount' => $maxDiscountAmount,
                 'is_active' => $isActive,
                 'description' => isset($data['description']) && trim((string) $data['description']) !== ''
                     ? trim((string) $data['description'])

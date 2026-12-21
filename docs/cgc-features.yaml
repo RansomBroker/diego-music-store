@@ -699,6 +699,8 @@ features:
       - diskon natal
       - tahun baru
       - discount event
+      - maksimal potongan
+      - max_discount_amount
     entry_points:
       - app/Models/DiscountEvent.php
       - app/Actions/DiscountEvent/CalculateVariantEventDiscount.php

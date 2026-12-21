@@ -72,6 +72,14 @@ class DiscountEventForm
                     ->required()
                     ->helperText('Diskon tiap produk otomatis dihitung berdasarkan margin dan dibatasi maksimal sebesar angka ini (dibulatkan ke bawah ke angka bulat).'),
 
+                TextInput::make('max_discount_amount')
+                    ->label('Maksimal Potongan Nominal (Rp)')
+                    ->rupiah()
+                    ->nullable()
+                    ->minValue(0)
+                    ->placeholder('Contoh: 1.500.000 (kosongkan jika tanpa batas)')
+                    ->helperText('Opsional: pembatas nominal potongan terbesar per item (misal Rp 1.500.000). Jika potongan dari % diskon melebihi angka ini, potongan otomatis dibatasi sebesar nominal ini. Kosongkan jika tanpa batas.'),
+
                 Toggle::make('is_active')
                     ->label('Aktifkan Event di Cabang Ini')
                     ->helperText('Maksimal hanya 1 event yang aktif per cabang. Mengaktifkan event ini akan otomatis menonaktifkan event lain di cabang yang sama.')

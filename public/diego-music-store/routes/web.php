@@ -97,6 +97,9 @@ Route::middleware('auth.pos')->group(function () {
     Route::get('/pos/barcode-print/sheet', [App\Http\Controllers\POS\POSBarcodePrintController::class, 'show'])
         ->middleware('feature.permission:fo.barcode_print.view')
         ->name('pos.barcode-print.sheet');
+    Route::get('/pos/barcode-print/pdf', [App\Http\Controllers\POS\POSBarcodePrintController::class, 'downloadPdf'])
+        ->middleware('feature.permission:fo.barcode_print.view')
+        ->name('pos.barcode-print.pdf');
 
     // Komisi & Performa Sales
     Route::get('/pos/commissions', App\Livewire\PosCommissions::class)

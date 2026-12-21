@@ -12,6 +12,7 @@
             <option value="3col">3 Kolom per Baris (Stiker 33 x 15 mm)</option>
             <option value="2col">2 Kolom per Baris (Stiker 40 x 22 mm)</option>
             <option value="1col">1 Kolom / Label Thermal (50 x 30 mm)</option>
+            <option value="a4">Kertas A4 (3 Kolom, Label 55 x 40 mm)</option>
             <option value="custom">⚙️ Manual / Custom Setting</option>
         </select>
     </div>

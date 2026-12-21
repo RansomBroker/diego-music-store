@@ -85,7 +85,13 @@
             @elseif ($hasEventDiscount)
                 <div class="flex items-center gap-1">
                     <span class="text-[10px] text-slate-400 line-through whitespace-nowrap">Rp {{ number_format($price, 0, ',', '.') }}</span>
-                    <span class="text-[9px] font-black bg-rose-500 text-white px-1 py-0.5 rounded leading-none">-{{ $eventDiscount['discount_percent'] }}%</span>
+                    <span class="text-[9px] font-black bg-rose-500 text-white px-1 py-0.5 rounded leading-none">
+                        @if (! empty($eventDiscount['is_amount_capped']))
+                            -{{ \App\Helpers\FormatHelper::rupiah($eventDiscount['discount_amount']) }}
+                        @else
+                            -{{ $eventDiscount['discount_percent'] }}%
+                        @endif
+                    </span>
                 </div>
                 <span class="font-bold text-emerald-600 dark:text-emerald-400 text-sm whitespace-nowrap">Rp {{ number_format($eventDiscount['net_price'], 0, ',', '.') }}</span>
             @else

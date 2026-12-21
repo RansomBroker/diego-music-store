@@ -59,8 +59,20 @@
                 @forelse ($filteredQueue as $variantId => $item)
                     <x-pos.table.tr>
                         <x-pos.table.td class="font-bold text-sm text-slate-900 dark:text-white">
-                            {{ $item['name'] }}
-                            <div class="text-xs font-normal text-slate-400">Rp {{ number_format($item['price'], 0, ',', '.') }}</div>
+                            <div class="flex items-center gap-1.5 flex-wrap">
+                                <span>{{ $item['name'] }}</span>
+                                @if (!empty($item['has_event_discount']) && isset($item['promo_price']) && (int) $item['promo_price'] < (int) ($item['price'] ?? 0))
+                                    <span class="text-[10px] font-black uppercase bg-red-600 text-white px-1.5 py-0.5 rounded leading-none">SALE</span>
+                                @endif
+                            </div>
+                            @if (!empty($item['has_event_discount']) && isset($item['promo_price']) && (int) $item['promo_price'] < (int) ($item['price'] ?? 0))
+                                <div class="flex items-center gap-1.5 mt-0.5">
+                                    <span class="text-xs font-normal text-slate-400 line-through">Rp {{ number_format($item['price'], 0, ',', '.') }}</span>
+                                    <span class="text-xs font-extrabold text-red-600 dark:text-red-400">Rp {{ number_format($item['promo_price'], 0, ',', '.') }}</span>
+                                </div>
+                            @else
+                                <div class="text-xs font-normal text-slate-400">Rp {{ number_format($item['price'], 0, ',', '.') }}</div>
+                            @endif
                         </x-pos.table.td>
                         <x-pos.table.td class=" text-xs text-slate-600 dark:text-slate-300">
                             <div class="space-y-0.5">
@@ -123,7 +135,17 @@
     </x-pos.table.container>
 
     @if (!empty($printQueue))
-        <div class="p-4 bg-slate-50 dark:bg-slate-800/50 border-t border-slate-200 dark:border-slate-800 flex justify-end">
+        <div class="p-4 bg-slate-50 dark:bg-slate-800/50 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-end gap-3">
+            <x-pos.utility.button
+                type="button"
+                variant="secondary"
+                size="base"
+                icon="ph-file-pdf"
+                wire:click="downloadPdf"
+                wire:loading.attr="disabled"
+            >
+                Download PDF
+            </x-pos.utility.button>
             <x-pos.utility.button
                 type="button"
                 variant="primary"

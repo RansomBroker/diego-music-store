@@ -20,8 +20,10 @@ class CalculateVariantEventDiscount
      *     hpp: int,
      *     min_selling_price: float,
      *     raw_max_discount_percent: float,
+     *     discount_type: string,
      *     discount_percent: int,
      *     discount_amount: int,
+     *     is_amount_capped: bool,
      *     net_price: int,
      *     actual_margin_percent: float
      * }
@@ -47,8 +49,10 @@ class CalculateVariantEventDiscount
             'hpp' => $hpp,
             'min_selling_price' => 0.0,
             'raw_max_discount_percent' => 0.0,
+            'discount_type' => 'percent',
             'discount_percent' => 0,
             'discount_amount' => 0,
+            'is_amount_capped' => false,
             'net_price' => $basePrice,
             'actual_margin_percent' => $basePrice > 0 ? round((($basePrice - $hpp) / $basePrice) * 100, 2) : 0.0,
         ];
@@ -99,7 +103,21 @@ class CalculateVariantEventDiscount
             $netPrice = max(0, $basePrice - $discountAmount);
         }
 
-        $hasDiscount = $discountPercent > 0 && $discountAmount > 0;
+        $isAmountCapped = false;
+        $discountType = 'percent';
+        $maxDiscountAmount = $resolvedEvent->max_discount_amount !== null
+            ? (int) $resolvedEvent->max_discount_amount
+            : null;
+
+        if ($discountAmount > 0 && $maxDiscountAmount !== null && $maxDiscountAmount > 0 && $discountAmount > $maxDiscountAmount) {
+            $discountAmount = min($basePrice, $maxDiscountAmount);
+            $netPrice = max(0, $basePrice - $discountAmount);
+            $discountPercent = $basePrice > 0 ? (int) floor(($discountAmount / $basePrice) * 100 + 1e-9) : 0;
+            $isAmountCapped = true;
+            $discountType = 'fixed';
+        }
+
+        $hasDiscount = $discountAmount > 0 && ($isAmountCapped || $discountPercent > 0);
         $actualMarginPercent = $netPrice > 0 ? round((($netPrice - $hpp) / $netPrice) * 100, 2) : 0.0;
 
         return [
@@ -110,8 +128,10 @@ class CalculateVariantEventDiscount
             'hpp' => $hpp,
             'min_selling_price' => round($minSellingPrice, 2),
             'raw_max_discount_percent' => round($rawMaxDiscountPercent, 4),
+            'discount_type' => $hasDiscount ? $discountType : 'percent',
             'discount_percent' => $hasDiscount ? $discountPercent : 0,
             'discount_amount' => $hasDiscount ? $discountAmount : 0,
+            'is_amount_capped' => $hasDiscount && $isAmountCapped,
             'net_price' => $hasDiscount ? $netPrice : $basePrice,
             'actual_margin_percent' => $actualMarginPercent,
         ];

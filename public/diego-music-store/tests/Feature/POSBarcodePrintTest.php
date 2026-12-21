@@ -3,8 +3,19 @@
 namespace Tests\Feature;
 
 use App\Helpers\ProductHelper;
+use App\Livewire\PosBarcodePrint;
+use App\Models\Branch;
+use App\Models\DiscountEvent;
+use App\Models\Product;
+use App\Models\ProductBranchPrice;
+use App\Models\ProductBranchStock;
+use App\Models\ProductVariant;
+use App\Models\ReceiptSetting;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
+use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 class POSBarcodePrintTest extends TestCase
@@ -13,9 +24,24 @@ class POSBarcodePrintTest extends TestCase
 
     private function createAuthorizedUser(): User
     {
-        $role = \Spatie\Permission\Models\Role::firstOrCreate(['name' => 'owner', 'guard_name' => 'web']);
-        $user = User::factory()->create();
+        $branch = Branch::create([
+            'name' => 'Cabang Barcode A',
+            'store_name' => 'Diego Barcode A',
+            'is_active' => true,
+        ]);
+
+        foreach (['fo.access', 'fo.barcode_print.view'] as $perm) {
+            Permission::findOrCreate($perm, 'web');
+        }
+
+        $role = Role::firstOrCreate(['name' => 'owner', 'guard_name' => 'web']);
+        $role->syncPermissions(['fo.access', 'fo.barcode_print.view']);
+
+        $user = User::factory()->create(['is_active' => true]);
         $user->assignRole($role);
+        $user->branches()->attach([$branch->id]);
+
+        session(['pos_active_branch_id' => $branch->id]);
 
         return $user;
     }
@@ -134,5 +160,208 @@ class POSBarcodePrintTest extends TestCase
         $response->assertStatus(200);
         $response->assertSee('Produk Barcode Uji Coba Ke-1');
         $response->assertSee('Produk Barcode Uji Coba Ke-500');
+    }
+
+    public function test_can_download_barcode_pdf_via_token(): void
+    {
+        $user = $this->createAuthorizedUser();
+
+        $payload = [
+            'layout' => '3col',
+            'label_width' => 33,
+            'label_height' => 15,
+            'columns' => 3,
+            'gap_x' => 3,
+            'gap_y' => 3,
+            'font_size' => 10,
+            'barcode_height' => 35,
+            'show_store' => true,
+            'show_name' => true,
+            'show_price' => true,
+            'show_code' => true,
+            'queue' => [
+                [
+                    'variant_id' => 1,
+                    'name' => 'Gitar Akustik Yamaha F310',
+                    'sku' => 'GTR-YMH-01',
+                    'barcode' => '8991234567890',
+                    'price' => 1500000,
+                    'qty' => 2,
+                ],
+            ],
+        ];
+
+        $token = ProductHelper::storeBarcodePrintPayload($payload);
+
+        $response = $this->actingAs($user)->get(route('pos.barcode-print.pdf', ['token' => $token]));
+
+        $response->assertStatus(200);
+        $this->assertStringContainsString('application/pdf', (string) $response->headers->get('content-type'));
+        $this->assertStringContainsString('.pdf', (string) $response->headers->get('content-disposition'));
+        $this->assertStringStartsWith('%PDF-', $response->streamedContent());
+    }
+
+    public function test_download_barcode_pdf_returns_404_when_token_is_invalid(): void
+    {
+        $user = $this->createAuthorizedUser();
+
+        $response = $this->actingAs($user)->get(route('pos.barcode-print.pdf', ['token' => 'bc_invalid_token']));
+        $response->assertStatus(404);
+    }
+
+    public function test_can_download_barcode_pdf_from_livewire_component(): void
+    {
+        $user = $this->createAuthorizedUser();
+        $this->actingAs($user);
+
+        $component = Livewire::test(PosBarcodePrint::class)
+            ->set('printQueue', [
+                1 => [
+                    'variant_id' => 1,
+                    'name' => 'Kabel Gitar Fender',
+                    'sku' => 'KBL-FND-01',
+                    'barcode' => '8991112223334',
+                    'price' => 250000,
+                    'category' => 'Aksesoris',
+                    'qty' => 2,
+                ],
+            ])
+            ->call('downloadPdf');
+
+        $download = data_get($component->effects, 'download');
+        $this->assertNotNull($download, 'Expected Livewire download effect for barcode PDF.');
+        $this->assertMatchesRegularExpression('/^barcode-.*\.pdf$/', (string) ($download['name'] ?? ''));
+        $this->assertStringStartsWith('%PDF-', base64_decode((string) ($download['content'] ?? ''), true) ?: '');
+    }
+
+    public function test_a4_preset_resolves_and_saves_dimensions(): void
+    {
+        $resolved = ProductHelper::resolveLayoutParams(['layout' => 'a4']);
+        $this->assertSame('a4', $resolved['layout']);
+        $this->assertSame(55, $resolved['label_width']);
+        $this->assertSame(40, $resolved['label_height']);
+        $this->assertSame(3, $resolved['columns']);
+
+        $user = $this->createAuthorizedUser();
+        $branchId = (int) session('pos_active_branch_id');
+        $this->actingAs($user);
+
+        Livewire::test(PosBarcodePrint::class)
+            ->set('paperLayout', 'a4')
+            ->assertSet('labelWidth', 55)
+            ->assertSet('labelHeight', 40)
+            ->assertSet('columns', 3)
+            ->call('saveFormatSettings')
+            ->assertHasNoErrors();
+
+        $saved = ReceiptSetting::where('branch_id', $branchId)->firstOrFail()->getBarcodeConfig();
+        $this->assertSame('a4', $saved['layout']);
+        $this->assertSame(55, (int) $saved['label_width']);
+        $this->assertSame(40, (int) $saved['label_height']);
+        $this->assertSame(3, (int) $saved['columns']);
+    }
+
+    public function test_active_discount_event_renders_sales_promo_label_and_isolates_branches(): void
+    {
+        $branchA = Branch::create(['name' => 'Cabang Promo A', 'store_name' => 'Diego A', 'is_active' => true]);
+        $branchB = Branch::create(['name' => 'Cabang Normal B', 'store_name' => 'Diego B', 'is_active' => true]);
+
+        foreach (['fo.access', 'fo.barcode_print.view'] as $perm) {
+            Permission::findOrCreate($perm, 'web');
+        }
+        $role = Role::firstOrCreate(['name' => 'owner', 'guard_name' => 'web']);
+        $role->syncPermissions(['fo.access', 'fo.barcode_print.view']);
+
+        $user = User::factory()->create(['is_active' => true]);
+        $user->assignRole($role);
+        $user->branches()->attach([$branchA->id, $branchB->id]);
+        $this->actingAs($user);
+
+        $product = Product::create([
+            'name' => 'Gitar Promo A4',
+            'type' => 'physical',
+            'category' => 'Gitar',
+            'is_active' => true,
+        ]);
+        $variant = ProductVariant::create([
+            'product_id' => $product->id,
+            'name' => 'Natural',
+            'sku' => 'DMS-P-9999',
+            'barcode' => '8999999999991',
+            'price' => 0,
+            'cost_price' => 0,
+            'hpp' => 0,
+            'is_active' => true,
+        ]);
+
+        foreach ([$branchA, $branchB] as $branch) {
+            ProductBranchStock::create([
+                'product_variant_id' => $variant->id,
+                'branch_id' => $branch->id,
+                'stock' => 5,
+                'hpp' => 4000000,
+            ]);
+            ProductBranchPrice::create([
+                'product_variant_id' => $variant->id,
+                'branch_id' => $branch->id,
+                'price' => 10000000,
+                'cost_price' => 4000000,
+                'hpp' => 4000000,
+            ]);
+        }
+
+        DiscountEvent::create([
+            'branch_id' => $branchA->id,
+            'name' => 'Promo Akhir Tahun',
+            'min_margin_percent' => 20,
+            'max_discount_percent' => 50,
+            'max_discount_amount' => 1500000,
+            'is_active' => true,
+        ]);
+
+        // Cabang A (event aktif): item masuk antrean sebagai promo Sales
+        session(['pos_active_branch_id' => $branchA->id]);
+        $componentA = Livewire::test(PosBarcodePrint::class)
+            ->set('paperLayout', 'a4')
+            ->call('addVariant', $variant->id);
+
+        $queueA = $componentA->get('printQueue');
+        $this->assertTrue($queueA[$variant->id]['has_event_discount']);
+        $this->assertSame(8500000, $queueA[$variant->id]['promo_price']);
+
+        $tokenA = ProductHelper::storeBarcodePrintPayload(array_merge(
+            ProductHelper::resolveLayoutParams(['layout' => 'a4']),
+            ['queue' => array_values($queueA)]
+        ));
+
+        $sheetA = $this->actingAs($user)->get(route('pos.barcode-print.sheet', ['token' => $tokenA]));
+        $sheetA->assertStatus(200);
+        $sheetA->assertSee('<div class="sales-banner">SALE</div>', false);
+        $sheetA->assertSee('DMS-P-9999');
+        $sheetA->assertSee('Rp 10.000.000');
+        $sheetA->assertSee('Rp 8.500.000');
+        $sheetA->assertSee('size: A4 portrait;', false);
+
+        $pdfA = $this->actingAs($user)->get(route('pos.barcode-print.pdf', ['token' => $tokenA]));
+        $pdfA->assertStatus(200);
+        $this->assertStringStartsWith('%PDF-', $pdfA->streamedContent());
+
+        // Cabang B (tidak ada event aktif): tetap label normal tanpa banner Sales
+        session(['pos_active_branch_id' => $branchB->id]);
+        $componentB = Livewire::test(PosBarcodePrint::class)
+            ->call('addVariant', $variant->id);
+
+        $queueB = $componentB->get('printQueue');
+        $this->assertFalse($queueB[$variant->id]['has_event_discount']);
+        $this->assertNull($queueB[$variant->id]['promo_price']);
+
+        $tokenB = ProductHelper::storeBarcodePrintPayload(array_merge(
+            ProductHelper::resolveLayoutParams(['layout' => '3col']),
+            ['queue' => array_values($queueB)]
+        ));
+
+        $sheetB = $this->actingAs($user)->get(route('pos.barcode-print.sheet', ['token' => $tokenB]));
+        $sheetB->assertStatus(200);
+        $sheetB->assertDontSee('<div class="sales-banner">SALE</div>', false);
     }
 }

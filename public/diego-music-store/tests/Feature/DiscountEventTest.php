@@ -273,6 +273,68 @@ class DiscountEventTest extends TestCase
         $this->assertSame(37, (int) $cartAfterGlobalTier[$variant->id]['discount_value']);
     }
 
+    public function test_max_discount_amount_caps_catalog_and_pos_cart_discount_and_isolates_branches(): void
+    {
+        $retailTier = PricingTier::create([
+            'branch_id' => $this->branchA->id,
+            'name' => 'Retail',
+            'pricing_mode' => PricingTier::MODE_MANUAL,
+        ]);
+
+        // Price 10jt, HPP 4jt => minSellingPrice = 5jt => raw 50% (5jt) => capped at Rp 1.500.000
+        $variantA = $this->createProductWithBranchPrice($this->branchA, 'Gitar Premium', 10000000, 4000000);
+
+        $event = app(SaveDiscountEvent::class)->execute([
+            'branch_id' => $this->branchA->id,
+            'name' => 'Promo Cap Nominal',
+            'min_margin_percent' => 20,
+            'max_discount_percent' => 50,
+            'max_discount_amount' => '1.500.000',
+            'is_active' => true,
+        ]);
+
+        $this->assertSame(1500000, $event->max_discount_amount);
+
+        $summary = ProductHelper::calculateCatalogPricingSummary($variantA->product, $variantA, $this->branchA->id);
+        $this->assertTrue($summary['has_discount']);
+        $this->assertTrue($summary['is_event_discount']);
+        $this->assertSame('fixed', $summary['discount_type']);
+        $this->assertSame(1500000, $summary['discount_amount']);
+        $this->assertSame(8500000, $summary['net_price']);
+        $this->assertSame('Rp 1.500.000', $summary['discount_label']);
+
+        // Catalog Livewire page in Branch A shows cap label and capped net price
+        Livewire::test(PosCatalog::class)
+            ->assertSee('Maks. Rp 1.500.000')
+            ->assertSee('Rp 8.500.000');
+
+        // Branch B does NOT see Branch A's active event
+        session(['pos_active_branch_id' => $this->branchB->id]);
+        Livewire::test(PosCatalog::class)
+            ->assertDontSee('Promo Cap Nominal')
+            ->assertDontSee('Maks. Rp 1.500.000');
+
+        // Switch back to Branch A and verify POS cart uses fixed discount capped at Rp 1.500.000
+        session(['pos_active_branch_id' => $this->branchA->id]);
+        CashSession::create([
+            'branch_id' => $this->branchA->id,
+            'user_id' => $this->user->id,
+            'opened_at' => now(),
+            'opening_cash' => 100000,
+            'status' => 'open',
+        ]);
+
+        $component = Livewire::test(POS::class)
+            ->set('selectedPricingTierId', $retailTier->id)
+            ->call('addToCart', $variantA->id);
+
+        $cart = $component->get('cart');
+        $this->assertSame('fixed', $cart[$variantA->id]['discount_type']);
+        $this->assertSame(1500000, (int) $cart[$variantA->id]['discount_value']);
+        $this->assertSame(1500000, (int) $cart[$variantA->id]['discount_amount']);
+        $this->assertSame('Promo Cap Nominal', $cart[$variantA->id]['discount_event_name']);
+    }
+
     public function test_create_branch_clones_discount_events_isolated_and_inactive(): void
     {
         app(SaveDiscountEvent::class)->execute([
@@ -280,6 +342,7 @@ class DiscountEventTest extends TestCase
             'name' => 'Grand Sale Template',
             'min_margin_percent' => 22,
             'max_discount_percent' => 45,
+            'max_discount_amount' => 1500000,
             'is_active' => true,
             'description' => 'Template promo tahunan',
         ]);
@@ -299,6 +362,7 @@ class DiscountEventTest extends TestCase
         $this->assertFalse($cloned->is_active);
         $this->assertSame(22.0, (float) $cloned->min_margin_percent);
         $this->assertSame(45.0, (float) $cloned->max_discount_percent);
+        $this->assertSame(1500000, $cloned->max_discount_amount);
         $this->assertSame('Template promo tahunan', $cloned->description);
         $this->assertNull(DiscountEvent::activeForBranch($newBranch->id));
 
@@ -308,6 +372,7 @@ class DiscountEventTest extends TestCase
             'name' => 'Grand Sale Template',
             'min_margin_percent' => 35,
             'max_discount_percent' => 25,
+            'max_discount_amount' => 500000,
             'is_active' => true,
         ], $cloned);
 
@@ -318,6 +383,7 @@ class DiscountEventTest extends TestCase
 
         $this->assertSame(22.0, (float) $source->min_margin_percent);
         $this->assertSame(45.0, (float) $source->max_discount_percent);
+        $this->assertSame(1500000, $source->max_discount_amount);
         $this->assertTrue($source->is_active);
     }
 }

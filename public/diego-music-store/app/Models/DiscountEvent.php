@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Helpers\FormatHelper;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -17,6 +18,7 @@ class DiscountEvent extends Model
         'name',
         'min_margin_percent',
         'max_discount_percent',
+        'max_discount_amount',
         'is_active',
         'description',
     ];
@@ -25,6 +27,7 @@ class DiscountEvent extends Model
         'branch_id' => 'integer',
         'min_margin_percent' => 'float',
         'max_discount_percent' => 'float',
+        'max_discount_amount' => 'integer',
         'is_active' => 'boolean',
     ];
 
@@ -94,14 +97,20 @@ class DiscountEvent extends Model
         return $cached instanceof self ? $cached : null;
     }
 
-    public function formatMaxDiscountLabel(): string
+    public function formatMaxDiscountLabel(bool $includeNominalCap = true): string
     {
         $max = max(0.0, (float) $this->max_discount_percent);
         $formatted = fmod($max, 1.0) === 0.0
             ? (string) (int) $max
             : rtrim(rtrim(number_format($max, 2, ',', '.'), '0'), ',');
 
-        return "Up To {$formatted}%";
+        $label = "Up To {$formatted}%";
+
+        if ($includeNominalCap && $this->max_discount_amount && (int) $this->max_discount_amount > 0) {
+            $label .= ' (Maks. ' . FormatHelper::rupiah((int) $this->max_discount_amount) . ')';
+        }
+
+        return $label;
     }
 }
 
