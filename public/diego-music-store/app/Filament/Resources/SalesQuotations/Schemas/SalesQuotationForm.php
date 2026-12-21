@@ -138,7 +138,7 @@ class SalesQuotationForm
                         Repeater::make('items')
                             ->label('Item Penawaran')
                             ->schema([
-                                Grid::make(4)
+                                Grid::make(6)
                                     ->schema([
                                         Select::make('product_variant_id')
                                             ->label('Produk / Varian')
@@ -184,10 +184,27 @@ class SalesQuotationForm
                                             })
                                             ->reactive()
                                             ->afterStateUpdated(function ($state, callable $set, $get) {
-                                                if ($state && ($v = ProductVariant::find($state))) {
+                                                if ($state) {
                                                     $branchId = $get('../../branch_id') ?: BranchHelper::getActiveBranchId();
-                                                    $set('price', $v->priceForBranch($branchId ? (int) $branchId : null));
-                                                    $set('unit_id', $v->product->unit_id ?? null);
+                                                    $resolvedBranchId = $branchId ? (int) $branchId : null;
+                                                    $v = ProductVariant::with([
+                                                        'product',
+                                                        'branchPrices' => fn ($q) => $q->when($resolvedBranchId, fn ($sq) => $sq->where('branch_id', $resolvedBranchId)),
+                                                    ])->find($state);
+                                                    if ($v) {
+                                                        $branchPricing = $v->getBranchPricing($resolvedBranchId);
+                                                        $rawDiscountValue = (float) ($branchPricing['discount_value'] ?? 0);
+                                                        $hasDefaultDiscount = $rawDiscountValue > 0;
+                                                        $discountType = $hasDefaultDiscount
+                                                            ? (($branchPricing['discount_type'] ?? 'percent') === 'fixed' ? 'fixed' : 'percent')
+                                                            : 'fixed';
+                                                        $discountValue = $hasDefaultDiscount ? (int) round($rawDiscountValue) : 0;
+
+                                                        $set('price', (int) ($branchPricing['price'] ?? $v->priceForBranch($resolvedBranchId)));
+                                                        $set('discount_type', $discountType);
+                                                        $set('discount_value', $discountValue);
+                                                        $set('unit_id', $v->product->unit_id ?? null);
+                                                    }
                                                 }
                                             })
                                             ->columnSpan(2),
@@ -203,6 +220,20 @@ class SalesQuotationForm
                                             ->label('Harga Jual @')
                                             ->rupiah()
                                             ->required(),
+
+                                        Select::make('discount_type')
+                                            ->label('Tipe Diskon')
+                                            ->options([
+                                                'fixed' => 'Nominal (Rp)',
+                                                'percent' => 'Persentase (%)',
+                                            ])
+                                            ->default('fixed'),
+
+                                        TextInput::make('discount_value')
+                                            ->label('Diskon')
+                                            ->numeric()
+                                            ->default(0)
+                                            ->minValue(0),
                                     ]),
                             ])
                             ->minItems(1)

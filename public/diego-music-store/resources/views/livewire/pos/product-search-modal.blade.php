@@ -27,15 +27,18 @@
     $setQtyEventName = $isBarcodeMode ? 'barcode-set-variant-qty' : 'pos-set-cart-qty';
     $syncEventName = $isBarcodeMode ? 'barcode-queue-synced' : 'pos-cart-synced';
     $allowOutOfStock = $isBarcodeMode;
+    $canPosDiscount = !$isBarcodeMode && \App\Helpers\PermissionHelper::can(Auth::user(), 'fo.pos.discount');
 @endphp
 
 <div
     x-data="{
         cartQuantities: @js($cartQuantities),
         categoryCounts: @js($categoryCounts),
+        itemDiscounts: {},
         addEventName: @js($addEventName),
         setQtyEventName: @js($setQtyEventName),
         allowOutOfStock: @js($allowOutOfStock),
+        isBarcodeMode: @js($isBarcodeMode),
         qtyTimers: {},
         qtyFor(id) {
             return parseInt(this.cartQuantities[String(id)] ?? 0, 10) || 0;
@@ -43,15 +46,55 @@
         catCount(cat) {
             return parseInt(this.categoryCounts[cat] ?? 0, 10) || 0;
         },
+        discountValueFor(id) {
+            return this.itemDiscounts[String(id)]?.value ?? '';
+        },
+        discountTypeFor(id) {
+            return this.itemDiscounts[String(id)]?.type ?? 'percent';
+        },
+        setDiscountValue(id, val) {
+            const key = String(id);
+            const cleaned = String(val ?? '').trim();
+            const type = this.discountTypeFor(id);
+            this.itemDiscounts[key] = { value: cleaned, type: type };
+            if (!this.isBarcodeMode && this.qtyFor(id) > 0) {
+                Livewire.dispatch('pos-set-item-discount', {
+                    variantId: id,
+                    discountValue: Math.max(0, parseInt(cleaned, 10) || 0),
+                    discountType: type,
+                });
+            }
+        },
+        toggleDiscountType(id) {
+            const key = String(id);
+            const currentVal = this.discountValueFor(id);
+            const nextType = this.discountTypeFor(id) === 'percent' ? 'fixed' : 'percent';
+            this.itemDiscounts[key] = { value: currentVal, type: nextType };
+            if (!this.isBarcodeMode && this.qtyFor(id) > 0 && String(currentVal).trim() !== '') {
+                Livewire.dispatch('pos-set-item-discount', {
+                    variantId: id,
+                    discountValue: Math.max(0, parseInt(currentVal, 10) || 0),
+                    discountType: nextType,
+                });
+            }
+        },
         addProduct(variantId, maxStock, isService) {
             const key = String(variantId);
             const current = this.qtyFor(variantId);
+            const payload = { variantId: variantId };
+            if (!this.isBarcodeMode) {
+                const raw = this.itemDiscounts[key]?.value;
+                if (raw !== undefined && String(raw).trim() !== '') {
+                    payload.customDiscountValue = Math.max(0, parseInt(raw, 10) || 0);
+                    payload.customDiscountType = this.discountTypeFor(variantId);
+                }
+            }
             if (!this.allowOutOfStock && !isService && maxStock <= current) {
-                Livewire.dispatch(this.addEventName, { variantId: variantId });
+                Livewire.dispatch(this.addEventName, payload);
                 return;
             }
             this.cartQuantities[key] = current + 1;
-            Livewire.dispatch(this.addEventName, { variantId: variantId });
+            Livewire.dispatch(this.addEventName, payload);
         },
         changeProductQty(variantId, diff, maxStock, isService) {
             const key = String(variantId);
@@ -385,7 +428,29 @@
                                         </div>
                                     </div>
 
-                                    <div class="px-1 mt-4 flex items-center justify-between gap-1 flex-wrap">
+                                    @if ($canPosDiscount && !$isDisabled)
+                                        <div class="px-1 mt-3" @click.stop @keydown.stop>
+                                            <div class="relative flex items-center bg-slate-50 dark:bg-slate-900 rounded-md border border-slate-300 dark:border-slate-600 overflow-hidden h-7 w-full">
+                                                <input
+                                                    type="number"
+                                                    min="0"
+                                                    placeholder="Disc 0"
+                                                    title="Diskon item sebelum tambah"
+                                                    :value="discountValueFor({{ $variant->id }})"
+                                                    @input="setDiscountValue({{ $variant->id }}, $event.target.value)"
+                                                    class="w-full pl-2 pr-7 py-0 h-full bg-transparent border-none text-[11px] font-bold text-slate-900 dark:text-slate-100 outline-none focus:ring-0 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                                                >
+                                                <button
+                                                    type="button"
+                                                    @click.stop="toggleDiscountType({{ $variant->id }})"
+                                                    x-text="discountTypeFor({{ $variant->id }}) === 'percent' ? '%' : 'Rp'"
+                                                    class="absolute right-0 top-0 bottom-0 px-1.5 bg-slate-200 dark:bg-slate-800 text-[10px] font-black border-l border-slate-300 dark:border-slate-600 text-primary dark:text-blue-400 hover:bg-slate-300 dark:hover:bg-slate-700 transition-colors cursor-pointer flex items-center justify-center"
+                                                ></button>
+                                            </div>
+                                        </div>
+                                    @endif
+
+                                    <div class="px-1 {{ ($canPosDiscount && !$isDisabled) ? 'mt-2' : 'mt-4' }} flex items-center justify-between gap-1 flex-wrap">
                                         <div class="flex flex-col leading-tight">
                                             @if ($this->shouldCensorPrices)
                                                 <span class="font-bold text-primary dark:text-blue-400 text-sm whitespace-nowrap">****</span>
@@ -524,6 +589,28 @@
                                     </div>
 
                                     <div class="flex items-center gap-4 shrink-0">
+                                        @if ($canPosDiscount && !$isDisabled)
+                                            <div class="w-24 sm:w-28" @click.stop @keydown.stop>
+                                                <div class="relative flex items-center bg-slate-50 dark:bg-slate-900 rounded-md border border-slate-300 dark:border-slate-600 overflow-hidden h-8 w-full">
+                                                    <input
+                                                        type="number"
+                                                        min="0"
+                                                        placeholder="Disc 0"
+                                                        title="Diskon item sebelum tambah"
+                                                        :value="discountValueFor({{ $variant->id }})"
+                                                        @input="setDiscountValue({{ $variant->id }}, $event.target.value)"
+                                                        class="w-full pl-2 pr-7 py-0 h-full bg-transparent border-none text-xs font-bold text-slate-900 dark:text-slate-100 outline-none focus:ring-0 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                                                    >
+                                                    <button
+                                                        type="button"
+                                                        @click.stop="toggleDiscountType({{ $variant->id }})"
+                                                        x-text="discountTypeFor({{ $variant->id }}) === 'percent' ? '%' : 'Rp'"
+                                                        class="absolute right-0 top-0 bottom-0 px-2 bg-slate-200 dark:bg-slate-800 text-[10px] font-black border-l border-slate-300 dark:border-slate-600 text-primary dark:text-blue-400 hover:bg-slate-300 dark:hover:bg-slate-700 transition-colors cursor-pointer flex items-center justify-center"
+                                                    ></button>
+                                                </div>
+                                            </div>
+                                        @endif
+
                                         <div class="flex flex-col items-end leading-tight">
                                             @if ($this->shouldCensorPrices)
                                                 <span class="font-bold text-primary dark:text-blue-400 text-sm whitespace-nowrap">****</span>

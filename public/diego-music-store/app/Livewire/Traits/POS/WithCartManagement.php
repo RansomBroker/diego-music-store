@@ -17,7 +17,7 @@ trait WithCartManagement
         $this->productPage = 1;
     }
 
-    public function addToCart($variantId)
+    public function addToCart($variantId, ?int $customDiscountValue = null, ?string $customDiscountType = null)
     {
         $branchId = $this->selectedBranchId;
         $variant = ProductVariant::with([
@@ -32,15 +32,24 @@ trait WithCartManagement
                 ->when($branchId, fn($sq) => $sq->where('branch_id', $branchId)),
         ])->findOrFail($variantId);
 
-        $this->addVariantToCart($variant);
+        $this->addVariantToCart($variant, $customDiscountValue, $customDiscountType);
     }
 
     /**
      * Add an already-loaded ProductVariant to the cart without re-querying.
      */
-    protected function addVariantToCart(ProductVariant $variant): bool
+    protected function addVariantToCart(ProductVariant $variant, ?int $customDiscountValue = null, ?string $customDiscountType = null): bool
     {
         $variantId = $variant->id;
+        $hasCustomDiscount = $customDiscountValue !== null;
+        $resolvedCustomValue = 0;
+        $resolvedCustomType = 'percent';
+
+        if ($hasCustomDiscount) {
+            abort_unless(PermissionHelper::can(Auth::user(), 'fo.pos.discount'), 403);
+            $resolvedCustomValue = max(0, $customDiscountValue);
+            $resolvedCustomType = in_array($customDiscountType, ['percent', 'fixed'], true) ? $customDiscountType : 'percent';
+        }
 
         // Check stock for physical products and bundles
         if ($variant->product->isPhysical() || $variant->product->isBundle()) {
@@ -59,6 +68,12 @@ trait WithCartManagement
 
         if (isset($this->cart[$variantId])) {
             $this->cart[$variantId]['qty']++;
+            if ($hasCustomDiscount) {
+                $this->cart[$variantId]['discount_value'] = $resolvedCustomValue;
+                $this->cart[$variantId]['discount_type'] = $resolvedCustomType;
+                $this->cart[$variantId]['discount_event_name'] = null;
+                $this->cart[$variantId]['event_discount_cancelled'] = true;
+            }
             $this->recalculateItemDiscountAmount($variantId);
             $this->recalculateItemTaxAmount($variantId);
         } else {
@@ -77,8 +92,17 @@ trait WithCartManagement
             $branchSku = $variant->branchStocks->firstWhere('branch_id', $this->selectedBranchId)?->branch_sku ?: $variant->sku;
             $unitPrice = $variant->priceForTier($tierId, $this->selectedBranchId);
             $activeEvent = DiscountEvent::activeForBranch($this->selectedBranchId ? (int) $this->selectedBranchId : null);
+            $defaultDiscountValue = $branchPricing['discount_value'] ?? 0;
+            $defaultDiscountType = (!empty($branchPricing['discount_value']) && $branchPricing['discount_value'] > 0)
+                ? ($branchPricing['discount_type'] ?? 'percent')
+                : 'percent';
 
-            if ($activeEvent !== null) {
+            if ($hasCustomDiscount) {
+                $discountValue = $resolvedCustomValue;
+                $discountType = $resolvedCustomType;
+                $discountEventName = null;
+                $eventDiscountCancelled = true;
+            } elseif ($activeEvent !== null) {
                 $eventCalc = CalculateVariantEventDiscount::execute(
                     $variant,
                     $this->selectedBranchId ? (int) $this->selectedBranchId : null,
@@ -91,10 +115,12 @@ trait WithCartManagement
                     : 0;
                 $discountType = ($eventCalc['has_discount'] && $isFixedEventDiscount) ? 'fixed' : 'percent';
                 $discountEventName = $eventCalc['has_discount'] ? $activeEvent->name : null;
+                $eventDiscountCancelled = false;
             } else {
-                $discountValue = $branchPricing['discount_value'] ?? 0;
-                $discountType = (!empty($branchPricing['discount_value']) && $branchPricing['discount_value'] > 0) ? ($branchPricing['discount_type'] ?? 'percent') : 'percent';
+                $discountValue = $defaultDiscountValue;
+                $discountType = $defaultDiscountType;
                 $discountEventName = null;
+                $eventDiscountCancelled = false;
             }
 
             $this->cart[$variantId] = [
@@ -111,7 +137,10 @@ trait WithCartManagement
                 'notes' => '',
                 'discount_value' => $discountValue,
                 'discount_type' => $discountType,
+                'default_discount_value' => $defaultDiscountValue,
+                'default_discount_type' => $defaultDiscountType,
                 'discount_event_name' => $discountEventName,
+                'event_discount_cancelled' => $eventDiscountCancelled,
                 'discount_amount' => 0,
                 'tax_value' => $branchPricing['tax_value'] ?? 0,
                 'tax_type' => $branchPricing['tax_type'] ?? 'percent',
@@ -250,7 +279,7 @@ trait WithCartManagement
             $variant = null;
             $activeEvent = DiscountEvent::activeForBranch($this->selectedBranchId ? (int) $this->selectedBranchId : null);
 
-            if ($price === null || $activeEvent !== null) {
+            if ($price === null || ($activeEvent !== null && empty($item['event_discount_cancelled']))) {
                 $variant = ProductVariant::with([
                     'product:id,name,type',
                     'tierPrices',
@@ -271,7 +300,7 @@ trait WithCartManagement
             $item['pricing_tier_id'] = $tierId;
             $item['price'] = $price;
 
-            if ($activeEvent !== null && $variant) {
+            if ($activeEvent !== null && $variant && empty($item['event_discount_cancelled'])) {
                 $eventCalc = CalculateVariantEventDiscount::execute(
                     $variant,
                     $this->selectedBranchId ? (int) $this->selectedBranchId : null,
@@ -309,11 +338,49 @@ trait WithCartManagement
         }
     }
 
+    public function cancelItemEventDiscount($variantId): void
+    {
+        if (!isset($this->cart[$variantId]) || empty($this->cart[$variantId]['discount_event_name'])) {
+            return;
+        }
+
+        if (array_key_exists('default_discount_value', $this->cart[$variantId])) {
+            $defaultDiscountValue = $this->cart[$variantId]['default_discount_value'];
+            $defaultDiscountType = $this->cart[$variantId]['default_discount_type'] ?? 'percent';
+        } else {
+            $variant = ProductVariant::with([
+                'branchPrices' => fn ($q) => $q->when($this->selectedBranchId, fn ($sq) => $sq->where('branch_id', $this->selectedBranchId)),
+            ])->find($variantId);
+            $branchPricing = $variant?->getBranchPricing($this->selectedBranchId);
+            $defaultDiscountValue = $branchPricing['discount_value'] ?? 0;
+            $defaultDiscountType = (!empty($branchPricing['discount_value']) && $branchPricing['discount_value'] > 0)
+                ? ($branchPricing['discount_type'] ?? 'percent')
+                : 'percent';
+        }
+
+        if (floatval($defaultDiscountValue) <= 0) {
+            $defaultDiscountValue = 0;
+            $defaultDiscountType = 'percent';
+        }
+
+        $this->cart[$variantId]['discount_value'] = $defaultDiscountValue;
+        $this->cart[$variantId]['discount_type'] = $defaultDiscountType;
+        $this->cart[$variantId]['discount_event_name'] = null;
+        $this->cart[$variantId]['event_discount_cancelled'] = true;
+
+        $this->recalculateItemDiscountAmount($variantId);
+        $this->recalculateItemTaxAmount($variantId);
+        $this->clearComputedCartTotals();
+        $this->autoSaveDraft();
+        $this->syncCartStateToModal();
+    }
+
     public function updateItemDiscountValue($variantId, $value)
     {
         abort_unless(PermissionHelper::can(Auth::user(), 'fo.pos.discount'), 403);
         if (isset($this->cart[$variantId])) {
             $this->cart[$variantId]['discount_value'] = max(0, intval($value));
+            $this->cart[$variantId]['discount_event_name'] = null;
             $this->recalculateItemDiscountAmount($variantId);
             $this->recalculateItemTaxAmount($variantId);
         }

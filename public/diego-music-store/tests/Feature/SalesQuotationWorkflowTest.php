@@ -504,4 +504,83 @@ class SalesQuotationWorkflowTest extends TestCase
             ],
         ]);
     }
+
+    public function test_pos_sales_quotation_auto_applies_default_branch_discount_and_pdf_always_shows_discount_column(): void
+    {
+        $this->actingAs($this->staffA);
+        session(['pos_active_branch_id' => $this->branchA->id]);
+
+        \App\Models\ProductBranchPrice::updateOrCreate(
+            [
+                'product_variant_id' => $this->variantA->id,
+                'branch_id' => $this->branchA->id,
+            ],
+            [
+                'price' => 1500000,
+                'cost_price' => 1000000,
+                'hpp' => 1000000,
+                'discount_type' => 'percent',
+                'discount_value' => 10,
+            ]
+        );
+
+        $component = Livewire::test(PosSalesQuotations::class)
+            ->call('openCreateModal')
+            ->set('customer_search', 'Sekolah Musik Jaya')
+            ->call('useCustomCustomerName')
+            ->call('selectVariant', $this->variantA->id);
+
+        $items = $component->get('items');
+        $this->assertCount(1, $items);
+        $this->assertSame('percent', $items[0]['discount_type']);
+        $this->assertSame(10, (int) $items[0]['discount_value']);
+        $this->assertSame(1500000, (int) $items[0]['price']);
+
+        $preview = $component->get('previewTotals');
+        $this->assertSame(1350000, (int) $preview['subtotal']);
+        $this->assertSame(1350000, (int) $preview['grand_total']);
+
+        $component->call('saveQuotation')->assertHasNoErrors();
+
+        $sqWithDiscount = SalesQuotation::with(['branch', 'customer', 'createdBy', 'items.productVariant.product.unit', 'items.unit'])
+            ->where('customer_name', 'Sekolah Musik Jaya')
+            ->firstOrFail();
+
+        $this->assertSame(1350000, (int) $sqWithDiscount->subtotal);
+        $this->assertSame(1350000, (int) $sqWithDiscount->grand_total);
+        $savedItem = $sqWithDiscount->items->first();
+        $this->assertSame('percent', $savedItem->discount_type);
+        $this->assertSame(10, (int) $savedItem->discount_value);
+        $this->assertSame(150000, (int) $savedItem->discount_amount);
+        $this->assertSame(1350000, (int) $savedItem->subtotal);
+
+        // PDF with item discount shows Diskon column, -Rp 150.000, and (10%)
+        $pdfDataWithDiscount = app(\App\Actions\Sales\GenerateSalesQuotationPdf::class)->execute($sqWithDiscount)['data'];
+        $htmlWithDiscount = view('pos.sales-quotation-pdf', $pdfDataWithDiscount)->render();
+        $this->assertStringContainsString('>Diskon</th>', $htmlWithDiscount);
+        $this->assertStringContainsString('-Rp 150.000', $htmlWithDiscount);
+        $this->assertStringContainsString('(10%)', $htmlWithDiscount);
+        $this->assertStringContainsString('Rp 1.350.000', $htmlWithDiscount);
+
+        // PDF without item discount still always shows Diskon column with '-'
+        $sqNoDiscount = app(CreateSalesQuotation::class)->execute([
+            'branch_id' => $this->branchA->id,
+            'customer_id' => $this->customerA->id,
+            'quotation_date' => now()->format('Y-m-d'),
+            'status' => 'draft',
+            'items' => [
+                [
+                    'product_variant_id' => $this->variantA->id,
+                    'unit_id' => $this->unit->id,
+                    'quantity' => 1,
+                    'price' => 1500000,
+                    'discount_type' => 'fixed',
+                    'discount_value' => 0,
+                ],
+            ],
+        ]);
+        $pdfDataNoDiscount = app(\App\Actions\Sales\GenerateSalesQuotationPdf::class)->execute($sqNoDiscount)['data'];
+        $htmlNoDiscount = view('pos.sales-quotation-pdf', $pdfDataNoDiscount)->render();
+        $this->assertStringContainsString('>Diskon</th>', $htmlNoDiscount);
+    }
 }

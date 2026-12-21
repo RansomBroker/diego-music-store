@@ -12,7 +12,6 @@
         'A5' => '11px',
         default => '12px',
     };
-    $hasAnyItemDiscount = $quotation->items->contains(fn ($it) => (int) ($it->discount_amount ?? 0) > 0);
 @endphp
 <!DOCTYPE html>
 <html lang="id">
@@ -274,9 +273,7 @@
                     <th>Produk</th>
                     <th style="width: 68px; text-align: center;">Qty</th>
                     <th style="width: 105px; text-align: right;">Harga Satuan</th>
-                    @if ($hasAnyItemDiscount)
-                        <th style="width: 90px; text-align: right;">Diskon</th>
-                    @endif
+                    <th style="width: 90px; text-align: right;">Diskon</th>
                     <th style="width: 115px; text-align: right;">Total</th>
                 </tr>
             </thead>
@@ -299,11 +296,16 @@
                         </td>
                         <td class="text-center">{{ $item->quantity }}{{ $unitName ? ' ' . $unitName : '' }}</td>
                         <td class="text-right">Rp {{ number_format($item->price, 0, ',', '.') }}</td>
-                        @if ($hasAnyItemDiscount)
-                            <td class="text-right">
-                                {{ $item->discount_amount > 0 ? '-Rp ' . number_format($item->discount_amount, 0, ',', '.') : '-' }}
-                            </td>
-                        @endif
+                        <td class="text-right">
+                            @if ((int) $item->discount_amount > 0)
+                                -Rp {{ number_format($item->discount_amount, 0, ',', '.') }}
+                                @if ($item->discount_type === 'percent' && (int) $item->discount_value > 0)
+                                    <div class="muted" style="font-size: 9.5px;">({{ $item->discount_value }}%)</div>
+                                @endif
+                            @else
+                                -
+                            @endif
+                        </td>
                         <td class="text-right bold">Rp {{ number_format($item->subtotal, 0, ',', '.') }}</td>
                     </tr>
                 @endforeach

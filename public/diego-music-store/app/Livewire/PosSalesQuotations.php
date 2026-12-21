@@ -229,13 +229,24 @@ class PosSalesQuotations extends Component
     public function selectVariant(int $variantId): void
     {
         $branchId = $this->resolveBranchId();
-        $variant = ProductVariant::with('product')
+        $variant = ProductVariant::with([
+            'product',
+            'branchPrices' => fn ($q) => $q->where('branch_id', $branchId),
+        ])
             ->whereHas('branchStocks', fn ($q) => $q->where('branch_id', $branchId))
             ->find($variantId);
 
         if (! $variant) {
             return;
         }
+
+        $branchPricing = $variant->getBranchPricing($branchId);
+        $rawDiscountValue = (float) ($branchPricing['discount_value'] ?? 0);
+        $hasDefaultDiscount = $rawDiscountValue > 0;
+        $discountType = $hasDefaultDiscount
+            ? (($branchPricing['discount_type'] ?? 'percent') === 'fixed' ? 'fixed' : 'percent')
+            : 'fixed';
+        $discountValue = $hasDefaultDiscount ? (int) round($rawDiscountValue) : 0;
 
         $label = "[{$variant->sku}] " . ($variant->product?->name ?? '-') . ($variant->name ? " - {$variant->name}" : '');
 
@@ -244,13 +255,21 @@ class PosSalesQuotations extends Component
             'label' => $label,
             'unit_id' => $variant->product?->unit_id,
             'quantity' => 1,
-            'price' => $variant->priceForBranch($branchId),
-            'discount_type' => 'fixed',
-            'discount_value' => 0,
+            'price' => (int) ($branchPricing['price'] ?? $variant->priceForBranch($branchId)),
+            'discount_type' => $discountType,
+            'discount_value' => $discountValue,
         ];
 
         $this->product_search = '';
         $this->showProductDropdown = false;
+    }
+
+    public function toggleItemDiscountType(int $index): void
+    {
+        if (isset($this->items[$index])) {
+            $current = $this->items[$index]['discount_type'] ?? 'fixed';
+            $this->items[$index]['discount_type'] = $current === 'percent' ? 'fixed' : 'percent';
+        }
     }
 
     public function removeItem(int $index): void
@@ -549,11 +568,20 @@ class PosSalesQuotations extends Component
             ->get()
             ->map(function (ProductVariant $variant) use ($branchId): object {
                 $label = "[{$variant->sku}] " . ($variant->product?->name ?? '-') . ($variant->name ? " - {$variant->name}" : '');
+                $branchPricing = $variant->getBranchPricing($branchId);
+                $rawDiscount = (float) ($branchPricing['discount_value'] ?? 0);
+                $discountLabel = null;
+                if ($rawDiscount > 0) {
+                    $discountLabel = ($branchPricing['discount_type'] ?? 'percent') === 'fixed'
+                        ? '-' . FormatHelper::rupiah((int) round($rawDiscount))
+                        : '-' . rtrim(rtrim(number_format($rawDiscount, 2, '.', ''), '0'), '.') . '%';
+                }
 
                 return (object) [
                     'id' => $variant->id,
                     'name' => $label,
                     'price_formatted' => FormatHelper::rupiah($variant->priceForBranch($branchId)),
+                    'discount_label' => $discountLabel,
                 ];
             });
 

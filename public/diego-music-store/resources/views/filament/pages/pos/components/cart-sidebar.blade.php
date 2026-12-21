@@ -362,6 +362,14 @@
                                                 this.qty = parseInt(val) || 0;
                                             }
                                         });
+                                        this.$watch(() => $wire.cart?.['{{ $id }}']?.discount_value, (val) => {
+                                            const parsed = parseInt(val) || 0;
+                                            const formatted = parsed > 0 ? String(parsed) : '';
+                                            if (formatted !== this.originalDiscount) {
+                                                this.discountVal = formatted;
+                                                this.originalDiscount = formatted;
+                                            }
+                                        });
                                     },
                                     syncFromServer(quantities) {
                                         if (this.timer === null && quantities && quantities['{{ $id }}'] !== undefined) {
@@ -419,6 +427,25 @@
                                             <span class="text-base flex-shrink-0">{{ $item['emoji'] ?? '🎵' }}</span>
                                             <div class="min-w-0 flex-1">
                                                 <div class="font-extrabold text-slate-900 dark:text-white text-xs whitespace-normal leading-snug">{{ $item['name'] }}</div>
+                                                @if (!empty($item['discount_event_name']) && intval($item['discount_amount'] ?? 0) > 0)
+                                                    <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
+                                                        <span class="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-[10px] sm:text-[11px] font-bold leading-none">
+                                                            <i class="ph-bold ph-tag text-[10px]"></i>
+                                                            <span>{{ $item['discount_event_name'] }} (-{{ ($item['discount_type'] ?? 'percent') === 'fixed' ? ($censorPrices ? '****' : \App\Helpers\FormatHelper::rupiah($item['discount_value'])) : ($item['discount_value'] . '%') }})</span>
+                                                        </span>
+                                                        <button
+                                                            type="button"
+                                                            wire:click="cancelItemEventDiscount({{ $id }})"
+                                                            wire:loading.attr="disabled"
+                                                            wire:loading.class="opacity-50 cursor-wait"
+                                                            title="Batalkan diskon event untuk item ini"
+                                                            class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-rose-600 hover:bg-rose-700 active:scale-95 text-white shadow-sm text-[10px] sm:text-[11px] font-extrabold leading-none transition-all cursor-pointer"
+                                                        >
+                                                            <i class="ph-bold ph-x-circle text-xs"></i>
+                                                            <span>Batalkan Diskon</span>
+                                                        </button>
+                                                    </div>
+                                                @endif
                                             </div>
                                         </div>
                                     </td>
@@ -451,7 +478,12 @@
                                             </button>
                                         </div>
                                     </td>
-                                    <td class="pt-2.5 pb-1.5 px-1.5 text-xs sm:text-sm font-black text-emerald-500 dark:text-emerald-300 text-right align-middle whitespace-nowrap bg-emerald-50/30 dark:bg-emerald-950/15">{{ $censorPrices ? '****' : \App\Helpers\FormatHelper::rupiah($rowSubtotal) }}</td>
+                                    <td class="pt-2.5 pb-1.5 px-1.5 text-xs sm:text-sm font-black text-emerald-500 dark:text-emerald-300 text-right align-middle whitespace-nowrap bg-emerald-50/30 dark:bg-emerald-950/15">
+                                        @if (intval($item['discount_amount'] ?? 0) > 0 && !$censorPrices)
+                                            <div class="text-[10px] font-semibold text-slate-400 line-through leading-tight">{{ \App\Helpers\FormatHelper::rupiah($item['price'] * $item['qty']) }}</div>
+                                        @endif
+                                        <div>{{ $censorPrices ? '****' : \App\Helpers\FormatHelper::rupiah($rowSubtotal) }}</div>
+                                    </td>
                                     <td class="pt-2.5 pb-1.5 px-1.5 text-center align-middle">
                                         <button wire:click="updateQty({{ $id }}, -{{ $item['qty'] }})" wire:loading.attr="disabled" wire:loading.class="opacity-50 cursor-wait" class="w-6 h-6 rounded-md bg-red-500 hover:bg-red-600 dark:bg-red-600 dark:hover:bg-red-700 text-white flex items-center justify-center transition-colors cursor-pointer mx-auto" title="Hapus item">
                                             <i class="ph-bold ph-trash text-[10px]"></i>

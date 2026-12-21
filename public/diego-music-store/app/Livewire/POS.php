@@ -609,7 +609,7 @@ class POS extends Component
                 $newPrice = $variant->priceForTier($value, $this->selectedBranchId);
                 $this->cart[$variantId]['pricing_tier_id'] = $value;
                 $this->cart[$variantId]['price'] = $newPrice;
-                if ($activeEvent !== null) {
+                if ($activeEvent !== null && empty($this->cart[$variantId]['event_discount_cancelled'])) {
                     $eventCalc = CalculateVariantEventDiscount::execute(
                         $variant,
                         $this->selectedBranchId ? (int) $this->selectedBranchId : null,
@@ -624,6 +624,7 @@ class POS extends Component
                     $this->cart[$variantId]['discount_event_name'] = $eventCalc['has_discount'] ? $activeEvent->name : null;
                 }
                 $this->recalculateItemDiscountAmount($variantId);
+                $this->recalculateItemTaxAmount($variantId);
             }
         }
     }
@@ -1383,9 +1384,29 @@ class POS extends Component
     }
 
     #[On('pos-add-to-cart')]
-    public function handleAddToCartFromModal(int $variantId): void
+    public function handleAddToCartFromModal(int $variantId, ?int $customDiscountValue = null, ?string $customDiscountType = null): void
     {
-        $this->addToCart($variantId);
+        $this->addToCart($variantId, $customDiscountValue, $customDiscountType);
+    }
+
+    #[On('pos-set-item-discount')]
+    public function handleSetItemDiscountFromModal(int $variantId, int $discountValue, string $discountType = 'percent'): void
+    {
+        abort_unless(\App\Helpers\PermissionHelper::can(Auth::user(), 'fo.pos.discount'), 403);
+        if (!isset($this->cart[$variantId])) {
+            return;
+        }
+
+        $this->cart[$variantId]['discount_value'] = max(0, $discountValue);
+        $this->cart[$variantId]['discount_type'] = in_array($discountType, ['percent', 'fixed'], true) ? $discountType : 'percent';
+        $this->cart[$variantId]['discount_event_name'] = null;
+        $this->cart[$variantId]['event_discount_cancelled'] = true;
+
+        $this->recalculateItemDiscountAmount($variantId);
+        $this->recalculateItemTaxAmount($variantId);
+        $this->clearComputedCartTotals();
+        $this->autoSaveDraft();
+        $this->syncCartStateToModal();
     }
 
     #[On('pos-set-cart-qty')]

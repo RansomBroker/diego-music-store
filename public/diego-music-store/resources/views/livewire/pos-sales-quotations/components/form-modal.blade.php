@@ -91,7 +91,12 @@
                             class="w-full text-left px-3.5 py-2.5 hover:bg-primary/5 dark:hover:bg-blue-900/20 border-b border-slate-100 dark:border-slate-700/60 last:border-0 flex items-center justify-between gap-2 text-xs"
                         >
                             <span class="font-semibold text-slate-800 dark:text-slate-100 truncate">{{ $variant->name }}</span>
-                            <span class="font-bold text-primary dark:text-blue-400 whitespace-nowrap">{{ $variant->price_formatted }}</span>
+                            <span class="flex items-center gap-1.5 whitespace-nowrap">
+                                @if (!empty($variant->discount_label))
+                                    <span class="text-[10px] font-bold bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-300 px-1.5 py-0.5 rounded">{{ $variant->discount_label }}</span>
+                                @endif
+                                <span class="font-bold text-primary dark:text-blue-400">{{ $variant->price_formatted }}</span>
+                            </span>
                         </button>
                     @empty
                         <div class="p-3 text-center text-xs text-slate-400">Produk tidak ditemukan di cabang ini.</div>
@@ -110,12 +115,25 @@
                             <tr>
                                 <th class="px-3 py-2">Produk</th>
                                 <th class="px-2 py-2 w-20 text-center">Qty</th>
-                                <th class="px-2 py-2 w-32 text-right">Harga Jual @</th>
+                                <th class="px-2 py-2 w-28 text-right">Harga Jual @</th>
+                                <th class="px-2 py-2 w-28 text-right">Diskon</th>
+                                <th class="px-2 py-2 w-28 text-right">Subtotal</th>
                                 <th class="px-2 py-2 w-10"></th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
                             @foreach ($items as $idx => $item)
+                                @php
+                                    $lineBase = max(0, (int) ($item['quantity'] ?? 0)) * \App\Helpers\FormatHelper::parseRupiah($item['price'] ?? 0);
+                                    $lineDiscType = $item['discount_type'] ?? 'fixed';
+                                    $lineDiscVal = $lineDiscType === 'percent'
+                                        ? (float) ($item['discount_value'] ?? 0)
+                                        : (float) \App\Helpers\FormatHelper::parseRupiah($item['discount_value'] ?? 0);
+                                    $lineDiscAmt = $lineDiscType === 'percent'
+                                        ? (int) round($lineBase * ($lineDiscVal / 100))
+                                        : (int) round($lineDiscVal);
+                                    $lineSubtotal = max(0, $lineBase - $lineDiscAmt);
+                                @endphp
                                 <tr wire:key="sq-item-{{ $idx }}">
                                     <td class="px-3 py-2 font-semibold text-slate-800 dark:text-slate-100">
                                         {{ $item['label'] }}
@@ -135,6 +153,28 @@
                                             wire:model.live="items.{{ $idx }}.price"
                                             class="w-full text-right px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold"
                                         >
+                                    </td>
+                                    <td class="px-2 py-2">
+                                        <div class="relative flex items-center bg-white dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700 overflow-hidden">
+                                            <input
+                                                type="number"
+                                                min="0"
+                                                wire:model.live="items.{{ $idx }}.discount_value"
+                                                class="w-full pl-2 pr-7 py-1 bg-transparent border-none text-right text-xs font-bold focus:ring-0 outline-none"
+                                            >
+                                            <button
+                                                type="button"
+                                                wire:click="toggleItemDiscountType({{ $idx }})"
+                                                class="absolute right-0 top-0 bottom-0 px-1.5 bg-slate-100 dark:bg-slate-700 border-l border-slate-200 dark:border-slate-600 text-[10px] font-black text-primary dark:text-blue-400 hover:bg-slate-200 dark:hover:bg-slate-600 cursor-pointer"
+                                                title="Ganti tipe diskon"
+                                            >{{ $lineDiscType === 'percent' ? '%' : 'Rp' }}</button>
+                                        </div>
+                                    </td>
+                                    <td class="px-2 py-2 text-right whitespace-nowrap">
+                                        <div class="font-bold text-slate-800 dark:text-slate-100">Rp {{ number_format($lineSubtotal, 0, ',', '.') }}</div>
+                                        @if ($lineDiscAmt > 0)
+                                            <div class="text-[10px] font-semibold text-rose-600">-Rp {{ number_format($lineDiscAmt, 0, ',', '.') }}</div>
+                                        @endif
                                     </td>
                                     <td class="px-2 py-2 text-center">
                                         <button type="button" wire:click="removeItem({{ $idx }})" class="text-rose-500 hover:text-rose-700 p-1">

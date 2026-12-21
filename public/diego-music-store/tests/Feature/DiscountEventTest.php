@@ -386,4 +386,284 @@ class DiscountEventTest extends TestCase
         $this->assertSame(1500000, $source->max_discount_amount);
         $this->assertTrue($source->is_active);
     }
+
+    public function test_pos_cart_can_cancel_event_discount_and_revert_price_to_original(): void
+    {
+        $retailTier = PricingTier::create([
+            'branch_id' => $this->branchA->id,
+            'name' => 'Retail',
+            'pricing_mode' => PricingTier::MODE_MANUAL,
+        ]);
+        $memberTier = PricingTier::create([
+            'branch_id' => $this->branchA->id,
+            'name' => 'Member',
+            'pricing_mode' => PricingTier::MODE_MANUAL,
+        ]);
+
+        // Base price 200k, HPP 100k, no static discount => event discount 37% (74k) => net 126k
+        $variant = $this->createProductWithBranchPrice($this->branchA, 'Gitar Cancel Promo', 200000, 100000, 0, 'percent');
+        ProductTierPrice::create([
+            'product_variant_id' => $variant->id,
+            'pricing_tier_id' => $memberTier->id,
+            'price' => 150000,
+            'is_manual_override' => true,
+        ]);
+
+        app(SaveDiscountEvent::class)->execute([
+            'branch_id' => $this->branchA->id,
+            'name' => 'Nataru 2026',
+            'min_margin_percent' => 20,
+            'max_discount_percent' => 50,
+            'is_active' => true,
+        ]);
+
+        CashSession::create([
+            'branch_id' => $this->branchA->id,
+            'user_id' => $this->user->id,
+            'opened_at' => now(),
+            'opening_cash' => 100000,
+            'status' => 'open',
+        ]);
+
+        $component = Livewire::test(POS::class)
+            ->set('selectedPricingTierId', $retailTier->id)
+            ->call('addToCart', $variant->id);
+
+        $cart = $component->get('cart');
+        $this->assertSame('Nataru 2026', $cart[$variant->id]['discount_event_name']);
+        $this->assertSame(74000, (int) $cart[$variant->id]['discount_amount']);
+        $this->assertFalse($cart[$variant->id]['event_discount_cancelled']);
+        $this->assertSame(126000, (int) $component->get('subtotal'));
+        $this->assertSame(126000, (int) $component->get('grandTotal'));
+        $component->assertSee('Batalkan Diskon');
+
+        // Cancel event discount on the cart item
+        $component->call('cancelItemEventDiscount', $variant->id);
+
+        $cartAfterCancel = $component->get('cart');
+        $this->assertSame(0, (int) $cartAfterCancel[$variant->id]['discount_value']);
+        $this->assertSame(0, (int) $cartAfterCancel[$variant->id]['discount_amount']);
+        $this->assertNull($cartAfterCancel[$variant->id]['discount_event_name']);
+        $this->assertTrue($cartAfterCancel[$variant->id]['event_discount_cancelled']);
+        $this->assertSame(200000, (int) $component->get('subtotal'));
+        $this->assertSame(200000, (int) $component->get('grandTotal'));
+        $component->assertDontSee('Batalkan Diskon');
+
+        // Increasing qty keeps event discount cancelled
+        $component->call('updateQty', $variant->id, 1);
+        $cartAfterQty = $component->get('cart');
+        $this->assertSame(2, (int) $cartAfterQty[$variant->id]['qty']);
+        $this->assertSame(0, (int) $cartAfterQty[$variant->id]['discount_amount']);
+        $this->assertNull($cartAfterQty[$variant->id]['discount_event_name']);
+        $this->assertSame(400000, (int) $component->get('subtotal'));
+
+        // Switching item pricing tier keeps event discount cancelled
+        $component->call('updateItemPricingTier', $variant->id, $memberTier->id);
+        $cartAfterItemTier = $component->get('cart');
+        $this->assertSame(150000, (int) $cartAfterItemTier[$variant->id]['price']);
+        $this->assertSame(0, (int) $cartAfterItemTier[$variant->id]['discount_amount']);
+        $this->assertNull($cartAfterItemTier[$variant->id]['discount_event_name']);
+        $this->assertSame(300000, (int) $component->get('subtotal'));
+
+        // Switching global pricing tier keeps event discount cancelled
+        $component->call('setPricingTier', $retailTier->id);
+        $cartAfterGlobalTier = $component->get('cart');
+        $this->assertSame(200000, (int) $cartAfterGlobalTier[$variant->id]['price']);
+        $this->assertSame(0, (int) $cartAfterGlobalTier[$variant->id]['discount_amount']);
+        $this->assertNull($cartAfterGlobalTier[$variant->id]['discount_event_name']);
+        $this->assertSame(400000, (int) $component->get('subtotal'));
+
+        // Cashier without fo.pos.discount can still cancel auto-applied event discount
+        $kasirRole = Role::firstOrCreate(['name' => 'kasir_no_discount', 'guard_name' => 'web']);
+        $kasir = User::factory()->create([
+            'name' => 'Kasir Biasa',
+            'username' => 'kasir_biasa',
+            'email' => 'kasir_biasa@example.com',
+        ]);
+        $kasir->assignRole($kasirRole);
+        $kasir->branches()->attach([$this->branchA->id]);
+        \Spatie\Permission\Models\Permission::firstOrCreate(['name' => 'fo.access', 'guard_name' => 'web']);
+        \Spatie\Permission\Models\Permission::firstOrCreate(['name' => 'fo.pos.view', 'guard_name' => 'web']);
+        $kasirRole->givePermissionTo(['fo.access', 'fo.pos.view']);
+
+        $this->actingAs($kasir);
+        $kasirComponent = Livewire::test(POS::class)
+            ->set('selectedPricingTierId', $retailTier->id)
+            ->call('addToCart', $variant->id);
+
+        $this->assertSame(74000, (int) $kasirComponent->get('cart')[$variant->id]['discount_amount']);
+        $kasirComponent->call('cancelItemEventDiscount', $variant->id);
+        $this->assertSame(0, (int) $kasirComponent->get('cart')[$variant->id]['discount_amount']);
+        $this->assertSame(200000, (int) $kasirComponent->get('subtotal'));
+    }
+
+    public function test_pos_cart_cancel_event_discount_reverts_to_static_product_discount_when_configured(): void
+    {
+        $retailTier = PricingTier::create([
+            'branch_id' => $this->branchA->id,
+            'name' => 'Retail',
+            'pricing_mode' => PricingTier::MODE_MANUAL,
+        ]);
+        $memberTier = PricingTier::create([
+            'branch_id' => $this->branchA->id,
+            'name' => 'Member',
+            'pricing_mode' => PricingTier::MODE_MANUAL,
+        ]);
+
+        // Base price 200k, HPP 100k, static 10% discount => event discount 37% (74k) overrides static 10%
+        $variantWithStatic = $this->createProductWithBranchPrice($this->branchA, 'Gitar Diskon Bawaan', 200000, 100000, 10, 'percent');
+        ProductTierPrice::create([
+            'product_variant_id' => $variantWithStatic->id,
+            'pricing_tier_id' => $memberTier->id,
+            'price' => 150000,
+            'is_manual_override' => true,
+        ]);
+
+        app(SaveDiscountEvent::class)->execute([
+            'branch_id' => $this->branchA->id,
+            'name' => 'Nataru 2026',
+            'min_margin_percent' => 20,
+            'max_discount_percent' => 50,
+            'is_active' => true,
+        ]);
+
+        CashSession::create([
+            'branch_id' => $this->branchA->id,
+            'user_id' => $this->user->id,
+            'opened_at' => now(),
+            'opening_cash' => 100000,
+            'status' => 'open',
+        ]);
+
+        $component = Livewire::test(POS::class)
+            ->set('selectedPricingTierId', $retailTier->id)
+            ->call('addToCart', $variantWithStatic->id);
+
+        $cart = $component->get('cart');
+        $this->assertSame(37, (int) $cart[$variantWithStatic->id]['discount_value']);
+        $this->assertSame(74000, (int) $cart[$variantWithStatic->id]['discount_amount']);
+        $this->assertSame('Nataru 2026', $cart[$variantWithStatic->id]['discount_event_name']);
+        $this->assertSame(126000, (int) $component->get('subtotal'));
+
+        // Cancelling event discount reverts to static 10% product discount (20k => subtotal 180k)
+        $component->call('cancelItemEventDiscount', $variantWithStatic->id);
+
+        $cartAfterCancel = $component->get('cart');
+        $this->assertEquals(10, $cartAfterCancel[$variantWithStatic->id]['discount_value']);
+        $this->assertSame('percent', $cartAfterCancel[$variantWithStatic->id]['discount_type']);
+        $this->assertSame(20000, (int) $cartAfterCancel[$variantWithStatic->id]['discount_amount']);
+        $this->assertNull($cartAfterCancel[$variantWithStatic->id]['discount_event_name']);
+        $this->assertTrue($cartAfterCancel[$variantWithStatic->id]['event_discount_cancelled']);
+        $this->assertSame(180000, (int) $component->get('subtotal'));
+        $component->assertDontSee('Batalkan Diskon');
+
+        // Switching tier keeps event discount cancelled and recalculates static 10% discount
+        $component->call('updateItemPricingTier', $variantWithStatic->id, $memberTier->id);
+        $cartAfterTier = $component->get('cart');
+        $this->assertSame(150000, (int) $cartAfterTier[$variantWithStatic->id]['price']);
+        $this->assertEquals(10, $cartAfterTier[$variantWithStatic->id]['discount_value']);
+        $this->assertSame(15000, (int) $cartAfterTier[$variantWithStatic->id]['discount_amount']);
+        $this->assertNull($cartAfterTier[$variantWithStatic->id]['discount_event_name']);
+        $this->assertSame(135000, (int) $component->get('subtotal'));
+    }
+
+    public function test_pos_can_add_product_with_custom_discount_from_search_modal(): void
+    {
+        $retailTier = PricingTier::create([
+            'branch_id' => $this->branchA->id,
+            'name' => 'Retail',
+            'pricing_mode' => PricingTier::MODE_MANUAL,
+        ]);
+
+        // Base price 200k, HPP 100k, active event discount 37%
+        $variantA = $this->createProductWithBranchPrice($this->branchA, 'Gitar Modal Disc A', 200000, 100000, 5, 'percent');
+        $variantB = $this->createProductWithBranchPrice($this->branchA, 'Gitar Modal Disc B', 200000, 100000, 0, 'percent');
+
+        app(SaveDiscountEvent::class)->execute([
+            'branch_id' => $this->branchA->id,
+            'name' => 'Nataru 2026',
+            'min_margin_percent' => 20,
+            'max_discount_percent' => 50,
+            'is_active' => true,
+        ]);
+
+        CashSession::create([
+            'branch_id' => $this->branchA->id,
+            'user_id' => $this->user->id,
+            'opened_at' => now(),
+            'opening_cash' => 100000,
+            'status' => 'open',
+        ]);
+
+        // 1. ProductSearchModal shows discount input in POS mode for owner (has fo.pos.discount)
+        Livewire::test(\App\Livewire\Pos\ProductSearchModal::class, [
+            'branchId' => $this->branchA->id,
+            'pricingTierId' => $retailTier->id,
+            'mode' => 'pos',
+        ])
+            ->set('show', true)
+            ->assertSee('Disc 0');
+
+        // Hidden in barcode mode
+        Livewire::test(\App\Livewire\Pos\ProductSearchModal::class, [
+            'branchId' => $this->branchA->id,
+            'pricingTierId' => $retailTier->id,
+            'mode' => 'barcode',
+        ])
+            ->set('show', true)
+            ->assertDontSee('Disc 0');
+
+        // Hidden for cashier without fo.pos.discount
+        $kasirRole = Role::firstOrCreate(['name' => 'kasir_modal_no_disc', 'guard_name' => 'web']);
+        $kasir = User::factory()->create([
+            'name' => 'Kasir Modal Biasa',
+            'username' => 'kasir_modal_biasa',
+            'email' => 'kasir_modal_biasa@example.com',
+        ]);
+        $kasir->assignRole($kasirRole);
+        $kasir->branches()->attach([$this->branchA->id]);
+        \Spatie\Permission\Models\Permission::firstOrCreate(['name' => 'fo.access', 'guard_name' => 'web']);
+        \Spatie\Permission\Models\Permission::firstOrCreate(['name' => 'fo.pos.view', 'guard_name' => 'web']);
+        $kasirRole->givePermissionTo(['fo.access', 'fo.pos.view']);
+
+        $this->actingAs($kasir);
+        Livewire::test(\App\Livewire\Pos\ProductSearchModal::class, [
+            'branchId' => $this->branchA->id,
+            'pricingTierId' => $retailTier->id,
+            'mode' => 'pos',
+        ])
+            ->set('show', true)
+            ->assertDontSee('Disc 0');
+
+        // 2. Owner dispatches pos-add-to-cart with custom percent & fixed discount (overrides event discount)
+        $this->actingAs($this->user);
+        $component = Livewire::test(POS::class)
+            ->set('selectedPricingTierId', $retailTier->id)
+            ->dispatch('pos-add-to-cart', variantId: $variantA->id, customDiscountValue: 15, customDiscountType: 'percent');
+
+        $cartA = $component->get('cart');
+        $this->assertSame(15, (int) $cartA[$variantA->id]['discount_value']);
+        $this->assertSame('percent', $cartA[$variantA->id]['discount_type']);
+        $this->assertSame(30000, (int) $cartA[$variantA->id]['discount_amount']);
+        $this->assertNull($cartA[$variantA->id]['discount_event_name']);
+        $this->assertTrue($cartA[$variantA->id]['event_discount_cancelled']);
+        $this->assertSame(170000, (int) $component->get('subtotal'));
+
+        $component->dispatch('pos-add-to-cart', variantId: $variantB->id, customDiscountValue: 25000, customDiscountType: 'fixed');
+        $cartB = $component->get('cart');
+        $this->assertSame(25000, (int) $cartB[$variantB->id]['discount_value']);
+        $this->assertSame('fixed', $cartB[$variantB->id]['discount_type']);
+        $this->assertSame(25000, (int) $cartB[$variantB->id]['discount_amount']);
+        $this->assertNull($cartB[$variantB->id]['discount_event_name']);
+        $this->assertTrue($cartB[$variantB->id]['event_discount_cancelled']);
+        $this->assertSame(345000, (int) $component->get('subtotal'));
+
+        // 3. Updating discount from modal for an item already in cart recalculates immediately
+        $component->dispatch('pos-set-item-discount', variantId: $variantA->id, discountValue: 50000, discountType: 'fixed');
+        $cartAfterUpdate = $component->get('cart');
+        $this->assertSame(50000, (int) $cartAfterUpdate[$variantA->id]['discount_value']);
+        $this->assertSame('fixed', $cartAfterUpdate[$variantA->id]['discount_type']);
+        $this->assertSame(50000, (int) $cartAfterUpdate[$variantA->id]['discount_amount']);
+        $this->assertSame(325000, (int) $component->get('subtotal'));
+    }
 }
