@@ -10,6 +10,7 @@
     logs: [],
     isTestingReceipt: false,
     isTestingBarcode: false,
+    isCalibratingBarcode: false,
     isTestingInvoice: false,
 
     init() {
@@ -92,11 +93,20 @@
         });
     },
 
-    async testPrintReceipt(rawText = '') {
+    getTestPayloads() {
+        try {
+            return JSON.parse(this.$refs.testPayloads?.textContent || '{}');
+        } catch (_) {
+            return {};
+        }
+    },
+
+    async testPrintReceipt() {
         if (!this.selectedReceiptPrinter) {
             alert('Silakan pilih printer struk kasir terlebih dahulu.');
             return;
         }
+        const rawText = this.getTestPayloads().receipt || '';
         this.isTestingReceipt = true;
         this.addLog(`Mengirim sample struk sesuai desain aktif ke printer [${this.selectedReceiptPrinter}]...`);
         try {
@@ -123,11 +133,12 @@
         }
     },
 
-    async testPrintBarcode(tsplCommands = '') {
+    async testPrintBarcode() {
         if (!this.selectedBarcodePrinter) {
             alert('Silakan pilih printer label barcode terlebih dahulu.');
             return;
         }
+        const tsplCommands = this.getTestPayloads().barcode || '';
         this.isTestingBarcode = true;
         this.addLog(`Mengirim sample 1 label barcode sesuai format aktif ke printer [${this.selectedBarcodePrinter}]...`);
         try {
@@ -153,11 +164,42 @@
         }
     },
 
-    async testPrintInvoice(rawText = '') {
+    async calibrateBarcodePrinter() {
+        if (!this.selectedBarcodePrinter) {
+            alert('Silakan pilih printer label barcode terlebih dahulu.');
+            return;
+        }
+        this.isCalibratingBarcode = true;
+        this.addLog(`Mengirim perintah kalibrasi sensor gap (GAPDETECT) ke [${this.selectedBarcodePrinter}]...`);
+        try {
+            const res = await fetch(`${this.getBaseUrl()}/api/print/barcode`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    printer: this.selectedBarcodePrinter,
+                    raw_commands: 'GAPDETECT\n',
+                    title: 'Kalibrasi Sensor Gap Barcode'
+                })
+            });
+            const data = await res.json();
+            if (res.ok && data.status === 'success') {
+                this.addLog(`✅ SUKSES: Kalibrasi sensor gap dikirim ke [${this.selectedBarcodePrinter}]. Tunggu kertas berhenti lalu coba Test Cetak Barcode.`);
+            } else {
+                this.addLog(`❌ GAGAL kalibrasi: ${data.message || 'Terjadi kesalahan'}`);
+            }
+        } catch (e) {
+            this.addLog(`❌ Error koneksi: ${e.message}`);
+        } finally {
+            this.isCalibratingBarcode = false;
+        }
+    },
+
+    async testPrintInvoice() {
         if (!this.selectedInvoicePrinter) {
             alert('Silakan pilih printer kwitansi / invoice terlebih dahulu.');
             return;
         }
+        const rawText = this.getTestPayloads().invoice || '';
         this.isTestingInvoice = true;
         this.addLog(`Mengirim sample kwitansi / invoice sesuai desain aktif ke printer [${this.selectedInvoicePrinter}]...`);
         try {
@@ -190,6 +232,16 @@
         if (this.logs.length > 50) this.logs.pop();
     }
 }" class="space-y-6">
+
+    <!-- Safe JSON Test Print Payloads (synced with Desain & Format tab) -->
+    @php
+        $testPayloads = [
+            'receipt' => $testReceiptText ?? '',
+            'barcode' => $testBarcodeTspl ?? '',
+            'invoice' => $testInvoiceText ?? '',
+        ];
+    @endphp
+    <script type="application/json" x-ref="testPayloads">@json($testPayloads)</script>
 
     <!-- Agent Connection Status Card -->
     <div class="p-5 rounded-2xl border transition-all duration-200"
@@ -429,7 +481,7 @@
                         variant="success"
                         size="sm"
                         icon="ph-receipt"
-                        @click="testPrintReceipt(@js($testReceiptText ?? ''))"
+                        @click="testPrintReceipt()"
                         ::disabled="!selectedReceiptPrinter || agentStatus !== 'online' || isTestingReceipt"
                     >
                         <span x-text="isTestingReceipt ? 'Mencetak...' : 'Test Cetak Struk'"></span>
@@ -437,24 +489,39 @@
                 </div>
 
                 <!-- Test Card 2: Barcode Label -->
-                <div class="p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/40 flex items-center justify-between gap-3">
+                <div class="p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
                         <span class="text-xs font-bold text-slate-900 dark:text-white block">Uji Coba Printer Label Barcode</span>
                         <span class="text-[11px] text-slate-500 dark:text-slate-400 block">
                             Target: <span class="font-semibold text-slate-700 dark:text-slate-300" x-text="selectedBarcodePrinter || '(Belum dipilih)'"></span>
                             • Format: <span class="font-semibold text-slate-700 dark:text-slate-300">{{ $barcodeCfg['label_width'] }}x{{ $barcodeCfg['label_height'] }}mm ({{ $barcodeCfg['columns'] }} Col)</span>
+                            @if (($barcodeCfg['offset_x'] ?? 0) != 0 || ($barcodeCfg['offset_y'] ?? 0) != 0)
+                                • Offset: <span class="font-semibold text-slate-700 dark:text-slate-300">{{ $barcodeCfg['offset_x'] ?? 0 }}/{{ $barcodeCfg['offset_y'] ?? 0 }} mm</span>
+                            @endif
                         </span>
                     </div>
-                    <x-pos.utility.button
-                        type="button"
-                        variant="info"
-                        size="sm"
-                        icon="ph-barcode"
-                        @click="testPrintBarcode(@js($testBarcodeTspl ?? ''))"
-                        ::disabled="!selectedBarcodePrinter || agentStatus !== 'online' || isTestingBarcode"
-                    >
-                        <span x-text="isTestingBarcode ? 'Mencetak...' : 'Test Cetak Barcode'"></span>
-                    </x-pos.utility.button>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <x-pos.utility.button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            icon="ph-sliders-horizontal"
+                            @click="calibrateBarcodePrinter()"
+                            ::disabled="!selectedBarcodePrinter || agentStatus !== 'online' || isCalibratingBarcode"
+                        >
+                            <span x-text="isCalibratingBarcode ? 'Mengalibrasi...' : 'Kalibrasi Gap'"></span>
+                        </x-pos.utility.button>
+                        <x-pos.utility.button
+                            type="button"
+                            variant="info"
+                            size="sm"
+                            icon="ph-barcode"
+                            @click="testPrintBarcode()"
+                            ::disabled="!selectedBarcodePrinter || agentStatus !== 'online' || isTestingBarcode"
+                        >
+                            <span x-text="isTestingBarcode ? 'Mencetak...' : 'Test Cetak Barcode'"></span>
+                        </x-pos.utility.button>
+                    </div>
                 </div>
 
                 <!-- Test Card 3: Kwitansi / Invoice -->
@@ -471,7 +538,7 @@
                         variant="primary"
                         size="sm"
                         icon="ph-file-text"
-                        @click="testPrintInvoice(@js($testInvoiceText ?? ''))"
+                        @click="testPrintInvoice()"
                         ::disabled="!selectedInvoicePrinter || agentStatus !== 'online' || isTestingInvoice"
                     >
                         <span x-text="isTestingInvoice ? 'Mencetak...' : 'Test Cetak Kwitansi'"></span>

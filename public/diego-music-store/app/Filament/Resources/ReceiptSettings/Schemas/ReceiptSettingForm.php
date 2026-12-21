@@ -173,8 +173,32 @@ class ReceiptSettingForm
             'show_store' => 'Tampilkan Nama Toko',
             'show_name' => 'Tampilkan Nama Produk',
             'show_price' => 'Tampilkan Harga Jual',
-            'show_code' => 'Tampilkan Kode SKU',
+            'show_code' => 'Tampilkan Kode Barcode',
         ];
+
+        $categoryFields[] = TextInput::make('category_settings.barcode.offset_x')
+            ->label('Kalibrasi Offset X (mm)')
+            ->helperText('Negatif (-) geser kiri, positif (+) geser kanan.')
+            ->numeric()
+            ->step(0.5)
+            ->minValue(-15)
+            ->maxValue(15)
+            ->default(0)
+            ->live(onBlur: true)
+            ->visible($isBarcode)
+            ->dehydratedWhenHidden();
+
+        $categoryFields[] = TextInput::make('category_settings.barcode.offset_y')
+            ->label('Kalibrasi Offset Y (mm)')
+            ->helperText('Negatif (-) geser atas, positif (+) geser bawah.')
+            ->numeric()
+            ->step(0.5)
+            ->minValue(-15)
+            ->maxValue(15)
+            ->default(0)
+            ->live(onBlur: true)
+            ->visible($isBarcode)
+            ->dehydratedWhenHidden();
         foreach ($barcodeToggles as $tKey => $tLabel) {
             $categoryFields[] = Toggle::make("category_settings.barcode.{$tKey}")
                 ->label($tLabel)

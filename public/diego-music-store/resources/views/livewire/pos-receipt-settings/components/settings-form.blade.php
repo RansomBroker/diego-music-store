@@ -13,7 +13,7 @@
                         @php
                             if ($catKey === 'barcode') {
                                 $bCfg = $category_settings['barcode'] ?? \App\Models\ReceiptSetting::defaultBarcodeSettings();
-                                $pillBadge = ($bCfg['label_width'] ?? 33) . 'x' . ($bCfg['label_height'] ?? 18) . 'mm • ' . ($bCfg['columns'] ?? 3) . ' Col';
+                                $pillBadge = ($bCfg['label_width'] ?? 33) . 'x' . ($bCfg['label_height'] ?? 15) . 'mm • ' . ($bCfg['columns'] ?? 3) . ' Col';
                             } else {
                                 $catPaper = $category_settings[$catKey]['paper_width'] ?? '80mm';
                                 $catLogo  = $category_settings[$catKey]['logo_size'] ?? 44;
@@ -141,6 +141,37 @@
                                     >
                                 </div>
                             </div>
+
+                            <div class="pt-3 border-t border-slate-200 dark:border-slate-700 space-y-2">
+                                <div class="flex items-center justify-between">
+                                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300">Kalibrasi Geser Posisi (mm)</label>
+                                    <span class="text-[11px] text-slate-400">- geser kiri/atas • + geser kanan/bawah</span>
+                                </div>
+                                <div class="grid grid-cols-2 gap-3">
+                                    <div>
+                                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Offset X (mm)</label>
+                                        <input
+                                            type="number"
+                                            step="0.5"
+                                            min="-15"
+                                            max="15"
+                                            wire:model.live="category_settings.barcode.offset_x"
+                                            class="w-full px-3 py-2 bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg text-sm font-bold text-slate-900 dark:text-white text-center"
+                                        >
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Offset Y (mm)</label>
+                                        <input
+                                            type="number"
+                                            step="0.5"
+                                            min="-15"
+                                            max="15"
+                                            wire:model.live="category_settings.barcode.offset_y"
+                                            class="w-full px-3 py-2 bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg text-sm font-bold text-slate-900 dark:text-white text-center"
+                                        >
+                                    </div>
+                                </div>
+                            </div>
                         </div>
 
                         <div class="space-y-3 pt-4 border-t border-slate-200 dark:border-slate-800">
@@ -160,7 +191,7 @@
                                 </label>
                                 <label class="flex items-center gap-2 p-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-950/40 cursor-pointer">
                                     <input type="checkbox" wire:model.live="category_settings.barcode.show_code" class="w-4 h-4 rounded text-primary border-slate-300 dark:border-slate-700">
-                                    <span class="text-xs font-semibold text-slate-700 dark:text-slate-300">Kode SKU</span>
+                                    <span class="text-xs font-semibold text-slate-700 dark:text-slate-300">Kode Barcode</span>
                                 </label>
                             </div>
                         </div>

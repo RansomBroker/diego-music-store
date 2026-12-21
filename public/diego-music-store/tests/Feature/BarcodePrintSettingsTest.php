@@ -204,7 +204,7 @@ class BarcodePrintSettingsTest extends TestCase
         Livewire::test(PosBarcodePrint::class)
             ->assertSet('paperLayout', '3col')
             ->assertSet('labelWidth', 33)
-            ->assertSet('labelHeight', 18)
+            ->assertSet('labelHeight', 15)
             ->assertSet('columns', 3)
             ->assertSet('showStoreName', true)
             ->assertSet('showCode', true)
@@ -294,7 +294,7 @@ class BarcodePrintSettingsTest extends TestCase
         $settingA = app(UpdateBarcodePrintSettings::class)->execute($this->branchA->id, [
             'layout' => '3col',
             'label_width' => 33,
-            'label_height' => 18,
+            'label_height' => 15,
             'columns' => 3,
             'gap_x' => 3,
             'gap_y' => 3,
@@ -510,14 +510,77 @@ class BarcodePrintSettingsTest extends TestCase
             'show_code' => false,
         ]);
 
-        $this->assertStringContainsString('SIZE 45 mm, 25 mm', $tspl);
+        $this->assertStringContainsString('SIZE 93 mm, 25 mm', $tspl);
         $this->assertStringContainsString('GAP 4 mm, 0 mm', $tspl);
-        $this->assertStringContainsString('BARCODE 20,', $tspl);
-        $this->assertStringContainsString('"128",42,', $tspl);
+        $this->assertSame(2, substr_count($tspl, 'BARCODE '));
+        $this->assertStringContainsString('BARCODE 57,', $tspl);
+        $this->assertStringContainsString('BARCODE 441,', $tspl);
+        $this->assertStringContainsString('"128",42,0,0,2,2,"8991234567890"', $tspl);
         $this->assertStringNotContainsString('"Diego Alpha"', $tspl);
         $this->assertStringContainsString('"Gitar Yamaha F310"', $tspl);
         $this->assertStringContainsString('"Rp 1.750.000"', $tspl);
-        $this->assertSame(1, substr_count($tspl, '"SKU-10023"')); // only inside BARCODE command, no separate TEXT line
+        $this->assertSame(2, substr_count($tspl, '"8991234567890"')); // 1 BARCODE per column, no separate TEXT line (show_code=false)
+        $this->assertSame(1, substr_count($tspl, 'PRINT 1,1'));
+
+        $tspl3Col = ReceiptFormatterHelper::formatTestBarcodeTspl($this->branchA, [
+            'layout' => 'custom',
+            'label_width' => 33,
+            'label_height' => 15,
+            'columns' => 3,
+            'gap_x' => 3,
+            'gap_y' => 3,
+            'font_size' => 10,
+            'barcode_height' => 35,
+            'show_store' => true,
+            'show_name' => true,
+            'show_price' => true,
+            'show_code' => true,
+        ]);
+
+        $this->assertStringContainsString('SIZE 105 mm, 15 mm', $tspl3Col);
+        $this->assertStringContainsString('GAP 3 mm, 0 mm', $tspl3Col);
+        $this->assertSame(3, substr_count($tspl3Col, 'BARCODE '));
+        $this->assertStringContainsString('BARCODE 9,41,"128",35,0,0,2,2,"8991234567890"', $tspl3Col);
+        $this->assertStringContainsString('BARCODE 297,41,"128",35,0,0,2,2,"8991234567890"', $tspl3Col);
+        $this->assertStringContainsString('BARCODE 585,41,"128",35,0,0,2,2,"8991234567890"', $tspl3Col);
+        $this->assertSame(1, substr_count($tspl3Col, 'PRINT 1,1'));
+
+        // Verify Offset X (+2.0mm = +16 dots) and Offset Y (-1.0mm = -8 dots)
+        $tsplOffset = ReceiptFormatterHelper::formatTestBarcodeTspl($this->branchA, [
+            'layout' => '3col',
+            'label_width' => 33,
+            'label_height' => 15,
+            'columns' => 3,
+            'gap_x' => 3,
+            'gap_y' => 3,
+            'font_size' => 10,
+            'barcode_height' => 35,
+            'offset_x' => 2.0,
+            'offset_y' => -1.0,
+            'show_store' => true,
+            'show_name' => true,
+            'show_price' => true,
+            'show_code' => true,
+        ]);
+
+        $this->assertStringContainsString('BARCODE 25,33,', $tsplOffset);
+        $this->assertStringContainsString('BARCODE 313,33,', $tsplOffset);
+        $this->assertStringContainsString('BARCODE 601,33,', $tsplOffset);
+
+        // Save offset via PosBarcodePrint without switching away from 3col preset
+        $this->actingAs($this->owner);
+        session(['pos_active_branch_id' => $this->branchA->id]);
+        Livewire::test(PosBarcodePrint::class)
+            ->assertSet('paperLayout', '3col')
+            ->set('offsetX', 1.5)
+            ->set('offsetY', -0.5)
+            ->call('saveFormatSettings')
+            ->assertHasNoErrors();
+
+        $savedCfg = ReceiptSetting::where('branch_id', $this->branchA->id)->firstOrFail()->getBarcodeConfig();
+        $this->assertSame('3col', $savedCfg['layout']);
+        $this->assertSame(1.5, $savedCfg['offset_x']);
+        $this->assertSame(-0.5, $savedCfg['offset_y']);
     }
 }
 

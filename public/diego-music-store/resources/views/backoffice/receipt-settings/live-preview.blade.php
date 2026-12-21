@@ -508,11 +508,11 @@
                 @endif
 
                 <div class="w-full flex items-center justify-center my-1" style="height: {{ $barcode['barcode_height'] }}px;">
-                    {!! \App\Helpers\BarcodeHelper::generateCode128Svg('SKU-10023', 180, $barcode['barcode_height']) !!}
+                    {!! \App\Helpers\BarcodeHelper::generateCode128Svg('8991234567890', 180, $barcode['barcode_height']) !!}
                 </div>
 
                 @if ($barcode['show_code'])
-                    <div class="font-mono tracking-widest" style="font-size: {{ max($barcode['font_size'] - 2, 7) }}px;">SKU-10023</div>
+                    <div class="font-mono tracking-widest" style="font-size: {{ max($barcode['font_size'] - 2, 7) }}px;">8991234567890</div>
                 @endif
                 @if ($barcode['show_price'])
                     <div class="font-extrabold border-t border-slate-300 pt-0.5" style="font-size: {{ $barcode['font_size'] }}px;">Rp 1.750.000</div>

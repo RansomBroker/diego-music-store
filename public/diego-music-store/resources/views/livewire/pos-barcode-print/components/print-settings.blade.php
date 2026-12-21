@@ -9,7 +9,7 @@
             wire:model.live="paperLayout"
             class="w-full px-3 py-2 bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-900 dark:text-white"
         >
-            <option value="3col">3 Kolom per Baris (Stiker 33 x 18 mm)</option>
+            <option value="3col">3 Kolom per Baris (Stiker 33 x 15 mm)</option>
             <option value="2col">2 Kolom per Baris (Stiker 40 x 22 mm)</option>
             <option value="1col">1 Kolom / Label Thermal (50 x 30 mm)</option>
             <option value="custom">⚙️ Manual / Custom Setting</option>
@@ -105,6 +105,37 @@
                 >
             </div>
         </div>
+
+        <div class="pt-2 border-t border-dashed border-slate-200 dark:border-slate-700 space-y-2">
+            <div class="flex items-center justify-between">
+                <span class="text-[11px] font-bold text-slate-700 dark:text-slate-300">Kalibrasi Geser Posisi (mm)</span>
+                <span class="text-[10px] text-slate-400">- kiri/atas • + kanan/bawah</span>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-[10px] font-medium text-slate-600 dark:text-slate-400 mb-0.5">Offset X (mm)</label>
+                    <input
+                        type="number"
+                        step="0.5"
+                        min="-15"
+                        max="15"
+                        wire:model.live="offsetX"
+                        class="w-full px-2.5 py-1.5 bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded text-xs font-bold text-slate-900 dark:text-white text-center"
+                    >
+                </div>
+                <div>
+                    <label class="block text-[10px] font-medium text-slate-600 dark:text-slate-400 mb-0.5">Offset Y (mm)</label>
+                    <input
+                        type="number"
+                        step="0.5"
+                        min="-15"
+                        max="15"
+                        wire:model.live="offsetY"
+                        class="w-full px-2.5 py-1.5 bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded text-xs font-bold text-slate-900 dark:text-white text-center"
+                    >
+                </div>
+            </div>
+        </div>
     </div>
 
     <!-- Content Toggles -->
@@ -126,7 +157,7 @@
             </label>
             <label class="flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-300 cursor-pointer">
                 <input type="checkbox" wire:model.live="showCode" class="w-4 h-4 rounded text-primary">
-                <span>Kode SKU</span>
+                <span>Kode Barcode</span>
             </label>
         </div>
     </div>

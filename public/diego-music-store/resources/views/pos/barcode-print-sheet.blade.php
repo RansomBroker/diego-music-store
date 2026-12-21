@@ -142,7 +142,7 @@
 
                             <div class="barcode-wrapper">
                                 @php
-                                    $barcodeCode = $item['sku'] ?? '00000';
+                                    $barcodeCode = filled($item['barcode'] ?? null) ? $item['barcode'] : ($item['sku'] ?? '00000');
                                 @endphp
                                 @if ($__isPdf)
                                     @php
@@ -163,7 +163,7 @@
                             </div>
 
                             @if ($show_code)
-                                <div class="sku-code">{{ $item['sku'] }}</div>
+                                <div class="sku-code">{{ $barcodeCode }}</div>
                             @endif
                             @if ($show_price)
                                 <div class="price">Rp {{ number_format($item['price'] ?? 0, 0, ',', '.') }}</div>
@@ -186,6 +186,13 @@
         window.labelConfig = {
             width: {{ $label_width }},
             height: {{ $label_height }},
+            columns: {{ $columns }},
+            gapX: {{ $gap_x }},
+            gapY: {{ $gap_y }},
+            barcodeHeight: {{ $barcode_height }},
+            fontSize: {{ (int) ($font_size ?? 10) }},
+            offsetX: {{ (float) ($offset_x ?? 0) }},
+            offsetY: {{ (float) ($offset_y ?? 0) }},
             showStore: {{ $show_store ? 'true' : 'false' }},
             showName: {{ $show_name ? 'true' : 'false' }},
             showCode: {{ $show_code ? 'true' : 'false' }},
@@ -220,33 +227,107 @@
             if (btn) btn.innerText = 'Mencetak via Agent...';
             if (notice) notice.innerText = `Mengirim perintah cetak langsung ke [${printer}]...`;
 
-            // Build TSPL command format (Xprinter, TSC, Zebra)
-            let tspl = `SIZE ${window.labelConfig.width} mm, ${window.labelConfig.height} mm\nGAP 2 mm, 0 mm\nDIRECTION 1\n`;
+            // Build multi-column TSPL command format (Xprinter, TSC, Zebra - 203 DPI / 8 dots per mm)
+            const cfg = window.labelConfig;
+            const labelWidth = Math.max(10, parseInt(cfg.width || 33, 10));
+            const labelHeight = Math.max(10, parseInt(cfg.height || 15, 10));
+            const cols = Math.max(1, parseInt(cfg.columns || 1, 10));
+            const gapX = Math.max(0, parseInt(cfg.gapX || 0, 10));
+            const gapY = Math.max(0, parseInt(cfg.gapY || 0, 10));
+            const cfgBarH = parseInt(cfg.barcodeHeight || 35, 10);
+
+            const totalWidthMm = (cols * labelWidth) + (Math.max(0, cols - 1) * gapX);
+            const dotsPerMm = 8;
+            const colWidthDots = labelWidth * dotsPerMm;
+            const colHeightDots = labelHeight * dotsPerMm;
+            const isCompact = (labelHeight <= 20 || labelWidth <= 36);
+            const font = isCompact ? '1' : '2';
+            const charWidth = isCompact ? 12 : 16;
+            const glyphH = isCompact ? 12 : 20;
+            const lineH = isCompact ? 14 : 22;
+            const barGap = isCompact ? 4 : 6;
+            const padX = 8;
+            const padBarX = 4;
+            const maxChars = Math.max(8, Math.floor((colWidthDots - (padX * 2)) / charWidth));
+            const narrowBar = (!isCompact && colWidthDots >= 360) ? 2 : 1;
+
+            const activeTextLines = (cfg.showStore ? 1 : 0) + (cfg.showName ? 1 : 0) + (cfg.showCode ? 1 : 0) + (cfg.showPrice ? 1 : 0);
+            const availableBarH = colHeightDots - (activeTextLines * lineH) - 10;
+            const barH = Math.max(24, Math.min(cfgBarH, availableBarH));
+
+            const sanitize = (str) => {
+                const s = String(str || '').replace(/"/g, "'").trim();
+                if (s.length <= maxChars) return s;
+                return s.substring(0, Math.max(1, maxChars - 2)).trimEnd() + '..';
+            };
+            const estimateBarcodeModules = (c) => {
+                const s = String(c || '');
+                const len = s.length;
+                if (len >= 4 && /^\d+$/.test(s)) {
+                    return (Math.floor(len / 2) * 11) + (len % 2 ? 22 : 0) + 35;
+                }
+                return (11 * len) + 35;
+            };
+            const offsetXDots = Math.round((parseFloat(cfg.offsetX || 0)) * dotsPerMm);
+            const offsetYDots = Math.round((parseFloat(cfg.offsetY || 0)) * dotsPerMm);
+            const centerTextX = (originX, text) => Math.max(0, originX + Math.max(padX, Math.floor((colWidthDots - (String(text).length * charWidth)) / 2)) + offsetXDots);
+            const resolveBarLayout = (originX, code) => {
+                const rawModules = estimateBarcodeModules(code);
+                const itemNarrowBar = ((rawModules * 2) <= (colWidthDots - 12)) ? 2 : 1;
+                const barW = Math.min(colWidthDots - (padBarX * 2), rawModules * itemNarrowBar);
+                const bx = Math.max(0, originX + Math.max(padBarX, Math.floor((colWidthDots - barW) / 2)) + offsetXDots);
+                return { bx, itemNarrowBar };
+            };
+
+            const flatItems = [];
             for (const item of window.printQueueData) {
-                const qty = parseInt(item.qty || 1);
+                const qty = Math.max(1, parseInt(item.qty || 1, 10));
+                for (let i = 0; i < qty; i++) {
+                    flatItems.push(item);
+                }
+            }
+
+            let tspl = `SIZE ${totalWidthMm} mm, ${labelHeight} mm\nGAP ${gapY} mm, 0 mm\nDIRECTION 1\n`;
+            for (let r = 0; r < flatItems.length; r += cols) {
+                const rowItems = flatItems.slice(r, r + cols);
                 tspl += `CLS\n`;
-                let y = 15;
-                if (window.labelConfig.showStore) {
-                    const st = (window.labelConfig.storeName || '').substring(0, 24);
-                    tspl += `TEXT 20,${y},"2",0,1,1,"${st}"\n`;
-                    y += 24;
+                for (let col = 0; col < rowItems.length; col++) {
+                    const item = rowItems[col];
+                    const colOriginX = col * (labelWidth + gapX) * dotsPerMm;
+                    const hasPrice = Boolean(cfg.showPrice && item.price);
+                    const totalContentH = (cfg.showStore ? lineH : 0)
+                        + (cfg.showName ? lineH : 0)
+                        + barH
+                        + ((cfg.showCode || hasPrice) ? barGap : 0)
+                        + (cfg.showCode ? (hasPrice ? lineH : glyphH) : 0)
+                        + (hasPrice ? glyphH : 0);
+                    let y = Math.max(2, Math.floor((colHeightDots - totalContentH) / 2));
+
+                    if (cfg.showStore) {
+                        const st = sanitize(cfg.storeName);
+                        tspl += `TEXT ${centerTextX(colOriginX, st)},${Math.max(0, y + offsetYDots)},"${font}",0,1,1,"${st}"\n`;
+                        y += lineH;
+                    }
+                    if (cfg.showName) {
+                        const nm = sanitize(item.name);
+                        tspl += `TEXT ${centerTextX(colOriginX, nm)},${Math.max(0, y + offsetYDots)},"${font}",0,1,1,"${nm}"\n`;
+                        y += lineH;
+                    }
+                    const code = String(item.barcode || item.sku || '00000').replace(/"/g, "'");
+                    const { bx, itemNarrowBar } = resolveBarLayout(colOriginX, code);
+                    tspl += `BARCODE ${bx},${Math.max(0, y + offsetYDots)},"128",${barH},0,0,${itemNarrowBar},${itemNarrowBar},"${code}"\n`;
+                    y += barH + barGap;
+                    if (cfg.showCode) {
+                        const cd = sanitize(code);
+                        tspl += `TEXT ${centerTextX(colOriginX, cd)},${Math.max(0, y + offsetYDots)},"${font}",0,1,1,"${cd}"\n`;
+                        y += lineH;
+                    }
+                    if (hasPrice) {
+                        const priceText = sanitize(`Rp ${parseInt(item.price, 10).toLocaleString('id-ID')}`);
+                        tspl += `TEXT ${centerTextX(colOriginX, priceText)},${Math.max(0, y + offsetYDots)},"${font}",0,1,1,"${priceText}"\n`;
+                    }
                 }
-                if (window.labelConfig.showName) {
-                    const nm = (item.name || '').substring(0, 26);
-                    tspl += `TEXT 20,${y},"2",0,1,1,"${nm}"\n`;
-                    y += 28;
-                }
-                const code = item.barcode || item.sku || '00000';
-                tspl += `BARCODE 20,${y},"128",45,1,0,2,2,"${code}"\n`;
-                y += 62;
-                if (window.labelConfig.showCode) {
-                    tspl += `TEXT 20,${y},"2",0,1,1,"${code}"\n`;
-                    y += 24;
-                }
-                if (window.labelConfig.showPrice && item.price) {
-                    tspl += `TEXT 20,${y},"3",0,1,1,"Rp ${parseInt(item.price).toLocaleString('id-ID')}"\n`;
-                }
-                tspl += `PRINT ${qty},1\n`;
+                tspl += `PRINT 1,1\n`;
             }
 
             try {

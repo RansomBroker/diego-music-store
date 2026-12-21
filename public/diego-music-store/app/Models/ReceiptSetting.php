@@ -26,7 +26,7 @@ class ReceiptSetting extends Model
     ];
 
     public const BARCODE_LAYOUT_OPTIONS = [
-        '3col' => '3 Kolom per Baris (Stiker 33 x 18 mm)',
+        '3col' => '3 Kolom per Baris (Stiker 33 x 15 mm)',
         '2col' => '2 Kolom per Baris (Stiker 40 x 22 mm)',
         '1col' => '1 Kolom / Label Thermal (50 x 30 mm)',
         'custom' => 'Manual / Custom Setting',
@@ -67,12 +67,14 @@ class ReceiptSetting extends Model
         return [
             'layout' => '3col',
             'label_width' => 33,
-            'label_height' => 18,
+            'label_height' => 15,
             'columns' => 3,
             'gap_x' => 3,
             'gap_y' => 3,
             'font_size' => 10,
             'barcode_height' => 35,
+            'offset_x' => 0.0,
+            'offset_y' => 0.0,
             'show_store' => true,
             'show_name' => true,
             'show_price' => true,
@@ -85,7 +87,7 @@ class ReceiptSetting extends Model
         return match ($layout) {
             '3col' => [
                 'label_width' => 33,
-                'label_height' => 18,
+                'label_height' => 15,
                 'columns' => 3,
                 'gap_x' => 3,
                 'gap_y' => 3,
@@ -130,6 +132,12 @@ class ReceiptSetting extends Model
             return max($min, min($max, $val));
         };
 
+        $clampFloat = static function (string $key, float $min, float $max) use ($raw, $defaults): float {
+            $val = isset($raw[$key]) && is_numeric($raw[$key]) ? (float) $raw[$key] : (float) $defaults[$key];
+
+            return round(max($min, min($max, $val)), 1);
+        };
+
         return [
             'layout' => $layout,
             'label_width' => $clampInt('label_width', 10, 200),
@@ -139,6 +147,8 @@ class ReceiptSetting extends Model
             'gap_y' => $clampInt('gap_y', 0, 50),
             'font_size' => $clampInt('font_size', 7, 16),
             'barcode_height' => $clampInt('barcode_height', 20, 70),
+            'offset_x' => $clampFloat('offset_x', -15.0, 15.0),
+            'offset_y' => $clampFloat('offset_y', -15.0, 15.0),
             'show_store' => array_key_exists('show_store', $raw) ? (bool) $raw['show_store'] : $defaults['show_store'],
             'show_name' => array_key_exists('show_name', $raw) ? (bool) $raw['show_name'] : $defaults['show_name'],
             'show_price' => array_key_exists('show_price', $raw) ? (bool) $raw['show_price'] : $defaults['show_price'],

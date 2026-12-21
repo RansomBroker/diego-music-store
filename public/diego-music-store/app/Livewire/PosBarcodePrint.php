@@ -37,12 +37,14 @@ class PosBarcodePrint extends Component
 
     // Manual Label Dimensions (in mm & px)
     public int $labelWidth = 33;    // mm
-    public int $labelHeight = 18;   // mm
+    public int $labelHeight = 15;   // mm
     public int $columns = 3;        // 1 to 5
     public int $gapX = 3;           // mm
     public int $gapY = 3;           // mm
     public int $fontSize = 10;      // px
     public int $barcodeHeight = 35; // px
+    public float $offsetX = 0.0;    // mm (-15 to +15)
+    public float $offsetY = 0.0;    // mm (-15 to +15)
 
     // Content Display Options
     public bool $showStoreName = true;
@@ -64,6 +66,8 @@ class PosBarcodePrint extends Component
         $this->gapY = (int) $cfg['gap_y'];
         $this->fontSize = (int) $cfg['font_size'];
         $this->barcodeHeight = (int) $cfg['barcode_height'];
+        $this->offsetX = (float) ($cfg['offset_x'] ?? 0.0);
+        $this->offsetY = (float) ($cfg['offset_y'] ?? 0.0);
         $this->showStoreName = (bool) $cfg['show_store'];
         $this->showProductName = (bool) $cfg['show_name'];
         $this->showPrice = (bool) $cfg['show_price'];
@@ -82,6 +86,8 @@ class PosBarcodePrint extends Component
             'gapY' => 'required|integer|min:0|max:50',
             'fontSize' => 'required|integer|min:7|max:16',
             'barcodeHeight' => 'required|integer|min:20|max:70',
+            'offsetX' => 'nullable|numeric|min:-15|max:15',
+            'offsetY' => 'nullable|numeric|min:-15|max:15',
         ]);
 
         $branchId = auth()->check() ? BranchHelper::getActiveBranchId() : null;
@@ -94,6 +100,8 @@ class PosBarcodePrint extends Component
             'gap_y' => $this->gapY,
             'font_size' => $this->fontSize,
             'barcode_height' => $this->barcodeHeight,
+            'offset_x' => $this->offsetX,
+            'offset_y' => $this->offsetY,
             'show_store' => $this->showStoreName,
             'show_name' => $this->showProductName,
             'show_price' => $this->showPrice,
@@ -221,7 +229,7 @@ class PosBarcodePrint extends Component
         switch ($value) {
             case '3col':
                 $this->labelWidth    = 33;
-                $this->labelHeight   = 18;
+                $this->labelHeight   = 15;
                 $this->columns       = 3;
                 $this->gapX          = 3;
                 $this->gapY          = 3;
@@ -337,6 +345,8 @@ class PosBarcodePrint extends Component
             'gap_y'          => $this->gapY,
             'font_size'      => $this->fontSize,
             'barcode_height' => $this->barcodeHeight,
+            'offset_x'       => $this->offsetX,
+            'offset_y'       => $this->offsetY,
             'show_store'     => $this->showStoreName,
             'show_name'      => $this->showProductName,
             'show_price'     => $this->showPrice,

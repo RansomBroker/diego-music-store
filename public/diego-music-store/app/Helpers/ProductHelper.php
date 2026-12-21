@@ -262,7 +262,7 @@ class ProductHelper
             \Filament\Forms\Components\Select::make('layout')
                 ->label('Format Kertas & Label')
                 ->options([
-                    '3col' => '3 Kolom (33 x 18 mm)',
+                    '3col' => '3 Kolom (33 x 15 mm)',
                     '2col' => '2 Kolom (40 x 22 mm)',
                     '1col' => '1 Kolom (50 x 30 mm)',
                     'custom' => 'Kustom',
@@ -272,7 +272,7 @@ class ProductHelper
                 ->afterStateUpdated(function ($state, $set) {
                     if ($state === '3col') {
                         $set('label_width', 33);
-                        $set('label_height', 18);
+                        $set('label_height', 15);
                         $set('columns', 3);
                         $set('gap_x', 3);
                         $set('gap_y', 3);
@@ -408,7 +408,7 @@ class ProductHelper
             $params = [
                 'layout'         => '3col',
                 'label_width'    => 33,
-                'label_height'   => 18,
+                'label_height'   => 15,
                 'columns'        => 3,
                 'gap_x'          => 3,
                 'gap_y'          => 3,
@@ -419,7 +419,7 @@ class ProductHelper
             $params = [
                 'layout'         => 'custom',
                 'label_width'    => intval($data['label_width'] ?? 33),
-                'label_height'   => intval($data['label_height'] ?? 18),
+                'label_height'   => intval($data['label_height'] ?? 15),
                 'columns'        => intval($data['columns'] ?? 3),
                 'gap_x'          => intval($data['gap_x'] ?? 3),
                 'gap_y'          => intval($data['gap_y'] ?? 3),
@@ -428,6 +428,8 @@ class ProductHelper
             ];
         }
 
+        $params['offset_x']   = round(max(-15.0, min(15.0, (float) ($data['offset_x'] ?? 0))), 1);
+        $params['offset_y']   = round(max(-15.0, min(15.0, (float) ($data['offset_y'] ?? 0))), 1);
         $params['show_store'] = (bool)($data['show_store'] ?? true);
         $params['show_name']  = (bool)($data['show_name'] ?? true);
         $params['show_price'] = (bool)($data['show_price'] ?? true);

@@ -151,6 +151,8 @@ class PosReceiptSettings extends Component
         $rules['category_settings.barcode.gap_y'] = 'required|integer|min:0|max:50';
         $rules['category_settings.barcode.font_size'] = 'required|integer|min:7|max:16';
         $rules['category_settings.barcode.barcode_height'] = 'required|integer|min:20|max:70';
+        $rules['category_settings.barcode.offset_x'] = 'nullable|numeric|min:-15|max:15';
+        $rules['category_settings.barcode.offset_y'] = 'nullable|numeric|min:-15|max:15';
         $rules['category_settings.barcode.show_store'] = 'boolean';
         $rules['category_settings.barcode.show_name'] = 'boolean';
         $rules['category_settings.barcode.show_price'] = 'boolean';
