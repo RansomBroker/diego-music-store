@@ -67,12 +67,13 @@ class DiscountEventTest extends TestCase
         int $hpp,
         float $staticDiscountValue = 0,
         string $staticDiscountType = 'percent',
-        string $productType = 'physical'
+        string $productType = 'physical',
+        string $category = 'Gitar'
     ): ProductVariant {
         $product = Product::create([
             'name' => $name,
             'type' => $productType,
-            'category' => 'Gitar',
+            'category' => $category,
             'is_active' => true,
         ]);
 
@@ -335,6 +336,73 @@ class DiscountEventTest extends TestCase
         $this->assertSame('Promo Cap Nominal', $cart[$variantA->id]['discount_event_name']);
     }
 
+    public function test_category_and_min_product_price_filters_apply_across_catalog_pos_and_isolate_branches(): void
+    {
+        $retailTier = PricingTier::create([
+            'branch_id' => $this->branchA->id,
+            'name' => 'Retail',
+            'pricing_mode' => PricingTier::MODE_MANUAL,
+        ]);
+
+        // Eligible: category Gitar & price 1jt >= 500k
+        $eligible = $this->createProductWithBranchPrice($this->branchA, 'Gitar Akustik Pro', 1000000, 500000, 0, 'percent', 'physical', 'Gitar');
+        // Excluded by min price: category Gitar & price 300k < 500k
+        $tooCheap = $this->createProductWithBranchPrice($this->branchA, 'Gitar Mini Anak', 300000, 100000, 0, 'percent', 'physical', 'Gitar');
+        // Excluded by category: category Aksesoris & price 1jt >= 500k
+        $wrongCat = $this->createProductWithBranchPrice($this->branchA, 'Hardcase Custom', 1000000, 500000, 0, 'percent', 'physical', 'Aksesoris');
+        // Branch B product (not affected by Branch A's event)
+        $branchBProduct = $this->createProductWithBranchPrice($this->branchB, 'Gitar Cabang B', 1000000, 500000, 0, 'percent', 'physical', 'Gitar');
+
+        $event = app(SaveDiscountEvent::class)->execute([
+            'branch_id' => $this->branchA->id,
+            'name' => 'Promo Gitar Pilihan',
+            'min_margin_percent' => 20,
+            'max_discount_percent' => 50,
+            'category_scope' => 'selected',
+            'included_categories' => ['Gitar'],
+            'min_product_price' => '500.000',
+            'is_active' => true,
+        ]);
+
+        $this->assertSame(['Gitar'], $event->included_categories);
+        $this->assertSame(500000, $event->min_product_price);
+
+        // Catalog pricing summary
+        $sumEligible = ProductHelper::calculateCatalogPricingSummary($eligible->product, $eligible, $this->branchA->id);
+        $sumTooCheap = ProductHelper::calculateCatalogPricingSummary($tooCheap->product, $tooCheap, $this->branchA->id);
+        $sumWrongCat = ProductHelper::calculateCatalogPricingSummary($wrongCat->product, $wrongCat, $this->branchA->id);
+        $sumBranchB = ProductHelper::calculateCatalogPricingSummary($branchBProduct->product, $branchBProduct, $this->branchB->id);
+
+        $this->assertTrue($sumEligible['has_discount']);
+        $this->assertTrue($sumEligible['is_event_discount']);
+        $this->assertFalse($sumTooCheap['has_discount']);
+        $this->assertFalse($sumWrongCat['has_discount']);
+        $this->assertFalse($sumBranchB['has_discount']);
+
+        // POS Cart
+        CashSession::create([
+            'branch_id' => $this->branchA->id,
+            'user_id' => $this->user->id,
+            'opened_at' => now(),
+            'opening_cash' => 100000,
+            'status' => 'open',
+        ]);
+
+        $component = Livewire::test(POS::class)
+            ->set('selectedPricingTierId', $retailTier->id)
+            ->call('addToCart', $eligible->id)
+            ->call('addToCart', $tooCheap->id)
+            ->call('addToCart', $wrongCat->id);
+
+        $cart = $component->get('cart');
+        $this->assertGreaterThan(0, (int) $cart[$eligible->id]['discount_amount']);
+        $this->assertSame('Promo Gitar Pilihan', $cart[$eligible->id]['discount_event_name']);
+        $this->assertSame(0, (int) $cart[$tooCheap->id]['discount_amount']);
+        $this->assertNull($cart[$tooCheap->id]['discount_event_name']);
+        $this->assertSame(0, (int) $cart[$wrongCat->id]['discount_amount']);
+        $this->assertNull($cart[$wrongCat->id]['discount_event_name']);
+    }
+
     public function test_create_branch_clones_discount_events_isolated_and_inactive(): void
     {
         app(SaveDiscountEvent::class)->execute([
@@ -343,6 +411,9 @@ class DiscountEventTest extends TestCase
             'min_margin_percent' => 22,
             'max_discount_percent' => 45,
             'max_discount_amount' => 1500000,
+            'category_scope' => 'selected',
+            'included_categories' => ['Gitar', 'Keyboard'],
+            'min_product_price' => 500000,
             'is_active' => true,
             'description' => 'Template promo tahunan',
         ]);
@@ -363,6 +434,8 @@ class DiscountEventTest extends TestCase
         $this->assertSame(22.0, (float) $cloned->min_margin_percent);
         $this->assertSame(45.0, (float) $cloned->max_discount_percent);
         $this->assertSame(1500000, $cloned->max_discount_amount);
+        $this->assertSame(['Gitar', 'Keyboard'], $cloned->included_categories);
+        $this->assertSame(500000, $cloned->min_product_price);
         $this->assertSame('Template promo tahunan', $cloned->description);
         $this->assertNull(DiscountEvent::activeForBranch($newBranch->id));
 
@@ -373,6 +446,8 @@ class DiscountEventTest extends TestCase
             'min_margin_percent' => 35,
             'max_discount_percent' => 25,
             'max_discount_amount' => 500000,
+            'category_scope' => 'all',
+            'min_product_price' => 0,
             'is_active' => true,
         ], $cloned);
 
@@ -384,6 +459,8 @@ class DiscountEventTest extends TestCase
         $this->assertSame(22.0, (float) $source->min_margin_percent);
         $this->assertSame(45.0, (float) $source->max_discount_percent);
         $this->assertSame(1500000, $source->max_discount_amount);
+        $this->assertSame(['Gitar', 'Keyboard'], $source->included_categories);
+        $this->assertSame(500000, $source->min_product_price);
         $this->assertTrue($source->is_active);
     }
 

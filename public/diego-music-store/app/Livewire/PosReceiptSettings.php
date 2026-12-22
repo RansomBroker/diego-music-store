@@ -157,6 +157,7 @@ class PosReceiptSettings extends Component
         $rules['category_settings.barcode.show_name'] = 'boolean';
         $rules['category_settings.barcode.show_price'] = 'boolean';
         $rules['category_settings.barcode.show_code'] = 'boolean';
+        $rules['category_settings.barcode.show_sku'] = 'boolean';
         $this->validate($rules);
 
         $normalized = ReceiptSetting::normalizeCategorySettings($this->category_settings, $this->paper_width);

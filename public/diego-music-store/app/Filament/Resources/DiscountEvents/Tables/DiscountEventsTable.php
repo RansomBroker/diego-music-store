@@ -49,6 +49,23 @@ class DiscountEventsTable
                     ->sortable()
                     ->formatStateUsing(fn ($state): string => $state && (int) $state > 0 ? FormatHelper::rupiah((int) $state) : 'Tanpa batas'),
 
+                TextColumn::make('included_categories')
+                    ->label('Kategori')
+                    ->badge()
+                    ->color(fn (DiscountEvent $record): string => is_array($record->included_categories) && ! empty($record->included_categories) ? 'info' : 'gray')
+                    ->state(fn (DiscountEvent $record): string => $record->formatCategoryScopeLabel())
+                    ->tooltip(function (DiscountEvent $record): ?string {
+                        $cats = is_array($record->included_categories) ? $record->included_categories : [];
+                        return count($cats) > 2 ? implode(', ', $cats) : null;
+                    }),
+
+                TextColumn::make('min_product_price')
+                    ->label('Min. Harga Produk')
+                    ->badge()
+                    ->color(fn ($state): string => $state && (int) $state > 0 ? 'info' : 'gray')
+                    ->sortable()
+                    ->formatStateUsing(fn ($state): string => $state && (int) $state > 0 ? FormatHelper::rupiah((int) $state) : 'Semua harga'),
+
                 ToggleColumn::make('is_active')
                     ->label('Aktif')
                     ->updateStateUsing(function (DiscountEvent $record, $state, $livewire): bool {

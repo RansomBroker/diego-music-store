@@ -51,6 +51,8 @@
     <title>
         @if($format === 'penawaran')
             Penawaran Harga #{{ $draft->invoice_number }}
+        @elseif($format === 'bill')
+            Bill / Tagihan #{{ $draft->invoice_number }}
         @else
             Invoice #{{ $draft->invoice_number }}
         @endif
@@ -293,8 +295,14 @@
 </head>
 <body>
 
+    @php
+        $pdfUrl = isset($sale) && $sale
+            ? route('pos.receipt.pdf', ['sale' => $sale->id, 'format' => $format])
+            : route('pos.receipt-draft.pdf', request()->only(['data', 'format']));
+    @endphp
     <div class="no-print" style="margin-bottom: 20px; text-align: center; max-width: 800px; margin-left: auto; margin-right: auto; background: white; padding: 15px; border-radius: 12px; border: 1px solid #e2e8f0; box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1);">
         <button onclick="window.print()" style="padding: 10px 20px; font-weight: bold; background: #3b82f6; color: white; border: none; border-radius: 8px; cursor: pointer; transition: background 0.2s; font-family: sans-serif;">CETAK DOKUMEN</button>
+        <a href="{{ $pdfUrl }}" style="display: inline-block; padding: 10px 20px; font-weight: bold; background: #dc2626; color: white; border: none; border-radius: 8px; cursor: pointer; margin-left: 12px; text-decoration: none; font-family: sans-serif;">SIMPAN PDF</a>
         <button onclick="window.close()" style="padding: 10px 20px; font-weight: bold; background: #edf2f7; color: #4a5568; border: none; border-radius: 8px; cursor: pointer; margin-left: 12px; font-family: sans-serif;">TUTUP HALAMAN</button>
     </div>
 

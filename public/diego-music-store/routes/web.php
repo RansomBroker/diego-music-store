@@ -43,9 +43,15 @@ Route::middleware('auth.pos')->group(function () {
     Route::get('/pos/receipt/{sale}/raw-text', [App\Http\Controllers\POS\POSReceiptController::class, 'rawText'])
         ->middleware('feature.permission:fo.pos.print|fo.transactions.view')
         ->name('pos.receipt.raw-text');
+    Route::get('/pos/receipt/{sale}/pdf', [App\Http\Controllers\POS\POSReceiptController::class, 'downloadPdf'])
+        ->middleware('feature.permission:fo.pos.print|fo.transactions.view')
+        ->name('pos.receipt.pdf');
     Route::get('/pos/receipt/{sale}', [App\Http\Controllers\POS\POSReceiptController::class, 'show'])
         ->middleware('feature.permission:fo.pos.print|fo.transactions.view')
         ->name('pos.receipt');
+    Route::get('/pos/receipt-draft/pdf', [App\Http\Controllers\POS\POSReceiptController::class, 'downloadDraftPdf'])
+        ->middleware('feature.permission:fo.pos.print')
+        ->name('pos.receipt-draft.pdf');
     Route::get('/pos/receipt-draft', [App\Http\Controllers\POS\POSReceiptController::class, 'showDraft'])
         ->middleware('feature.permission:fo.pos.print')
         ->name('pos.receipt-draft');

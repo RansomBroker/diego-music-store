@@ -167,6 +167,7 @@
 
     <div class="no-print" style="margin-bottom: 16px; text-align: center;">
         <button onclick="window.print()" style="padding: 8px 16px; font-weight: bold; cursor: pointer;">CETAK</button>
+        <a href="{{ route('pos.receipt.pdf', ['sale' => $sale->id, 'format' => 'struk']) }}" style="display: inline-block; padding: 8px 16px; font-weight: bold; cursor: pointer; margin-left: 8px; background: #dc2626; color: #fff; text-decoration: none; border-radius: 4px;">SIMPAN PDF</a>
         <button onclick="window.close()" style="padding: 8px 16px; cursor: pointer; margin-left: 8px;">TUTUP</button>
         <hr style="margin-top: 12px;">
     </div>

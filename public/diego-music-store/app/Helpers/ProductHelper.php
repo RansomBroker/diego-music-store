@@ -357,6 +357,9 @@ class ProductHelper
                     \Filament\Forms\Components\Toggle::make('show_code')
                         ->label('Kode Barcode')
                         ->default((bool) $cfg['show_code']),
+                    \Filament\Forms\Components\Toggle::make('show_sku')
+                        ->label('Tampilkan SKU')
+                        ->default((bool) ($cfg['show_sku'] ?? true)),
                 ]),
         ];
     }
@@ -445,6 +448,7 @@ class ProductHelper
         $params['show_name']  = (bool)($data['show_name'] ?? true);
         $params['show_price'] = (bool)($data['show_price'] ?? true);
         $params['show_code']  = (bool)($data['show_code'] ?? true);
+        $params['show_sku']   = (bool)($data['show_sku'] ?? true);
 
         return $params;
     }

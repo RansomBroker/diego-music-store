@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\POS;
 
+use App\Actions\Sales\GenerateSaleDocumentPdf;
 use App\Http\Controllers\Controller;
 use App\Models\ReceiptSetting;
 use App\Models\Sale;
@@ -12,48 +13,48 @@ use Illuminate\Support\Facades\Auth;
 class POSReceiptController extends Controller
 {
     /**
-     * Show the printable thermal receipt or invoice for a specific sale.
+     * Show the printable thermal receipt, bill, or invoice for a specific sale.
      */
-    public function show(Sale $sale, Request $request)
+    public function show(Sale $sale, Request $request, GenerateSaleDocumentPdf $pdfGenerator)
     {
-        // Enforce that only authenticated users can view/print POS receipts
         if (!Auth::check()) {
             abort(403, 'Unauthorized.');
         }
 
-        // Enforce permission to view/print POS receipts
         abort_unless(\App\Helpers\PermissionHelper::canAccessFrontofficeFeature(Auth::user(), ['fo.pos.print', 'fo.transactions.view']), 403);
-
         abort_unless((int) $sale->branch_id === (int) \App\Helpers\BranchHelper::getActiveBranchId(), 403);
 
-        // Load relations
         $sale->load(['branch', 'customer', 'salesRep', 'creator', 'cashSession.user', 'payments.paymentMethod.parent', 'items.variant.product', 'items.salesRep']);
 
-        if ($request->query('format') === 'invoice') {
-            $draft = (object)[
-                'invoice_number' => $sale->invoice_number,
-                'created_at' => $sale->created_at,
-                'branch' => $sale->branch,
-                'customer_name' => $sale->customer ? $sale->customer->name : 'Umum / Walk-in',
-                'cashier_name' => $sale->receipt_cashier_name,
-                'salesRep' => $sale->salesRep ?? Auth::user(),
-                'items' => $sale->items,
-                'subtotal' => (int) $sale->subtotal,
-                'discount_amount' => (int) $sale->discount_amount,
-                'tax_amount' => (int) $sale->tax_amount,
-                'grand_total' => (int) $sale->grand_total,
-                'payment_method' => $sale->payment_method_display ?: 'LUNAS / CASH',
-            ];
-
+        $format = strtolower(trim((string) $request->query('format', 'struk')));
+        if (in_array($format, ['bill', 'invoice'], true)) {
             return view('pos.receipt-draft', [
-                'draft' => $draft,
-                'format' => 'invoice',
+                'draft' => $pdfGenerator->buildDraftFromSale($sale),
+                'format' => $format,
+                'sale' => $sale,
             ]);
         }
 
         return view('pos.receipt', [
             'sale' => $sale,
         ]);
+    }
+
+    /**
+     * Download PDF for a persisted sale document (struk, bill, or invoice).
+     */
+    public function downloadPdf(Sale $sale, Request $request, GenerateSaleDocumentPdf $pdfGenerator)
+    {
+        if (!Auth::check()) {
+            abort(403, 'Unauthorized.');
+        }
+
+        abort_unless(\App\Helpers\PermissionHelper::canAccessFrontofficeFeature(Auth::user(), ['fo.pos.print', 'fo.transactions.view']), 403);
+        abort_unless((int) $sale->branch_id === (int) \App\Helpers\BranchHelper::getActiveBranchId(), 403);
+
+        $format = (string) $request->query('format', 'struk');
+
+        return $pdfGenerator->executeForSale($sale, $format);
     }
 
     /**
@@ -80,18 +81,14 @@ class POSReceiptController extends Controller
     }
 
     /**
-     * Show the printable draft thermal receipt.
+     * Build a normalized draft object and format from base64-encoded query payload.
+     *
+     * @return array{draft: object, format: string}
      */
-    public function showDraft(Request $request)
+    private function buildDraftFromRequest(Request $request): array
     {
-        if (!Auth::check()) {
-            abort(403, 'Unauthorized.');
-        }
-
-        abort_unless(\App\Helpers\PermissionHelper::canAccessFrontofficeFeature(Auth::user(), 'fo.pos.print'), 403);
-
-        $data = json_decode(base64_decode($request->query('data')), true);
-        if (!$data) {
+        $data = json_decode(base64_decode((string) $request->query('data')), true);
+        if (!$data || !is_array($data)) {
             abort(400, 'Invalid data.');
         }
 
@@ -101,12 +98,12 @@ class POSReceiptController extends Controller
 
         $branch = \App\Models\Branch::findOrFail($activeBranchId);
         $customerName = $data['customer_name'] ?? 'Umum / Walk-in';
-        
+
         $items = [];
         foreach ($data['cart'] as $item) {
             $variant = \App\Models\ProductVariant::with('product')->find($item['variant_id']);
             if ($variant) {
-                $items[] = (object)[
+                $items[] = (object) [
                     'quantity' => $item['qty'],
                     'unit_price' => $item['price'],
                     'total_price' => ($item['price'] * $item['qty']) - ($item['discount_amount'] ?? 0),
@@ -117,30 +114,60 @@ class POSReceiptController extends Controller
             }
         }
 
-        $invoiceNumber = !empty($data['invoice_number']) 
-            ? $data['invoice_number'] 
+        $invoiceNumber = !empty($data['invoice_number'])
+            ? $data['invoice_number']
             : 'DRAFT-' . now()->format('YmdHis');
 
-        $draft = (object)[
+        $draft = (object) [
             'invoice_number' => $invoiceNumber,
             'created_at' => now(),
             'branch' => $branch,
             'customer_name' => $customerName,
             'salesRep' => Auth::user(),
             'items' => $items,
-            'subtotal' => collect($items)->sum(fn($i) => ($i->unit_price * $i->quantity) - $i->discount_amount),
+            'subtotal' => collect($items)->sum(fn ($i) => ($i->unit_price * $i->quantity) - $i->discount_amount),
             'discount_amount' => intval($data['discount_amount'] ?? 0) + intval($data['point_discount_amount'] ?? 0),
             'tax_amount' => intval($data['tax_amount'] ?? 0),
             'grand_total' => intval($data['grand_total'] ?? 0),
             'payment_method' => 'PREVIEW TAGIHAN',
         ];
 
-        $format = $request->query('format', 'bill');
-
-        return view('pos.receipt-draft', [
+        return [
             'draft' => $draft,
-            'format' => $format,
-        ]);
+            'format' => (string) $request->query('format', 'bill'),
+        ];
+    }
+
+    /**
+     * Show the printable draft thermal receipt.
+     */
+    public function showDraft(Request $request)
+    {
+        if (!Auth::check()) {
+            abort(403, 'Unauthorized.');
+        }
+
+        abort_unless(\App\Helpers\PermissionHelper::canAccessFrontofficeFeature(Auth::user(), 'fo.pos.print'), 403);
+
+        $resolved = $this->buildDraftFromRequest($request);
+
+        return view('pos.receipt-draft', $resolved);
+    }
+
+    /**
+     * Download PDF for a draft bill / invoice / penawaran from POS cart.
+     */
+    public function downloadDraftPdf(Request $request, GenerateSaleDocumentPdf $pdfGenerator)
+    {
+        if (!Auth::check()) {
+            abort(403, 'Unauthorized.');
+        }
+
+        abort_unless(\App\Helpers\PermissionHelper::canAccessFrontofficeFeature(Auth::user(), 'fo.pos.print'), 403);
+
+        $resolved = $this->buildDraftFromRequest($request);
+
+        return $pdfGenerator->executeForDraft($resolved['draft'], $resolved['format']);
     }
 
     /**

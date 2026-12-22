@@ -27,8 +27,11 @@
                 {!! \App\Helpers\BarcodeHelper::generateCode128Svg('8991234567890', 180, $barcodeHeight) !!}
             </div>
 
-            @if ($showCode)
+            @if ($showSku)
                 <div class="tracking-widest font-mono font-bold" style="font-size: {{ max($fontSize - 2, 7) }}px;">DMS-P-0001</div>
+            @endif
+            @if ($showCode)
+                <div class="tracking-widest font-mono" style="font-size: {{ max($fontSize - 2, 7) }}px;">8991234567890</div>
             @endif
             @if ($showPrice)
                 <div class="border-t border-slate-300 pt-0.5 leading-tight">
@@ -50,6 +53,9 @@
 
             @if ($showCode)
                 <div class=" tracking-widest" style="font-size: {{ max($fontSize - 2, 7) }}px;">8991234567890</div>
+            @endif
+            @if ($showSku)
+                <div class="tracking-widest font-mono font-bold" style="font-size: {{ max($fontSize - 2, 7) }}px;">DMS-P-0001</div>
             @endif
             @if ($showPrice)
                 <div class="font-extrabold border-t border-slate-300 pt-0.5" style="font-size: {{ $fontSize }}px;">Rp 1.750.000</div>

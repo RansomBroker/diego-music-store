@@ -168,59 +168,110 @@
                 </div>
 
                 <!-- Modal Footer -->
-                <div class="px-6 py-3.5 bg-slate-50 dark:bg-slate-950/40 border-t border-slate-200 dark:border-slate-850 flex flex-wrap items-center justify-end gap-2">
-                    @if ($selectedSale->status !== 'cancelled' && \App\Helpers\PermissionHelper::can(Auth::user(), 'fo.pos.edit_sale'))
+                <div class="px-6 py-3.5 bg-slate-50 dark:bg-slate-950/40 border-t border-slate-200 dark:border-slate-850 rounded-b-2xl flex flex-wrap items-center justify-between gap-3">
+                    <!-- Grup Kiri: Aksi Transaksi -->
+                    <div class="flex flex-wrap items-center gap-2">
+                        @if ($selectedSale->status !== 'cancelled' && \App\Helpers\PermissionHelper::can(Auth::user(), 'fo.pos.edit_sale'))
+                            <x-pos.utility.button
+                                type="button"
+                                size="sm"
+                                variant="warning"
+                                wire:click="requestEditSale({{ $selectedSale->id }})"
+                                icon="ph-pencil"
+                            >
+                                Edit
+                            </x-pos.utility.button>
+                        @endif
+                        @if (\App\Helpers\PermissionHelper::can(Auth::user(), 'fo.transactions.delete'))
+                            <x-pos.utility.button
+                                type="button"
+                                size="sm"
+                                variant="danger"
+                                wire:click="confirmDeleteSale({{ $selectedSale->id }})"
+                                icon="ph-trash"
+                            >
+                                Hapus
+                            </x-pos.utility.button>
+                        @endif
+                        @if ($selectedSale->status !== 'cancelled' && \App\Helpers\PermissionHelper::can(Auth::user(), 'fo.transactions.return') && $selectedSale->items->sum(fn($item) => $item->quantity - $item->returnItems()->sum('quantity')) > 0)
+                            <x-pos.utility.button
+                                type="button"
+                                size="sm"
+                                variant="soft-danger"
+                                wire:click="startReturn({{ $selectedSale->id }})"
+                                icon="ph-arrow-counter-clockwise"
+                            >
+                                Retur
+                            </x-pos.utility.button>
+                        @endif
+                    </div>
+
+                    <!-- Grup Kanan: Split Button Cetak + Tutup -->
+                    <div class="flex items-center gap-2 ml-auto">
+                        @if (\App\Helpers\PermissionHelper::can(Auth::user(), 'fo.pos.print'))
+                            <div
+                                class="relative inline-flex"
+                                x-data="{ openPrintMenu: false }"
+                                @click.outside="openPrintMenu = false"
+                                @keydown.escape.window="openPrintMenu = false"
+                            >
+                                <x-pos.utility.button
+                                    type="button"
+                                    size="sm"
+                                    variant="success"
+                                    wire:click="printReceipt({{ $selectedSale->id }})"
+                                    icon="ph-printer"
+                                    class="!rounded-r-none"
+                                >
+                                    Cetak Struk
+                                </x-pos.utility.button>
+                                <button
+                                    type="button"
+                                    @click="openPrintMenu = !openPrintMenu"
+                                    aria-haspopup="menu"
+                                    :aria-expanded="openPrintMenu.toString()"
+                                    title="Format cetak lainnya"
+                                    class="bg-emerald-600 hover:bg-emerald-700 text-white border-l border-emerald-500/60 px-2.5 py-2 rounded-r-lg text-xs font-bold flex items-center justify-center cursor-pointer transition-colors"
+                                >
+                                    <i class="ph-bold ph-caret-down transition-transform" :class="openPrintMenu ? 'rotate-180' : ''"></i>
+                                </button>
+
+                                <div
+                                    x-show="openPrintMenu"
+                                    x-cloak
+                                    x-transition.opacity.duration.150ms
+                                    class="absolute right-0 bottom-full mb-2 w-48 rounded-xl bg-white dark:bg-slate-800 shadow-xl border border-slate-200 dark:border-slate-700 py-1.5 z-50"
+                                >
+                                    <a
+                                        href="{{ route('pos.receipt', ['sale' => $selectedSale->id, 'format' => 'bill']) }}"
+                                        target="_blank"
+                                        @click="openPrintMenu = false"
+                                        class="flex items-center gap-2.5 px-3.5 py-2 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700/70 transition-colors"
+                                    >
+                                        <i class="ph-bold ph-receipt text-sm text-blue-600 dark:text-blue-400"></i>
+                                        <span>Cetak Bill</span>
+                                    </a>
+                                    <a
+                                        href="{{ route('pos.receipt', ['sale' => $selectedSale->id, 'format' => 'invoice']) }}"
+                                        target="_blank"
+                                        @click="openPrintMenu = false"
+                                        class="flex items-center gap-2.5 px-3.5 py-2 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700/70 transition-colors"
+                                    >
+                                        <i class="ph-bold ph-file-text text-sm text-indigo-600 dark:text-indigo-400"></i>
+                                        <span>Cetak Invoice</span>
+                                    </a>
+                                </div>
+                            </div>
+                        @endif
                         <x-pos.utility.button
                             type="button"
                             size="sm"
-                            variant="warning"
-                            wire:click="requestEditSale({{ $selectedSale->id }})"
-                            icon="ph-pencil"
+                            variant="secondary"
+                            wire:click="closeDetails"
                         >
-                            Edit
+                            Tutup
                         </x-pos.utility.button>
-                    @endif
-                    @if (\App\Helpers\PermissionHelper::can(Auth::user(), 'fo.transactions.delete'))
-                        <x-pos.utility.button
-                            type="button"
-                            size="sm"
-                            variant="danger"
-                            wire:click="confirmDeleteSale({{ $selectedSale->id }})"
-                            icon="ph-trash"
-                        >
-                            Hapus
-                        </x-pos.utility.button>
-                    @endif
-                    @if ($selectedSale->status !== 'cancelled' && \App\Helpers\PermissionHelper::can(Auth::user(), 'fo.transactions.return') && $selectedSale->items->sum(fn($item) => $item->quantity - $item->returnItems()->sum('quantity')) > 0)
-                        <x-pos.utility.button
-                            type="button"
-                            size="sm"
-                            variant="soft-danger"
-                            wire:click="startReturn({{ $selectedSale->id }})"
-                            icon="ph-arrow-counter-clockwise"
-                        >
-                            Retur
-                        </x-pos.utility.button>
-                    @endif
-                    @if (\App\Helpers\PermissionHelper::can(Auth::user(), 'fo.pos.print'))
-                        <x-pos.utility.button
-                            type="button"
-                            size="sm"
-                            variant="success"
-                            wire:click="printReceipt({{ $selectedSale->id }})"
-                            icon="ph-printer"
-                        >
-                            Cetak Struk
-                        </x-pos.utility.button>
-                    @endif
-                    <x-pos.utility.button
-                        type="button"
-                        size="sm"
-                        variant="secondary"
-                        wire:click="closeDetails"
-                    >
-                        Tutup
-                    </x-pos.utility.button>
+                    </div>
                 </div>
 
             </div>

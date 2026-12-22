@@ -4,7 +4,10 @@ namespace App\Filament\Resources\DiscountEvents\Schemas;
 
 use App\Helpers\BranchHelper;
 use App\Models\DiscountEvent;
+use App\Models\Product;
 use Filament\Forms\Components\Hidden;
+use Filament\Forms\Components\Radio;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
@@ -79,6 +82,68 @@ class DiscountEventForm
                     ->minValue(0)
                     ->placeholder('Contoh: 1.500.000 (kosongkan jika tanpa batas)')
                     ->helperText('Opsional: pembatas nominal potongan terbesar per item (misal Rp 1.500.000). Jika potongan dari % diskon melebihi angka ini, potongan otomatis dibatasi sebesar nominal ini. Kosongkan jika tanpa batas.'),
+
+                Radio::make('category_scope')
+                    ->label('Cakupan Kategori Produk')
+                    ->options([
+                        'all' => 'Semua Kategori',
+                        'selected' => 'Kategori Tertentu Saja',
+                    ])
+                    ->inline()
+                    ->default('all')
+                    ->live()
+                    ->dehydrated(false)
+                    ->afterStateHydrated(function (Radio $component, ?DiscountEvent $record): void {
+                        $component->state(
+                            is_array($record?->included_categories) && ! empty($record->included_categories)
+                                ? 'selected'
+                                : 'all'
+                        );
+                    })
+                    ->afterStateUpdated(function ($state, callable $set): void {
+                        if ($state === 'all') {
+                            $set('included_categories', []);
+                        }
+                    }),
+
+                Select::make('included_categories')
+                    ->label('Kategori yang Didiskon')
+                    ->multiple()
+                    ->searchable()
+                    ->preload()
+                    ->options(function (): array {
+                        if (! auth()->check()) {
+                            return [];
+                        }
+                        try {
+                            $branchId = BranchHelper::getActiveBranchId();
+                        } catch (\Throwable) {
+                            return [];
+                        }
+
+                        return Product::query()
+                            ->whereHas('variants.branchStocks', fn ($q) => $q->where('branch_id', $branchId))
+                            ->whereNotNull('category')
+                            ->where('category', '!=', '')
+                            ->distinct()
+                            ->orderBy('category')
+                            ->pluck('category', 'category')
+                            ->all();
+                    })
+                    ->visible(fn (callable $get): bool => $get('category_scope') === 'selected')
+                    ->required(fn (callable $get): bool => $get('category_scope') === 'selected')
+                    ->dehydrateStateUsing(fn ($state, callable $get): ?array => $get('category_scope') === 'selected'
+                        ? (array_values(array_filter(array_map(static fn ($v): string => trim((string) $v), (array) $state))) ?: null)
+                        : null)
+                    ->helperText('Hanya produk dalam kategori yang dipilih di cabang ini yang terdampak event diskon.'),
+
+                TextInput::make('min_product_price')
+                    ->label('Harga Minimal Produk Terdampak (Rp)')
+                    ->rupiah()
+                    ->nullable()
+                    ->minValue(0)
+                    ->placeholder('Contoh: 500.000 (kosongkan jika semua harga)')
+                    ->helperText('Opsional: produk dengan harga jual di bawah nominal ini tidak mendapat diskon event. Kosongkan jika berlaku untuk semua harga.'),
 
                 Toggle::make('is_active')
                     ->label('Aktifkan Event di Cabang Ini')

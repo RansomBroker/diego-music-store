@@ -18,7 +18,7 @@ columns:
 - id: done
   label: Done
   description: Selesai & terverifikasi
-next_task_number: 51
+next_task_number: 52
 tasks:
 - id: TASK-001
   prd_id: PRD-001-sensor-harga-menyeluruh-front-office-sesuai-pric
@@ -23873,4 +23873,426 @@ tasks:
     submitted_at: '2026-12-21T12:36:15.257553+00:00'
   created_at: '2026-12-21T12:35:06.406829+00:00'
   updated_at: '2026-12-21T12:36:15.257606+00:00'
-updated_at: '2026-12-21T12:36:15.257985+00:00'
+- id: TASK-051
+  prd_id: PRD-051-filter-kategori-harga-minimal-produk-di-event-di
+  epic_id: ''
+  title: Filter Kategori & Harga Minimal Produk di Event Diskon
+  summary: 'Event diskon perlu 2 filter tambahan: (1) pilihan kategori yang didiskon
+    (semua kategori atau kategori tertentu saja), dan (2) harga minimal produk yang
+    terdampak event diskon.'
+  status: done
+  priority: medium
+  task_type: feature
+  assignee: ''
+  claimed_by: ''
+  claimed_at: ''
+  entities:
+  - DiscountEvent
+  - discount_events
+  affected_pages:
+  - surface: 'Filament Resource: DiscountEventResource'
+    surface_type: filament_resource
+    path: app/Filament/Resources/DiscountEvents/DiscountEventResource.php
+    stack: laravel
+    confidence: medium
+    match_level: entity_usage
+    matched_entities:
+    - DiscountEvent
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    lines:
+    - 24
+  - surface: 'Filament Resource: DiscountEventForm'
+    surface_type: filament_resource
+    path: app/Filament/Resources/DiscountEvents/Schemas/DiscountEventForm.php
+    stack: laravel
+    confidence: medium
+    match_level: entity_usage
+    matched_entities:
+    - DiscountEvent
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    - description
+    - is_active
+    - max_discount_amount
+    - max_discount_percent
+    - min_margin_percent
+    - name
+    lines:
+    - 38
+  - surface: 'Filament Resource: DiscountEventsTable'
+    surface_type: filament_resource
+    path: app/Filament/Resources/DiscountEvents/Tables/DiscountEventsTable.php
+    stack: laravel
+    confidence: medium
+    match_level: entity_usage
+    matched_entities:
+    - DiscountEvent
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch.name
+    - description
+    - is_active
+    - max_discount_amount
+    - max_discount_percent
+    - min_margin_percent
+    - name
+    - updated_at
+    lines:
+    - 43
+    - 54
+    - 79
+    - 81
+  - surface: 'Livewire: POS'
+    surface_type: livewire_component
+    path: app/Livewire/POS.php
+    stack: laravel
+    confidence: medium
+    match_level: entity_usage
+    matched_entities:
+    - DiscountEvent
+    access_types:
+    - READS
+    matched_fields:
+    - branch_id
+    - name
+    lines:
+    - 599
+  - surface: 'Livewire: ProductSearchModal'
+    surface_type: livewire_component
+    path: app/Livewire/Pos/ProductSearchModal.php
+    stack: laravel
+    confidence: medium
+    match_level: entity_usage
+    matched_entities:
+    - DiscountEvent
+    access_types:
+    - READS
+    matched_fields:
+    - branch_id
+    - name
+    lines:
+    - 235
+  - surface: 'Livewire: PosBarcodePrint'
+    surface_type: livewire_component
+    path: app/Livewire/PosBarcodePrint.php
+    stack: laravel
+    confidence: medium
+    match_level: entity_usage
+    matched_entities:
+    - DiscountEvent
+    access_types:
+    - READS
+    matched_fields:
+    - branch_id
+    - name
+    lines:
+    - 188
+    - 232
+    - 286
+    - 461
+  - surface: 'Livewire: PosCatalog'
+    surface_type: livewire_component
+    path: app/Livewire/PosCatalog.php
+    stack: laravel
+    confidence: medium
+    match_level: entity_usage
+    matched_entities:
+    - DiscountEvent
+    access_types:
+    - READS
+    matched_fields:
+    - branch_id
+    - is_active
+    - name
+    lines:
+    - 95
+  - surface: 'Livewire: WithCartManagement'
+    surface_type: livewire_component
+    path: app/Livewire/Traits/POS/WithCartManagement.php
+    stack: laravel
+    confidence: medium
+    match_level: entity_usage
+    matched_entities:
+    - DiscountEvent
+    access_types:
+    - READS
+    matched_fields:
+    - branch_id
+    - is_active
+    - name
+    lines:
+    - 94
+    - 280
+  - surface: 'Blade View: components.pos.product-card'
+    surface_type: blade_view
+    path: resources/views/components/pos/product-card.blade.php
+    stack: laravel
+    confidence: medium
+    match_level: entity_usage
+    matched_entities:
+    - DiscountEvent
+    access_types:
+    - DISPLAYS
+    matched_fields:
+    - name
+    lines:
+    - 28
+  - surface: 'Blade View: components.pos.product-list-item'
+    surface_type: blade_view
+    path: resources/views/components/pos/product-list-item.blade.php
+    stack: laravel
+    confidence: medium
+    match_level: entity_usage
+    matched_entities:
+    - DiscountEvent
+    access_types:
+    - DISPLAYS
+    matched_fields:
+    - name
+    lines:
+    - 28
+  - surface: 'Blade View: livewire.pos-barcode-print'
+    surface_type: blade_view
+    path: resources/views/livewire/pos-barcode-print.blade.php
+    stack: laravel
+    confidence: medium
+    match_level: entity_usage
+    matched_entities:
+    - DiscountEvent
+    access_types:
+    - DISPLAYS
+    - READS
+    via: app/Livewire/PosBarcodePrint.php
+  - surface: 'Blade View: livewire.pos-catalog'
+    surface_type: blade_view
+    path: resources/views/livewire/pos-catalog.blade.php
+    stack: laravel
+    confidence: medium
+    match_level: entity_usage
+    matched_entities:
+    - DiscountEvent
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - barcode
+    - base_price
+    - branch_name
+    - brand
+    - category
+    - copy_text
+    - description
+    - discount_label
+    via: app/Livewire/PosCatalog.php
+  - surface: 'Action/Service: CreateBranch'
+    surface_type: action_service
+    path: app/Actions/Branch/CreateBranch.php
+    stack: laravel
+    confidence: medium
+    match_level: entity_usage
+    matched_entities:
+    - DiscountEvent
+    access_types:
+    - READS
+    - WRITES
+    matched_fields:
+    - branch_id
+    - description
+    - is_active
+    - max_discount_amount
+    - max_discount_percent
+    - min_margin_percent
+    - name
+    lines:
+    - 141
+    - 149
+    - 153
+    - 167
+  - surface: 'Action/Service: CalculateVariantEventDiscount'
+    surface_type: action_service
+    path: app/Actions/DiscountEvent/CalculateVariantEventDiscount.php
+    stack: laravel
+    confidence: medium
+    match_level: entity_usage
+    matched_entities:
+    - DiscountEvent
+    access_types:
+    - READS
+    matched_fields:
+    - max_discount_amount
+    - max_discount_percent
+    - min_margin_percent
+    - name
+    lines:
+    - 3
+    - 35
+    - 37
+  - surface: 'Action/Service: DeleteDiscountEvent'
+    surface_type: action_service
+    path: app/Actions/DiscountEvent/DeleteDiscountEvent.php
+    stack: laravel
+    confidence: medium
+    match_level: entity_usage
+    matched_entities:
+    - DiscountEvent
+    access_types:
+    - READS
+    matched_fields:
+    - branch_id
+    lines:
+    - 3
+    - 10
+    - 15
+  - surface: 'Action/Service: SaveDiscountEvent'
+    surface_type: action_service
+    path: app/Actions/DiscountEvent/SaveDiscountEvent.php
+    stack: laravel
+    confidence: medium
+    match_level: entity_usage
+    matched_entities:
+    - DiscountEvent
+    access_types:
+    - READS
+    - WRITES
+    matched_fields:
+    - branch_id
+    - description
+    - is_active
+    - max_discount_amount
+    - max_discount_percent
+    - min_margin_percent
+    - name
+    lines:
+    - 3
+    - 12
+    - 14
+    - 43
+  - surface: 'Action/Service: ToggleDiscountEventActive'
+    surface_type: action_service
+    path: app/Actions/DiscountEvent/ToggleDiscountEventActive.php
+    stack: laravel
+    confidence: medium
+    match_level: entity_usage
+    matched_entities:
+    - DiscountEvent
+    access_types:
+    - READS
+    matched_fields:
+    - branch_id
+    - is_active
+    lines:
+    - 3
+    - 10
+    - 12
+    - 16
+  - surface: ProductHelper
+    surface_type: php_module
+    path: app/Helpers/ProductHelper.php
+    stack: laravel
+    confidence: medium
+    match_level: entity_usage
+    matched_entities:
+    - DiscountEvent
+    access_types:
+    - DISPLAYS
+    - READS
+    matched_fields:
+    - branch_id
+    - name
+    lines:
+    - 560
+    - 564
+  - surface: 'Filament Page: ListDiscountEvents'
+    surface_type: filament_page
+    path: app/Filament/Resources/DiscountEvents/Pages/ListDiscountEvents.php
+    stack: laravel
+    confidence: low
+    match_level: model_reference_only
+    matched_entities:
+    - DiscountEvent
+    access_types:
+    - READS
+    lines:
+    - 20
+  checklist:
+  - text: '[Guardrail GR-AUTO-BRANCH-PRICING] Harga Jual, Harga Beli & HPP Produk
+      Wajib Per Cabang: Dilarang membaca/menulis harga utama langsung dari kolom global
+      product_variants (price/cost_price/hpp) untuk shared SKU. Wajib gunakan ProductVariant::getBranchPricing($branchId),
+      priceForBranch($branchId), costPriceForBranch($branchId), dan hppForBranch($branchId).'
+    done: true
+  - text: '[Guardrail GR-AUTO-MULTI-BRANCH] Isolasi Ketat Multi-Cabang (Query, Dropdown,
+      Setting & Cache): Setiap query daftar, dropdown pilihan produk/kategori/tier
+      (termasuk PO, Pembelian, Transfer, & POS), validasi unique/exists, cache key,
+      dan provisioning cabang baru wajib ter-scope ke branch_id cabang aktif/terpilih.
+      Wajib sertakan test 2 cabang (Cabang A vs Cabang B).'
+    done: true
+  - text: '[Guardrail GR-AUTO-FILAMENT-VIEW] Kustomisasi Tampilan Filament Wajib Pakai
+      Blade View: Dilarang menulis raw HTML string di dalam file PHP Filament (Resource/Form/Table/Modal).
+      Letakkan markup di Blade view terpisah (resources/views/) dan panggil via view(...).'
+    done: true
+  - text: Buat dan jalankan migrasi included_categories dan min_product_price
+    done: true
+  - text: Update model DiscountEvent dan helper filter
+    done: true
+  - text: Update SaveDiscountEvent, CalculateVariantEventDiscount, dan CreateBranch
+    done: true
+  - text: Update DiscountEventForm dan DiscountEventsTable
+    done: true
+  - text: Tambah dan jalankan Unit & Feature tests
+    done: true
+  - text: Kirim evidence ke CGC
+    done: true
+  revisions:
+  - author: ai
+    type: status_note
+    message: Mulai implementasi filter included_categories dan min_product_price di
+      Event Diskon.
+    created_at: '2026-12-22T13:15:04.433359+00:00'
+  test_evidence:
+  - changed_files:
+    - public/diego-music-store/database/migrations/2026_12_22_070000_add_category_and_min_price_filters_to_discount_events_table.php
+    - public/diego-music-store/app/Models/DiscountEvent.php
+    - public/diego-music-store/app/Actions/DiscountEvent/SaveDiscountEvent.php
+    - public/diego-music-store/app/Actions/DiscountEvent/CalculateVariantEventDiscount.php
+    - public/diego-music-store/app/Actions/Branch/CreateBranch.php
+    - public/diego-music-store/app/Filament/Resources/DiscountEvents/Schemas/DiscountEventForm.php
+    - public/diego-music-store/app/Filament/Resources/DiscountEvents/Tables/DiscountEventsTable.php
+    - public/diego-music-store/tests/Unit/CalculateVariantEventDiscountTest.php
+    - public/diego-music-store/tests/Feature/DiscountEventTest.php
+    test_summary: 'Migrasi 2026_12_22_070000_add_category_and_min_price_filters_to_discount_events_table
+      sukses (526.59ms). PHPUnit --filter="CalculateVariantEventDiscountTest|DiscountEventTest|POSBarcodePrintTest":
+      34 passed (262 assertions) dalam 14.78s (exit code 1 dari warning deprecation
+      metadata doc-comment PHPUnit 12 di file test lain).'
+    impact_verified:
+    - note: Tambah Radio Cakupan Kategori, Select multi kategori ter-scope cabang
+        aktif, dan input Harga Minimal Produk (Rp).
+      path: app/Filament/Resources/DiscountEvents/Schemas/DiscountEventForm.php
+      surface: 'Filament Resource: DiscountEventForm'
+      verified: true
+    - note: Tambah kolom badge Kategori (dengan tooltip) dan Min. Harga Produk.
+      path: app/Filament/Resources/DiscountEvents/Tables/DiscountEventsTable.php
+      surface: 'Filament Resource: DiscountEventsTable'
+      verified: true
+    - note: Filter kategori (case-insensitive) dan harga minimal diterapkan terpusat
+        sehingga berlaku seragam di Katalog, POS Kasir, dan Cetak Barcode (mode SALE).
+      path: app/Actions/DiscountEvent/CalculateVariantEventDiscount.php
+      surface: 'Action: CalculateVariantEventDiscount'
+      verified: true
+    - note: Kloning cabang baru menyertakan included_categories dan min_product_price
+        secara terisolasi.
+      path: app/Actions/Branch/CreateBranch.php
+      surface: 'Action: CreateBranch'
+      verified: true
+    submitted_at: '2026-12-22T13:16:09.389453+00:00'
+  created_at: '2026-12-22T13:14:46.685014+00:00'
+  updated_at: '2026-12-22T13:16:09.389530+00:00'
+updated_at: '2026-12-22T13:16:09.393354+00:00'

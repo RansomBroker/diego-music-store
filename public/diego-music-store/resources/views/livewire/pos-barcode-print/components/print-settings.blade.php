@@ -160,6 +160,10 @@
                 <input type="checkbox" wire:model.live="showCode" class="w-4 h-4 rounded text-primary">
                 <span>Kode Barcode</span>
             </label>
+            <label class="flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-300 cursor-pointer">
+                <input type="checkbox" wire:model.live="showSku" class="w-4 h-4 rounded text-primary">
+                <span>SKU</span>
+            </label>
         </div>
     </div>
 

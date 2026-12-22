@@ -364,4 +364,54 @@ class POSBarcodePrintTest extends TestCase
         $sheetB->assertStatus(200);
         $sheetB->assertDontSee('<div class="sales-banner">SALE</div>', false);
     }
+
+    public function test_show_sku_toggle_controls_sku_visibility_and_persists_to_branch_settings(): void
+    {
+        $user = $this->createAuthorizedUser();
+        $branchId = (int) session('pos_active_branch_id');
+        $this->actingAs($user);
+
+        Livewire::test(PosBarcodePrint::class)
+            ->assertSet('showSku', true)
+            ->set('showSku', false)
+            ->call('saveFormatSettings')
+            ->assertHasNoErrors();
+
+        $saved = ReceiptSetting::where('branch_id', $branchId)->firstOrFail()->getBarcodeConfig();
+        $this->assertFalse((bool) $saved['show_sku']);
+
+        $basePayload = [
+            'layout' => '3col',
+            'queue' => [
+                [
+                    'variant_id' => 1,
+                    'name' => 'Gitar Yamaha F310',
+                    'sku' => 'GTR-YMH-01',
+                    'barcode' => '8991234567890',
+                    'price' => 1500000,
+                    'qty' => 1,
+                ],
+            ],
+        ];
+
+        // show_sku = false, show_code = true => barcode visible, SKU hidden
+        $tokenNoSku = ProductHelper::storeBarcodePrintPayload(array_merge($basePayload, [
+            'show_sku' => false,
+            'show_code' => true,
+        ]));
+        $resNoSku = $this->actingAs($user)->get(route('pos.barcode-print.sheet', ['token' => $tokenNoSku]));
+        $resNoSku->assertStatus(200);
+        $resNoSku->assertSee('<div class="sku-code">8991234567890</div>', false);
+        $resNoSku->assertDontSee('<div class="sku-code">GTR-YMH-01</div>', false);
+
+        // show_sku = true, show_code = false => SKU visible, barcode text hidden
+        $tokenOnlySku = ProductHelper::storeBarcodePrintPayload(array_merge($basePayload, [
+            'show_sku' => true,
+            'show_code' => false,
+        ]));
+        $resOnlySku = $this->actingAs($user)->get(route('pos.barcode-print.sheet', ['token' => $tokenOnlySku]));
+        $resOnlySku->assertStatus(200);
+        $resOnlySku->assertSee('<div class="sku-code">GTR-YMH-01</div>', false);
+        $resOnlySku->assertDontSee('<div class="sku-code">8991234567890</div>', false);
+    }
 }

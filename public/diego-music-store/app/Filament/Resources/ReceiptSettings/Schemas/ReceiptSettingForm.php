@@ -174,6 +174,7 @@ class ReceiptSettingForm
             'show_name' => 'Tampilkan Nama Produk',
             'show_price' => 'Tampilkan Harga Jual',
             'show_code' => 'Tampilkan Kode Barcode',
+            'show_sku' => 'Tampilkan SKU',
         ];
 
         $categoryFields[] = TextInput::make('category_settings.barcode.offset_x')

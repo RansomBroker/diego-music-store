@@ -181,8 +181,11 @@
                             $isPromoItem = !empty($item['has_event_discount'])
                                 && isset($item['promo_price'])
                                 && (int) $item['promo_price'] < (int) ($item['price'] ?? 0);
-                            $barcodeCode = filled($item['barcode'] ?? null) ? $item['barcode'] : ($item['sku'] ?? '00000');
-                            $skuDisplay = filled($item['sku'] ?? null) ? $item['sku'] : $barcodeCode;
+                            $showSku = (bool) ($show_sku ?? true);
+                            $showCode = (bool) ($show_code ?? true);
+                            $rawBarcode = trim((string) ($item['barcode'] ?? ''));
+                            $rawSku = trim((string) ($item['sku'] ?? ''));
+                            $barcodeCode = $rawBarcode !== '' ? $rawBarcode : ($rawSku !== '' ? $rawSku : '00000');
                         @endphp
                         <div class="label-card">
                             @if ($isPromoItem)
@@ -212,8 +215,20 @@
                                 @endif
                             </div>
 
-                            @if ($show_code)
-                                <div class="sku-code">{{ $isPromoItem ? $skuDisplay : $barcodeCode }}</div>
+                            @if ($isPromoItem)
+                                @if ($showSku && $rawSku !== '')
+                                    <div class="sku-code">{{ $rawSku }}</div>
+                                @endif
+                                @if ($showCode && ($rawBarcode !== '' ? $rawBarcode !== ($showSku ? $rawSku : '') : !$showSku))
+                                    <div class="sku-code">{{ $barcodeCode }}</div>
+                                @endif
+                            @else
+                                @if ($showCode)
+                                    <div class="sku-code">{{ $barcodeCode }}</div>
+                                @endif
+                                @if ($showSku && $rawSku !== '' && (!$showCode || $rawSku !== $barcodeCode))
+                                    <div class="sku-code">{{ $rawSku }}</div>
+                                @endif
                             @endif
                             @if ($show_price)
                                 @if ($isPromoItem)
@@ -252,7 +267,8 @@
             offsetY: {{ (float) ($offset_y ?? 0) }},
             showStore: {{ $show_store ? 'true' : 'false' }},
             showName: {{ $show_name ? 'true' : 'false' }},
-            showCode: {{ $show_code ? 'true' : 'false' }},
+            showCode: {{ ($show_code ?? true) ? 'true' : 'false' }},
+            showSku: {{ ($show_sku ?? true) ? 'true' : 'false' }},
             showPrice: {{ $show_price ? 'true' : 'false' }},
             storeName: @json($storeTitle)
         };
@@ -308,7 +324,7 @@
             const maxChars = Math.max(8, Math.floor((colWidthDots - (padX * 2)) / charWidth));
             const narrowBar = (!isCompact && colWidthDots >= 360) ? 2 : 1;
 
-            const activeTextLines = (cfg.showStore ? 1 : 0) + (cfg.showName ? 1 : 0) + (cfg.showCode ? 1 : 0) + (cfg.showPrice ? 1 : 0);
+            const activeTextLines = (cfg.showStore ? 1 : 0) + (cfg.showName ? 1 : 0) + (cfg.showCode ? 1 : 0) + (cfg.showSku ? 1 : 0) + (cfg.showPrice ? 1 : 0);
             const availableBarH = colHeightDots - (activeTextLines * lineH) - 10;
             const barH = Math.max(24, Math.min(cfgBarH, availableBarH));
 
@@ -355,11 +371,22 @@
                     const effectivePrice = isPromo ? parseInt(item.promo_price, 10) : parseInt(item.price || 0, 10);
                     const hasPrice = Boolean(cfg.showPrice && effectivePrice);
                     const showHeader = isPromo || cfg.showStore;
+                    const rawBarcode = String(item.barcode || '').trim();
+                    const rawSku = String(item.sku || '').trim();
+                    const code = (rawBarcode || rawSku || '00000').replace(/"/g, "'");
+                    const codeLines = [];
+                    if (isPromo) {
+                        if (cfg.showSku && rawSku !== '') codeLines.push(rawSku);
+                        if (cfg.showCode && (rawBarcode !== '' ? rawBarcode !== (cfg.showSku ? rawSku : '') : !cfg.showSku)) codeLines.push(code);
+                    } else {
+                        if (cfg.showCode) codeLines.push(code);
+                        if (cfg.showSku && rawSku !== '' && (!cfg.showCode || rawSku !== code)) codeLines.push(rawSku);
+                    }
                     const totalContentH = (showHeader ? lineH : 0)
                         + (cfg.showName ? lineH : 0)
                         + barH
-                        + ((cfg.showCode || hasPrice) ? barGap : 0)
-                        + (cfg.showCode ? (hasPrice ? lineH : glyphH) : 0)
+                        + ((codeLines.length > 0 || hasPrice) ? barGap : 0)
+                        + (codeLines.length > 0 ? (codeLines.length * (hasPrice ? lineH : glyphH)) : 0)
                         + (hasPrice ? glyphH : 0);
                     let y = Math.max(2, Math.floor((colHeightDots - totalContentH) / 2));
 
@@ -373,12 +400,11 @@
                         tspl += `TEXT ${centerTextX(colOriginX, nm)},${Math.max(0, y + offsetYDots)},"${font}",0,1,1,"${nm}"\n`;
                         y += lineH;
                     }
-                    const code = String(item.barcode || item.sku || '00000').replace(/"/g, "'");
                     const { bx, itemNarrowBar } = resolveBarLayout(colOriginX, code);
                     tspl += `BARCODE ${bx},${Math.max(0, y + offsetYDots)},"128",${barH},0,0,${itemNarrowBar},${itemNarrowBar},"${code}"\n`;
                     y += barH + barGap;
-                    if (cfg.showCode) {
-                        const cd = sanitize(isPromo ? (item.sku || code) : code);
+                    for (const line of codeLines) {
+                        const cd = sanitize(line.replace(/"/g, "'"));
                         tspl += `TEXT ${centerTextX(colOriginX, cd)},${Math.max(0, y + offsetYDots)},"${font}",0,1,1,"${cd}"\n`;
                         y += lineH;
                     }

@@ -80,6 +80,7 @@ class ReceiptSetting extends Model
             'show_name' => true,
             'show_price' => true,
             'show_code' => true,
+            'show_sku' => true,
         ];
     }
 
@@ -163,6 +164,7 @@ class ReceiptSetting extends Model
             'show_name' => array_key_exists('show_name', $raw) ? (bool) $raw['show_name'] : $defaults['show_name'],
             'show_price' => array_key_exists('show_price', $raw) ? (bool) $raw['show_price'] : $defaults['show_price'],
             'show_code' => array_key_exists('show_code', $raw) ? (bool) $raw['show_code'] : $defaults['show_code'],
+            'show_sku' => array_key_exists('show_sku', $raw) ? (bool) $raw['show_sku'] : $defaults['show_sku'],
         ];
     }
 

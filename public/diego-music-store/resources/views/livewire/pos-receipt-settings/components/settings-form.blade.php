@@ -193,6 +193,10 @@
                                     <input type="checkbox" wire:model.live="category_settings.barcode.show_code" class="w-4 h-4 rounded text-primary border-slate-300 dark:border-slate-700">
                                     <span class="text-xs font-semibold text-slate-700 dark:text-slate-300">Kode Barcode</span>
                                 </label>
+                                <label class="flex items-center gap-2 p-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-950/40 cursor-pointer">
+                                    <input type="checkbox" wire:model.live="category_settings.barcode.show_sku" class="w-4 h-4 rounded text-primary border-slate-300 dark:border-slate-700">
+                                    <span class="text-xs font-semibold text-slate-700 dark:text-slate-300">Tampilkan SKU</span>
+                                </label>
                             </div>
                         </div>
                     </div>

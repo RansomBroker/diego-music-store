@@ -66,6 +66,14 @@ class CalculateVariantEventDiscount
             return $emptyResult;
         }
 
+        if (! $resolvedEvent->matchesProductCategory($product?->category)) {
+            return $emptyResult;
+        }
+
+        if (! $resolvedEvent->matchesProductPrice($basePrice)) {
+            return $emptyResult;
+        }
+
         $minMarginPercent = (float) $resolvedEvent->min_margin_percent;
         $maxDiscountPercent = min(100.0, max(0.0, (float) $resolvedEvent->max_discount_percent));
 

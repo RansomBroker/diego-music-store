@@ -514,6 +514,9 @@
                 @if ($barcode['show_code'])
                     <div class="font-mono tracking-widest" style="font-size: {{ max($barcode['font_size'] - 2, 7) }}px;">8991234567890</div>
                 @endif
+                @if ($barcode['show_sku'] ?? true)
+                    <div class="font-mono font-bold tracking-widest text-slate-700" style="font-size: {{ max($barcode['font_size'] - 2, 7) }}px;">DMS-P-0001</div>
+                @endif
                 @if ($barcode['show_price'])
                     <div class="font-extrabold border-t border-slate-300 pt-0.5" style="font-size: {{ $barcode['font_size'] }}px;">Rp 1.750.000</div>
                 @endif

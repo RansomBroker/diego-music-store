@@ -19,11 +19,13 @@ class CalculateVariantEventDiscountTest extends TestCase
         int $costPrice = 0,
         string $productType = 'physical',
         int $branchId = 1,
-        ?int $branchStockHpp = null
+        ?int $branchStockHpp = null,
+        ?string $category = 'Gitar'
     ): ProductVariant {
         $product = new Product([
             'name' => 'Gitar Test',
             'type' => $productType,
+            'category' => $category,
         ]);
 
         $variant = new ProductVariant([
@@ -61,7 +63,9 @@ class CalculateVariantEventDiscountTest extends TestCase
         float $minMarginPercent,
         float $maxDiscountPercent,
         string $name = 'Promo Nataru',
-        ?int $maxDiscountAmount = null
+        ?int $maxDiscountAmount = null,
+        ?array $includedCategories = null,
+        ?int $minProductPrice = null
     ): DiscountEvent {
         $event = new DiscountEvent([
             'branch_id' => 1,
@@ -69,6 +73,8 @@ class CalculateVariantEventDiscountTest extends TestCase
             'min_margin_percent' => $minMarginPercent,
             'max_discount_percent' => $maxDiscountPercent,
             'max_discount_amount' => $maxDiscountAmount,
+            'included_categories' => $includedCategories,
+            'min_product_price' => $minProductPrice,
             'is_active' => true,
         ]);
         $event->id = 99;
@@ -240,5 +246,52 @@ class CalculateVariantEventDiscountTest extends TestCase
         $this->assertFalse($result['has_discount']);
         $this->assertFalse($result['is_amount_capped']);
         $this->assertSame(0, $result['discount_amount']);
+    }
+
+    public function test_applies_discount_only_to_included_categories_case_insensitively(): void
+    {
+        $event = $this->makeEvent(
+            minMarginPercent: 20,
+            maxDiscountPercent: 50,
+            includedCategories: ['Gitar', 'Keyboard']
+        );
+
+        $guitar = $this->makeVariant(price: 200000, hpp: 100000, category: 'gitar ');
+        $accessory = $this->makeVariant(price: 200000, hpp: 100000, category: 'Aksesoris');
+        $uncategorized = $this->makeVariant(price: 200000, hpp: 100000, category: null);
+
+        $resGuitar = CalculateVariantEventDiscount::execute($guitar, 1, null, $event);
+        $resAccessory = CalculateVariantEventDiscount::execute($accessory, 1, null, $event);
+        $resUncategorized = CalculateVariantEventDiscount::execute($uncategorized, 1, null, $event);
+
+        $this->assertTrue($resGuitar['has_discount']);
+        $this->assertSame(37, $resGuitar['discount_percent']);
+        $this->assertFalse($resAccessory['has_discount']);
+        $this->assertSame(0, $resAccessory['discount_amount']);
+        $this->assertFalse($resUncategorized['has_discount']);
+        $this->assertSame(0, $resUncategorized['discount_amount']);
+    }
+
+    public function test_applies_discount_to_all_categories_when_included_categories_is_null(): void
+    {
+        $event = $this->makeEvent(minMarginPercent: 20, maxDiscountPercent: 50, includedCategories: null);
+        $accessory = $this->makeVariant(price: 200000, hpp: 100000, category: 'Aksesoris');
+        $uncategorized = $this->makeVariant(price: 200000, hpp: 100000, category: null);
+
+        $this->assertTrue(CalculateVariantEventDiscount::execute($accessory, 1, null, $event)['has_discount']);
+        $this->assertTrue(CalculateVariantEventDiscount::execute($uncategorized, 1, null, $event)['has_discount']);
+    }
+
+    public function test_applies_discount_only_when_product_price_meets_min_product_price(): void
+    {
+        $event = $this->makeEvent(minMarginPercent: 20, maxDiscountPercent: 50, minProductPrice: 500000);
+
+        $below = $this->makeVariant(price: 499000, hpp: 200000);
+        $exact = $this->makeVariant(price: 500000, hpp: 200000);
+        $above = $this->makeVariant(price: 1000000, hpp: 400000);
+
+        $this->assertFalse(CalculateVariantEventDiscount::execute($below, 1, null, $event)['has_discount']);
+        $this->assertTrue(CalculateVariantEventDiscount::execute($exact, 1, null, $event)['has_discount']);
+        $this->assertTrue(CalculateVariantEventDiscount::execute($above, 1, null, $event)['has_discount']);
     }
 }

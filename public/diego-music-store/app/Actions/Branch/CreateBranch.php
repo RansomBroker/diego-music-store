@@ -159,6 +159,10 @@ class CreateBranch
                         'min_margin_percent' => (float) $templateEvent->min_margin_percent,
                         'max_discount_percent' => (float) $templateEvent->max_discount_percent,
                         'max_discount_amount' => $templateEvent->max_discount_amount !== null ? (int) $templateEvent->max_discount_amount : null,
+                        'included_categories' => is_array($templateEvent->included_categories) && ! empty($templateEvent->included_categories)
+                            ? array_values($templateEvent->included_categories)
+                            : null,
+                        'min_product_price' => $templateEvent->min_product_price !== null ? (int) $templateEvent->min_product_price : null,
                         'is_active' => false,
                         'description' => $templateEvent->description,
                     ]

@@ -53,6 +53,7 @@ class PosBarcodePrint extends Component
     public bool $showProductName = true;
     public bool $showPrice = true;
     public bool $showCode = true;
+    public bool $showSku = true;
 
     public function mount(): void
     {
@@ -74,6 +75,7 @@ class PosBarcodePrint extends Component
         $this->showProductName = (bool) $cfg['show_name'];
         $this->showPrice = (bool) $cfg['show_price'];
         $this->showCode = (bool) $cfg['show_code'];
+        $this->showSku = (bool) ($cfg['show_sku'] ?? true);
     }
 
     public function saveFormatSettings(UpdateBarcodePrintSettings $updateBarcodePrintSettings): void
@@ -108,6 +110,7 @@ class PosBarcodePrint extends Component
             'show_name' => $this->showProductName,
             'show_price' => $this->showPrice,
             'show_code' => $this->showCode,
+            'show_sku' => $this->showSku,
         ]);
 
         Notification::make()
@@ -340,6 +343,7 @@ class PosBarcodePrint extends Component
             'show_name'      => $this->showProductName,
             'show_price'     => $this->showPrice,
             'show_code'      => $this->showCode,
+            'show_sku'       => $this->showSku,
         ];
 
         return \App\Helpers\ProductHelper::resolveLayoutParams($raw);

@@ -19,6 +19,8 @@ class DiscountEvent extends Model
         'min_margin_percent',
         'max_discount_percent',
         'max_discount_amount',
+        'included_categories',
+        'min_product_price',
         'is_active',
         'description',
     ];
@@ -28,6 +30,8 @@ class DiscountEvent extends Model
         'min_margin_percent' => 'float',
         'max_discount_percent' => 'float',
         'max_discount_amount' => 'integer',
+        'included_categories' => 'array',
+        'min_product_price' => 'integer',
         'is_active' => 'boolean',
     ];
 
@@ -95,6 +99,53 @@ class DiscountEvent extends Model
         );
 
         return $cached instanceof self ? $cached : null;
+    }
+
+    public function matchesProductCategory(?string $category): bool
+    {
+        $included = array_values(array_filter(array_map(
+            static fn ($item): string => strtolower(trim((string) $item)),
+            is_array($this->included_categories) ? $this->included_categories : []
+        ), static fn (string $item): bool => $item !== ''));
+
+        if (empty($included)) {
+            return true;
+        }
+
+        $productCategory = strtolower(trim((string) $category));
+        if ($productCategory === '') {
+            return false;
+        }
+
+        return in_array($productCategory, $included, true);
+    }
+
+    public function matchesProductPrice(int $basePrice): bool
+    {
+        $minPrice = $this->min_product_price !== null ? (int) $this->min_product_price : 0;
+        if ($minPrice <= 0) {
+            return true;
+        }
+
+        return $basePrice >= $minPrice;
+    }
+
+    public function formatCategoryScopeLabel(): string
+    {
+        $cats = array_values(array_filter(array_map(
+            static fn ($item): string => trim((string) $item),
+            is_array($this->included_categories) ? $this->included_categories : []
+        ), static fn (string $item): bool => $item !== ''));
+
+        if (empty($cats)) {
+            return 'Semua Kategori';
+        }
+
+        if (count($cats) <= 2) {
+            return implode(', ', $cats);
+        }
+
+        return count($cats) . ' Kategori';
     }
 
     public function formatMaxDiscountLabel(bool $includeNominalCap = true): string

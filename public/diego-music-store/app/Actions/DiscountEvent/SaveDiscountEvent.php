@@ -27,12 +27,36 @@ class SaveDiscountEvent
                 ? (int) round($parsedMaxAmount)
                 : null;
 
+            $categoryScope = $data['category_scope'] ?? null;
+            if ($categoryScope === 'all') {
+                $includedCategories = null;
+            } else {
+                $rawCategories = $data['included_categories'] ?? null;
+                $normalizedCategories = is_array($rawCategories)
+                    ? array_values(array_unique(array_filter(
+                        array_map(static fn ($item): string => trim((string) $item), $rawCategories),
+                        static fn (string $item): bool => $item !== ''
+                    )))
+                    : [];
+                $includedCategories = ! empty($normalizedCategories) ? $normalizedCategories : null;
+            }
+
+            $rawMinPrice = $data['min_product_price'] ?? null;
+            $parsedMinPrice = is_string($rawMinPrice)
+                ? FormatHelper::parseNullableRupiah($rawMinPrice, 0)
+                : (is_numeric($rawMinPrice) ? (float) $rawMinPrice : null);
+            $minProductPrice = ($parsedMinPrice !== null && $parsedMinPrice > 0)
+                ? (int) round($parsedMinPrice)
+                : null;
+
             $payload = [
                 'branch_id' => $branchId,
                 'name' => trim((string) ($data['name'] ?? '')),
                 'min_margin_percent' => round(max(0.0, min(99.99, (float) ($data['min_margin_percent'] ?? 0))), 2),
                 'max_discount_percent' => round(max(0.0, min(100.0, (float) ($data['max_discount_percent'] ?? 0))), 2),
                 'max_discount_amount' => $maxDiscountAmount,
+                'included_categories' => $includedCategories,
+                'min_product_price' => $minProductPrice,
                 'is_active' => $isActive,
                 'description' => isset($data['description']) && trim((string) $data['description']) !== ''
                     ? trim((string) $data['description'])
