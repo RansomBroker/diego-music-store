@@ -14,6 +14,7 @@ use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
+use Filament\Forms\Components\Radio;
 use Filament\Notifications\Notification;
 use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
@@ -24,6 +25,7 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
+use Illuminate\Support\LazyCollection;
 
 class ProductsTable
 {
@@ -461,10 +463,26 @@ class ProductsTable
                         ->color('warning')
                         ->requiresConfirmation()
                         ->modalHeading('Matikan Diskon Manual POS')
-                        ->modalDescription('Diskon manual POS akan dimatikan untuk semua produk terpilih hanya pada cabang aktif.')
+                        ->modalDescription('Diskon manual POS akan dimatikan hanya pada cabang aktif.')
+                        ->chunkSelectedRecords(200)
+                        ->form(function ($livewire): array {
+                            $selectedCount = $livewire->getSelectedTableRecordsQuery(shouldFetchSelectedRecords: false)->count();
+                            $allFilteredCount = $livewire->getFilteredTableQuery()->count();
+
+                            return [
+                                Radio::make('scope')
+                                    ->label('Cakupan Produk')
+                                    ->options([
+                                        'selected' => "Hanya produk terpilih saat ini ({$selectedCount} varian)",
+                                        'all_filtered' => "Semua produk di semua halaman sesuai filter aktif ({$allFilteredCount} varian)",
+                                    ])
+                                    ->default('selected')
+                                    ->required(),
+                            ];
+                        })
                         ->deselectRecordsAfterCompletion()
                         ->visible(fn (): bool => PermissionHelper::canAccessBackofficeFeature(auth()->user(), 'bo.products.edit'))
-                        ->action(function (Collection $records): void {
+                        ->action(function (Collection | LazyCollection $records, array $data, $livewire): void {
                             abort_unless(PermissionHelper::canAccessBackofficeFeature(auth()->user(), 'bo.products.edit'), 403);
                             $branchId = (int) (auth()->check() ? BranchHelper::getActiveBranchId() : 0);
                             if ($branchId <= 0) {
@@ -476,7 +494,10 @@ class ProductsTable
                                 return;
                             }
 
-                            $count = app(\App\Actions\Product\BulkSetManualDiscount::class)->execute($records, $branchId, false);
+                            $action = app(\App\Actions\Product\BulkSetManualDiscount::class);
+                            $count = ($data['scope'] ?? 'selected') === 'all_filtered'
+                                ? $action->executeForQuery($livewire->getFilteredTableQuery(), $branchId, false)
+                                : $action->execute($records, $branchId, false);
 
                             Notification::make()
                                 ->title('Diskon Manual Dimatikan')
