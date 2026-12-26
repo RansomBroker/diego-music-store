@@ -2,8 +2,11 @@
 
 namespace App\Actions\Branch;
 
+use App\Actions\OperationalType\ResolveOrCreateOperationalExpenseAccount;
+use App\Models\Account;
 use App\Models\Branch;
 use App\Models\DiscountEvent;
+use App\Models\OperationalType;
 use App\Models\PricingTier;
 use App\Models\SaleCategory;
 use App\Models\ProductVariant;
@@ -137,6 +140,56 @@ class CreateBranch
                 );
             }
             SaleCategory::forgetBranchCache((int) $branch->id);
+
+            // 4c-2. Clone branch-isolated operational master data (OperationalType incl. isolated branch COA accounts)
+            $templateOpBranchId = Branch::query()
+                ->where('id', '!=', $branch->id)
+                ->whereHas('operationalTypes')
+                ->orderBy('id')
+                ->value('id');
+
+            if ($templateOpBranchId) {
+                $templateOpTypes = OperationalType::query()
+                    ->with('account')
+                    ->where('branch_id', $templateOpBranchId)
+                    ->orderBy('id')
+                    ->get();
+
+                $resolveExpenseAccount = app(ResolveOrCreateOperationalExpenseAccount::class);
+                foreach ($templateOpTypes as $templateOpType) {
+                    $targetAccount = null;
+                    if ($templateOpType->account && ! empty($templateOpType->account->code)) {
+                        $targetAccount = Account::query()
+                            ->where('branch_id', $branch->id)
+                            ->where('code', $templateOpType->account->code)
+                            ->where('is_header', false)
+                            ->first();
+                    }
+
+                    if (! $targetAccount && $templateOpType->account && ! empty($templateOpType->account->name)) {
+                        $targetAccount = $resolveExpenseAccount->execute(
+                            branchId: (int) $branch->id,
+                            newAccountName: $templateOpType->account->name,
+                        );
+                    }
+
+                    OperationalType::firstOrCreate(
+                        [
+                            'branch_id' => $branch->id,
+                            'code' => $templateOpType->code,
+                        ],
+                        [
+                            'name' => $templateOpType->name,
+                            'document_title' => $templateOpType->document_title ?: OperationalType::DEFAULT_DOCUMENT_TITLE,
+                            'account_id' => $targetAccount?->id,
+                            'is_active' => (bool) $templateOpType->is_active,
+                        ]
+                    );
+                }
+            } else {
+                OperationalType::ensureDefaultsForBranch((int) $branch->id);
+            }
+            OperationalType::forgetBranchCache((int) $branch->id);
 
             // 4d. Clone branch-isolated operational master data (DiscountEvent, cloned inactive for safety)
             $templateEventBranchId = Branch::query()

@@ -1,0 +1,134 @@
+{
+  "id": "TASK-007",
+  "affected_pages": [],
+  "test_evidence": [
+    {
+      "changed_files": [
+        "public/diego-music-store/app/Http/Controllers/POS/POSReceiptController.php",
+        "public/diego-music-store/app/Helpers/ReceiptFormatterHelper.php",
+        "public/diego-music-store/resources/views/pos/receipt.blade.php",
+        "public/diego-music-store/resources/views/pos/receipt-pdf.blade.php",
+        "public/diego-music-store/resources/views/pos/receipt-draft.blade.php",
+        "public/diego-music-store/tests/Feature/PosReceiptItemNotesTest.php"
+      ],
+      "test_summary": "./docker-artisan.sh test tests/Feature/PosReceiptItemNotesTest.php tests/Feature/SalesQuotationWorkflowTest.php tests/Feature/FrontOfficePriceCensorIsolationTest.php -> 13 passed (167 assertions).",
+      "impact_verified": [
+        {
+          "path": "Struk POS thermal/browser (/pos/receipt/{sale} - receipt.blade.php)",
+          "verified": true
+        },
+        {
+          "path": "Struk PDF WhatsApp/cetak (receipt-pdf.blade.php)",
+          "verified": true
+        },
+        {
+          "path": "Draft Bill / Large Bill / Invoice & invoice cetak (/pos/receipt-draft & /pos/receipt/{sale}?format=invoice - receipt-draft.blade.php)",
+          "verified": true
+        },
+        {
+          "path": "Direct Print ESC/POS raw-text (/pos/receipt/{sale}/raw-text - ReceiptFormatterHelper::formatThermalText)",
+          "verified": true
+        }
+      ],
+      "submitted_at": "2026-12-06T08:42:07.289525+00:00"
+    },
+    {
+      "changed_files": [
+        ".cgc/uat/TASK-007.mjs"
+      ],
+      "test_summary": "[Business-Flow UAT TASK-007] PASSED: 11/11 steps (34.02s) | COA/DB Checks: 2/2 passed | Kept for manual check (1): INV-20261208-0001 — Gitar (dengan Catatan) + Pick (tanpa catatan) | Deleted & rolled back (1) | Screenshots: 5 file(s)",
+      "impact_verified": [
+        {
+          "path": ".cgc/uat-evidence/TASK-007-01-struk-thermal-item-notes.png",
+          "verified": true,
+          "note": "1. Struk Thermal POS: Catatan: tampil 1x di bawah item bernote (bebas baris kosong & XSS escaped)"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-007-02-invoice-format-item-notes.png",
+          "verified": true,
+          "note": "2. Format Invoice Cetak: Catatan: tampil rapi 1x di baris item"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-007-03-draft-invoice-item-notes.png",
+          "verified": true,
+          "note": "3. Draft Invoice Sebelum Bayar: Catatan: tampil 1x untuk item bernote"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-007-04-transactions-detail-modal.png",
+          "verified": true,
+          "note": "4. Modal Detail Transaksi POS [UAT-KEEP] di /pos/transactions"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-007-05-pos-cart-item-notes.png",
+          "verified": true,
+          "note": "5. UI POS Kasir (/pos): Item di keranjang dengan input Catatan per Item"
+        }
+      ],
+      "submitted_at": "2026-12-08T10:49:30.381947+00:00"
+    },
+    {
+      "changed_files": [
+        ".cgc/uat/TASK-007.mjs"
+      ],
+      "test_summary": "[Business-Flow UAT TASK-007] PASSED: 11/11 steps (23.66s) | COA/DB Checks: 2/2 passed | Kept for manual check (1): INV-20261208-0001 — Gitar (dengan Catatan) + Pick (tanpa catatan) | Deleted & rolled back (1) | Screenshots: 5 file(s)",
+      "impact_verified": [
+        {
+          "path": ".cgc/uat-evidence/TASK-007-01-struk-thermal-item-notes.png",
+          "verified": true,
+          "note": "1. Struk Thermal POS: Catatan: tampil 1x di bawah item bernote (bebas baris kosong & XSS escaped)"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-007-02-invoice-format-item-notes.png",
+          "verified": true,
+          "note": "2. Format Invoice Cetak: Catatan: tampil rapi 1x di baris item"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-007-03-draft-invoice-item-notes.png",
+          "verified": true,
+          "note": "3. Draft Invoice Sebelum Bayar: Catatan: tampil 1x untuk item bernote"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-007-04-transactions-detail-modal.png",
+          "verified": true,
+          "note": "4. Modal Detail Transaksi POS [UAT-KEEP] di /pos/transactions"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-007-05-pos-cart-item-notes.png",
+          "verified": true,
+          "note": "5. UI POS Kasir (/pos): Item di keranjang dengan input Catatan per Item terisi"
+        }
+      ],
+      "submitted_at": "2026-12-08T10:50:30.955249+00:00"
+    }
+  ],
+  "checklist": [
+    {
+      "text": "Verifikasi `CreatePOSSale`, `UpdatePOSSale`, dan `WithDraftTransactions` meneruskan & menyimpan catatan per item (`sale_items.notes`) dari keranjang POS tanpa terpotong atau hilang.",
+      "done": true
+    },
+    {
+      "text": "Catatan per item (`$item->notes`) ditampilkan rapi di bawah baris item terkait pada **seluruh template struk/dokumen POS**:",
+      "done": true
+    },
+    {
+      "text": "Jika suatu item **tidak memiliki catatan** (`notes` null atau kosong/spasi), tidak ada baris kosong/label kosong yang tercetak (layout struk tetap rapat & rapi).",
+      "done": true
+    },
+    {
+      "text": "Teks catatan panjang ter-wrap rapi (`word-break` / multi-line) sehingga tidak merusak lebar kertas thermal 58mm/80mm maupun tabel PDF/A4, serta di-escape aman (anti-XSS).",
+      "done": true
+    },
+    {
+      "text": "Feature test lulus untuk cetak struk browser (`receipt`), PDF (`receipt-pdf`), dan draft (`receipt-draft`) dengan item yang memiliki catatan vs tanpa catatan.",
+      "done": true
+    }
+  ],
+  "revisions": [
+    {
+      "author": "ai",
+      "type": "status_note",
+      "message": "Mulai mengerjakan TASK-007: Menampilkan catatan per item (sale_items.notes) pada struk dan dokumen cetak POS.",
+      "created_at": "2026-12-06T08:40:00.825969+00:00"
+    }
+  ]
+}

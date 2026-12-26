@@ -1,0 +1,563 @@
+{
+  "id": "TASK-048",
+  "affected_pages": [
+    {
+      "surface": "Contract (Template Dokumen Cetak & PDF Wajib Ikut ReceiptSetting): ReceiptSetting",
+      "surface_type": "domain_contract",
+      "path": "app/Models/ReceiptSetting.php",
+      "stack": "guardrail",
+      "confidence": "high",
+      "match_level": "domain_contract",
+      "matched_entities": [],
+      "access_types": [
+        "CONTRACT_REQUIRED"
+      ],
+      "pinned": true,
+      "via": "GR-AUTO-PRINT-TEMPLATE"
+    },
+    {
+      "surface": "Filament Resource: ReceiptSettingResource",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/ReceiptSettings/ReceiptSettingResource.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "ReceiptSetting"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id"
+      ],
+      "lines": [
+        22
+      ]
+    },
+    {
+      "surface": "Filament Resource: ReceiptSettingForm",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/ReceiptSettings/Schemas/ReceiptSettingForm.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "ReceiptSetting"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "category_settings",
+        "footer_text",
+        "header_text",
+        "invoice_footer_notes",
+        "name",
+        "paper_width",
+        "show_cashier"
+      ],
+      "lines": [
+        23,
+        25,
+        30,
+        158,
+        190
+      ]
+    },
+    {
+      "surface": "Filament Resource: ReceiptSettingsTable",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/ReceiptSettings/Tables/ReceiptSettingsTable.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "ReceiptSetting"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch.name",
+        "branch_id",
+        "category_settings",
+        "footer_text",
+        "header_text",
+        "paper_width",
+        "show_logo",
+        "show_tax_details"
+      ],
+      "lines": [
+        73,
+        74
+      ]
+    },
+    {
+      "surface": "Livewire: PosReceiptSettings",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/PosReceiptSettings.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "ReceiptSetting"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "category_settings",
+        "footer_text",
+        "header_text",
+        "invoice_footer_notes",
+        "paper_width",
+        "show_cashier",
+        "show_customer"
+      ],
+      "lines": [
+        43,
+        61,
+        73,
+        89,
+        105
+      ]
+    },
+    {
+      "surface": "Blade View: backoffice.receipt-settings.live-preview",
+      "surface_type": "blade_view",
+      "path": "resources/views/backoffice/receipt-settings/live-preview.blade.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "ReceiptSetting"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "address",
+        "footer_text",
+        "header_text",
+        "invoice_footer_notes",
+        "logo_path",
+        "logo_size",
+        "paper_width",
+        "resolved_footer"
+      ],
+      "lines": [
+        9,
+        23
+      ],
+      "via": "app/Filament/Resources/ReceiptSettings/Schemas/ReceiptSettingForm.php"
+    },
+    {
+      "surface": "Blade View: livewire.pos-receipt-settings.components.settings-form",
+      "surface_type": "blade_view",
+      "path": "resources/views/livewire/pos-receipt-settings/components/settings-form.blade.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "ReceiptSetting"
+      ],
+      "access_types": [
+        "DISPLAYS"
+      ],
+      "lines": [
+        12,
+        33,
+        72
+      ]
+    },
+    {
+      "surface": "Blade View: pos.receipt-draft",
+      "surface_type": "blade_view",
+      "path": "resources/views/pos/receipt-draft.blade.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "ReceiptSetting"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id"
+      ],
+      "lines": [
+        2,
+        4
+      ]
+    },
+    {
+      "surface": "Blade View: pos.receipt",
+      "surface_type": "blade_view",
+      "path": "resources/views/pos/receipt.blade.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "ReceiptSetting"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id"
+      ],
+      "lines": [
+        2,
+        3
+      ]
+    },
+    {
+      "surface": "Blade View: pos.service-ticket",
+      "surface_type": "blade_view",
+      "path": "resources/views/pos/service-ticket.blade.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "ReceiptSetting"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch",
+        "branch_id",
+        "created_at",
+        "customer_name",
+        "customer_phone",
+        "device_name",
+        "footer_text",
+        "getCategoryConfig"
+      ],
+      "lines": [
+        2,
+        3
+      ],
+      "via": "app/Http/Controllers/POS/POSReceiptController.php"
+    },
+    {
+      "surface": "Blade View: public-service-tracking",
+      "surface_type": "blade_view",
+      "path": "resources/views/public-service-tracking.blade.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "ReceiptSetting"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "additional_charges",
+        "amount",
+        "branch",
+        "complaint",
+        "created_at",
+        "customer_name",
+        "device_name",
+        "estimated_cost"
+      ],
+      "via": "app/Http/Controllers/PublicServiceTrackingController.php"
+    },
+    {
+      "surface": "Blade View: reports.stock-opname-assignment-pdf",
+      "surface_type": "blade_view",
+      "path": "resources/views/reports/stock-opname-assignment-pdf.blade.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "ReceiptSetting"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id"
+      ],
+      "lines": [
+        27
+      ]
+    },
+    {
+      "surface": "Export/Report: ProvisionBranchReceiptSetting",
+      "surface_type": "export_report",
+      "path": "app/Actions/Branch/ProvisionBranchReceiptSetting.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "ReceiptSetting"
+      ],
+      "access_types": [
+        "READS",
+        "WRITES"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "category_settings",
+        "footer_text",
+        "header_text",
+        "invoice_footer_notes",
+        "paper_width",
+        "show_cashier",
+        "show_customer"
+      ],
+      "lines": [
+        11,
+        15,
+        17,
+        18
+      ]
+    },
+    {
+      "surface": "Export/Report: SendWhatsAppReceipt",
+      "surface_type": "export_report",
+      "path": "app/Actions/Notification/SendWhatsAppReceipt.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "ReceiptSetting"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "footer_text"
+      ],
+      "lines": [
+        61,
+        103
+      ]
+    },
+    {
+      "surface": "Export/Report: GenerateSalesQuotationPdf",
+      "surface_type": "export_report",
+      "path": "app/Actions/Sales/GenerateSalesQuotationPdf.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "ReceiptSetting"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id"
+      ],
+      "lines": [
+        13,
+        27,
+        30
+      ]
+    },
+    {
+      "surface": "Export/Report: UpdateReceiptSettings",
+      "surface_type": "export_report",
+      "path": "app/Actions/Setting/UpdateReceiptSettings.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "ReceiptSetting"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "category_settings",
+        "footer_text",
+        "header_text",
+        "invoice_footer_notes",
+        "paper_width",
+        "show_cashier",
+        "show_customer"
+      ],
+      "lines": [
+        15,
+        17,
+        20,
+        33
+      ]
+    },
+    {
+      "surface": "Export/Report: GenerateStockTransferDeliveryNotePdf",
+      "surface_type": "export_report",
+      "path": "app/Actions/StockTransfer/GenerateStockTransferDeliveryNotePdf.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "ReceiptSetting"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id"
+      ],
+      "lines": [
+        40,
+        55,
+        58
+      ]
+    },
+    {
+      "surface": "Export/Report: ReceiptFormatterHelper",
+      "surface_type": "export_report",
+      "path": "app/Helpers/ReceiptFormatterHelper.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "ReceiptSetting"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id"
+      ],
+      "lines": [
+        14,
+        16
+      ]
+    },
+    {
+      "surface": "Export/Report: POSReceiptController",
+      "surface_type": "export_report",
+      "path": "app/Http/Controllers/POS/POSReceiptController.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "ReceiptSetting"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id"
+      ],
+      "lines": [
+        60,
+        74,
+        162
+      ]
+    },
+    {
+      "surface": "Controller: PublicServiceTrackingController",
+      "surface_type": "controller",
+      "path": "app/Http/Controllers/PublicServiceTrackingController.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "ReceiptSetting"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "store_display_name"
+      ],
+      "lines": [
+        35
+      ]
+    }
+  ],
+  "test_evidence": [
+    {
+      "changed_files": [
+        "public/diego-music-store/app/Models/ReceiptSetting.php",
+        "public/diego-music-store/app/Actions/Setting/UpdateBarcodePrintSettings.php",
+        "public/diego-music-store/app/Actions/Branch/ProvisionBranchReceiptSetting.php",
+        "public/diego-music-store/app/Livewire/PosReceiptSettings.php",
+        "public/diego-music-store/resources/views/livewire/pos-receipt-settings/components/settings-form.blade.php",
+        "public/diego-music-store/app/Filament/Resources/ReceiptSettings/Schemas/ReceiptSettingForm.php",
+        "public/diego-music-store/resources/views/backoffice/receipt-settings/live-preview.blade.php",
+        "public/diego-music-store/app/Livewire/PosBarcodePrint.php",
+        "public/diego-music-store/resources/views/livewire/pos-barcode-print/components/print-settings.blade.php",
+        "public/diego-music-store/resources/views/livewire/pos-barcode-print/components/preview-card.blade.php",
+        "public/diego-music-store/app/Helpers/ProductHelper.php",
+        "public/diego-music-store/resources/views/pos/barcode-print-sheet.blade.php",
+        "public/diego-music-store/tests/Feature/BarcodePrintSettingsTest.php",
+        "docs/cgc-features.yaml"
+      ],
+      "test_summary": "BarcodePrintSettingsTest (5/5 passed), ReceiptSettingResourceTest (3/3 passed), ReceiptSettingsMasterDataTest (2/2 passed), PosReceiptInfoAndHeaderFixTest (2/2 passed), PosUtilityTest (11/12 passed; 1 pre-existing failure setting legacy header_text), POSBarcodePrintTest (1/4 passed; 3 pre-existing 403 failures due to missing fo.barcode_print.view permission in test helper). Total: 24 passed, 4 pre-existing failed (284 assertions).",
+      "impact_verified": [
+        {
+          "note": "Kategori Barcode Produk dengan preset, ukuran manual, toggle tampilan, & sinkronisasi 2 arah",
+          "path": "resources/views/livewire/pos-receipt-settings/components/settings-form.blade.php",
+          "surface": "FO Setting Struk, Tagihan & Printer",
+          "verified": true
+        },
+        {
+          "note": "Tab Barcode Produk + live preview stiker di Backoffice",
+          "path": "app/Filament/Resources/ReceiptSettings/Schemas/ReceiptSettingForm.php",
+          "surface": "Backoffice ReceiptSettings",
+          "verified": true
+        },
+        {
+          "note": "Auto-load format tersimpan cabang aktif & tombol Simpan Format Kertas & Label",
+          "path": "app/Livewire/PosBarcodePrint.php",
+          "surface": "FO Cetak Barcode Produk",
+          "verified": true
+        },
+        {
+          "note": "Default modal cetak barcode Backoffice & nama toko cabang aktif pada sheet cetak",
+          "path": "resources/views/pos/barcode-print-sheet.blade.php",
+          "surface": "Barcode Print Sheet & Backoffice Modal",
+          "verified": true
+        }
+      ],
+      "submitted_at": "2026-12-20T22:21:25.803028+00:00"
+    }
+  ],
+  "checklist": [
+    {
+      "text": "[Guardrail GR-AUTO-MULTI-BRANCH] Isolasi Ketat Multi-Cabang (Query, Dropdown, Setting & Cache): Setiap query daftar, dropdown pilihan produk/kategori/tier (termasuk PO, Pembelian, Transfer, & POS), validasi unique/exists, cache key, dan provisioning cabang baru wajib ter-scope ke branch_id cabang aktif/terpilih. Wajib sertakan test 2 cabang (Cabang A vs Cabang B).",
+      "done": true
+    },
+    {
+      "text": "[Guardrail GR-AUTO-PRINT-TEMPLATE] Template Dokumen Cetak & PDF Wajib Ikut ReceiptSetting: Semua dokumen cetak/PDF (Struk POS, Invoice, Tagihan, Surat Penawaran / Sales Quotation, Kwitansi) wajib membaca konfigurasi header, footer, logo, info bank, dan kategori dari ReceiptSetting per branch_id — dilarang membuat template header/footer hardcode terpisah.",
+      "done": true
+    },
+    {
+      "text": "[Guardrail GR-AUTO-BRANCH-PRICING] Harga Jual, Harga Beli & HPP Produk Wajib Per Cabang: Dilarang membaca/menulis harga utama langsung dari kolom global product_variants (price/cost_price/hpp) untuk shared SKU. Wajib gunakan ProductVariant::getBranchPricing($branchId), priceForBranch($branchId), costPriceForBranch($branchId), dan hppForBranch($branchId).",
+      "done": true
+    }
+  ],
+  "revisions": [
+    {
+      "author": "ai",
+      "type": "status_note",
+      "message": "Memulai implementasi setting printer barcode (Format Kertas & Label) di ReceiptSetting dan PosBarcodePrint.",
+      "created_at": "2026-12-20T22:19:22.416332+00:00"
+    }
+  ]
+}

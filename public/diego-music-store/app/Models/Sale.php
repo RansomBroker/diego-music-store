@@ -26,6 +26,9 @@ class Sale extends Model
         'change_amount',
         'payment_method',
         'status',
+        'is_operational_only',
+        'operational_purpose',
+        'operational_recipient',
         'created_by',
         'sale_category',
         'sale_category_id',
@@ -42,6 +45,7 @@ class Sale extends Model
         'grand_total' => 'integer',
         'paid_amount' => 'integer',
         'change_amount' => 'integer',
+        'is_operational_only' => 'boolean',
         'sale_category_id' => 'integer',
         'pricing_tier_id' => 'integer',
         'sales_quotation_id' => 'integer',
@@ -136,6 +140,19 @@ class Sale extends Model
         }
 
         return (string) ($this->sale_category ?: '-');
+    }
+
+    public function hasOperationalItems(): bool
+    {
+        if ($this->is_operational_only) {
+            return true;
+        }
+
+        if ($this->relationLoaded('items')) {
+            return $this->items->contains(fn (SaleItem $item) => $item->isOperational());
+        }
+
+        return $this->items()->whereNotNull('operational_type')->exists();
     }
 
     /**
@@ -267,6 +284,31 @@ class Sale extends Model
             : 'INV-' . $dateStr . '-';
 
         $lastSale = self::where('invoice_number', 'like', $prefix . '%')
+            ->orderBy('invoice_number', 'desc')
+            ->first();
+
+        $nextNumInt = $lastSale ? intval(substr($lastSale->invoice_number, -4)) + 1 : 1;
+        $candidate = $prefix . str_pad((string) $nextNumInt, 4, '0', STR_PAD_LEFT);
+
+        while (self::where('invoice_number', $candidate)->exists()) {
+            $nextNumInt++;
+            $candidate = $prefix . str_pad((string) $nextNumInt, 4, '0', STR_PAD_LEFT);
+        }
+
+        return $candidate;
+    }
+
+    public static function generateOperationalNumber(?int $branchId = null): string
+    {
+        $branchTag = self::resolveBranchInvoiceTag($branchId);
+        $dateStr = now()->format('Ymd');
+        $prefix = $branchTag !== ''
+            ? 'OPR-' . $branchTag . '-' . $dateStr . '-'
+            : 'OPR-' . $dateStr . '-';
+
+        $lastSale = self::query()
+            ->when($branchId, fn ($q) => $q->where('branch_id', $branchId))
+            ->where('invoice_number', 'like', $prefix . '%')
             ->orderBy('invoice_number', 'desc')
             ->first();
 

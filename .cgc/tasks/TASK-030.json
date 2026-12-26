@@ -1,0 +1,577 @@
+{
+  "id": "TASK-030",
+  "affected_pages": [
+    {
+      "surface": "Action/Service: EnsureBranchCoaAccounts",
+      "surface_type": "action_service",
+      "path": "app/Actions/Branch/EnsureBranchCoaAccounts.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "domain_contract",
+      "matched_entities": [
+        "Account"
+      ],
+      "access_types": [
+        "CONTRACT_REQUIRED",
+        "READS",
+        "WRITES"
+      ],
+      "matched_fields": [
+        "branch_id"
+      ],
+      "lines": [
+        64,
+        65,
+        103,
+        107
+      ],
+      "pinned": true,
+      "via": "GR-ACCOUNTING-COA-DYNAMIC"
+    },
+    {
+      "surface": "AccountHelper",
+      "surface_type": "php_module",
+      "path": "app/Helpers/AccountHelper.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "domain_contract",
+      "matched_entities": [
+        "Account"
+      ],
+      "access_types": [
+        "CONTRACT_REQUIRED",
+        "READS",
+        "WRITES"
+      ],
+      "matched_fields": [
+        "branch_id"
+      ],
+      "lines": [
+        59,
+        85,
+        94,
+        106,
+        124
+      ],
+      "pinned": true,
+      "via": "GR-ACCOUNTING-COA-DYNAMIC"
+    },
+    {
+      "surface": "Contract (Resolusi Akun COA Dinamis (Tanpa Hardcode Nama/ID Akun) & Jurnal Terisolasi Cabang): Account",
+      "surface_type": "domain_contract",
+      "path": "app/Models/Account.php",
+      "stack": "guardrail",
+      "confidence": "high",
+      "match_level": "domain_contract",
+      "matched_entities": [],
+      "access_types": [
+        "CONTRACT_REQUIRED"
+      ],
+      "pinned": true,
+      "via": "GR-ACCOUNTING-COA-DYNAMIC"
+    },
+    {
+      "surface": "Filament Page: PurchaseReport",
+      "surface_type": "filament_page",
+      "path": "app/Filament/Pages/Reports/PurchaseReport.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "PurchaseTransaction",
+        "Supplier"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "name",
+        "transaction_no"
+      ],
+      "lines": [
+        67,
+        160,
+        161,
+        162,
+        198
+      ]
+    },
+    {
+      "surface": "Filament Page: PurchaseReturnReport",
+      "surface_type": "filament_page",
+      "path": "app/Filament/Pages/Reports/PurchaseReturnReport.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "PurchaseReturn",
+        "Supplier"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "name",
+        "return_no",
+        "status"
+      ],
+      "lines": [
+        31,
+        67,
+        99,
+        177,
+        178
+      ]
+    },
+    {
+      "surface": "Filament Page: SupplierPaymentReport",
+      "surface_type": "filament_page",
+      "path": "app/Filament/Pages/Reports/SupplierPaymentReport.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Supplier",
+        "SupplierPayment"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "name",
+        "payment_no"
+      ],
+      "lines": [
+        32,
+        67,
+        156,
+        157,
+        158
+      ]
+    },
+    {
+      "surface": "Filament Resource: CashTransactionForm",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/CashTransactions/Schemas/CashTransactionForm.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Account"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "transaction_no"
+      ],
+      "lines": [
+        136
+      ]
+    },
+    {
+      "surface": "Filament Resource: DeliveryOrdersTable",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/DeliveryOrders/Tables/DeliveryOrdersTable.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "DeliveryOrder"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "do_number"
+      ],
+      "lines": [
+        81
+      ]
+    },
+    {
+      "surface": "Filament Page: ListPurchaseReturns",
+      "surface_type": "filament_page",
+      "path": "app/Filament/Resources/PurchaseReturns/Pages/ListPurchaseReturns.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Account",
+        "PurchaseTransaction"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "transaction_no"
+      ],
+      "lines": [
+        47,
+        75,
+        80,
+        109,
+        150
+      ]
+    },
+    {
+      "surface": "Filament Resource: PurchaseReturnsTable",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/PurchaseReturns/Tables/PurchaseReturnsTable.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Account",
+        "PurchaseReturn"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "classification",
+        "code",
+        "is_active",
+        "is_header",
+        "name",
+        "refund_account_id",
+        "return_no"
+      ],
+      "lines": [
+        109,
+        110,
+        122,
+        136,
+        138
+      ]
+    },
+    {
+      "surface": "Filament Resource: PurchaseTransactionForm",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/PurchaseTransactions/Schemas/PurchaseTransactionForm.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "ProductBranchStock",
+        "PurchaseOrder",
+        "Supplier"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "name",
+        "po_number",
+        "status"
+      ],
+      "lines": [
+        56,
+        66,
+        292,
+        293,
+        312
+      ]
+    },
+    {
+      "surface": "Filament Resource: SupplierPaymentForm",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/SupplierPayments/Schemas/SupplierPaymentForm.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "PurchaseTransaction",
+        "Supplier",
+        "SupplierPaymentItem"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "amount_due",
+        "amount_paid",
+        "branch_id",
+        "is_final_settlement",
+        "item_type",
+        "name",
+        "purchase_transaction_id",
+        "status"
+      ],
+      "lines": [
+        65,
+        165,
+        199,
+        213,
+        344
+      ]
+    },
+    {
+      "surface": "Livewire: POSDailyCash",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/POSDailyCash.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Account",
+        "CashTransaction"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "transaction_no"
+      ],
+      "lines": [
+        223,
+        240,
+        351,
+        531,
+        572
+      ]
+    },
+    {
+      "surface": "Blade View: backoffice.purchase-orders.print",
+      "surface_type": "blade_view",
+      "path": "resources/views/backoffice/purchase-orders/print.blade.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "PurchaseOrder"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "po_number"
+      ],
+      "lines": [
+        5,
+        155,
+        160,
+        165,
+        170
+      ],
+      "via": "app/Http/Controllers/BackOffice/PurchaseOrderPrintController.php"
+    },
+    {
+      "surface": "Blade View: filament.components.purchase-return-detail",
+      "surface_type": "blade_view",
+      "path": "resources/views/filament/components/purchase-return-detail.blade.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Account",
+        "PurchaseReturn"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "return_no"
+      ],
+      "via": "app/Filament/Resources/PurchaseReturns/Tables/PurchaseReturnsTable.php"
+    },
+    {
+      "surface": "Blade View: filament.components.purchase-return-partial-form",
+      "surface_type": "blade_view",
+      "path": "resources/views/filament/components/purchase-return-partial-form.blade.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Account",
+        "PurchaseReturn",
+        "PurchaseTransaction"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "transaction_no"
+      ],
+      "lines": [
+        3
+      ],
+      "via": "app/Filament/Resources/PurchaseReturns/Pages/ListPurchaseReturns.php"
+    },
+    {
+      "surface": "Blade View: filament.pages.reports.purchase-return-report",
+      "surface_type": "blade_view",
+      "path": "resources/views/filament/pages/reports/purchase-return-report.blade.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "PurchaseReturn",
+        "Supplier"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "by_type",
+        "entries",
+        "phone",
+        "return_no",
+        "supplier_name",
+        "total_amount",
+        "total_qty_returned",
+        "total_transactions"
+      ],
+      "lines": [
+        24,
+        31,
+        33,
+        37
+      ],
+      "via": "app/Filament/Pages/Reports/PurchaseReturnReport.php"
+    },
+    {
+      "surface": "Blade View: filament.pages.reports.supplier-payment-report",
+      "surface_type": "blade_view",
+      "path": "resources/views/filament/pages/reports/supplier-payment-report.blade.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Supplier",
+        "SupplierPayment"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "payment_no"
+      ],
+      "via": "app/Filament/Pages/Reports/SupplierPaymentReport.php"
+    },
+    {
+      "surface": "Export/Report: GenerateVendorLedgerReport",
+      "surface_type": "export_report",
+      "path": "app/Actions/Accounting/GenerateVendorLedgerReport.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "PurchaseTransaction",
+        "Supplier",
+        "SupplierPayment"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "name",
+        "payment_no",
+        "phone",
+        "status",
+        "transaction_no"
+      ],
+      "lines": [
+        15,
+        36,
+        51,
+        61,
+        73
+      ]
+    },
+    {
+      "surface": "Export/Report: GenerateAccountsPayableReport",
+      "surface_type": "export_report",
+      "path": "app/Actions/Procurement/GenerateAccountsPayableReport.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "PurchaseTransaction",
+        "Supplier"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "name",
+        "status",
+        "transaction_no"
+      ],
+      "lines": [
+        33,
+        35,
+        37,
+        183,
+        210
+      ]
+    }
+  ],
+  "test_evidence": [],
+  "checklist": [
+    {
+      "text": "**4 Laporan Pembelian & Hutang (Fix Bypass Konsolidasi):** `AccountsPayableReport`, `PurchaseReport`, `PurchaseReturnReport`, dan `SupplierPaymentReport` wajib men-lock `branch_id` (`required(fn () => !BranchHelper::canAccessAllBranches())`) dan memaksa clamp ke `BranchHelper::getActiveBranchId()` di `getReportDataProperty()` saat user non-global mengosongkan filter cabang (termasuk PDF/Excel export).",
+      "done": false
+    },
+    {
+      "text": "**Retur Pembelian (`PurchaseReturnsTable` & `ListPurchaseReturns`):** Modal Edit `refund_account_id` wajib memanggil `AccountHelper::cashAndBankQuery($activeBranchId)` beserta fallback query ter-scope `branch_id`, dan `ListPurchaseReturns` memverifikasi `PurchaseTransaction::where('branch_id', $activeBranchId)->findOrFail(...)` di sisi server.",
+      "done": false
+    },
+    {
+      "text": "**Delivery Order (`DeliveryOrderForm`):** Kunci `branch_id` ke cabang aktif (bukan `relationship('branch', 'name')` bebas) dan ubah validasi `do_number` menjadi `unique` per `branch_id`.",
+      "done": false
+    },
+    {
+      "text": "**Action DP PO (`PayPurchaseOrderDownPayment`):** Verifikasi `$bankAccount->branch_id === $po->branch_id` (atau resolve via `AccountHelper::resolveAccountForBranch`) sebelum posting jurnal DP PO.",
+      "done": false
+    },
+    {
+      "text": "**Composite Unique Constraint per Cabang:** Ubah unique global menjadi composite `(branch_id, ...)` untuk `purchase_orders.po_number`, `purchase_transactions.transaction_no`, `purchase_returns.return_no`, `supplier_payments.payment_no`, dan `delivery_orders.do_number`.",
+      "done": false
+    },
+    {
+      "text": "**Pemasangan Bertahap `BelongsToBranch`:** Pasang trait `BelongsToBranch` pada `PurchaseOrder`, `PurchaseTransaction`, `PurchaseReturn`, `SupplierPayment`, dan `DeliveryOrder`.",
+      "done": false
+    },
+    {
+      "text": "**Feature Test 2 Cabang (Cabang A vs Cabang B):** Lulus test otomatis untuk 4 laporan pembelian (termasuk skenario clear filter oleh user 1 cabang), Retur Pembelian, Delivery Order, dan `PayPurchaseOrderDownPayment`.",
+      "done": false
+    },
+    {
+      "text": "[Guardrail GR-AUTO-MULTI-BRANCH] Isolasi Ketat Multi-Cabang (Query, Dropdown, Setting & Cache): Setiap query daftar, dropdown pilihan produk/kategori/tier (termasuk PO, Pembelian, Transfer, & POS), validasi unique/exists, cache key, dan provisioning cabang baru wajib ter-scope ke branch_id cabang aktif/terpilih. Wajib sertakan test 2 cabang (Cabang A vs Cabang B).",
+      "done": false
+    },
+    {
+      "text": "[Guardrail GR-ACCOUNTING-COA-DYNAMIC] Resolusi Akun COA Dinamis (Tanpa Hardcode Nama/ID Akun) & Jurnal Terisolasi Cabang: Dilarang keras lookup akun COA berdasarkan nama string mentah (Account::where('name', ...)) atau hardcode account_id angka. Wajib resolve akun per branch_id berurutan via: (1) FK/setting entitas (Branch/PaymentMethod/Product/Supplier/EnsureBranchCoaAccounts), (2) AccountHelper::findByCode($code, $branchId), atau (3) classification/account_subtype dengan is_header=false. Setiap jurnal wajib balanced (debit == credit), ter-scope branch_id, dan menghormati MonthlyClosing.",
+      "done": false
+    },
+    {
+      "text": "[Guardrail GR-AUTO-BRANCH-PRICING] Harga Jual, Harga Beli & HPP Produk Wajib Per Cabang: Dilarang membaca/menulis harga utama langsung dari kolom global product_variants (price/cost_price/hpp) untuk shared SKU. Wajib gunakan ProductVariant::getBranchPricing($branchId), priceForBranch($branchId), costPriceForBranch($branchId), dan hppForBranch($branchId).",
+      "done": false
+    }
+  ],
+  "revisions": []
+}

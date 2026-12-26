@@ -1,0 +1,853 @@
+{
+  "id": "TASK-014",
+  "affected_pages": [
+    {
+      "surface": "Filament Resource: StockTransferResource",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/StockTransferResource.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "ProductBranchStock",
+        "ProductVariant"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_product_name",
+        "is_active",
+        "name"
+      ],
+      "lines": [
+        129,
+        150,
+        162,
+        167,
+        191
+      ]
+    },
+    {
+      "surface": "Action/Service: CreateProduct",
+      "surface_type": "action_service",
+      "path": "app/Actions/Product/CreateProduct.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Product",
+        "ProductBranchPrice",
+        "ProductBranchStock",
+        "ProductBundle",
+        "ProductVariant"
+      ],
+      "access_types": [
+        "READS",
+        "WRITES"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "branch_product_name",
+        "child_variant_id",
+        "cost_price",
+        "discount_type",
+        "discount_value",
+        "hpp",
+        "is_active"
+      ],
+      "lines": [
+        3,
+        26,
+        28,
+        31,
+        32
+      ]
+    },
+    {
+      "surface": "Action/Service: DuplicateProduct",
+      "surface_type": "action_service",
+      "path": "app/Actions/Product/DuplicateProduct.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Product",
+        "ProductBranchStock",
+        "ProductBundle"
+      ],
+      "access_types": [
+        "READS",
+        "WRITES"
+      ],
+      "matched_fields": [
+        "branch_product_name",
+        "name",
+        "parent_variant_id"
+      ],
+      "lines": [
+        3,
+        20,
+        22,
+        24,
+        46
+      ]
+    },
+    {
+      "surface": "Action/Service: ImportProducts",
+      "surface_type": "action_service",
+      "path": "app/Actions/Product/ImportProducts.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Product",
+        "ProductBranchPrice",
+        "ProductBranchStock",
+        "ProductVariant"
+      ],
+      "access_types": [
+        "READS",
+        "WRITES"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "branch_product_name",
+        "cost_price",
+        "discount_type",
+        "discount_value",
+        "hpp",
+        "is_active",
+        "name"
+      ],
+      "lines": [
+        3,
+        27,
+        60,
+        265,
+        471
+      ]
+    },
+    {
+      "surface": "Action/Service: RestoreBranchPricesFromExcel",
+      "surface_type": "action_service",
+      "path": "app/Actions/Product/RestoreBranchPricesFromExcel.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "ProductBranchPrice",
+        "ProductBranchStock"
+      ],
+      "access_types": [
+        "READS",
+        "WRITES"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "branch_product_name",
+        "cost_price",
+        "discount_type",
+        "discount_value",
+        "hpp",
+        "price",
+        "product_variant_id"
+      ],
+      "lines": [
+        76,
+        210,
+        227,
+        343,
+        344
+      ]
+    },
+    {
+      "surface": "Action/Service: AnalyzeStockTransferItemSkuConflict",
+      "surface_type": "action_service",
+      "path": "app/Actions/StockTransfer/AnalyzeStockTransferItemSkuConflict.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "ProductBranchStock"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_product_name"
+      ],
+      "lines": [
+        47,
+        58
+      ]
+    },
+    {
+      "surface": "Action/Service: ResolveStockTransferSkuConflict",
+      "surface_type": "action_service",
+      "path": "app/Actions/StockTransfer/ResolveStockTransferSkuConflict.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Product",
+        "ProductBranchPrice",
+        "ProductBranchStock",
+        "ProductVariant"
+      ],
+      "access_types": [
+        "READS",
+        "WRITES"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "branch_product_name",
+        "cost_price",
+        "discount_type",
+        "discount_value",
+        "hpp",
+        "is_active",
+        "name"
+      ],
+      "lines": [
+        43,
+        54,
+        108,
+        122,
+        134
+      ]
+    },
+    {
+      "surface": "Filament Page: EndingInventoryReport",
+      "surface_type": "filament_page",
+      "path": "app/Filament/Pages/Reports/EndingInventoryReport.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "Product"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "name"
+      ],
+      "lines": [
+        88
+      ]
+    },
+    {
+      "surface": "Filament Page: StockListReport",
+      "surface_type": "filament_page",
+      "path": "app/Filament/Pages/Reports/StockListReport.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "Product"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "name"
+      ],
+      "lines": [
+        78
+      ]
+    },
+    {
+      "surface": "Filament Page: StockMovementReport",
+      "surface_type": "filament_page",
+      "path": "app/Filament/Pages/Reports/StockMovementReport.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "Product"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "name"
+      ],
+      "lines": [
+        82
+      ]
+    },
+    {
+      "surface": "Filament Resource: DeliveryOrderForm",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/DeliveryOrders/Schemas/DeliveryOrderForm.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "Product",
+        "ProductVariant"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "is_active",
+        "name"
+      ],
+      "lines": [
+        88,
+        89,
+        105
+      ]
+    },
+    {
+      "surface": "Filament Resource: FocusProductResource",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/FocusProductResource.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "FocusProduct",
+        "ProductBranchStock"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "active_from",
+        "active_until",
+        "branch_id",
+        "dismissal_note",
+        "focus_number",
+        "focused_at",
+        "hpp",
+        "note"
+      ],
+      "lines": [
+        44,
+        68,
+        85,
+        86,
+        96
+      ]
+    },
+    {
+      "surface": "Filament Page: ListFocusProducts",
+      "surface_type": "filament_page",
+      "path": "app/Filament/Resources/FocusProductResource/Pages/ListFocusProducts.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "FocusProduct",
+        "FocusProductRecommendation",
+        "ProductVariant"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "active_until",
+        "branch_id",
+        "focus_number",
+        "name",
+        "note",
+        "product_variant_id",
+        "reason",
+        "status"
+      ],
+      "lines": [
+        31,
+        35,
+        40,
+        45,
+        50
+      ]
+    },
+    {
+      "surface": "Filament Page: ManageRecommendations",
+      "surface_type": "filament_page",
+      "path": "app/Filament/Resources/FocusProductResource/Pages/ManageRecommendations.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "FocusProduct",
+        "FocusProductRecommendation"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "active_until",
+        "aging_days",
+        "current_stock",
+        "note",
+        "reason",
+        "recent_sales_qty",
+        "score",
+        "status"
+      ],
+      "lines": [
+        53,
+        55,
+        85,
+        101,
+        118
+      ]
+    },
+    {
+      "surface": "Filament Page: ViewFocusProduct",
+      "surface_type": "filament_page",
+      "path": "app/Filament/Resources/FocusProductResource/Pages/ViewFocusProduct.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "FocusProduct"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "active_until",
+        "dismissal_note",
+        "resolution_note",
+        "status"
+      ],
+      "lines": [
+        22
+      ]
+    },
+    {
+      "surface": "Filament Resource: InventoryMutationForm",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/InventoryMutations/Schemas/InventoryMutationForm.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "Product",
+        "ProductVariant"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "name"
+      ],
+      "lines": [
+        94,
+        95,
+        111,
+        118,
+        119
+      ]
+    },
+    {
+      "surface": "Filament Resource: ProductResource",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/Products/ProductResource.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "ProductVariant"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id"
+      ],
+      "lines": [
+        24
+      ]
+    },
+    {
+      "surface": "Filament Resource: ProductForm",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/Products/Schemas/ProductForm.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "Product",
+        "ProductVariant"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "is_active",
+        "name"
+      ],
+      "lines": [
+        51,
+        73,
+        104,
+        108,
+        174
+      ]
+    },
+    {
+      "surface": "Filament Resource: ProductsTable",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/Products/Tables/ProductsTable.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "Product"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "is_active",
+        "name"
+      ],
+      "lines": [
+        184,
+        199
+      ]
+    },
+    {
+      "surface": "Filament Resource: PurchaseOrderForm",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/PurchaseOrders/Schemas/PurchaseOrderForm.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "Product",
+        "ProductVariant"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "is_active",
+        "name"
+      ],
+      "lines": [
+        278,
+        279,
+        292,
+        297,
+        298
+      ]
+    }
+  ],
+  "test_evidence": [
+    {
+      "changed_files": [
+        "public/diego-music-store/app/Actions/Product/DuplicateProduct.php",
+        "public/diego-music-store/app/Actions/Product/ToggleProductVariantActive.php",
+        "public/diego-music-store/app/Notifications/ProductAvailableNotification.php",
+        "public/diego-music-store/app/Filament/Resources/Products/Tables/ProductsTable.php",
+        "public/diego-music-store/tests/Feature/DuplicateProductBranchIsolationTest.php"
+      ],
+      "test_summary": "./docker-artisan.sh test tests/Feature/DuplicateProductBranchIsolationTest.php -> 2 passed (27 assertions), 0 failures.",
+      "impact_verified": [
+        {
+          "note": "Modal Copy Produk BO kini punya input Nama Produk (default - Copy) & status awal non-aktif; switch Aktif/Non-Aktif memakai ToggleProductVariantActive (kirim notif Produk Tersedia hanya saat false -> true ke cabang terkait); kolom Diskon per cabang tampil di sebelah kanan SKU.",
+          "path": "public/diego-music-store/app/Filament/Resources/Products/Tables/ProductsTable.php",
+          "surface": "Backoffice Products Table & Duplicate/Toggle Actions",
+          "verified": true
+        }
+      ],
+      "submitted_at": "2026-12-08T02:17:43.161177+00:00"
+    },
+    {
+      "changed_files": [
+        ".cgc/uat/TASK-014.mjs"
+      ],
+      "test_summary": "[Business-Flow UAT TASK-014] FAILED: 5/6 steps (12.0s) | COA/DB Checks: 1/1 passed | Kept for manual check (1): [UAT-KEEP][TASK-014] Gitar Hasil Copy Custom (DMS-P-2261) | Deleted & rolled back (1) | Screenshots: 1 file(s)",
+      "impact_verified": [
+        {
+          "path": ".cgc/uat-evidence/TASK-014-01-products-table-diskon-copy.png",
+          "verified": false,
+          "note": "1. Tabel Produk BO: Kolom Diskon & Produk [UAT-KEEP] hasil copy tampil"
+        }
+      ],
+      "submitted_at": "2026-12-08T04:42:33.060651+00:00"
+    },
+    {
+      "changed_files": [
+        ".cgc/uat/TASK-014.mjs"
+      ],
+      "test_summary": "[Business-Flow UAT TASK-014] FAILED: 5/6 steps (20.98s) | COA/DB Checks: 1/1 passed | Kept for manual check (1): [UAT-KEEP][TASK-014] Gitar Hasil Copy Custom (DMS-P-2263) | Deleted & rolled back (1) | Screenshots: 1 file(s)",
+      "impact_verified": [
+        {
+          "path": ".cgc/uat-evidence/TASK-014-01-products-table-diskon-copy.png",
+          "verified": false,
+          "note": "1. Tabel Produk BO: Kolom Diskon & Produk [UAT-KEEP] hasil copy tampil"
+        }
+      ],
+      "submitted_at": "2026-12-08T04:43:09.505004+00:00"
+    },
+    {
+      "changed_files": [
+        ".cgc/uat/TASK-014.mjs"
+      ],
+      "test_summary": "[Business-Flow UAT TASK-014] FAILED: 5/6 steps (21.29s) | COA/DB Checks: 1/1 passed | Kept for manual check (1): [UAT-KEEP][TASK-014] Gitar Hasil Copy Custom (DMS-P-2265) | Deleted & rolled back (1) | Screenshots: 1 file(s)",
+      "impact_verified": [
+        {
+          "path": ".cgc/uat-evidence/TASK-014-01-products-table-diskon-copy.png",
+          "verified": false,
+          "note": "1. Tabel Produk BO: Kolom Diskon (12%) & Produk [UAT-KEEP] hasil copy tampil"
+        }
+      ],
+      "submitted_at": "2026-12-08T04:44:00.202234+00:00"
+    },
+    {
+      "changed_files": [
+        ".cgc/uat/TASK-014.mjs"
+      ],
+      "test_summary": "[Business-Flow UAT TASK-014] PASSED: 7/7 steps (12.02s) | COA/DB Checks: 1/1 passed | Kept for manual check (1): [UAT-KEEP][TASK-014] Gitar Hasil Copy Custom (DMS-P-2267) | Deleted & rolled back (1) | Screenshots: 1 file(s)",
+      "impact_verified": [
+        {
+          "path": ".cgc/uat-evidence/TASK-014-01-products-table-diskon-copy.png",
+          "verified": true,
+          "note": "1. Tabel Produk BO: Kolom Diskon (12%) & Produk [UAT-KEEP] hasil copy tampil"
+        }
+      ],
+      "submitted_at": "2026-12-08T04:44:30.866213+00:00"
+    },
+    {
+      "changed_files": [
+        ".cgc/uat/TASK-014.mjs"
+      ],
+      "test_summary": "[Business-Flow UAT TASK-014] FAILED: 2/2 steps (28.2s)",
+      "impact_verified": [],
+      "submitted_at": "2026-12-08T10:55:43.078631+00:00"
+    },
+    {
+      "changed_files": [
+        ".cgc/uat/TASK-014.mjs"
+      ],
+      "test_summary": "[Business-Flow UAT TASK-014] FAILED: 3/3 steps (49.1s) | Screenshots: 1 file(s)",
+      "impact_verified": [
+        {
+          "path": ".cgc/uat-evidence/TASK-014-01-bo-copy-product-modal.png",
+          "verified": false,
+          "note": "1. Modal Copy Produk BO: Edit Nama Produk Baru [UAT-KEEP]"
+        }
+      ],
+      "submitted_at": "2026-12-08T10:57:13.202021+00:00"
+    },
+    {
+      "changed_files": [
+        ".cgc/uat/TASK-014.mjs"
+      ],
+      "test_summary": "[Business-Flow UAT TASK-014] FAILED: 4/5 steps (25.68s) | Screenshots: 3 file(s)",
+      "impact_verified": [
+        {
+          "path": ".cgc/uat-evidence/TASK-014-01-bo-copy-product-modal.png",
+          "verified": false,
+          "note": "1. Modal Copy Produk BO: Edit Nama Produk Baru [UAT-KEEP]"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-014-02-bo-copied-inactive-with-discount.png",
+          "verified": false,
+          "note": "2. Tabel Produk BO: Hasil Copy tampil Non-Aktif (OFF) + Kolom Diskon 12%"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-014-03-bo-toggled-active.png",
+          "verified": false,
+          "note": "3. Tabel Produk BO: Switch Aktif diubah ON -> terbit notifikasi Produk Tersedia"
+        }
+      ],
+      "submitted_at": "2026-12-08T10:58:27.829573+00:00"
+    },
+    {
+      "changed_files": [
+        ".cgc/uat/TASK-014.mjs"
+      ],
+      "test_summary": "[Business-Flow UAT TASK-014] FAILED: 5/5 steps (39.05s) | COA/DB Checks: 1/1 passed | Screenshots: 3 file(s)",
+      "impact_verified": [
+        {
+          "path": ".cgc/uat-evidence/TASK-014-01-bo-copy-product-modal.png",
+          "verified": false,
+          "note": "1. Modal Copy Produk BO: Edit Nama Produk Baru [UAT-KEEP]"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-014-02-bo-copied-inactive-with-discount.png",
+          "verified": false,
+          "note": "2. Tabel Produk BO: Hasil Copy tampil Non-Aktif (OFF) + Kolom Diskon 12%"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-014-03-bo-toggled-active.png",
+          "verified": false,
+          "note": "3. Tabel Produk BO: Switch Aktif diubah ON -> terbit notifikasi Produk Tersedia"
+        }
+      ],
+      "submitted_at": "2026-12-08T11:00:43.166024+00:00"
+    },
+    {
+      "changed_files": [
+        ".cgc/uat/TASK-014.mjs"
+      ],
+      "test_summary": "[Business-Flow UAT TASK-014] FAILED: 5/5 steps (46.89s) | COA/DB Checks: 1/1 passed | Screenshots: 3 file(s)",
+      "impact_verified": [
+        {
+          "path": ".cgc/uat-evidence/TASK-014-01-bo-copy-product-modal.png",
+          "verified": false,
+          "note": "1. Modal Copy Produk BO: Edit Nama Produk Baru [UAT-KEEP]"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-014-02-bo-copied-inactive-with-discount.png",
+          "verified": false,
+          "note": "2. Tabel Produk BO: Hasil Copy tampil Non-Aktif (OFF) + Kolom Diskon 12%"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-014-03-bo-toggled-active.png",
+          "verified": false,
+          "note": "3. Tabel Produk BO: Switch Aktif diubah ON -> terbit notifikasi Produk Tersedia"
+        }
+      ],
+      "submitted_at": "2026-12-08T11:01:51.795601+00:00"
+    },
+    {
+      "changed_files": [
+        ".cgc/uat/TASK-014.mjs"
+      ],
+      "test_summary": "[Business-Flow UAT TASK-014] FAILED: 6/6 steps (74.8s) | COA/DB Checks: 2/2 passed | Kept for manual check (1): [UAT-KEEP][TASK-014] Gitar Hasil Copy Custom (DMS-P-2275) | Deleted & rolled back (1) | Screenshots: 3 file(s)",
+      "impact_verified": [
+        {
+          "path": ".cgc/uat-evidence/TASK-014-01-bo-copy-product-modal.png",
+          "verified": false,
+          "note": "1. Modal Copy Produk BO: Edit Nama Produk Baru [UAT-KEEP]"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-014-02-bo-copied-inactive-with-discount.png",
+          "verified": false,
+          "note": "2. Tabel Produk BO: Hasil Copy tampil Non-Aktif (OFF) + Kolom Diskon 12%"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-014-03-bo-toggled-active.png",
+          "verified": false,
+          "note": "3. Tabel Produk BO: Switch Aktif diubah ON -> terbit notifikasi Produk Tersedia"
+        }
+      ],
+      "submitted_at": "2026-12-08T11:04:30.775193+00:00"
+    },
+    {
+      "changed_files": [
+        ".cgc/uat/TASK-014.mjs"
+      ],
+      "test_summary": "[Business-Flow UAT TASK-014] PASSED: 8/8 steps (43.08s) | COA/DB Checks: 2/2 passed | Kept for manual check (1): [UAT-KEEP][TASK-014] Gitar Hasil Copy Custom (DMS-P-2277) | Deleted & rolled back (1) | Screenshots: 4 file(s)",
+      "impact_verified": [
+        {
+          "path": ".cgc/uat-evidence/TASK-014-01-bo-copy-product-modal.png",
+          "verified": true,
+          "note": "1. Modal Copy Produk BO: Edit Nama Produk Baru [UAT-KEEP]"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-014-02-bo-copied-inactive-with-discount.png",
+          "verified": true,
+          "note": "2. Tabel Produk BO: Hasil Copy tampil Non-Aktif (OFF) + Kolom Diskon 12%"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-014-03-bo-toggled-active.png",
+          "verified": true,
+          "note": "3. Tabel Produk BO: Switch Aktif diubah ON -> terbit notifikasi Produk Tersedia"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-014-04-fo-notif-produk-tersedia.png",
+          "verified": true,
+          "note": "4. FO Notification Drawer tab Produk: notifikasi Produk Tersedia tampil nyata"
+        }
+      ],
+      "submitted_at": "2026-12-08T11:05:41.608413+00:00"
+    },
+    {
+      "changed_files": [
+        ".cgc/uat/TASK-014.mjs"
+      ],
+      "test_summary": "[Business-Flow UAT TASK-014] PASSED: 9/9 steps (48.5s) | COA/DB Checks: 3/3 passed | Kept for manual check (1): [UAT-KEEP][TASK-014] Gitar Hasil Copy Custom (DMS-P-2279) | Deleted & rolled back (1) | Screenshots: 5 file(s)",
+      "impact_verified": [
+        {
+          "path": ".cgc/uat-evidence/TASK-014-01-bo-copy-product-modal.png",
+          "verified": true,
+          "note": "1. Modal Copy Produk BO: Edit Nama Produk Baru [UAT-KEEP]"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-014-02-bo-copied-inactive-with-discount.png",
+          "verified": true,
+          "note": "2. Tabel Produk BO: Hasil Copy tampil Non-Aktif (OFF) + Kolom Diskon 12%"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-014-03-bo-toggled-active.png",
+          "verified": true,
+          "note": "3. Tabel Produk BO: Switch Aktif diubah ON -> terbit notifikasi Produk Tersedia"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-014-04-bo-noncopy-reactivated.png",
+          "verified": true,
+          "note": "4. BO Produk Reguler (Non-Copy): Dinonaktifkan lalu diaktifkan lagi -> kirim notifikasi"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-014-05-fo-notif-produk-tersedia.png",
+          "verified": true,
+          "note": "5. FO Notification Drawer tab Produk: notifikasi Produk Tersedia tampil untuk produk Copy & Non-Copy"
+        }
+      ],
+      "submitted_at": "2026-12-08T11:08:52.978942+00:00"
+    }
+  ],
+  "checklist": [
+    {
+      "text": "Pada modal konfirmasi **Copy Produk** di Backoffice (`ProductsTable`), tersedia input **Nama Produk Baru** dengan nilai default `\"{nama produk} - Copy\"` yang bisa langsung diedit user sebelum klik konfirmasi.",
+      "done": true
+    },
+    {
+      "text": "`DuplicateProduct` menggunakan nama hasil input user untuk `products.name` dan `product_branch_stocks.branch_product_name`, serta menyimpan produk & seluruh varian hasil copy dalam status **tidak aktif (`is_active = false`)**.",
+      "done": true
+    },
+    {
+      "text": "Perubahan switch `is_active` di `ProductsTable` dijalankan melalui Action `App\\Actions\\Product\\ToggleProductVariantActive`.",
+      "done": true
+    },
+    {
+      "text": "Saat switch berubah dari **Aktif -> Tidak Aktif** (`true -> false`), **tidak** ada notifikasi yang dikirim.",
+      "done": true
+    },
+    {
+      "text": "Saat switch berubah dari **Tidak Aktif -> Aktif** (`false -> true`), sistem otomatis mengirim notifikasi **Produk Tersedia** (`type: 'produk'`, muncul di Notification Drawer tab Produk) ke user aktif pada cabang aktif produk tersebut (terisolasi per cabang) dan memastikan parent `products.is_active` ikut aktif.",
+      "done": true
+    },
+    {
+      "text": "Di sebelah kanan kolom **SKU** pada `ProductsTable`, ditampilkan kolom **Diskon** yang membaca `discount_value` & `discount_type` milik cabang aktif via `ProductVariant::getBranchPricing($branchId)` (format `%` jika `percent`, `FormatHelper::rupiah()` jika `fixed`, dan `-` jika 0).",
+      "done": true
+    },
+    {
+      "text": "Feature test 2 cabang (Cabang A vs Cabang B) memverifikasi custom name copy, status default non-aktif, notifikasi transisi `false -> true`, serta tampilan diskon terisolasi per cabang lulus 100%.",
+      "done": true
+    }
+  ],
+  "revisions": [
+    {
+      "author": "ai",
+      "type": "revision",
+      "message": "Tambahkan kolom informasi Diskon (per cabang aktif dari getBranchPricing) di sebelah kanan kolom SKU pada tabel list Produk Backoffice (ProductsTable.php).",
+      "created_at": "2026-12-08T01:51:27.593957+00:00"
+    }
+  ]
+}

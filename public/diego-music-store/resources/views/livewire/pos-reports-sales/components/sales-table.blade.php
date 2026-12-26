@@ -72,7 +72,7 @@
                                 <x-pos.table.td rowspan="{{ $item['rowspan'] }}" class="font-bold text-slate-900 dark:text-white whitespace-nowrap border-r border-slate-400 dark:border-slate-600 align-top">
                                     {{ $item['customer_name'] }}
                                 </x-pos.table.td>
-                                <x-pos.table.td rowspan="{{ $item['rowspan'] }}" class="font-bold text-slate-800 dark:text-slate-200 italic whitespace-nowrap border-r border-slate-400 dark:border-slate-600 align-top">
+                                <x-pos.table.td rowspan="{{ $item['rowspan'] }}" class="font-bold text-slate-800 dark:text-slate-200 italic whitespace-normal border-r border-slate-400 dark:border-slate-600 align-top" style="min-width: 180px; max-width: 260px; overflow-wrap: anywhere;">
                                     {{ $item['notes'] }}
                                 </x-pos.table.td>
                                 <x-pos.table.td rowspan="{{ $item['rowspan'] }}" class="font-bold text-slate-900 dark:text-white whitespace-nowrap border-r border-slate-400 dark:border-slate-600 align-top">
@@ -86,8 +86,15 @@
                                 </x-pos.table.td>
                             @endif
                             <x-pos.table.td class="font-bold text-slate-800 dark:text-slate-200 whitespace-nowrap border-r border-slate-400 dark:border-slate-600">{{ $item['sku'] }}</x-pos.table.td>
-                            <x-pos.table.td class="font-bold text-slate-900 dark:text-white whitespace-nowrap border-r border-slate-400 dark:border-slate-600">
-                                <div>{{ $item['product_name'] }}</div>
+                            <x-pos.table.td class="font-bold text-slate-900 dark:text-white whitespace-normal border-r border-slate-400 dark:border-slate-600" style="min-width: 220px; max-width: 340px; overflow-wrap: anywhere;">
+                                <div>
+                                    {{ $item['product_name'] }}
+                                    @if (!empty($item['operational_type_label']))
+                                        <span class="ml-1 inline-flex items-center px-1.5 py-0.5 rounded bg-purple-100 dark:bg-purple-900/50 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-700 text-[10px] font-bold">
+                                            {{ $item['operational_type_label'] }}
+                                        </span>
+                                    @endif
+                                </div>
                                 @if (!empty($item['item_sales_rep_name']))
                                     <div class="mt-0.5 text-[11px] font-semibold text-indigo-600 dark:text-indigo-400">
                                         Sales : {{ $item['item_sales_rep_name'] }}
@@ -95,16 +102,32 @@
                                 @endif
                             </x-pos.table.td>
                             <x-pos.table.td class="text-center font-bold text-slate-900 dark:text-white whitespace-nowrap border-r border-slate-400 dark:border-slate-600">{{ $item['quantity'] }}</x-pos.table.td>
-                            <x-pos.table.td class="text-right font-bold text-slate-900 dark:text-white whitespace-nowrap border-r border-slate-400 dark:border-slate-600">{{ !empty($item['is_censored']) ? '****' : 'Rp ' . number_format($item['unit_price'], 0, ',', '.') }}</x-pos.table.td>
+                            <x-pos.table.td class="text-right font-bold text-slate-900 dark:text-white whitespace-nowrap border-r border-slate-400 dark:border-slate-600">
+                                @if (!empty($item['is_censored']))
+                                    ****
+                                @elseif (!empty($item['operational_type_label']))
+                                    <span class="line-through text-slate-400">Rp {{ number_format($item['unit_price'], 0, ',', '.') }}</span>
+                                @else
+                                    Rp {{ number_format($item['unit_price'], 0, ',', '.') }}
+                                @endif
+                            </x-pos.table.td>
                             <x-pos.table.td class="text-right font-bold text-rose-600 dark:text-rose-400 whitespace-nowrap border-r border-slate-400 dark:border-slate-600">{{ !empty($item['is_censored']) ? '****' : 'Rp ' . number_format($item['discount_amount'], 0, ',', '.') }}</x-pos.table.td>
                             @if (!empty($item['is_first_item']))
                                 <x-pos.table.td rowspan="{{ $item['rowspan'] }}" class="text-right font-bold text-blue-600 dark:text-blue-400 whitespace-nowrap border-r border-slate-400 dark:border-slate-600 align-top">
                                     {{ !empty($item['is_censored']) ? '****' : 'Rp ' . number_format($item['tax_amount'], 0, ',', '.') }}
                                 </x-pos.table.td>
                             @endif
-                            <x-pos.table.td class="text-right font-bold text-emerald-600 dark:text-emerald-400 whitespace-nowrap border-r border-slate-400 dark:border-slate-600">{{ !empty($item['is_censored']) ? '****' : 'Rp ' . number_format($item['subtotal'], 0, ',', '.') }}</x-pos.table.td>
+                            <x-pos.table.td data-keep-border-r="true" class="text-right font-bold {{ !empty($item['operational_type_label']) ? 'text-purple-600 dark:text-purple-400' : 'text-emerald-600 dark:text-emerald-400' }} whitespace-nowrap border-r border-slate-400 dark:border-slate-600">
+                                @if (!empty($item['is_censored']))
+                                    ****
+                                @elseif (!empty($item['operational_type_label']))
+                                    Rp 0
+                                @else
+                                    Rp {{ number_format($item['subtotal'], 0, ',', '.') }}
+                                @endif
+                            </x-pos.table.td>
                             @if (!empty($item['is_first_item']))
-                                <x-pos.table.td rowspan="{{ $item['rowspan'] }}" class="text-right font-extrabold text-emerald-700 dark:text-emerald-400 whitespace-nowrap align-top">
+                                <x-pos.table.td rowspan="{{ $item['rowspan'] }}" class="text-right font-extrabold text-emerald-700 dark:text-emerald-400 whitespace-nowrap border-l border-slate-400 dark:border-slate-600 align-top">
                                     {{ !empty($item['is_censored']) ? '****' : 'Rp ' . number_format($item['grand_total'] ?? $item['subtotal'], 0, ',', '.') }}
                                 </x-pos.table.td>
                             @endif

@@ -1,0 +1,624 @@
+{
+  "id": "TASK-040",
+  "affected_pages": [
+    {
+      "surface": "Contract (Resolusi Akun COA Dinamis (Tanpa Hardcode Nama/ID Akun) & Jurnal Terisolasi Cabang): EnsureBranchCoaAccounts",
+      "surface_type": "domain_contract",
+      "path": "app/Actions/Branch/EnsureBranchCoaAccounts.php",
+      "stack": "guardrail",
+      "confidence": "high",
+      "match_level": "domain_contract",
+      "matched_entities": [],
+      "access_types": [
+        "CONTRACT_REQUIRED"
+      ],
+      "pinned": true,
+      "via": "GR-ACCOUNTING-COA-DYNAMIC"
+    },
+    {
+      "surface": "Contract (Resolusi Akun COA Dinamis (Tanpa Hardcode Nama/ID Akun) & Jurnal Terisolasi Cabang): AccountHelper",
+      "surface_type": "domain_contract",
+      "path": "app/Helpers/AccountHelper.php",
+      "stack": "guardrail",
+      "confidence": "high",
+      "match_level": "domain_contract",
+      "matched_entities": [],
+      "access_types": [
+        "CONTRACT_REQUIRED"
+      ],
+      "pinned": true,
+      "via": "GR-ACCOUNTING-COA-DYNAMIC"
+    },
+    {
+      "surface": "Contract (Resolusi Akun COA Dinamis (Tanpa Hardcode Nama/ID Akun) & Jurnal Terisolasi Cabang): Account",
+      "surface_type": "domain_contract",
+      "path": "app/Models/Account.php",
+      "stack": "guardrail",
+      "confidence": "high",
+      "match_level": "domain_contract",
+      "matched_entities": [],
+      "access_types": [
+        "CONTRACT_REQUIRED"
+      ],
+      "pinned": true,
+      "via": "GR-ACCOUNTING-COA-DYNAMIC"
+    },
+    {
+      "surface": "Contract (Template Dokumen Cetak & PDF Wajib Ikut ReceiptSetting): ReceiptSetting",
+      "surface_type": "domain_contract",
+      "path": "app/Models/ReceiptSetting.php",
+      "stack": "guardrail",
+      "confidence": "high",
+      "match_level": "domain_contract",
+      "matched_entities": [],
+      "access_types": [
+        "CONTRACT_REQUIRED"
+      ],
+      "pinned": true,
+      "via": "GR-AUTO-PRINT-TEMPLATE"
+    },
+    {
+      "surface": "Blade View: backoffice.products.stock-movements-table",
+      "surface_type": "blade_view",
+      "path": "resources/views/backoffice/products/stock-movements-table.blade.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "PricingTier",
+        "StockMovement"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "hpp",
+        "unit_cost"
+      ],
+      "via": "app/Filament/Resources/Products/Schemas/ProductForm.php"
+    },
+    {
+      "surface": "Blade View: filament.focus-products.stock-tab",
+      "surface_type": "blade_view",
+      "path": "resources/views/filament/focus-products/stock-tab.blade.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "ProductBranchStock",
+        "Sale",
+        "SaleItem",
+        "StockMovement"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "hpp",
+        "unit_cost"
+      ],
+      "via": "app/Filament/Resources/FocusProductResource.php"
+    },
+    {
+      "surface": "Export/Report: GenerateStockMovementReport",
+      "surface_type": "export_report",
+      "path": "app/Actions/Inventory/GenerateStockMovementReport.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "StockMovement"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "hpp",
+        "unit_cost"
+      ],
+      "lines": [
+        37
+      ]
+    },
+    {
+      "surface": "Action/Service: SettleCustomerDeposit",
+      "surface_type": "action_service",
+      "path": "app/Actions/CustomerDeposit/SettleCustomerDeposit.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "ProductBranchStock",
+        "StockMovement"
+      ],
+      "access_types": [
+        "WRITES"
+      ],
+      "matched_fields": [
+        "hpp",
+        "unit_cost"
+      ],
+      "lines": [
+        157,
+        172
+      ]
+    },
+    {
+      "surface": "Action/Service: ProcessDeliveryOrderShipped",
+      "surface_type": "action_service",
+      "path": "app/Actions/DeliveryOrder/ProcessDeliveryOrderShipped.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "ProductBranchStock",
+        "StockMovement"
+      ],
+      "access_types": [
+        "WRITES"
+      ],
+      "matched_fields": [
+        "hpp",
+        "unit_cost"
+      ],
+      "lines": [
+        23,
+        40
+      ]
+    },
+    {
+      "surface": "Action/Service: GetProductHppHistory",
+      "surface_type": "action_service",
+      "path": "app/Actions/Inventory/GetProductHppHistory.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "StockMovement"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "hpp",
+        "unit_cost"
+      ],
+      "lines": [
+        33
+      ]
+    },
+    {
+      "surface": "Action/Service: ProcessInventoryMutationReceived",
+      "surface_type": "action_service",
+      "path": "app/Actions/InventoryMutation/ProcessInventoryMutationReceived.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "InventoryMutation",
+        "ProductBranchStock",
+        "StockMovement"
+      ],
+      "access_types": [
+        "READS",
+        "WRITES"
+      ],
+      "matched_fields": [
+        "hpp",
+        "receiver_branch_id",
+        "sender_branch_id",
+        "status",
+        "unit_cost"
+      ],
+      "lines": [
+        3,
+        17,
+        20,
+        31,
+        39
+      ]
+    },
+    {
+      "surface": "Action/Service: ProcessInventoryMutationTransit",
+      "surface_type": "action_service",
+      "path": "app/Actions/InventoryMutation/ProcessInventoryMutationTransit.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "InventoryMutation",
+        "ProductBranchStock",
+        "StockMovement"
+      ],
+      "access_types": [
+        "READS",
+        "WRITES"
+      ],
+      "matched_fields": [
+        "hpp",
+        "sender_branch_id",
+        "status",
+        "unit_cost"
+      ],
+      "lines": [
+        3,
+        17,
+        20,
+        30,
+        48
+      ]
+    },
+    {
+      "surface": "Action/Service: PostPurchaseTransaction",
+      "surface_type": "action_service",
+      "path": "app/Actions/Procurement/PostPurchaseTransaction.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "PricingTier",
+        "ProductBranchPrice",
+        "ProductBranchStock",
+        "PurchaseTransaction",
+        "PurchaseTransactionDetail",
+        "StockMovement"
+      ],
+      "access_types": [
+        "READS",
+        "WRITES"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "created_by",
+        "description",
+        "discount",
+        "discount_type",
+        "discount_value",
+        "down_payment_amount",
+        "grand_total"
+      ],
+      "lines": [
+        16,
+        17,
+        19,
+        58,
+        102
+      ]
+    },
+    {
+      "surface": "Action/Service: ImportProducts",
+      "surface_type": "action_service",
+      "path": "app/Actions/Product/ImportProducts.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "ProductBranchPrice",
+        "ProductBranchStock",
+        "StockMovement"
+      ],
+      "access_types": [
+        "READS",
+        "WRITES"
+      ],
+      "matched_fields": [
+        "hpp",
+        "unit_cost"
+      ],
+      "lines": [
+        496,
+        499,
+        530,
+        533,
+        550
+      ]
+    },
+    {
+      "surface": "Action/Service: PostPurchaseReturn",
+      "surface_type": "action_service",
+      "path": "app/Actions/Purchases/PostPurchaseReturn.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "ProductBranchStock",
+        "PurchaseReturn",
+        "StockMovement"
+      ],
+      "access_types": [
+        "READS",
+        "WRITES"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "created_by",
+        "hpp",
+        "refund_account_id",
+        "replacement_status",
+        "return_no",
+        "return_type",
+        "status"
+      ],
+      "lines": [
+        19,
+        20,
+        22,
+        35,
+        45
+      ]
+    },
+    {
+      "surface": "Action/Service: CreatePOSSale",
+      "surface_type": "action_service",
+      "path": "app/Actions/Sales/CreatePOSSale.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "PricingTier",
+        "ProductBranchStock",
+        "Sale",
+        "SaleItem",
+        "SalePayment",
+        "SalesQuotation",
+        "StockMovement"
+      ],
+      "access_types": [
+        "READS",
+        "WRITES"
+      ],
+      "matched_fields": [
+        "amount",
+        "branch_id",
+        "cash_session_id",
+        "censor_prices",
+        "change_amount",
+        "created_by",
+        "customer_id",
+        "description"
+      ],
+      "lines": [
+        26,
+        28,
+        57,
+        68,
+        90
+      ]
+    },
+    {
+      "surface": "Action/Service: PostSalesInvoice",
+      "surface_type": "action_service",
+      "path": "app/Actions/Sales/PostSalesInvoice.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "ProductBranchStock",
+        "SalesInvoice",
+        "StockMovement"
+      ],
+      "access_types": [
+        "READS",
+        "WRITES"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "created_by",
+        "discount_amount",
+        "grand_total",
+        "hpp",
+        "invoice_date",
+        "invoice_number",
+        "journal_entry_id"
+      ],
+      "lines": [
+        20,
+        21,
+        23,
+        33,
+        48
+      ]
+    },
+    {
+      "surface": "Action/Service: PostSalesReturn",
+      "surface_type": "action_service",
+      "path": "app/Actions/Sales/PostSalesReturn.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "ProductBranchStock",
+        "SalesReturn",
+        "StockMovement"
+      ],
+      "access_types": [
+        "READS",
+        "WRITES"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "created_by",
+        "hpp",
+        "return_number",
+        "status",
+        "total_refund",
+        "unit_cost"
+      ],
+      "lines": [
+        19,
+        20,
+        22,
+        36,
+        49
+      ]
+    },
+    {
+      "surface": "Action/Service: UpdatePOSSale",
+      "surface_type": "action_service",
+      "path": "app/Actions/Sales/UpdatePOSSale.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "PricingTier",
+        "ProductBranchStock",
+        "Sale",
+        "SaleItem",
+        "SalePayment",
+        "StockMovement"
+      ],
+      "access_types": [
+        "READS",
+        "WRITES"
+      ],
+      "matched_fields": [
+        "amount",
+        "branch_id",
+        "censor_prices",
+        "change_amount",
+        "created_by",
+        "customer_id",
+        "description",
+        "discount_amount"
+      ],
+      "lines": [
+        23,
+        25,
+        27,
+        61,
+        73
+      ]
+    },
+    {
+      "surface": "Action/Service: ProcessStockOpnameComplete",
+      "surface_type": "action_service",
+      "path": "app/Actions/StockOpname/ProcessStockOpnameComplete.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "ProductBranchStock",
+        "StockMovement",
+        "StockOpname"
+      ],
+      "access_types": [
+        "READS",
+        "WRITES"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "hpp",
+        "notes",
+        "opname_number",
+        "status",
+        "unit_cost"
+      ],
+      "lines": [
+        3,
+        17,
+        20,
+        31,
+        48
+      ]
+    }
+  ],
+  "test_evidence": [
+    {
+      "changed_files": [
+        "public/diego-music-store/database/migrations/2026_12_13_000100_create_inventory_fifo_tables.php",
+        "public/diego-music-store/database/migrations/2026_12_13_000200_backfill_inventory_fifo_layers.php",
+        "public/diego-music-store/app/Models/InventoryFifoLayer.php",
+        "public/diego-music-store/app/Models/StockMovementFifoAllocation.php",
+        "public/diego-music-store/app/Models/StockMovement.php",
+        "public/diego-music-store/app/Models/SaleItem.php",
+        "public/diego-music-store/app/Models/SalesInvoiceItem.php",
+        "public/diego-music-store/app/Models/ProductVariant.php",
+        "public/diego-music-store/app/Actions/Inventory/SyncBranchDisplayHpp.php",
+        "public/diego-music-store/app/Actions/Inventory/RecordFifoLayer.php",
+        "public/diego-music-store/app/Actions/Inventory/ConsumeFifoLayers.php",
+        "public/diego-music-store/app/Actions/Inventory/RestoreFifoAllocations.php",
+        "public/diego-music-store/app/Actions/Inventory/RevertFifoInboundLayers.php",
+        "public/diego-music-store/app/Actions/Inventory/ReplayInventoryFifoLayers.php",
+        "public/diego-music-store/app/Console/Commands/ReplayInventoryFifoCommand.php",
+        "public/diego-music-store/app/Actions/Procurement/PostPurchaseTransaction.php",
+        "public/diego-music-store/app/Actions/Procurement/RevertPurchaseTransactionPosting.php",
+        "public/diego-music-store/app/Actions/Procurement/ResetPurchaseTransactions.php",
+        "public/diego-music-store/app/Actions/Sales/CreatePOSSale.php",
+        "public/diego-music-store/app/Actions/Sales/UpdatePOSSale.php",
+        "public/diego-music-store/app/Actions/Sales/DeletePOSSale.php",
+        "public/diego-music-store/app/Actions/Sales/PostSalesInvoice.php",
+        "public/diego-music-store/app/Actions/Sales/PostSalesReturn.php",
+        "public/diego-music-store/app/Actions/CustomerDeposit/SettleCustomerDeposit.php",
+        "public/diego-music-store/app/Actions/StockTransfer/CompleteStockTransfer.php",
+        "public/diego-music-store/app/Actions/StockTransfer/RevertStockTransferEffects.php",
+        "public/diego-music-store/app/Filament/Resources/StockTransferResource.php",
+        "public/diego-music-store/app/Actions/InventoryMutation/ProcessInventoryMutationTransit.php",
+        "public/diego-music-store/app/Actions/InventoryMutation/ProcessInventoryMutationReceived.php",
+        "public/diego-music-store/app/Actions/StockOpname/ProcessStockOpnameComplete.php",
+        "public/diego-music-store/app/Actions/DeliveryOrder/ProcessDeliveryOrderShipped.php",
+        "public/diego-music-store/app/Actions/Purchases/PostPurchaseReturn.php",
+        "public/diego-music-store/app/Actions/Product/ImportProducts.php",
+        "public/diego-music-store/app/Actions/Product/RestoreBranchPricesFromExcel.php",
+        "public/diego-music-store/app/Actions/Inventory/GenerateEndingInventoryReport.php",
+        "public/diego-music-store/app/Actions/Inventory/GetProductHppHistory.php",
+        "public/diego-music-store/app/Actions/Inventory/GenerateStockListReport.php",
+        "public/diego-music-store/app/Actions/Inventory/GenerateStockMovementReport.php",
+        "public/diego-music-store/app/Helpers/ReportHelper.php",
+        "public/diego-music-store/app/Actions/OwnerDashboard/GetOwnerDashboardData.php",
+        "public/diego-music-store/app/Livewire/PosBranchPerformance.php",
+        "public/diego-music-store/app/Filament/Pages/Reports/EndingInventoryReport.php",
+        "public/diego-music-store/resources/views/filament/pages/reports/ending-inventory-report.blade.php",
+        "public/diego-music-store/app/Filament/Resources/Products/Schemas/ProductForm.php",
+        "public/diego-music-store/resources/views/backoffice/products/stock-movements-table.blade.php",
+        "public/diego-music-store/tests/Feature/InventoryFifoCostingTest.php",
+        "public/diego-music-store/tests/Feature/Actions/ProcurementActionsTest.php",
+        "public/diego-music-store/tests/Feature/StockTransferReceiveAndSkuResolutionTest.php"
+      ],
+      "test_summary": "InventoryFifoCostingTest: 3 passed (40 assertions); ProcurementActionsTest: 10 passed; StockTransferReceiveAndSkuResolutionTest: 4 passed; PurchaseHppAfterShippingSyncTest: 1 passed; ImportProductsTest: 9 passed; ProductBranchPriceIsolationTest: 5 passed; DuplicateProductBranchIsolationTest: 2 passed; plus SalesActionsTest, PurchaseReturnTest, ConsignmentPurchaseAndReturnTest, InventoryMutationActionsTest, StockOpnameActionsTest, DeliveryOrderActionsTest, CustomerDepositTest, StockTransferModalAndEditDeleteTest, PostedPurchaseTransactionEditDeleteTest, ResetPurchaseTransactionsTest, PricingTierModesAndProductPriceResetTest, OwnerDashboardChartsAndSalesFilterTest, PosReportsSalesSortAndLayoutTest passed. Pre-existing unrelated auth/service failures noted in POSActionsTest, SalesReturnAccountingTest, ProductActionsTest (service stock), and POSLivewireTest. Backfill replay ran cleanly on production-synced DB (2240 movements, 1315 layers, 925 allocations, 0 stock mismatches).",
+      "impact_verified": [
+        {
+          "path": "public/diego-music-store/app/Filament/Resources/StockTransferResource.php",
+          "verified": true
+        },
+        {
+          "path": "public/diego-music-store/app/Filament/Pages/Reports/EndingInventoryReport.php",
+          "verified": true
+        },
+        {
+          "path": "public/diego-music-store/resources/views/filament/pages/reports/ending-inventory-report.blade.php",
+          "verified": true
+        },
+        {
+          "path": "public/diego-music-store/app/Filament/Resources/Products/Schemas/ProductForm.php",
+          "verified": true
+        },
+        {
+          "path": "public/diego-music-store/resources/views/backoffice/products/stock-movements-table.blade.php",
+          "verified": true
+        },
+        {
+          "path": "public/diego-music-store/app/Livewire/PosBranchPerformance.php",
+          "verified": true
+        }
+      ],
+      "submitted_at": "2026-12-13T01:01:00.877314+00:00"
+    }
+  ],
+  "checklist": [
+    {
+      "text": "[Guardrail GR-ACCOUNTING-COA-DYNAMIC] Resolusi Akun COA Dinamis (Tanpa Hardcode Nama/ID Akun) & Jurnal Terisolasi Cabang: Dilarang keras lookup akun COA berdasarkan nama string mentah (Account::where('name', ...)) atau hardcode account_id angka. Wajib resolve akun per branch_id berurutan via: (1) FK/setting entitas (Branch/PaymentMethod/Product/Supplier/EnsureBranchCoaAccounts), (2) AccountHelper::findByCode($code, $branchId), atau (3) classification/account_subtype dengan is_header=false. Setiap jurnal wajib balanced (debit == credit), ter-scope branch_id, dan menghormati MonthlyClosing.",
+      "done": true
+    },
+    {
+      "text": "[Guardrail GR-AUTO-MULTI-BRANCH] Isolasi Ketat Multi-Cabang (Query, Dropdown, Setting & Cache): Setiap query daftar, dropdown pilihan produk/kategori/tier (termasuk PO, Pembelian, Transfer, & POS), validasi unique/exists, cache key, dan provisioning cabang baru wajib ter-scope ke branch_id cabang aktif/terpilih. Wajib sertakan test 2 cabang (Cabang A vs Cabang B).",
+      "done": true
+    },
+    {
+      "text": "[Guardrail GR-AUTO-BRANCH-PRICING] Harga Jual, Harga Beli & HPP Produk Wajib Per Cabang: Dilarang membaca/menulis harga utama langsung dari kolom global product_variants (price/cost_price/hpp) untuk shared SKU. Wajib gunakan ProductVariant::getBranchPricing($branchId), priceForBranch($branchId), costPriceForBranch($branchId), dan hppForBranch($branchId).",
+      "done": true
+    }
+  ],
+  "revisions": []
+}

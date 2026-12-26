@@ -31,6 +31,7 @@
     'technicians' => [],
     'saleCategories' => [],
     'editingSaleId' => null,
+    'operationalMode' => false,
     'sourceSalesQuotationId' => null,
     'sourceSalesQuotationNumber' => '',
     'sourceProspectName' => '',
@@ -45,6 +46,26 @@
 <div class="flex-1 w-full bg-white dark:bg-slate-800 flex flex-col h-full min-h-0 transition-colors overflow-hidden">
     <!-- Cart Header -->
     <div class="px-3 sm:px-4 py-2.5 sm:py-3 border-b border-slate-200 dark:border-slate-700 flex-shrink-0">
+        @if ($operationalMode)
+            <div class="mb-2.5 p-2.5 bg-indigo-50 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800/60 rounded-xl flex items-center justify-between gap-2 transition-colors duration-200">
+                <div class="flex items-center gap-2 text-indigo-800 dark:text-indigo-200 min-w-0">
+                    <i class="ph-fill ph-briefcase text-base flex-shrink-0"></i>
+                    <div class="text-[11px] leading-tight truncate">
+                        <span class="font-extrabold block">Mode Pengeluaran Operasional</span>
+                        <span class="font-medium text-indigo-700/80 dark:text-indigo-300/80 block">Nomor dokumen OPR terpisah dari invoice penjualan (tagihan Rp 0). Jenis dipilih saat konfirmasi.</span>
+                    </div>
+                </div>
+                <x-pos.utility.button
+                    variant="secondary"
+                    size="xs"
+                    icon="ph-arrow-left"
+                    href="{{ url('/pos/reports/operational') }}"
+                >
+                    Manajemen Operasional
+                </x-pos.utility.button>
+            </div>
+        @endif
+
         @if ($editingSaleId)
             <div class="mb-2.5 p-2 bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900/60 rounded-xl flex items-center justify-between gap-2 transition-colors duration-200">
                 <div class="flex items-center gap-2 text-amber-700 dark:text-amber-450">
@@ -127,12 +148,16 @@
         <div class="flex flex-wrap items-center justify-between gap-2">
             <!-- Left: Title & Invoice Pill -->
             <div class="flex flex-col flex-shrink-0">
-                <h2 class="text-base xl:text-lg font-bold text-slate-800 dark:text-slate-100 whitespace-nowrap leading-tight">Transaksi Saat Ini</h2>
+                <h2 class="text-base xl:text-lg font-bold text-slate-800 dark:text-slate-100 whitespace-nowrap leading-tight">{{ $operationalMode ? 'Pengeluaran Operasional' : 'Transaksi Saat Ini' }}</h2>
                 <div class="flex items-center gap-1.5 mt-0.5">
-                    <span class="text-xs font-bold text-slate-900 dark:text-slate-100">
+                    <span class="text-xs font-bold {{ $operationalMode ? 'text-indigo-700 dark:text-indigo-300' : 'text-slate-900 dark:text-slate-100' }}">
                         {{ $this->previewInvoiceNumber }}
                     </span>
-                    @if ($editingSaleId)
+                    @if ($operationalMode)
+                        <x-pos.utility.pill variant="info" size="xs">
+                            Operasional
+                        </x-pos.utility.pill>
+                    @elseif ($editingSaleId)
                         <x-pos.utility.pill variant="warning" size="xs">
                             Edit Mode
                         </x-pos.utility.pill>
@@ -146,8 +171,10 @@
 
             <!-- Right: Antrian Sales, Tambah Produk & Menu Aksi (...) -->
             <div class="flex flex-wrap items-center gap-2">
-                <!-- Antrian Sales (Di Sebelah Kiri Tambah Produk) -->
-                <livewire:pos.sales-queue-widget :branch-id="$selectedBranchId" wire:key="pos-sales-queue-widget" />
+                @if (! $operationalMode)
+                    <!-- Antrian Sales (Di Sebelah Kiri Tambah Produk) -->
+                    <livewire:pos.sales-queue-widget :branch-id="$selectedBranchId" wire:key="pos-sales-queue-widget" />
+                @endif
 
                 <!-- Tombol Utama Tambah Produk -->
                 <button
@@ -172,6 +199,7 @@
                     </a>
                 @endif
 
+                @if (! $operationalMode)
                 <!-- Tombol Dropdown Option -->
                 <div
                     class="relative"
@@ -208,7 +236,7 @@
                     >
                         <!-- Grup Aksi Transaksi -->
                         <div class="px-1.5 space-y-0.5">
-                            @if ($canPosHold)
+                            @if ($canPosHold && ! $operationalMode)
                                 <button
                                     type="button"
                                     wire:click="openHeldTransactionsModal"
@@ -238,7 +266,7 @@
                                 </button>
                             @endif
 
-                            @if ($canPosPrint)
+                            @if ($canPosPrint && ! $operationalMode)
                                 <button
                                     type="button"
                                     wire:click="reprintLastReceipt"
@@ -252,7 +280,7 @@
                             @endif
                         </div>
 
-                        @if ($canPosPrint)
+                        @if ($canPosPrint && ! $operationalMode)
                             <!-- Grup Cetak Dokumen -->
                             <div class="border-t border-slate-100 dark:border-slate-700 my-1 pt-1 px-1.5 space-y-0.5">
                                 <button
@@ -309,6 +337,7 @@
                         </div>
                     </div>
                 </div>
+                @endif
             </div>
         </div>
     </div>
@@ -426,7 +455,22 @@
                                         <div class="flex items-center gap-1.5 min-w-0">
                                             <span class="text-base flex-shrink-0">{{ $item['emoji'] ?? '🎵' }}</span>
                                             <div class="min-w-0 flex-1">
-                                                <div class="font-extrabold text-slate-900 dark:text-white text-xs whitespace-normal leading-snug">{{ $item['name'] }}</div>
+                                                <div class="flex flex-wrap items-center gap-2">
+                                                    <div class="font-extrabold text-slate-900 dark:text-white text-xs whitespace-normal leading-snug min-w-0">
+                                                        {{ $item['name'] }}
+                                                        @if ($operationalMode || !empty($item['operational_type']))
+                                                            <span class="ml-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-700 text-[10px] font-bold">
+                                                                <i class="ph-bold ph-briefcase text-[9px]"></i>
+                                                                Operasional
+                                                            </span>
+                                                        @endif
+                                                    </div>
+                                                </div>
+                                                @if ($operationalMode || !empty($item['operational_type']))
+                                                    <div class="mt-0.5 text-[10px] font-semibold text-indigo-700 dark:text-indigo-300">
+                                                        Dicatat di Laporan Manajemen Operasional (tagihan Rp 0).
+                                                    </div>
+                                                @endif
                                                 @if (!empty($item['discount_event_name']) && intval($item['discount_amount'] ?? 0) > 0)
                                                     <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
                                                         <span class="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-[10px] sm:text-[11px] font-bold leading-none">
@@ -559,7 +603,20 @@
 
                                             <!-- Diskon Item -->
                                             <div class="col-span-1 sm:col-span-2">
-                                                @if (\App\Helpers\PermissionHelper::can(Auth::user(), 'fo.pos.discount'))
+                                                @php
+                                                    $itemOpType = $item['operational_type'] ?? null;
+                                                    $itemAllowManualDisc = (bool) ($item['allow_manual_discount'] ?? true);
+                                                @endphp
+                                                @if (!empty($itemOpType))
+                                                    <div class="h-7 px-2 flex items-center justify-center text-[10px] text-purple-700 dark:text-purple-300 font-bold bg-purple-50 dark:bg-purple-950/40 rounded-md border border-purple-200 dark:border-purple-800 truncate" title="Diskon otomatis 100% (Operasional)">
+                                                        100% Ops
+                                                    </div>
+                                                @elseif (!$itemAllowManualDisc)
+                                                    <div class="h-7 px-2 flex items-center justify-center gap-1 text-[10px] text-slate-500 dark:text-slate-400 font-bold bg-slate-100 dark:bg-slate-900/80 rounded-md border border-slate-300 dark:border-slate-700 truncate cursor-not-allowed" title="Diskon manual dikunci di Back Office">
+                                                        <i class="ph-bold ph-lock-simple text-[10px]"></i>
+                                                        <span>Terkunci</span>
+                                                    </div>
+                                                @elseif (\App\Helpers\PermissionHelper::can(Auth::user(), 'fo.pos.discount'))
                                                     <div class="relative flex items-center bg-white dark:bg-slate-900 rounded-md border border-slate-300 dark:border-slate-600 overflow-hidden h-7 w-full">
                                                         <input 
                                                             type="number" 
@@ -747,27 +804,37 @@
                         @endif
 
                         <!-- Kategori Penjualan Dropdown Selector -->
-                        <div>
-                            <x-pos.form.select 
-                                label="Kategori Penjualan"
-                                model="saleCategory"
-                                icon="ph-storefront"
-                                live
-                                size="sm"
-                                class="!bg-white dark:!bg-slate-800"
-                            >
-                                @forelse ($saleCategories as $cat)
-                                    <option value="{{ $cat->name }}" class="bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100">{{ $cat->name }}</option>
-                                @empty
-                                    <option value="Store" class="bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100">Store</option>
-                                    <option value="Online" class="bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100">Online</option>
-                                @endforelse
-                            </x-pos.form.select>
-                            <div class="mt-1 flex items-center justify-between px-1">
-                                <span class="text-[10px] text-slate-500 dark:text-slate-400">Preview Invoice:</span>
-                                <span class="text-[10px] font-bold text-slate-700 dark:text-slate-300 bg-slate-200 dark:bg-slate-700 px-1.5 py-0.5 rounded">{{ $this->previewInvoiceNumber }}</span>
+                        @if (! $operationalMode)
+                            <div>
+                                <x-pos.form.select 
+                                    label="Kategori Penjualan"
+                                    model="saleCategory"
+                                    icon="ph-storefront"
+                                    live
+                                    size="sm"
+                                    class="!bg-white dark:!bg-slate-800"
+                                >
+                                    @forelse ($saleCategories as $cat)
+                                        <option value="{{ $cat->name }}" class="bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100">{{ $cat->name }}</option>
+                                    @empty
+                                        <option value="Store" class="bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100">Store</option>
+                                        <option value="Online" class="bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100">Online</option>
+                                    @endforelse
+                                </x-pos.form.select>
+                                <div class="mt-1 flex items-center justify-between px-1">
+                                    <span class="text-[10px] text-slate-500 dark:text-slate-400">Preview Invoice:</span>
+                                    <span class="text-[10px] font-bold text-slate-700 dark:text-slate-300 bg-slate-200 dark:bg-slate-700 px-1.5 py-0.5 rounded">{{ $this->previewInvoiceNumber }}</span>
+                                </div>
                             </div>
-                        </div>
+                        @else
+                            <div class="flex flex-col justify-end">
+                                <label class="block text-xs font-black text-indigo-800 dark:text-indigo-200 uppercase tracking-wider mb-1.5">Dokumen Operasional</label>
+                                <div class="px-2.5 py-1.5 bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-300 dark:border-indigo-700 rounded-lg text-xs font-black text-indigo-800 dark:text-indigo-200 flex items-center justify-between gap-2">
+                                    <span class="truncate">{{ $this->previewInvoiceNumber }}</span>
+                                    <i class="ph-bold ph-shield-check text-sm flex-shrink-0"></i>
+                                </div>
+                            </div>
+                        @endif
 
                         <!-- Sales Dropdown Selector (Searchable) -->
                         <div
@@ -856,25 +923,27 @@
                         <span class="font-black text-slate-950 dark:text-white whitespace-nowrap ml-1">{{ $censorPrices ? '****' : 'Rp ' . number_format($subtotal, 0, ',', '.') }}</span>
                     </div>
 
-                    <div class="flex items-center justify-between text-xs sm:text-sm gap-1">
-                        <div class="flex items-center gap-2">
-                            <label for="enableTax" class="inline-flex items-center cursor-pointer select-none">
-                                <div class="relative">
-                                    <input type="checkbox" id="enableTax" wire:model.live="enableTax" class="sr-only peer">
-                                    <div class="w-8 h-4.5 bg-slate-200 dark:bg-slate-700 rounded-full peer peer-focus:ring-0 peer-checked:after:translate-x-3.5 peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 dark:after:border-slate-600 after:border after:rounded-full after:h-3.5 after:w-3.5 after:transition-all dark:border-slate-600 peer-checked:bg-primary transition-colors"></div>
-                                </div>
-                                <span class="ms-2 text-xs sm:text-sm font-black text-slate-700 dark:text-slate-200">PPN</span>
-                            </label>
-                            @if ($enableTax)
-                                <div class="flex items-center bg-white dark:bg-slate-700 rounded-lg px-2 py-0 border border-slate-400 dark:border-slate-600 h-6">
-                                    <input type="number" wire:model.live.debounce.500ms="taxPercent" class="w-8 bg-transparent text-center border-none p-0 text-[10px] sm:text-xs font-black text-slate-900 dark:text-white focus:ring-0 appearance-none h-full [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none" min="0" max="100">%
-                                </div>
-                            @endif
+                    @if (! $operationalMode)
+                        <div class="flex items-center justify-between text-xs sm:text-sm gap-1">
+                            <div class="flex items-center gap-2">
+                                <label for="enableTax" class="inline-flex items-center cursor-pointer select-none">
+                                    <div class="relative">
+                                        <input type="checkbox" id="enableTax" wire:model.live="enableTax" class="sr-only peer">
+                                        <div class="w-8 h-4.5 bg-slate-200 dark:bg-slate-700 rounded-full peer peer-focus:ring-0 peer-checked:after:translate-x-3.5 peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 dark:after:border-slate-600 after:border after:rounded-full after:h-3.5 after:w-3.5 after:transition-all dark:border-slate-600 peer-checked:bg-primary transition-colors"></div>
+                                    </div>
+                                    <span class="ms-2 text-xs sm:text-sm font-black text-slate-700 dark:text-slate-200">PPN</span>
+                                </label>
+                                @if ($enableTax)
+                                    <div class="flex items-center bg-white dark:bg-slate-700 rounded-lg px-2 py-0 border border-slate-400 dark:border-slate-600 h-6">
+                                        <input type="number" wire:model.live.debounce.500ms="taxPercent" class="w-8 bg-transparent text-center border-none p-0 text-[10px] sm:text-xs font-black text-slate-900 dark:text-white focus:ring-0 appearance-none h-full [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none" min="0" max="100">%
+                                    </div>
+                                @endif
+                            </div>
+                            <span class="font-black text-slate-950 dark:text-white whitespace-nowrap">{{ $censorPrices ? '****' : 'Rp ' . number_format($taxAmount, 0, ',', '.') }}</span>
                         </div>
-                        <span class="font-black text-slate-950 dark:text-white whitespace-nowrap">{{ $censorPrices ? '****' : 'Rp ' . number_format($taxAmount, 0, ',', '.') }}</span>
-                    </div>
+                    @endif
 
-                    @if ($selectedCustomerId && $customerPoints > 0)
+                    @if (! $operationalMode && $selectedCustomerId && $customerPoints > 0)
                         <div class="flex items-center justify-between text-xs sm:text-sm gap-2">
                             <div class="flex items-center gap-2">
                                 <label for="usePoints" class="inline-flex items-center cursor-pointer select-none">
@@ -900,7 +969,7 @@
                         </div>
                     @endif
 
-                    @if (\App\Helpers\PermissionHelper::can(Auth::user(), 'fo.pos.discount'))
+                    @if (! $operationalMode && \App\Helpers\PermissionHelper::can(Auth::user(), 'fo.pos.discount'))
                         <div class="flex items-center justify-between text-xs sm:text-sm gap-2 pt-0.5">
                             <span class="text-xs sm:text-sm font-black text-slate-700 dark:text-slate-200">
                                 Diskon Transaksi
@@ -949,7 +1018,7 @@
                         : \App\Helpers\PermissionHelper::can(Auth::user(), 'fo.pos.checkout');
                     $hasServiceItem = collect($cart)->contains(fn ($cartItem) => ($cartItem['type'] ?? null) === 'service');
                 @endphp
-                @if ($hasServiceItem && !$sourceServiceOrderId && !$editingSaleId)
+                @if ($hasServiceItem && !$sourceServiceOrderId && !$editingSaleId && !$operationalMode)
                     <button
                         type="button"
                         wire:click="openSaveServiceModal"
@@ -960,14 +1029,17 @@
                     </button>
                 @endif
                 @if ($canPosPay)
+                    @php
+                        $isAllOperational = $operationalMode || $this->isAllOperationalCart;
+                    @endphp
                     <button 
                         type="button"
                         wire:click="openPayment"
                         @disabled(empty($cart))
-                        class="w-full py-3 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 disabled:bg-slate-250 dark:disabled:bg-slate-800 text-white disabled:text-slate-400 dark:disabled:text-slate-600 rounded-xl flex items-center justify-center gap-2 transition-all duration-200 shadow-lg shadow-emerald-600/25 disabled:shadow-none cursor-pointer disabled:cursor-not-allowed group"
+                        class="w-full py-3 {{ $isAllOperational ? 'bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 shadow-indigo-600/25' : 'bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 shadow-emerald-600/25' }} disabled:bg-slate-250 dark:disabled:bg-slate-800 text-white disabled:text-slate-400 dark:disabled:text-slate-600 rounded-xl flex items-center justify-center gap-2 transition-all duration-200 shadow-lg disabled:shadow-none cursor-pointer disabled:cursor-not-allowed group"
                     >
-                        <i class="ph-bold ph-credit-card text-lg text-current group-hover:scale-110 transition-transform"></i>
-                        <span class="font-black text-sm leading-tight">Bayar</span>
+                        <i class="ph-bold {{ $isAllOperational ? 'ph-shield-check' : 'ph-credit-card' }} text-lg text-current group-hover:scale-110 transition-transform"></i>
+                        <span class="font-black text-sm leading-tight">{{ $isAllOperational ? 'Konfirmasi Operasional' : 'Bayar' }}</span>
                         <span class="text-[10px] text-white/95 font-black bg-white/20 px-2 py-0.5 rounded-md">F9</span>
                     </button>
                 @endif

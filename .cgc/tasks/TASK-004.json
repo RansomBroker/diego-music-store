@@ -1,0 +1,592 @@
+{
+  "id": "TASK-004",
+  "affected_pages": [
+    {
+      "surface": "Filament Page: MonthlyClosingPage",
+      "surface_type": "filament_page",
+      "path": "app/Filament/Pages/Accounting/MonthlyClosingPage.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Branch",
+        "JournalEntry",
+        "MonthlyClosing"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "name"
+      ],
+      "lines": [
+        173,
+        188,
+        189,
+        205,
+        250
+      ]
+    },
+    {
+      "surface": "Filament Page: EmployeeAttendances",
+      "surface_type": "filament_page",
+      "path": "app/Filament/Pages/EmployeeAttendances.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "AttendanceBackdateRequest",
+        "Employee",
+        "EmployeeAttendance"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id"
+      ],
+      "lines": [
+        92,
+        97,
+        127,
+        159,
+        164
+      ]
+    },
+    {
+      "surface": "Filament Page: BalanceSheet",
+      "surface_type": "filament_page",
+      "path": "app/Filament/Pages/Reports/BalanceSheet.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Account",
+        "JournalEntry"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id"
+      ],
+      "lines": [
+        165,
+        174,
+        181
+      ]
+    },
+    {
+      "surface": "Filament Page: GeneralLedger",
+      "surface_type": "filament_page",
+      "path": "app/Filament/Pages/Reports/GeneralLedger.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Account"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id"
+      ],
+      "lines": [
+        115
+      ]
+    },
+    {
+      "surface": "Filament Page: IncomeStatement",
+      "surface_type": "filament_page",
+      "path": "app/Filament/Pages/Reports/IncomeStatement.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Account",
+        "JournalEntry"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id"
+      ],
+      "lines": [
+        169,
+        179,
+        186
+      ]
+    },
+    {
+      "surface": "Filament Page: JournalReport",
+      "surface_type": "filament_page",
+      "path": "app/Filament/Pages/Reports/JournalReport.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Account",
+        "Branch"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "name"
+      ],
+      "lines": [
+        105,
+        125
+      ]
+    },
+    {
+      "surface": "Filament Page: PurchaseReport",
+      "surface_type": "filament_page",
+      "path": "app/Filament/Pages/Reports/PurchaseReport.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Branch",
+        "PurchaseTransaction"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "name"
+      ],
+      "lines": [
+        64,
+        147
+      ]
+    },
+    {
+      "surface": "Filament Page: PurchaseReturnReport",
+      "surface_type": "filament_page",
+      "path": "app/Filament/Pages/Reports/PurchaseReturnReport.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Branch",
+        "PurchaseReturn"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "name"
+      ],
+      "lines": [
+        64,
+        164
+      ]
+    },
+    {
+      "surface": "Filament Page: StockOpnameReport",
+      "surface_type": "filament_page",
+      "path": "app/Filament/Pages/Reports/StockOpnameReport.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Branch",
+        "StockOpname"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "name"
+      ],
+      "lines": [
+        62,
+        158
+      ]
+    },
+    {
+      "surface": "Filament Page: SupplierPaymentReport",
+      "surface_type": "filament_page",
+      "path": "app/Filament/Pages/Reports/SupplierPaymentReport.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Branch",
+        "SupplierPayment"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "name"
+      ],
+      "lines": [
+        64,
+        144
+      ]
+    },
+    {
+      "surface": "Filament Page: StockOpnameReview",
+      "surface_type": "filament_page",
+      "path": "app/Filament/Pages/StockOpnameReview.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "StockOpnamePeriod"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id"
+      ],
+      "lines": [
+        49,
+        51,
+        52,
+        53,
+        172
+      ]
+    },
+    {
+      "surface": "Filament Resource: AccountResource",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/Accounts/AccountResource.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Account"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id"
+      ],
+      "lines": [
+        22
+      ]
+    },
+    {
+      "surface": "Filament Resource: AccountForm",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/Accounts/Schemas/AccountForm.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Account"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id"
+      ],
+      "lines": [
+        67
+      ]
+    },
+    {
+      "surface": "Filament Resource: AccountsTable",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/Accounts/Tables/AccountsTable.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Account"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id"
+      ],
+      "lines": [
+        37,
+        71,
+        106
+      ]
+    },
+    {
+      "surface": "Filament Resource: AssetDisposalResource",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/AssetDisposals/AssetDisposalResource.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Account",
+        "Asset",
+        "AssetDisposal",
+        "Branch"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "name"
+      ],
+      "lines": [
+        33,
+        49,
+        84,
+        95,
+        105
+      ]
+    },
+    {
+      "surface": "Filament Resource: AssetResource",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/Assets/AssetResource.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Asset",
+        "Branch"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "name"
+      ],
+      "lines": [
+        28,
+        78
+      ]
+    },
+    {
+      "surface": "Filament Resource: AttendanceViolationLogResource",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/AttendanceViolationLogs/AttendanceViolationLogResource.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "AttendanceViolationLog"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id"
+      ],
+      "lines": [
+        27
+      ]
+    },
+    {
+      "surface": "Filament Resource: CashTransactionResource",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/CashTransactions/CashTransactionResource.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "CashTransaction"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id"
+      ],
+      "lines": [
+        24
+      ]
+    },
+    {
+      "surface": "Filament Resource: CashTransactionForm",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/CashTransactions/Schemas/CashTransactionForm.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Account"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id"
+      ],
+      "lines": [
+        137
+      ]
+    },
+    {
+      "surface": "Filament Resource: CommissionSchemeResource",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/CommissionSchemes/CommissionSchemeResource.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "CommissionScheme"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id"
+      ],
+      "lines": [
+        22
+      ]
+    }
+  ],
+  "test_evidence": [
+    {
+      "changed_files": [
+        "public/diego-music-store/database/migrations/2026_12_06_000001_expand_product_branch_prices_and_backfill.php",
+        "public/diego-music-store/app/Models/ProductBranchPrice.php",
+        "public/diego-music-store/app/Models/ProductVariant.php",
+        "public/diego-music-store/app/Actions/Product/CreateProduct.php",
+        "public/diego-music-store/app/Actions/Product/UpdateProduct.php",
+        "public/diego-music-store/app/Actions/Product/ImportProducts.php",
+        "public/diego-music-store/app/Actions/Product/RestoreBranchPricesFromExcel.php",
+        "public/diego-music-store/app/Console/Commands/RestoreBranchPricesFromExcelCommand.php",
+        "public/diego-music-store/app/Actions/Inventory/GenerateStockListReport.php",
+        "public/diego-music-store/app/Filament/Resources/Products/ProductResource.php",
+        "public/diego-music-store/app/Filament/Resources/Products/Tables/ProductsTable.php",
+        "public/diego-music-store/app/Livewire/POS.php",
+        "public/diego-music-store/app/Livewire/Traits/POS/WithCartManagement.php",
+        "public/diego-music-store/app/Livewire/Pos/ProductSearchModal.php",
+        "public/diego-music-store/resources/views/livewire/pos/product-search-modal.blade.php",
+        "public/diego-music-store/tests/Feature/ProductBranchPriceIsolationTest.php"
+      ],
+      "test_summary": "ProductBranchPriceIsolationTest: 3 passed (30 assertions) — memverifikasi isolasi UpdateProduct, ImportProducts, GenerateStockListReport, dan RestoreBranchPricesFromExcel (dry-run + pengecualian SG-1862 & DMS-P-D0708) pada skenario 2 cabang (DMS-P vs Soft Guitar).",
+      "impact_verified": [
+        {
+          "path": "app/Filament/Resources/Products/Tables/ProductsTable.php",
+          "surface": "Filament Resource: ProductsTable",
+          "verified": true
+        },
+        {
+          "path": "app/Livewire/POS.php",
+          "surface": "Livewire: POS",
+          "verified": true
+        },
+        {
+          "path": "app/Livewire/Traits/POS/WithCartManagement.php",
+          "surface": "Livewire: WithCartManagement",
+          "verified": true
+        },
+        {
+          "path": "app/Livewire/Pos/ProductSearchModal.php",
+          "surface": "Livewire: ProductSearchModal",
+          "verified": true
+        },
+        {
+          "path": "app/Actions/Inventory/GenerateStockListReport.php",
+          "surface": "Export/Report: GenerateStockListReport",
+          "verified": true
+        }
+      ],
+      "submitted_at": "2026-12-06T00:38:11.156825+00:00"
+    },
+    {
+      "changed_files": [
+        "public/diego-music-store/app/Actions/Product/RestoreBranchPricesFromExcel.php",
+        "public/diego-music-store/app/Actions/StockTransfer/CompleteStockTransfer.php",
+        "public/diego-music-store/app/Actions/StockTransfer/ResolveStockTransferSkuConflict.php",
+        "public/diego-music-store/app/Filament/Resources/PurchaseOrders/Schemas/PurchaseOrderForm.php",
+        "public/diego-music-store/app/Livewire/PosBranchPerformance.php",
+        "public/diego-music-store/tests/Feature/ProductBranchPriceIsolationTest.php"
+      ],
+      "test_summary": "13 passed (172 assertions) across ProductBranchPriceIsolationTest (5 passed), StrictBranchProductIsolationTest, PurchaseHppAfterShippingSyncTest, StockTransferReceiveAndSkuResolutionTest, ImportProductsBranchSkuPrefixTest, DuplicateProductBranchIsolationTest, PurchaseOrderDownPaymentTest; PHP syntax checks passed; local dry-run verified BRG1862->DMS-P-1862 and BRG1867->DMS-P-1867 name-safe matching without touching SG-1867 or SG-1862. (Note: StockTransferTest and InterBranchStockTransferDualJournalTest have 3 pre-existing failures unrelated to these edits.)",
+      "impact_verified": [],
+      "submitted_at": "2026-12-07T00:39:38.184228+00:00"
+    },
+    {
+      "changed_files": [
+        "public/diego-music-store/app/Actions/StockTransfer/CompleteStockTransfer.php",
+        "public/diego-music-store/tests/Feature/StockTransferReceiveAndSkuResolutionTest.php"
+      ],
+      "test_summary": "php -l CompleteStockTransfer.php OK; StockTransferReceiveAndSkuResolutionTest (2 passed) & ProductBranchPriceIsolationTest (5 passed) -> 7 passed (89 assertions), 0 failures; live cPanel DB DMS-P-D0708 Branch #2 HPP updated to 71743.",
+      "impact_verified": [],
+      "submitted_at": "2026-12-07T00:51:55.158656+00:00"
+    }
+  ],
+  "checklist": [
+    {
+      "text": "Tabel `product_branch_prices` diperluas (bila belum ada kolomnya) agar dapat menyimpan harga utama per cabang secara lengkap: `price`, `cost_price`, `hpp`, `discount_value`, `discount_type`, `tax_value`, `tax_type` dengan unique `(product_variant_id, branch_id)`.",
+      "done": true
+    },
+    {
+      "text": "Migrasi backfill aman mengisi `product_branch_prices` untuk seluruh pasangan `(product_variant_id, branch_id)` eksisting dari `product_branch_stocks` & `product_variants` (zero data loss; 0 baris berubah pada `sale_items` / transaksi historis).",
+      "done": true
+    },
+    {
+      "text": "`UpdateProduct` & `ProductForm` (Create/Edit Produk untuk produk tunggal, bervarian, & jasa) membaca dan menyimpan harga jual dasar, harga beli/HPP, diskon, pajak, dan `ProductTierPrice` **hanya untuk cabang aktif** — mengubah harga di Cabang A **tidak pernah** mengubah harga di Cabang B meskipun `SKU` / `product_variant_id` sama.",
+      "done": true
+    },
+    {
+      "text": "`ImportProducts` saat mencocokkan SKU/nama ke `ProductVariant` eksisting **tidak lagi menimpa** `product_variants.price / cost_price / hpp` secara global, melainkan menulis harga jual & modal cabang ke `product_branch_prices` dan `product_branch_stocks` milik `$branchId` target saja.",
+      "done": true
+    },
+    {
+      "text": "Helper/method terpusat (mis. `ProductVariant::getBranchPriceData($branchId)` / `getPriceForBranch($branchId)`) dipakai konsisten di `ProductForm`, `ProductsTable`, `PosCatalog`, `POS`, `WithCartManagement`, `PosBarcodePrint`, `PurchaseTransactionForm`, dan laporan stok/harga.",
+      "done": true
+    },
+    {
+      "text": "Tersedia Artisan command/tool pemulihan harga cabang Soft Guitar (`Branch #2`) dari file `DATA_BARANG_SOFT_GUITAR_CLEAN.xlsx` (mendukung mode `--dry-run` untuk audit selisih sebelum eksekusi) yang hanya mengupdate `product_branch_prices` & `product_branch_stocks` milik Soft Guitar tanpa menyentuh harga DMS-P (`Branch #1`).",
+      "done": true
+    },
+    {
+      "text": "Unit & Feature test 2 cabang (DMS-P vs Soft Guitar dengan SKU sama) lulus: edit harga & import di Cabang B tidak memengaruhi harga/tier Cabang A dan sebaliknya, serta transaksi lama tetap utuh.",
+      "done": true
+    }
+  ],
+  "revisions": [
+    {
+      "author": "ai",
+      "type": "revision",
+      "message": "Kesimpulan audit client Soft Guitar: (1) SG-1862 sudah tidak dipakai di kedua cabang (yang terpakai DMS-P-1862) -> WAJIB skip SG-1862 saat restore; (2) DMS-P-D0708 harga terkini sudah benar karena transfer stock -> WAJIB skip DMS-P-D0708 saat restore. Command restore wajib mendukung --exclude-skus & --dry-run.",
+      "created_at": "2026-12-06T00:29:27.404556+00:00"
+    },
+    {
+      "author": "ai",
+      "type": "status_note",
+      "message": "Mulai implementasi TASK-004 dengan pengecualian client (SG-1862 & DMS-P-D0708).",
+      "created_at": "2026-12-06T00:29:28.114492+00:00"
+    }
+  ]
+}

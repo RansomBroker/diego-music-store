@@ -1,0 +1,606 @@
+{
+  "id": "TASK-044",
+  "affected_pages": [
+    {
+      "surface": "Filament Resource: CommissionSchemeResource",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/CommissionSchemes/CommissionSchemeResource.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "CommissionScheme",
+        "SaleCategory"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "min_monthly_sales_target",
+        "name",
+        "rate"
+      ],
+      "lines": [
+        22,
+        113,
+        128
+      ]
+    },
+    {
+      "surface": "Livewire: PosCommissions",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/PosCommissions.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "CommissionScheme",
+        "SaleCategory",
+        "SalesCommissionLog",
+        "commission_scheme_employee"
+      ],
+      "access_types": [
+        "READS",
+        "WRITES"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "commission_amount",
+        "min_monthly_sales_target",
+        "name",
+        "rate"
+      ],
+      "lines": [
+        92,
+        101,
+        158,
+        208,
+        231
+      ]
+    },
+    {
+      "surface": "Action/Service: GetSalesEmployeeDashboardData",
+      "surface_type": "action_service",
+      "path": "app/Actions/SalesDashboard/GetSalesEmployeeDashboardData.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "CommissionScheme",
+        "Sale",
+        "SalesCommissionLog"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "commission_amount",
+        "grand_total",
+        "invoice_date",
+        "min_monthly_sales_target",
+        "rate",
+        "sales_rep_id",
+        "status"
+      ],
+      "lines": [
+        45,
+        49,
+        79,
+        82,
+        88
+      ]
+    },
+    {
+      "surface": "Filament Resource: SalesCommissionResource",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/SalesCommissions/SalesCommissionResource.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "SalesCommissionLog"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "commission_amount"
+      ],
+      "lines": [
+        25,
+        84,
+        95
+      ]
+    },
+    {
+      "surface": "Livewire: FrontOfficeDashboard",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/FrontOfficeDashboard.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "CommissionScheme",
+        "SalesCommissionLog"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "commission_amount",
+        "min_monthly_sales_target"
+      ],
+      "lines": [
+        91,
+        96,
+        102
+      ]
+    },
+    {
+      "surface": "Action/Service: ApproveGroupCommission",
+      "surface_type": "action_service",
+      "path": "app/Actions/Commission/ApproveGroupCommission.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "SalesCommissionLog"
+      ],
+      "access_types": [
+        "WRITES"
+      ],
+      "matched_fields": [
+        "commission_amount"
+      ],
+      "lines": [
+        48
+      ]
+    },
+    {
+      "surface": "Action/Service: CalculateSaleCommission",
+      "surface_type": "action_service",
+      "path": "app/Actions/Commission/CalculateSaleCommission.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "CommissionScheme",
+        "Sale",
+        "SalesCommissionLog"
+      ],
+      "access_types": [
+        "READS",
+        "WRITES"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "commission_amount",
+        "grand_total",
+        "invoice_date",
+        "invoice_number",
+        "notes",
+        "rate",
+        "status"
+      ],
+      "lines": [
+        16,
+        18,
+        19,
+        21,
+        28
+      ]
+    },
+    {
+      "surface": "Action/Service: EvaluateGroupCommission",
+      "surface_type": "action_service",
+      "path": "app/Actions/Commission/EvaluateGroupCommission.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Sale",
+        "SalesCommissionLog"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "commission_amount",
+        "grand_total",
+        "sales_rep_id",
+        "status"
+      ],
+      "lines": [
+        56,
+        63
+      ]
+    },
+    {
+      "surface": "Action/Service: RecalculateCommissionRecap",
+      "surface_type": "action_service",
+      "path": "app/Actions/Commission/RecalculateCommissionRecap.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "SalesCommissionLog"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "commission_amount"
+      ],
+      "lines": [
+        32
+      ]
+    },
+    {
+      "surface": "Action/Service: GenerateMonthlyPayroll",
+      "surface_type": "action_service",
+      "path": "app/Actions/Payroll/GenerateMonthlyPayroll.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "SalesCommissionLog"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "commission_amount"
+      ],
+      "lines": [
+        70
+      ]
+    },
+    {
+      "surface": "Filament Resource: FocusProductResource",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/FocusProductResource.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "Sale",
+        "SaleItem"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "product_variant_id",
+        "status"
+      ],
+      "lines": [
+        276,
+        278
+      ]
+    },
+    {
+      "surface": "Filament Page: ListSalesReturns",
+      "surface_type": "filament_page",
+      "path": "app/Filament/Resources/SalesReturns/Pages/ListSalesReturns.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "Sale"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "id",
+        "invoice_number",
+        "reason",
+        "return_items",
+        "sale_id",
+        "status"
+      ],
+      "lines": [
+        34,
+        66
+      ]
+    },
+    {
+      "surface": "Livewire: POS",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/POS.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "Sale",
+        "SaleCategory",
+        "SalesQuotation"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "cash_session_id",
+        "customer_id",
+        "customer_name",
+        "discount_amount",
+        "discount_type",
+        "discount_value",
+        "grand_total"
+      ],
+      "lines": [
+        192,
+        226,
+        447,
+        1181,
+        1245
+      ]
+    },
+    {
+      "surface": "Livewire: POSCashSession",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/POSCashSession.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "Sale"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "cash_session_id",
+        "grand_total",
+        "notes",
+        "status"
+      ],
+      "lines": [
+        504
+      ]
+    },
+    {
+      "surface": "Livewire: POSTransactions",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/POSTransactions.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "Sale"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "cash_session_id",
+        "customer_id",
+        "invoice_date",
+        "invoice_number",
+        "payment_method",
+        "status"
+      ],
+      "lines": [
+        33,
+        37,
+        43,
+        188,
+        216
+      ]
+    },
+    {
+      "surface": "Livewire: PosBranchPerformance",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/PosBranchPerformance.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "Sale",
+        "SaleItem"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "cogs_total",
+        "grand_total",
+        "payment_method",
+        "quantity",
+        "sale_id",
+        "status"
+      ],
+      "lines": [
+        75,
+        87,
+        131,
+        148,
+        157
+      ]
+    },
+    {
+      "surface": "Livewire: PosCustomerPayments",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/PosCustomerPayments.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "Sale"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "customer_id",
+        "grand_total",
+        "invoice_date",
+        "invoice_number",
+        "notes",
+        "payment_method",
+        "status"
+      ],
+      "lines": [
+        164,
+        296,
+        335,
+        432,
+        472
+      ]
+    },
+    {
+      "surface": "Livewire: PosPaymentMethods",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/PosPaymentMethods.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "Sale"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "payment_method"
+      ],
+      "lines": [
+        194
+      ]
+    },
+    {
+      "surface": "Livewire: PosReports",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/PosReports.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "Sale",
+        "SaleCategory"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "name",
+        "sale_category",
+        "show_in_sales_report_default"
+      ],
+      "lines": [
+        76,
+        91,
+        231,
+        240
+      ]
+    },
+    {
+      "surface": "Livewire: PosReportsArAging",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/PosReportsArAging.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "Sale"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "invoice_date"
+      ],
+      "lines": [
+        53,
+        73,
+        93
+      ]
+    }
+  ],
+  "test_evidence": [
+    {
+      "changed_files": [
+        "database/migrations/2026_12_18_100000_add_tiers_to_commission_schemes_table.php",
+        "app/Models/CommissionScheme.php",
+        "app/Actions/Commission/CalculateSaleCommission.php",
+        "app/Actions/Commission/RecalculateCommissionRecap.php",
+        "app/Helpers/SalesEmployeeDashboardHelper.php",
+        "app/Actions/SalesDashboard/GetSalesEmployeeDashboardData.php",
+        "resources/views/livewire/sales-employee-dashboard-widgets/components/kpi-cards.blade.php",
+        "app/Livewire/PosCommissions.php",
+        "resources/views/livewire/pos-commissions/components/scheme-modal.blade.php",
+        "resources/views/livewire/pos-commissions/components/schemes-table.blade.php",
+        "app/Filament/Resources/CommissionSchemes/CommissionSchemeResource.php",
+        "tests/Feature/Actions/TieredCommissionTest.php"
+      ],
+      "test_summary": "PHPUnit CalculateSaleCommissionTest, RecalculateCommissionRecapTest, TieredCommissionTest, dan GetSalesEmployeeDashboardDataTest lulus (7 tests, 51 assertions). Syntax PHP dan Blade view:cache lulus tanpa error.",
+      "impact_verified": [
+        {
+          "note": "Mendukung input & tampilan multi-tier dalam 1 skema serta tombol Hitung Ulang Skema",
+          "path": "app/Livewire/PosCommissions.php",
+          "surface": "Manajemen Komisi Sales (Front Office)",
+          "verified": true
+        },
+        {
+          "note": "Mendukung Repeater tiers pada form & ringkasan tier di tabel Skema Komisi",
+          "path": "app/Filament/Resources/CommissionSchemes/CommissionSchemeResource.php",
+          "surface": "Skema & Aturan Komisi (Backoffice Filament)",
+          "verified": true
+        },
+        {
+          "note": "Menampilkan status terkunci hitam-putih dengan estimasi potensi saat Tier 1 belum tercapai, serta aktif saat unlock",
+          "path": "resources/views/livewire/sales-employee-dashboard-widgets/components/kpi-cards.blade.php",
+          "surface": "Dashboard Sales (KPI Card Komisi)",
+          "verified": true
+        }
+      ],
+      "submitted_at": "2026-12-18T09:36:39.430100+00:00"
+    }
+  ],
+  "checklist": [
+    {
+      "text": "Skema komisi mendukung multi-tier (Tier 1, Tier 2, dst.) di dalam 1 skema di Front Office (`PosCommissions`) & Backoffice (`CommissionSchemeResource`)",
+      "done": true
+    },
+    {
+      "text": "Kalkulasi komisi memakai 1 tier tertinggi yang tercapai (tier bawah hangus, tidak dobel); bila omzet bulanan belum mencapai Tier 1, komisi terkunci (0 cair)",
+      "done": true
+    },
+    {
+      "text": "Saat omzet bulanan menembus Tier 1 atau naik ke Tier 2, seluruh log pending bulan berjalan otomatis tersinkron ke rate tier tertinggi",
+      "done": true
+    },
+    {
+      "text": "Kartu Komisi Penjualan Bulan Ini di Dashboard Sales tampil abu-abu/terkunci dengan estimasi potensi saat Tier 1 belum tercapai, dan aktif berwarna saat sudah unlock",
+      "done": true
+    },
+    {
+      "text": "Test otomatis mencakup skenario 2 cabang (isolasi cabang), belum capai Tier 1, unlock Tier 1, naik Tier 2 (Tier 1 hangus), dan backward compatibility skema tanpa tier",
+      "done": true
+    }
+  ],
+  "revisions": [
+    {
+      "author": "ai",
+      "type": "status_note",
+      "message": "Memulai implementasi komisi bertingkat (non-stacking multi-tier) dan status terkunci di Dashboard Sales.",
+      "created_at": "2026-12-18T09:34:52.964881+00:00"
+    }
+  ]
+}

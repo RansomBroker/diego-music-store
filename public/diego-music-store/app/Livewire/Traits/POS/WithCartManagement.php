@@ -24,7 +24,7 @@ trait WithCartManagement
             'product:id,name,type,category',
             'branchStocks' => fn($q) => $q->select('id', 'product_variant_id', 'branch_id', 'stock', 'hpp', 'branch_sku')
                 ->when($branchId, fn($sq) => $sq->where('branch_id', $branchId)),
-            'branchPrices' => fn($q) => $q->select('id', 'product_variant_id', 'branch_id', 'price', 'cost_price', 'hpp', 'discount_value', 'discount_type', 'tax_value', 'tax_type')
+            'branchPrices' => fn($q) => $q->select('id', 'product_variant_id', 'branch_id', 'price', 'cost_price', 'hpp', 'discount_value', 'discount_type', 'tax_value', 'tax_type', 'allow_manual_discount')
                 ->when($branchId, fn($sq) => $sq->where('branch_id', $branchId)),
             'tierPrices:id,product_variant_id,pricing_tier_id,price,is_manual_override',
             'bundleItems.childVariant.product:id,name,type',
@@ -47,6 +47,15 @@ trait WithCartManagement
 
         if ($hasCustomDiscount) {
             abort_unless(PermissionHelper::can(Auth::user(), 'fo.pos.discount'), 403);
+            if (! $variant->allowsManualDiscountForBranch($this->selectedBranchId)) {
+                Notification::make()
+                    ->title('Diskon Manual Dinonaktifkan')
+                    ->body('Diskon manual tidak diizinkan untuk produk ini pada cabang aktif.')
+                    ->warning()
+                    ->send();
+                $this->syncCartStateToModal();
+                return false;
+            }
             $resolvedCustomValue = max(0, $customDiscountValue);
             $resolvedCustomType = in_array($customDiscountType, ['percent', 'fixed'], true) ? $customDiscountType : 'percent';
         }
@@ -69,10 +78,18 @@ trait WithCartManagement
         if (isset($this->cart[$variantId])) {
             $this->cart[$variantId]['qty']++;
             if ($hasCustomDiscount) {
-                $this->cart[$variantId]['discount_value'] = $resolvedCustomValue;
-                $this->cart[$variantId]['discount_type'] = $resolvedCustomType;
-                $this->cart[$variantId]['discount_event_name'] = null;
-                $this->cart[$variantId]['event_discount_cancelled'] = true;
+                if (! empty($this->cart[$variantId]['operational_type'])) {
+                    Notification::make()
+                        ->title('Item Operasional')
+                        ->body('Diskon manual tidak dapat diubah pada item operasional.')
+                        ->warning()
+                        ->send();
+                } else {
+                    $this->cart[$variantId]['discount_value'] = $resolvedCustomValue;
+                    $this->cart[$variantId]['discount_type'] = $resolvedCustomType;
+                    $this->cart[$variantId]['discount_event_name'] = null;
+                    $this->cart[$variantId]['event_discount_cancelled'] = true;
+                }
             }
             $this->recalculateItemDiscountAmount($variantId);
             $this->recalculateItemTaxAmount($variantId);
@@ -123,6 +140,18 @@ trait WithCartManagement
                 $eventDiscountCancelled = false;
             }
 
+            $isOperationalMode = (bool) ($this->operationalMode ?? false);
+            $opBranchId = $this->selectedBranchId ? (int) $this->selectedBranchId : null;
+            $branchOpOptions = $isOperationalMode
+                ? \App\Models\OperationalType::optionsForBranch($opBranchId, onlyActive: true)
+                : [];
+            $defaultOpKey = $this->defaultOperationalType ?? '';
+            $initialOpType = $isOperationalMode
+                ? (array_key_exists($defaultOpKey, $branchOpOptions)
+                    ? $defaultOpKey
+                    : (array_key_first($branchOpOptions) ?? 'operasional_toko'))
+                : null;
+
             $this->cart[$variantId] = [
                 'variant_id' => $variant->id,
                 'sku' => $branchSku,
@@ -135,16 +164,18 @@ trait WithCartManagement
                 'category' => $variant->product->category ?? null,
                 'emoji' => $variant->product->isService() ? '🛠️' : ($variant->product->isBundle() ? '📦' : '🎸'),
                 'notes' => '',
-                'discount_value' => $discountValue,
-                'discount_type' => $discountType,
+                'discount_value' => $isOperationalMode ? 100 : $discountValue,
+                'discount_type' => $isOperationalMode ? 'percent' : $discountType,
                 'default_discount_value' => $defaultDiscountValue,
                 'default_discount_type' => $defaultDiscountType,
-                'discount_event_name' => $discountEventName,
-                'event_discount_cancelled' => $eventDiscountCancelled,
+                'discount_event_name' => $isOperationalMode ? null : $discountEventName,
+                'event_discount_cancelled' => $isOperationalMode ? true : $eventDiscountCancelled,
                 'discount_amount' => 0,
-                'tax_value' => $branchPricing['tax_value'] ?? 0,
+                'tax_value' => $isOperationalMode ? 0 : ($branchPricing['tax_value'] ?? 0),
                 'tax_type' => $branchPricing['tax_type'] ?? 'percent',
                 'tax_amount' => 0,
+                'allow_manual_discount' => (bool) ($branchPricing['allow_manual_discount'] ?? true),
+                'operational_type' => $initialOpType,
                 'pricing_tier_id' => $tierId,
                 'sales_rep_id' => null, // Optional item-level sales rep
                 'technician_id' => null, // Optional item-level technician (for service items)
@@ -153,6 +184,10 @@ trait WithCartManagement
             $this->recalculateItemTaxAmount($variantId);
         }
 
+        if (! $this->editingSaleId) {
+            $this->clearComputedCartTotals();
+            $this->updatePreviewInvoiceNumber();
+        }
         $this->autoSaveDraft();
         $this->syncCartStateToModal();
         return true;
@@ -168,6 +203,10 @@ trait WithCartManagement
 
         if ($newQty <= 0) {
             unset($this->cart[$variantId]);
+            if (! $this->editingSaleId) {
+                $this->clearComputedCartTotals();
+                $this->updatePreviewInvoiceNumber();
+            }
             $this->autoSaveDraft();
             $this->syncCartStateToModal();
             return;
@@ -238,7 +277,7 @@ trait WithCartManagement
             'product:id,name,type,category,is_active',
             'branchStocks' => fn($q) => $q->select('id', 'product_variant_id', 'branch_id', 'stock', 'hpp', 'branch_sku')
                 ->when($branchId, fn($sq) => $sq->where('branch_id', $branchId)),
-            'branchPrices' => fn($q) => $q->select('id', 'product_variant_id', 'branch_id', 'price', 'cost_price', 'hpp', 'discount_value', 'discount_type', 'tax_value', 'tax_type')
+            'branchPrices' => fn($q) => $q->select('id', 'product_variant_id', 'branch_id', 'price', 'cost_price', 'hpp', 'discount_value', 'discount_type', 'tax_value', 'tax_type', 'allow_manual_discount')
                 ->when($branchId, fn($sq) => $sq->where('branch_id', $branchId)),
             'tierPrices:id,product_variant_id,pricing_tier_id,price,is_manual_override',
             'bundleItems.childVariant.product:id,name,type',
@@ -371,6 +410,9 @@ trait WithCartManagement
         $this->recalculateItemDiscountAmount($variantId);
         $this->recalculateItemTaxAmount($variantId);
         $this->clearComputedCartTotals();
+        if (! $this->editingSaleId) {
+            $this->updatePreviewInvoiceNumber();
+        }
         $this->autoSaveDraft();
         $this->syncCartStateToModal();
     }
@@ -379,6 +421,22 @@ trait WithCartManagement
     {
         abort_unless(PermissionHelper::can(Auth::user(), 'fo.pos.discount'), 403);
         if (isset($this->cart[$variantId])) {
+            if (! empty($this->cart[$variantId]['operational_type'])) {
+                Notification::make()
+                    ->title('Item Operasional')
+                    ->body('Diskon manual tidak dapat diubah pada item operasional.')
+                    ->warning()
+                    ->send();
+                return;
+            }
+            if (($this->cart[$variantId]['allow_manual_discount'] ?? true) === false) {
+                Notification::make()
+                    ->title('Diskon Manual Dinonaktifkan')
+                    ->body('Diskon manual tidak diizinkan untuk produk ini.')
+                    ->warning()
+                    ->send();
+                return;
+            }
             $this->cart[$variantId]['discount_value'] = max(0, intval($value));
             $this->cart[$variantId]['discount_event_name'] = null;
             $this->recalculateItemDiscountAmount($variantId);
@@ -390,11 +448,96 @@ trait WithCartManagement
     {
         abort_unless(PermissionHelper::can(Auth::user(), 'fo.pos.discount'), 403);
         if (isset($this->cart[$variantId])) {
+            if (! empty($this->cart[$variantId]['operational_type'])) {
+                Notification::make()
+                    ->title('Item Operasional')
+                    ->body('Diskon manual tidak dapat diubah pada item operasional.')
+                    ->warning()
+                    ->send();
+                return;
+            }
+            if (($this->cart[$variantId]['allow_manual_discount'] ?? true) === false) {
+                Notification::make()
+                    ->title('Diskon Manual Dinonaktifkan')
+                    ->body('Diskon manual tidak diizinkan untuk produk ini.')
+                    ->warning()
+                    ->send();
+                return;
+            }
             $currentType = $this->cart[$variantId]['discount_type'] ?? 'percent';
             $this->cart[$variantId]['discount_type'] = $currentType === 'percent' ? 'fixed' : 'percent';
             $this->recalculateItemDiscountAmount($variantId);
             $this->recalculateItemTaxAmount($variantId);
         }
+    }
+
+    public function setItemOperationalType($variantId, ?string $type): void
+    {
+        if (! isset($this->cart[$variantId])) {
+            return;
+        }
+
+        $normalized = $type !== null ? trim($type) : '';
+        if ($normalized === '') {
+            $normalized = null;
+        }
+
+        if ($normalized !== null) {
+            $opTypeModel = \App\Models\OperationalType::resolveByCodeForBranch(
+                $normalized,
+                $this->selectedBranchId ? (int) $this->selectedBranchId : null
+            );
+            if (! $opTypeModel || ! $opTypeModel->is_active) {
+                return;
+            }
+        }
+
+        if (($this->operationalMode ?? false) && $normalized === null) {
+            return;
+        }
+
+        $item = &$this->cart[$variantId];
+        $wasOperational = ! empty($item['operational_type']);
+
+        if ($normalized !== null) {
+            if (! $wasOperational) {
+                $item['pre_operational_discount_value'] = $item['discount_value'] ?? 0;
+                $item['pre_operational_discount_type'] = $item['discount_type'] ?? 'percent';
+                $item['pre_operational_discount_event_name'] = $item['discount_event_name'] ?? null;
+                $item['pre_operational_tax_value'] = $item['tax_value'] ?? 0;
+                $item['pre_operational_tax_type'] = $item['tax_type'] ?? 'percent';
+            }
+            $item['operational_type'] = $normalized;
+            $item['discount_type'] = 'percent';
+            $item['discount_value'] = 100;
+            $item['discount_event_name'] = null;
+            $item['tax_value'] = 0;
+        } else {
+            $item['operational_type'] = null;
+            if ($wasOperational) {
+                $item['discount_value'] = $item['pre_operational_discount_value'] ?? 0;
+                $item['discount_type'] = $item['pre_operational_discount_type'] ?? 'percent';
+                $item['discount_event_name'] = $item['pre_operational_discount_event_name'] ?? null;
+                $item['tax_value'] = $item['pre_operational_tax_value'] ?? 0;
+                $item['tax_type'] = $item['pre_operational_tax_type'] ?? 'percent';
+                unset(
+                    $item['pre_operational_discount_value'],
+                    $item['pre_operational_discount_type'],
+                    $item['pre_operational_discount_event_name'],
+                    $item['pre_operational_tax_value'],
+                    $item['pre_operational_tax_type'],
+                );
+            }
+        }
+
+        $this->recalculateItemDiscountAmount($variantId);
+        $this->recalculateItemTaxAmount($variantId);
+        $this->clearComputedCartTotals();
+        if (! $this->editingSaleId) {
+            $this->updatePreviewInvoiceNumber();
+        }
+        $this->autoSaveDraft();
+        $this->syncCartStateToModal();
     }
 
     public function updateItemTaxValue($variantId, $value)
@@ -422,9 +565,15 @@ trait WithCartManagement
             $type = $item['discount_type'] ?? 'percent';
             $price = intval($item['price'] ?? 0);
             $qty = intval($item['qty'] ?? 1);
+            $gross = $price * $qty;
+
+            if (! empty($item['operational_type'])) {
+                $item['discount_amount'] = $gross;
+                return;
+            }
 
             if ($type === 'percent') {
-                $item['discount_amount'] = intval(($price * $qty) * ($value / 100));
+                $item['discount_amount'] = intval($gross * ($value / 100));
             } else {
                 $item['discount_amount'] = $value;
             }
@@ -435,6 +584,10 @@ trait WithCartManagement
     {
         if (isset($this->cart[$variantId])) {
             $item = &$this->cart[$variantId];
+            if (! empty($item['operational_type'])) {
+                $item['tax_amount'] = 0;
+                return;
+            }
             $value = floatval($item['tax_value'] ?? 0);
             $type = $item['tax_type'] ?? 'percent';
             $price = intval($item['price'] ?? 0);
@@ -447,6 +600,53 @@ trait WithCartManagement
                 $item['tax_amount'] = intval($value * $qty);
             }
         }
+    }
+
+    public function getIsAllOperationalCartProperty(): bool
+    {
+        if (empty($this->cart)) {
+            return false;
+        }
+
+        foreach ($this->cart as $item) {
+            if (empty($item['operational_type'])) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    public function getHasOperationalItemsProperty(): bool
+    {
+        foreach ($this->cart as $item) {
+            if (! empty($item['operational_type'])) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public function getHasFullManualDiscountProperty(): bool
+    {
+        foreach ($this->cart as $item) {
+            if (! empty($item['operational_type'])) {
+                continue;
+            }
+            $gross = intval($item['price'] ?? 0) * intval($item['qty'] ?? 1);
+            if ($gross > 0 && intval($item['discount_amount'] ?? 0) >= $gross) {
+                return true;
+            }
+        }
+
+        return $this->subtotal > 0 && $this->grandTotal <= 0;
+    }
+
+    public function getRequiresCheckoutOtpProperty(): bool
+    {
+        return \App\Helpers\PosOtpHelper::requiresOtp(Auth::user())
+            && ($this->hasOperationalItems || $this->hasFullManualDiscount);
     }
 
     public function getSubtotalProperty()
@@ -513,6 +713,10 @@ trait WithCartManagement
             $this->cartVariants,
             $this->heldTransactionsCount,
             $this->heldTransactions,
+            $this->isAllOperationalCart,
+            $this->hasOperationalItems,
+            $this->hasFullManualDiscount,
+            $this->requiresCheckoutOtp,
         );
     }
 
@@ -537,12 +741,12 @@ trait WithCartManagement
         $this->selectedSalesRepName = Auth::user() ? Auth::user()->name : '';
         $this->salesSearch = '';
         $this->saleCategory = $this->getDefaultSaleCategoryName();
+        $this->clearComputedCartTotals();
         $this->updatedSaleCategory();
 
         if ($deleteDraft) {
             $this->autoSaveDraft();
         }
-        $this->clearComputedCartTotals();
         $this->syncCartStateToModal();
 
         if ($notify) {

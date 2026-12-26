@@ -265,9 +265,9 @@ class ProductVariant extends Model
     }
 
     /**
-     * Get complete branch-scoped pricing attributes (price, cost_price, hpp, discount, tax).
+     * Get complete branch-scoped pricing attributes (price, cost_price, hpp, discount, tax, allow_manual_discount).
      *
-     * @return array{price: int, cost_price: int, hpp: int, discount_value: float, discount_type: string, tax_value: float, tax_type: string}
+     * @return array{price: int, cost_price: int, hpp: int, discount_value: float, discount_type: string, tax_value: float, tax_type: string, allow_manual_discount: bool}
      */
     public function getBranchPricing(?int $branchId): array
     {
@@ -281,7 +281,18 @@ class ProductVariant extends Model
             'discount_type' => $branchPrice ? ($branchPrice->discount_type ?: 'fixed') : ($this->discount_type ?: 'fixed'),
             'tax_value' => $branchPrice ? (float) $branchPrice->tax_value : (float) $this->tax_value,
             'tax_type' => $branchPrice ? ($branchPrice->tax_type ?: 'percent') : ($this->tax_type ?: 'percent'),
+            'allow_manual_discount' => $branchPrice ? (bool) ($branchPrice->allow_manual_discount ?? true) : true,
         ];
+    }
+
+    /**
+     * Determine whether manual POS discount is enabled for this variant in the given branch.
+     */
+    public function allowsManualDiscountForBranch(?int $branchId): bool
+    {
+        $branchPrice = $this->branchPriceRecord($branchId);
+
+        return $branchPrice ? (bool) ($branchPrice->allow_manual_discount ?? true) : true;
     }
 
     /**

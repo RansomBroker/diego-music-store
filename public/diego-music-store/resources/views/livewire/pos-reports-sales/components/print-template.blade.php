@@ -115,14 +115,27 @@
                             <td rowspan="{{ $item['rowspan'] }}" style="vertical-align: top; border-right: 2px solid #000;">{{ $item['payment_method'] }}</td>
                         @endif
                         <td class="">{{ $item['sku'] }}</td>
-                        <td style="font-weight: bold;">{{ $item['product_name'] }}</td>
+                        <td style="font-weight: bold;">
+                            {{ $item['product_name'] }}
+                            @if (!empty($item['operational_type_label']))
+                                <span style="font-size: 7pt; border: 1px solid #000; padding: 0 3px; margin-left: 3px;">{{ strtoupper($item['operational_type_label']) }}</span>
+                            @endif
+                        </td>
                         <td class="text-center font-bold">{{ $item['quantity'] }}</td>
-                        <td class="text-right ">{{ !empty($item['is_censored']) ? '****' : 'Rp ' . number_format($item['unit_price'], 0, ',', '.') }}</td>
+                        <td class="text-right ">
+                            @if (!empty($item['is_censored']))
+                                ****
+                            @elseif (!empty($item['operational_type_label']))
+                                <span style="text-decoration: line-through;">Rp {{ number_format($item['unit_price'], 0, ',', '.') }}</span>
+                            @else
+                                Rp {{ number_format($item['unit_price'], 0, ',', '.') }}
+                            @endif
+                        </td>
                         <td class="text-right ">{{ !empty($item['is_censored']) ? '****' : 'Rp ' . number_format($item['discount_amount'], 0, ',', '.') }}</td>
                         @if (!empty($item['is_first_item']))
                             <td rowspan="{{ $item['rowspan'] }}" style="vertical-align: top;" class="text-right ">{{ !empty($item['is_censored']) ? '****' : 'Rp ' . number_format($item['tax_amount'], 0, ',', '.') }}</td>
                         @endif
-                        <td class="text-right">{{ !empty($item['is_censored']) ? '****' : 'Rp ' . number_format($item['subtotal'], 0, ',', '.') }}</td>
+                        <td class="text-right">{{ !empty($item['is_censored']) ? '****' : (!empty($item['operational_type_label']) ? 'Rp 0' : 'Rp ' . number_format($item['subtotal'], 0, ',', '.')) }}</td>
                         @if (!empty($item['is_first_item']))
                             <td rowspan="{{ $item['rowspan'] }}" style="vertical-align: top; font-weight: bold; border-left: 2px solid #000;" class="text-right">{{ !empty($item['is_censored']) ? '****' : 'Rp ' . number_format($item['grand_total'] ?? $item['subtotal'], 0, ',', '.') }}</td>
                         @endif

@@ -611,6 +611,7 @@ class POSTransactions extends Component
             'branch',
         ])
             ->where('branch_id', $branchId)
+            ->where('is_operational_only', false)
             ->when($this->search, function ($query) {
                 $query->where(function ($q) {
                     $q->where('invoice_number', 'like', "%{$this->search}%")
@@ -694,7 +695,7 @@ class POSTransactions extends Component
         }
 
         $customers = \App\Models\Customer::query()
-            ->whereIn('id', Sale::query()->where('branch_id', $branchId)->whereNotNull('customer_id')->distinct()->pluck('customer_id'))
+            ->whereIn('id', Sale::query()->where('branch_id', $branchId)->where('is_operational_only', false)->whereNotNull('customer_id')->distinct()->pluck('customer_id'))
             ->orderBy('name')->get();
         $paymentMethods = \App\Models\PaymentMethod::with(['parent', 'children' => fn ($q) => $q->where('is_active', true)])
             ->where('is_active', true)

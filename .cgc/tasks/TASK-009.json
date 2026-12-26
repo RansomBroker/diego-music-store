@@ -1,0 +1,60 @@
+{
+  "id": "TASK-009",
+  "affected_pages": [],
+  "test_evidence": [
+    {
+      "changed_files": [
+        "public/diego-music-store/app/Helpers/ProductHelper.php",
+        "public/diego-music-store/app/Livewire/PosCatalog.php",
+        "public/diego-music-store/resources/views/livewire/pos-catalog.blade.php",
+        "public/diego-music-store/tests/Feature/PosCatalogNetPriceAndClipboardTest.php"
+      ],
+      "test_summary": "./docker-artisan.sh test tests/Feature/PosCatalogNetPriceAndClipboardTest.php tests/Feature/PricingTierModesAndProductPriceResetTest.php tests/Feature/FrontOfficePriceCensorIsolationTest.php -> 11 passed (190 assertions); npm run build -> vite build succeeded.",
+      "impact_verified": [
+        {
+          "path": "Katalog Produk FO (/pos/catalog - PosCatalog & pos-catalog.blade.php)",
+          "verified": true
+        },
+        {
+          "path": "Helper kalkulasi harga netto & teks salin aman cabang aktif (ProductHelper::calculateCatalogPricingSummary)",
+          "verified": true
+        }
+      ],
+      "submitted_at": "2026-12-06T09:21:37.451871+00:00"
+    }
+  ],
+  "checklist": [
+    {
+      "text": "Di **Katalog Produk FO** (`PosCatalog` + `pos-catalog.blade.php`), setiap produk/varian menampilkan informasi diskon & **Harga Netto** (harga setelah diskon) bila `discount_value > 0`, menggunakan harga & diskon efektif **cabang aktif** (`product_branch_prices`, fallback `product_variants`).",
+      "done": true
+    },
+    {
+      "text": "Setiap card/baris produk/varian (dan modal detail bila ada) dilengkapi **ikon Copy to Clipboard** dengan feedback visual instan (ikon centang / toast singkat `\"Tersalin!\"`).",
+      "done": true
+    },
+    {
+      "text": "Format teks yang disalin ke clipboard siap kirim ke pelanggan (mis. via WhatsApp):",
+      "done": true
+    },
+    {
+      "text": "Teks clipboard **tidak pernah** menyertakan HPP, harga beli, atau harga tier tersensor (`censor_prices = true`).",
+      "done": true
+    },
+    {
+      "text": "Copy to clipboard berfungsi baik di HTTPS (`navigator.clipboard.writeText`) maupun fallback `document.execCommand('copy')` untuk environment HTTP/lokal.",
+      "done": true
+    },
+    {
+      "text": "Unit/Feature test lulus untuk kalkulasi harga netto (diskon `fixed` & `percent`, termasuk diskon > harga yang di-clamp ke `0`), tampilan di `PosCatalog`, dan isolasi harga per cabang aktif.",
+      "done": true
+    }
+  ],
+  "revisions": [
+    {
+      "author": "ai",
+      "type": "status_note",
+      "message": "Mulai mengerjakan TASK-009: Ikon Copy to Clipboard, Harga Netto & Diskon di Katalog Produk FO (PosCatalog).",
+      "created_at": "2026-12-06T09:19:41.122127+00:00"
+    }
+  ]
+}

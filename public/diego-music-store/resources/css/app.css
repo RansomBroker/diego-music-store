@@ -75,7 +75,7 @@ table.pos-fo-table > tfoot > tr > td {
 }
 
 table.pos-fo-table > thead > tr > th:last-child,
-table.pos-fo-table > tbody > tr > td:last-child,
+table.pos-fo-table > tbody > tr > td:last-child:not([data-keep-border-r]),
 table.pos-fo-table > tfoot > tr > td:last-child {
     border-right: 0;
 }

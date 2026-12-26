@@ -20,6 +20,7 @@ class ProductBranchPrice extends Model
         'discount_type',
         'tax_value',
         'tax_type',
+        'allow_manual_discount',
     ];
 
     protected $casts = [
@@ -28,6 +29,7 @@ class ProductBranchPrice extends Model
         'hpp' => 'integer',
         'discount_value' => 'float',
         'tax_value' => 'float',
+        'allow_manual_discount' => 'boolean',
     ];
 
     /**

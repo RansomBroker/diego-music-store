@@ -22,6 +22,8 @@ use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Tabs;
+use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Components\Text;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
@@ -67,11 +69,17 @@ class ProductForm
         return $schema
             ->columns(1)
             ->components([
-                Grid::make(['default' => 1, 'lg' => 12])
+                Tabs::make('Produk')
                     ->columnSpanFull()
-                    ->schema([
-                        Group::make([
-                            Section::make('Informasi Umum')
+                    ->tabs([
+                        Tab::make('Detail Produk')
+                            ->icon('heroicon-o-cube')
+                            ->schema([
+                                Grid::make(['default' => 1, 'lg' => 12])
+                                    ->columnSpanFull()
+                                    ->schema([
+                                        Group::make([
+                                            Section::make('Informasi Umum')
                                 ->compact()
                                 ->schema([
                                     Grid::make(['default' => 1, 'sm' => 2])
@@ -260,6 +268,11 @@ class ProductForm
                                                 Hidden::make('tax_type')
                                                     ->default('percent'),
 
+                                                Toggle::make('allow_manual_discount')
+                                                    ->label('Diskon Manual POS')
+                                                    ->default(true)
+                                                    ->inline(false),
+
                                                 ...$variantTierFields
                                             ])
                                             ->columns(1)
@@ -363,6 +376,11 @@ class ProductForm
 
                                         Hidden::make('tax_type')
                                             ->default('percent'),
+
+                                        Toggle::make('allow_manual_discount')
+                                            ->label('Izinkan Diskon Manual di POS')
+                                            ->default(true)
+                                            ->inline(false),
                                     ]),
 
                                 Group::make([
@@ -448,6 +466,11 @@ class ProductForm
 
                                         Hidden::make('tax_type')
                                             ->default('percent'),
+
+                                        Toggle::make('allow_manual_discount')
+                                            ->label('Izinkan Diskon Manual di POS')
+                                            ->default(true)
+                                            ->inline(false),
                                     ]),
 
                                 Section::make('Harga Tingkatan (Tier Prices) untuk Jasa')
@@ -530,6 +553,11 @@ class ProductForm
 
                                         Hidden::make('tax_type')
                                             ->default('percent'),
+
+                                        Toggle::make('allow_manual_discount')
+                                            ->label('Izinkan Diskon Manual di POS')
+                                            ->default(true)
+                                            ->inline(false),
                                     ]),
 
                                 Group::make([
@@ -647,12 +675,11 @@ class ProductForm
                                             ->preload(),
                                     ]),
                             ]),
-                Section::make('Kartu Stok')
-                    ->compact()
-                    ->collapsible()
-                    ->columnSpanFull()
-                    ->visible(fn (string $context): bool => $context === 'edit')
-                    ->schema([
+                        ]),
+                        Tab::make('Kartu Stok')
+                            ->icon('heroicon-o-clipboard-document-list')
+                            ->visible(fn (string $context): bool => $context === 'edit')
+                            ->schema([
                                 Placeholder::make('stock_movement_history')
                                     ->label('Riwayat Pergerakan Stok (Kartu Stok)')
                                     ->content(function ($record) {
@@ -682,7 +709,8 @@ class ProductForm
                                             'movements' => $movements,
                                             'fifoLayers' => $fifoLayers,
                                         ]);
-                                    })
+                                    }),
+                            ]),
                     ]),
             ]);
     }

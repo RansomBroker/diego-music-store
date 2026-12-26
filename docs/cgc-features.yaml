@@ -54,8 +54,17 @@ features:
       - barcode scan
       - edit transaksi
       - hapus transaksi pos
+      - operasional toko
+      - complimentary
+      - csr
+      - stok operasional
+      - pilih operasional
+      - laporan manajemen operasional
+      - invoice operasional
+      - diskon manual pos
     entry_points:
       - app/Livewire/POS.php
+      - app/Livewire/PosReportsOperational.php
       - app/Livewire/Pos/PaymentModal.php
       - app/Livewire/Pos/ProductSearchModal.php
       - app/Livewire/POSTransactions.php
@@ -83,13 +92,17 @@ features:
     keywords:
       - otp
       - pos otp
+      - pin pos
       - verifikasi otp
       - kode otp
       - otorisasi edit
       - otorisasi hapus
+      - otorisasi operasional
+      - diskon 100%
     entry_points:
       - app/Actions/PosOtp/GeneratePosActionOtp.php
       - app/Actions/PosOtp/VerifyPosActionOtp.php
+      - app/Actions/PosOtp/VerifyPosCheckoutOtp.php
       - app/Helpers/PosOtpHelper.php
       - app/Models/PosActionOtp.php
       - app/Models/PosActionOtpLog.php

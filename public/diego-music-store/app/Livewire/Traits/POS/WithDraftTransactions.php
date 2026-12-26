@@ -257,6 +257,10 @@ trait WithDraftTransactions
 
     public function autoSaveDraft()
     {
+        if ($this->operationalMode ?? false) {
+            return;
+        }
+
         if (empty($this->cart) && !$this->selectedCustomerId) {
             if ($this->currentDraftId) {
                 $branchId = $this->resolveHeldTransactionBranchId();

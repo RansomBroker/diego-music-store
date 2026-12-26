@@ -45,6 +45,7 @@ class CreateProduct
             $hasVariants = filter_var($data['has_variants'] ?? false, FILTER_VALIDATE_BOOLEAN);
             $targetBranchId = $this->resolveTargetBranchId($data);
             $createdVariants = [];
+            $variantAllowManualDiscount = [];
 
             // 2. If it's physical with variants, save each variant
             if ($product->isPhysical() && $hasVariants && !empty($data['variants'])) {
@@ -66,6 +67,9 @@ class CreateProduct
                         'is_active' => true,
                     ]);
                     $createdVariants[] = $variant;
+                    $variantAllowManualDiscount[$variant->id] = array_key_exists('allow_manual_discount', $variantData)
+                        ? (bool) $variantData['allow_manual_discount']
+                        : true;
 
                     // Save tier prices (manual + automatic modes + manual override flag)
                     PricingTierHelper::syncVariantTierPrices(
@@ -112,6 +116,9 @@ class CreateProduct
                     'is_active' => true,
                 ]);
                 $createdVariants[] = $variant;
+                $variantAllowManualDiscount[$variant->id] = array_key_exists('allow_manual_discount', $data)
+                    ? (bool) $data['allow_manual_discount']
+                    : true;
 
                 // Save tier prices (manual + automatic modes + manual override flag)
                 PricingTierHelper::syncVariantTierPrices(
@@ -184,6 +191,7 @@ class CreateProduct
                             'discount_type' => $createdVariant->discount_type ?: 'fixed',
                             'tax_value' => (float) ($createdVariant->tax_value ?? 0),
                             'tax_type' => $createdVariant->tax_type ?: 'percent',
+                            'allow_manual_discount' => $variantAllowManualDiscount[$createdVariant->id] ?? true,
                         ]
                     );
                 }

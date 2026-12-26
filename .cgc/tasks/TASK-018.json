@@ -1,0 +1,733 @@
+{
+  "id": "TASK-018",
+  "affected_pages": [
+    {
+      "surface": "Contract (Resolusi Akun COA Dinamis (Tanpa Hardcode Nama/ID Akun) & Jurnal Terisolasi Cabang): EnsureBranchCoaAccounts",
+      "surface_type": "domain_contract",
+      "path": "app/Actions/Branch/EnsureBranchCoaAccounts.php",
+      "stack": "guardrail",
+      "confidence": "high",
+      "match_level": "domain_contract",
+      "matched_entities": [],
+      "access_types": [
+        "CONTRACT_REQUIRED"
+      ],
+      "pinned": true,
+      "via": "GR-ACCOUNTING-COA-DYNAMIC"
+    },
+    {
+      "surface": "Contract (Resolusi Akun COA Dinamis (Tanpa Hardcode Nama/ID Akun) & Jurnal Terisolasi Cabang): AccountHelper",
+      "surface_type": "domain_contract",
+      "path": "app/Helpers/AccountHelper.php",
+      "stack": "guardrail",
+      "confidence": "high",
+      "match_level": "domain_contract",
+      "matched_entities": [],
+      "access_types": [
+        "CONTRACT_REQUIRED"
+      ],
+      "pinned": true,
+      "via": "GR-ACCOUNTING-COA-DYNAMIC"
+    },
+    {
+      "surface": "Contract (Resolusi Akun COA Dinamis (Tanpa Hardcode Nama/ID Akun) & Jurnal Terisolasi Cabang): Account",
+      "surface_type": "domain_contract",
+      "path": "app/Models/Account.php",
+      "stack": "guardrail",
+      "confidence": "high",
+      "match_level": "domain_contract",
+      "matched_entities": [],
+      "access_types": [
+        "CONTRACT_REQUIRED"
+      ],
+      "pinned": true,
+      "via": "GR-ACCOUNTING-COA-DYNAMIC"
+    },
+    {
+      "surface": "Filament Resource: ProductForm",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/Products/Schemas/ProductForm.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "ProductVariant"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "price"
+      ],
+      "lines": [
+        51,
+        174,
+        284,
+        381,
+        461
+      ]
+    },
+    {
+      "surface": "Filament Resource: PurchaseOrderForm",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/PurchaseOrders/Schemas/PurchaseOrderForm.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "ProductVariant"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "price"
+      ],
+      "lines": [
+        278,
+        292,
+        297,
+        310,
+        338
+      ]
+    },
+    {
+      "surface": "Filament Resource: PurchaseTransactionForm",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/PurchaseTransactions/Schemas/PurchaseTransactionForm.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "ProductVariant"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "price"
+      ],
+      "lines": [
+        422,
+        436,
+        441,
+        454,
+        482
+      ]
+    },
+    {
+      "surface": "Filament Resource: SalesInvoiceForm",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/SalesInvoices/Schemas/SalesInvoiceForm.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "ProductVariant"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "price"
+      ],
+      "lines": [
+        170,
+        187,
+        194,
+        207
+      ]
+    },
+    {
+      "surface": "Filament Resource: SalesQuotationForm",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/SalesQuotations/Schemas/SalesQuotationForm.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "ProductVariant"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "price"
+      ],
+      "lines": [
+        150,
+        167,
+        174,
+        187
+      ]
+    },
+    {
+      "surface": "Livewire: POS",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/POS.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "ProductVariant"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "price"
+      ],
+      "lines": [
+        435,
+        524,
+        850,
+        923
+      ]
+    },
+    {
+      "surface": "Livewire: PosBarcodePrint",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/PosBarcodePrint.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "ProductVariant"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "price"
+      ],
+      "lines": [
+        74,
+        155,
+        262
+      ]
+    },
+    {
+      "surface": "Livewire: PosCustomerDeposits",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/PosCustomerDeposits.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "CustomerDeposit"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "price"
+      ],
+      "lines": [
+        64,
+        315,
+        389,
+        411,
+        434
+      ]
+    },
+    {
+      "surface": "Livewire: PosSalesQuotations",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/PosSalesQuotations.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "ProductVariant"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "price"
+      ],
+      "lines": [
+        232,
+        538,
+        550
+      ]
+    },
+    {
+      "surface": "Livewire: WithCartManagement",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/Traits/POS/WithCartManagement.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "ProductVariant"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "price"
+      ],
+      "lines": [
+        21,
+        37,
+        39,
+        125,
+        181
+      ]
+    },
+    {
+      "surface": "Blade View: backoffice.purchase-orders.print",
+      "surface_type": "blade_view",
+      "path": "resources/views/backoffice/purchase-orders/print.blade.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "PurchaseOrder"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "price"
+      ],
+      "via": "app/Http/Controllers/BackOffice/PurchaseOrderPrintController.php"
+    },
+    {
+      "surface": "Blade View: backoffice.sales-invoices.print",
+      "surface_type": "blade_view",
+      "path": "resources/views/backoffice/sales-invoices/print.blade.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "SalesInvoice"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "price"
+      ],
+      "via": "app/Http/Controllers/BackOffice/SalesInvoicePrintController.php"
+    },
+    {
+      "surface": "Blade View: filament.pages.reports.purchase-report",
+      "surface_type": "blade_view",
+      "path": "resources/views/filament/pages/reports/purchase-report.blade.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Branch",
+        "PurchaseTransaction",
+        "Supplier"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "price"
+      ],
+      "via": "app/Filament/Pages/Reports/PurchaseReport.php"
+    },
+    {
+      "surface": "Blade View: livewire.pos-sales-quotations",
+      "surface_type": "blade_view",
+      "path": "resources/views/livewire/pos-sales-quotations.blade.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Customer",
+        "ProductVariant",
+        "SalesQuotation"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "price"
+      ],
+      "via": "app/Livewire/PosSalesQuotations.php"
+    },
+    {
+      "surface": "Blade View: pos.sales-quotation-pdf",
+      "surface_type": "blade_view",
+      "path": "resources/views/pos/sales-quotation-pdf.blade.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "SalesQuotation"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "price"
+      ],
+      "via": "app/Http/Controllers/POS/SalesQuotationPdfController.php"
+    },
+    {
+      "surface": "Export/Report: ReportHelper",
+      "surface_type": "export_report",
+      "path": "app/Helpers/ReportHelper.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "ProductVariant"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "price"
+      ],
+      "lines": [
+        428
+      ]
+    },
+    {
+      "surface": "Action/Service: CreateCustomerDeposit",
+      "surface_type": "action_service",
+      "path": "app/Actions/CustomerDeposit/CreateCustomerDeposit.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "CustomerDeposit"
+      ],
+      "access_types": [
+        "READS",
+        "WRITES"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "price"
+      ],
+      "lines": [
+        3,
+        22,
+        71,
+        72,
+        130
+      ]
+    }
+  ],
+  "test_evidence": [
+    {
+      "changed_files": [
+        "public/diego-music-store/database/migrations/2026_12_08_000400_add_selling_price_to_purchase_transaction_details_table.php",
+        "public/diego-music-store/app/Models/PurchaseTransactionDetail.php",
+        "public/diego-music-store/resources/views/backoffice/purchase-transactions/items-table-header.blade.php",
+        "public/diego-music-store/app/Filament/Resources/PurchaseTransactions/Schemas/PurchaseTransactionForm.php",
+        "public/diego-music-store/app/Filament/Resources/PurchaseTransactions/Pages/EditPurchaseTransaction.php",
+        "public/diego-music-store/app/Actions/Procurement/CreatePurchaseTransaction.php",
+        "public/diego-music-store/app/Actions/Procurement/UpdatePurchaseTransaction.php",
+        "public/diego-music-store/tests/Feature/PurchaseTransactionSellingPriceUpdateTest.php"
+      ],
+      "test_summary": "./docker-artisan.sh test tests/Feature/PurchaseTransactionSellingPriceUpdateTest.php -> 1 passed (6 assertions), 0 failures.",
+      "impact_verified": [
+        {
+          "note": "Kolom Harga Jual Dasar ditambahkan di repeater PurchaseTransactionForm (auto-fill priceForBranch & autoformat Rupiah) dan langsung memperbarui product_branch_prices.price cabang aktif saat Create/Update tanpa mengubah harga cabang lain atau jurnal pembelian.",
+          "path": "public/diego-music-store/app/Filament/Resources/PurchaseTransactions/Schemas/PurchaseTransactionForm.php",
+          "surface": "Backoffice Purchase Transaction Form & Actions",
+          "verified": true
+        }
+      ],
+      "submitted_at": "2026-12-08T02:27:16.945374+00:00"
+    },
+    {
+      "changed_files": [
+        ".cgc/uat/TASK-018.mjs"
+      ],
+      "test_summary": "[Business-Flow UAT TASK-018] FAILED: 0/0 steps (3.05s)",
+      "impact_verified": [],
+      "submitted_at": "2026-12-08T04:32:47.051641+00:00"
+    },
+    {
+      "changed_files": [
+        ".cgc/uat/TASK-018.mjs"
+      ],
+      "test_summary": "[Business-Flow UAT TASK-018] FAILED: 4/5 steps (16.68s) | COA/DB Checks: 4/4 passed | Kept for manual check (1): PT-20261208-0001 — [UAT-KEEP][TASK-018] | Deleted & rolled back (1) | Screenshots: 1 file(s)",
+      "impact_verified": [
+        {
+          "path": ".cgc/uat-evidence/TASK-018-01-form-pembelian-harga-jual.png",
+          "verified": false,
+          "note": "1. Form Pembelian BO menampilkan kolom Harga Jual Dasar"
+        }
+      ],
+      "submitted_at": "2026-12-08T04:33:39.656172+00:00"
+    },
+    {
+      "changed_files": [
+        ".cgc/uat/TASK-018.mjs"
+      ],
+      "test_summary": "[Business-Flow UAT TASK-018] FAILED: 4/5 steps (14.86s) | COA/DB Checks: 4/4 passed | Kept for manual check (1): PT-20261208-0001 — [UAT-KEEP][TASK-018] | Deleted & rolled back (1) | Screenshots: 2 file(s)",
+      "impact_verified": [
+        {
+          "path": ".cgc/uat-evidence/TASK-018-01-daftar-pembelian-keep.png",
+          "verified": false,
+          "note": "1. Daftar Pembelian BO menampilkan transaksi [UAT-KEEP]"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-018-01-form-pembelian-harga-jual.png",
+          "verified": false,
+          "note": "01 Form Pembelian Harga Jual"
+        }
+      ],
+      "submitted_at": "2026-12-08T04:34:31.993637+00:00"
+    },
+    {
+      "changed_files": [
+        ".cgc/uat/TASK-018.mjs"
+      ],
+      "test_summary": "[Business-Flow UAT TASK-018] PASSED: 9/9 steps (18.46s) | COA/DB Checks: 4/4 passed | Kept for manual check (1): PT-20261208-0001 — [UAT-KEEP][TASK-018] | Deleted & rolled back (1) | Screenshots: 4 file(s)",
+      "impact_verified": [
+        {
+          "path": ".cgc/uat-evidence/TASK-018-01-daftar-pembelian-keep.png",
+          "verified": true,
+          "note": "1. Daftar Pembelian BO menampilkan transaksi [UAT-KEEP]"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-018-02-form-pembelian-harga-jual.png",
+          "verified": true,
+          "note": "2. Modal Form Pembelian BO menampilkan kolom Harga Jual Dasar"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-018-03-laporan-pembelian-isolasi.png",
+          "verified": true,
+          "note": "3. Laporan Pembelian BO (isolasi cabang TASK-015)"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-018-04-vendor-ledger-isolasi.png",
+          "verified": true,
+          "note": "4. Buku Besar Supplier & Hutang Usaha BO (TASK-015)"
+        }
+      ],
+      "submitted_at": "2026-12-08T04:35:29.905435+00:00"
+    },
+    {
+      "changed_files": [
+        ".cgc/uat/TASK-018.mjs"
+      ],
+      "test_summary": "[Business-Flow UAT TASK-018] FAILED: 2/2 steps (44.81s)",
+      "impact_verified": [],
+      "submitted_at": "2026-12-08T12:04:57.566836+00:00"
+    },
+    {
+      "changed_files": [
+        ".cgc/uat/TASK-018.mjs"
+      ],
+      "test_summary": "[Business-Flow UAT TASK-018] PASSED: 8/8 steps (37.56s) | COA/DB Checks: 3/3 passed | Kept for manual check (1): PT-20261208-0001 — INV-[UAT-KEEP][TASK-018] | Deleted & rolled back (1) | Screenshots: 4 file(s)",
+      "impact_verified": [
+        {
+          "path": ".cgc/uat-evidence/TASK-018-01-form-pembelian-harga-jual.png",
+          "verified": true,
+          "note": "1. Modal Form Pembelian BO: Auto-fill & Edit Kolom Harga Jual Dasar (Rp 1.750.000)"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-018-02-daftar-pembelian-keep.png",
+          "verified": true,
+          "note": "2. Daftar Pembelian BO: [UAT-KEEP] berhasil dibuat & diposting (Posted)"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-018-03-edit-harga-jual-modal.png",
+          "verified": true,
+          "note": "3. Modal Edit Pembelian BO: Harga Jual Dasar ter-hydrate & diubah ke Rp 1.800.000"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-018-04-bo-products-harga-terupdate.png",
+          "verified": true,
+          "note": "4. Tabel Produk BO Cabang #1: Harga Jual Dasar langsung terupdate Rp 1.800.000 & Stok 5"
+        }
+      ],
+      "submitted_at": "2026-12-08T12:07:01.350335+00:00"
+    },
+    {
+      "changed_files": [
+        ".cgc/uat/TASK-018.mjs"
+      ],
+      "test_summary": "[Business-Flow UAT TASK-018] PASSED: 8/8 steps (76.53s) | COA/DB Checks: 3/3 passed | Kept for manual check (1): PT-20261208-0001 — INV-[UAT-KEEP][TASK-018] | Deleted & rolled back (1) | Videos: 1 file(s) | Screenshots: 4 file(s)",
+      "impact_verified": [
+        {
+          "path": ".cgc/uat-evidence/TASK-018-recording.webm",
+          "verified": true,
+          "note": "[Video] Rekaman Video UAT TASK-018"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-018-01-form-pembelian-harga-jual.png",
+          "verified": true,
+          "note": "1. Modal Form Pembelian BO: Auto-fill & Edit Kolom Harga Jual Dasar (Rp 1.750.000)"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-018-02-daftar-pembelian-keep.png",
+          "verified": true,
+          "note": "2. Daftar Pembelian BO: [UAT-KEEP] berhasil dibuat & diposting (Posted)"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-018-03-edit-harga-jual-modal.png",
+          "verified": true,
+          "note": "3. Modal Edit Pembelian BO: Harga Jual Dasar ter-hydrate & diubah ke Rp 1.800.000"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-018-04-bo-products-harga-terupdate.png",
+          "verified": true,
+          "note": "4. Tabel Produk BO Cabang #1: Harga Jual Dasar langsung terupdate Rp 1.800.000 & Stok 5"
+        }
+      ],
+      "submitted_at": "2026-12-08T14:10:40.073248+00:00"
+    },
+    {
+      "changed_files": [
+        ".cgc/uat/TASK-018.mjs"
+      ],
+      "test_summary": "[Business-Flow UAT TASK-018] FAILED: 2/2 steps (55.1s) | Videos: 1 file(s) | Screenshots: 1 file(s)",
+      "impact_verified": [
+        {
+          "path": ".cgc/uat-evidence/TASK-018-recording.webm",
+          "verified": false,
+          "note": "[Video] Rekaman Video UAT TASK-018"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-018-01-form-pembelian-harga-jual.png",
+          "verified": false,
+          "note": "1. Modal Pembelian BO: Icon Info pindah ke Harga Jual Dasar (Rp 1.750.000)"
+        }
+      ],
+      "submitted_at": "2026-12-08T14:30:35.186816+00:00"
+    },
+    {
+      "changed_files": [
+        ".cgc/uat/TASK-018.mjs"
+      ],
+      "test_summary": "[Business-Flow UAT TASK-018] PASSED: 9/9 steps (44.23s) | COA/DB Checks: 4/4 passed | Kept for manual check (1): PT-20261208-0001 — INV-[UAT-KEEP][TASK-018] | Deleted & rolled back (1) | Videos: 1 file(s) | Screenshots: 5 file(s)",
+      "impact_verified": [
+        {
+          "path": ".cgc/uat-evidence/TASK-018-recording.webm",
+          "verified": true,
+          "note": "[Video] Rekaman Video UAT TASK-018"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-018-01-form-pembelian-harga-jual.png",
+          "verified": true,
+          "note": "1. Modal Pembelian BO: Icon Info pindah ke Harga Jual Dasar (Rp 1.750.000)"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-018-02-modal-update-pricing-tiers.png",
+          "verified": true,
+          "note": "2. Modal Update Pricing Tiers dari Icon Info Harga Jual Dasar (Seluruh Tier Diubah)"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-018-05-daftar-pembelian-keep.png",
+          "verified": true,
+          "note": "5. Daftar Pembelian BO: [UAT-KEEP] berhasil dibuat & diposting (Posted)"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-018-03-edit-harga-jual-modal.png",
+          "verified": true,
+          "note": "3. Modal Edit Pembelian BO: Harga Jual Dasar ter-hydrate & diubah ke Rp 1.800.000"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-018-04-bo-products-harga-terupdate.png",
+          "verified": true,
+          "note": "4. Tabel Produk BO Cabang #1: Harga Jual Dasar langsung terupdate Rp 1.800.000 & Stok 5"
+        }
+      ],
+      "submitted_at": "2026-12-08T14:32:28.433006+00:00"
+    },
+    {
+      "changed_files": [
+        ".cgc/uat/TASK-018.mjs"
+      ],
+      "test_summary": "[Business-Flow UAT TASK-018] PASSED: 10/10 steps (99.67s) | COA/DB Checks: 4/4 passed | Kept for manual check (1): PT-20261208-0001 — INV-[UAT-KEEP][TASK-018] | Deleted & rolled back (1) | Videos: 1 file(s) | Screenshots: 5 file(s)",
+      "impact_verified": [
+        {
+          "path": ".cgc/uat-evidence/TASK-018-recording.webm",
+          "verified": true,
+          "note": "[Video] Rekaman Video UAT TASK-018"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-018-01-form-pembelian-harga-jual.png",
+          "verified": true,
+          "note": "1. Modal Full-Width Pembelian BO: Update Master ON -> Harga Jual Dasar (Rp 1.750.000) + Icon Info"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-018-02-modal-update-pricing-tiers.png",
+          "verified": true,
+          "note": "2. Modal Update Pricing Tiers dari Icon Info Harga Jual Dasar (Seluruh Tier Diubah)"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-018-05-daftar-pembelian-keep.png",
+          "verified": true,
+          "note": "5. Daftar Pembelian BO: [UAT-KEEP] berhasil dibuat & diposting (Posted)"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-018-03-edit-harga-jual-modal.png",
+          "verified": true,
+          "note": "3. Modal Edit Pembelian BO: Harga Jual Dasar ter-hydrate & diubah ke Rp 1.800.000"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-018-04-bo-products-harga-terupdate.png",
+          "verified": true,
+          "note": "4. Tabel Produk BO Cabang #1: Harga Jual Dasar langsung terupdate Rp 1.800.000 & Stok 5"
+        }
+      ],
+      "submitted_at": "2026-12-08T14:46:05.581921+00:00"
+    }
+  ],
+  "checklist": [
+    {
+      "text": "Pada repeater item di `PurchaseTransactionForm` (Backoffice Transaksi Pembelian), ditambahkan kolom **Harga Jual Dasar** (autoformat Rupiah via `RupiahStateCast`) yang otomatis terisi nilai `$variant->priceForBranch($branchId)` saat produk dipilih atau PO dimuat.",
+      "done": true
+    },
+    {
+      "text": "Nilai `selling_price` disimpan di `purchase_transaction_details.selling_price` (kolom nullable bigint) untuk jejak histori harga jual saat pembelian.",
+      "done": true
+    },
+    {
+      "text": "Saat transaksi pembelian disimpan (`CreatePurchaseTransaction` / `UpdatePurchaseTransaction` / `PostPurchaseTransaction`), jika `selling_price` diisi (> 0) dan berbeda dari harga jual cabang saat ini, sistem langsung memperbarui `product_branch_prices.price` **khusus untuk `branch_id` transaksi pembelian tersebut** (tanpa menimpa harga jual cabang lain untuk shared SKU!).",
+      "done": true
+    },
+    {
+      "text": "Jika varian eksklusif hanya dimiliki 1 cabang (tidak dipakai cabang lain), `product_variants.price` juga disinkronkan agar konsisten.",
+      "done": true
+    },
+    {
+      "text": "Perubahan `selling_price` tidak memengaruhi perhitungan `subtotal` / `grand_total` / jurnal akuntansi pembelian (yang tetap memakai harga beli `price`).",
+      "done": true
+    },
+    {
+      "text": "Feature test 2 cabang (Cabang A vs Cabang B dengan shared SKU) membuktikan update Harga Jual Dasar saat input Transaksi Pembelian di Cabang A langsung mengubah `priceForBranch(Cabang A)` tanpa mengubah `priceForBranch(Cabang B)` lulus 100%.",
+      "done": true
+    },
+    {
+      "text": "[Guardrail GR-AUTO-MULTI-BRANCH] Isolasi Ketat Multi-Cabang (Query, Dropdown, Setting & Cache): Setiap query daftar, dropdown pilihan produk/kategori/tier (termasuk PO, Pembelian, Transfer, & POS), validasi unique/exists, cache key, dan provisioning cabang baru wajib ter-scope ke branch_id cabang aktif/terpilih. Wajib sertakan test 2 cabang (Cabang A vs Cabang B).",
+      "done": true
+    },
+    {
+      "text": "[Guardrail GR-AUTO-BRANCH-PRICING] Harga Jual, Harga Beli & HPP Produk Wajib Per Cabang: Dilarang membaca/menulis harga utama langsung dari kolom global product_variants (price/cost_price/hpp) untuk shared SKU. Wajib gunakan ProductVariant::getBranchPricing($branchId), priceForBranch($branchId), costPriceForBranch($branchId), dan hppForBranch($branchId).",
+      "done": true
+    },
+    {
+      "text": "[Guardrail GR-ACCOUNTING-COA-DYNAMIC] Resolusi Akun COA Dinamis (Tanpa Hardcode Nama/ID Akun) & Jurnal Terisolasi Cabang: Dilarang keras lookup akun COA berdasarkan nama string mentah (Account::where('name', ...)) atau hardcode account_id angka. Wajib resolve akun per branch_id berurutan via: (1) FK/setting entitas (Branch/PaymentMethod/Product/Supplier/EnsureBranchCoaAccounts), (2) AccountHelper::findByCode($code, $branchId), atau (3) classification/account_subtype dengan is_header=false. Setiap jurnal wajib balanced (debit == credit), ter-scope branch_id, dan menghormati MonthlyClosing.",
+      "done": true
+    }
+  ],
+  "revisions": []
+}

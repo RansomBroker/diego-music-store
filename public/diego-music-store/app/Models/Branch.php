@@ -239,6 +239,14 @@ class Branch extends Model
     }
 
     /**
+     * Get the operational types belonging to this branch.
+     */
+    public function operationalTypes(): HasMany
+    {
+        return $this->hasMany(OperationalType::class);
+    }
+
+    /**
      * Get the discount events belonging to this branch.
      */
     public function discountEvents(): HasMany

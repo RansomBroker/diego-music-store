@@ -1,0 +1,553 @@
+{
+  "id": "TASK-020",
+  "affected_pages": [
+    {
+      "surface": "Contract (Resolusi Akun COA Dinamis (Tanpa Hardcode Nama/ID Akun) & Jurnal Terisolasi Cabang): EnsureBranchCoaAccounts",
+      "surface_type": "domain_contract",
+      "path": "app/Actions/Branch/EnsureBranchCoaAccounts.php",
+      "stack": "guardrail",
+      "confidence": "high",
+      "match_level": "domain_contract",
+      "matched_entities": [],
+      "access_types": [
+        "CONTRACT_REQUIRED"
+      ],
+      "pinned": true,
+      "via": "GR-ACCOUNTING-COA-DYNAMIC"
+    },
+    {
+      "surface": "Contract (Resolusi Akun COA Dinamis (Tanpa Hardcode Nama/ID Akun) & Jurnal Terisolasi Cabang): AccountHelper",
+      "surface_type": "domain_contract",
+      "path": "app/Helpers/AccountHelper.php",
+      "stack": "guardrail",
+      "confidence": "high",
+      "match_level": "domain_contract",
+      "matched_entities": [],
+      "access_types": [
+        "CONTRACT_REQUIRED"
+      ],
+      "pinned": true,
+      "via": "GR-ACCOUNTING-COA-DYNAMIC"
+    },
+    {
+      "surface": "Contract (Resolusi Akun COA Dinamis (Tanpa Hardcode Nama/ID Akun) & Jurnal Terisolasi Cabang): Account",
+      "surface_type": "domain_contract",
+      "path": "app/Models/Account.php",
+      "stack": "guardrail",
+      "confidence": "high",
+      "match_level": "domain_contract",
+      "matched_entities": [],
+      "access_types": [
+        "CONTRACT_REQUIRED"
+      ],
+      "pinned": true,
+      "via": "GR-ACCOUNTING-COA-DYNAMIC"
+    },
+    {
+      "surface": "Livewire: POSCashSession",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/POSCashSession.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "CashSession"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "actual_cash",
+        "status"
+      ],
+      "lines": [
+        93,
+        120,
+        360,
+        369,
+        378
+      ]
+    },
+    {
+      "surface": "Blade View: pos.z-report",
+      "surface_type": "blade_view",
+      "path": "resources/views/pos/z-report.blade.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "CashSession"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "actual_cash",
+        "expected_cash"
+      ],
+      "via": "app/Http/Controllers/POS/ZReportController.php"
+    },
+    {
+      "surface": "Export/Report: ZReportController",
+      "surface_type": "export_report",
+      "path": "app/Http/Controllers/POS/ZReportController.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "CashSession"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "actual_cash",
+        "expected_cash",
+        "status"
+      ],
+      "lines": [
+        16,
+        77,
+        98
+      ]
+    },
+    {
+      "surface": "Action/Service: DeleteCashTransaction",
+      "surface_type": "action_service",
+      "path": "app/Actions/CashManagement/DeleteCashTransaction.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "CashSession",
+        "CashTransaction"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "actual_cash",
+        "expected_cash",
+        "status"
+      ],
+      "lines": [
+        21,
+        40,
+        63
+      ]
+    },
+    {
+      "surface": "Action/Service: UpdateCashTransaction",
+      "surface_type": "action_service",
+      "path": "app/Actions/CashManagement/UpdateCashTransaction.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "CashSession",
+        "CashTransaction"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "actual_cash",
+        "expected_cash",
+        "status"
+      ],
+      "lines": [
+        16,
+        25,
+        61,
+        65,
+        115
+      ]
+    },
+    {
+      "surface": "Action/Service: CloseCashSession",
+      "surface_type": "action_service",
+      "path": "app/Actions/CashSession/CloseCashSession.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "CashSession"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "actual_cash",
+        "expected_cash",
+        "status"
+      ],
+      "lines": [
+        3,
+        16,
+        18,
+        20
+      ]
+    },
+    {
+      "surface": "Action/Service: OpenCashSession",
+      "surface_type": "action_service",
+      "path": "app/Actions/CashSession/OpenCashSession.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "CashSession"
+      ],
+      "access_types": [
+        "READS",
+        "WRITES"
+      ],
+      "matched_fields": [
+        "expected_cash",
+        "status"
+      ],
+      "lines": [
+        3,
+        15,
+        17,
+        45,
+        55
+      ]
+    },
+    {
+      "surface": "Action/Service: ReopenCashSession",
+      "surface_type": "action_service",
+      "path": "app/Actions/CashSession/ReopenCashSession.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "CashSession"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "actual_cash",
+        "expected_cash",
+        "status"
+      ],
+      "lines": [
+        3,
+        16,
+        17,
+        19
+      ]
+    },
+    {
+      "surface": "Filament Resource: CashTransactionResource",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/CashTransactions/CashTransactionResource.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "CashTransaction"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id"
+      ],
+      "lines": [
+        24
+      ]
+    },
+    {
+      "surface": "Filament Resource: FocusProductResource",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/FocusProductResource.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "ProductBranchStock"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "hpp",
+        "product_variant_id",
+        "stock"
+      ],
+      "lines": [
+        86,
+        300
+      ]
+    },
+    {
+      "surface": "Filament Resource: StockOpnameForm",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/StockOpnames/Schemas/StockOpnameForm.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "ProductBranchStock"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "product_variant_id",
+        "stock"
+      ],
+      "lines": [
+        110
+      ]
+    },
+    {
+      "surface": "Filament Resource: StockTransferResource",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/StockTransferResource.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "ProductBranchStock"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "branch_product_name",
+        "branch_sku",
+        "product_variant_id"
+      ],
+      "lines": [
+        167
+      ]
+    },
+    {
+      "surface": "Livewire: FrontOfficeDashboard",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/FrontOfficeDashboard.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "CashSession"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "status"
+      ],
+      "lines": [
+        26
+      ]
+    },
+    {
+      "surface": "Livewire: POS",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/POS.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "CashSession"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "status"
+      ],
+      "lines": [
+        119,
+        419
+      ]
+    },
+    {
+      "surface": "Livewire: POSDailyCash",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/POSDailyCash.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "CashSession",
+        "CashTransaction"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "status"
+      ],
+      "lines": [
+        201,
+        531,
+        572,
+        670,
+        688
+      ]
+    },
+    {
+      "surface": "Livewire: POSTransactions",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/POSTransactions.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "CashSession"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "status"
+      ],
+      "lines": [
+        408
+      ]
+    },
+    {
+      "surface": "Livewire: SalesQueueWidget",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/Pos/SalesQueueWidget.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "CashSession"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "status"
+      ],
+      "lines": [
+        67
+      ]
+    }
+  ],
+  "test_evidence": [
+    {
+      "changed_files": [
+        "public/diego-music-store/app/Livewire/POSCashSession.php",
+        "public/diego-music-store/resources/views/livewire/pos-cash-session.blade.php",
+        "public/diego-music-store/resources/views/livewire/pos-cash-session/components/close-confirm-modal.blade.php",
+        "public/diego-music-store/app/Http/Controllers/POS/ZReportController.php",
+        "public/diego-music-store/resources/views/pos/z-report.blade.php",
+        "public/diego-music-store/resources/views/pos/z-report-pdf.blade.php",
+        "public/diego-music-store/tests/Feature/CashSessionCloseConfirmAndZReportTest.php"
+      ],
+      "test_summary": "./docker-artisan.sh test tests/Feature/CashSessionCloseConfirmAndZReportTest.php -> 1 passed (11 assertions), 0 failures.",
+      "impact_verified": [
+        {
+          "note": "Tombol Tutup Sesi Kasir membuka modal double confirmation pengingat Setor Kas (dengan pintasan Setor Kas Dulu & tombol Lanjut Tutup); Z-Report (HTML & PDF) mengganti seluruh label hardcode Supervisor menjadi Manager Toko / sesuai nama role.",
+          "path": "public/diego-music-store/app/Livewire/POSCashSession.php",
+          "surface": "POS Cash Session & Z-Report",
+          "verified": true
+        }
+      ],
+      "submitted_at": "2026-12-08T02:31:55.483459+00:00"
+    },
+    {
+      "changed_files": [
+        ".cgc/uat/TASK-020.mjs"
+      ],
+      "test_summary": "[Business-Flow UAT TASK-020] FAILED: 3/3 steps (12.32s) | COA/DB Checks: 0/1 passed | Screenshots: 2 file(s)",
+      "impact_verified": [
+        {
+          "path": ".cgc/uat-evidence/TASK-020-01-session-page.png",
+          "verified": false,
+          "note": "1. Halaman Sesi Kasir FO"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-020-03-z-report-manager-toko.png",
+          "verified": false,
+          "note": "3. Z-Report menampilkan label Manager Toko (bebas Supervisor)"
+        }
+      ],
+      "submitted_at": "2026-12-08T04:47:02.707809+00:00"
+    },
+    {
+      "changed_files": [
+        ".cgc/uat/TASK-020.mjs"
+      ],
+      "test_summary": "[Business-Flow UAT TASK-020] FAILED: 3/3 steps (13.92s) | COA/DB Checks: 0/1 passed | Screenshots: 2 file(s)",
+      "impact_verified": [
+        {
+          "path": ".cgc/uat-evidence/TASK-020-01-double-confirm-setor-kas.png",
+          "verified": false,
+          "note": "1. Modal Double Konfirmasi Setor Kas sebelum Tutup Shift"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-020-03-z-report-manager-toko.png",
+          "verified": false,
+          "note": "2. Z-Report menampilkan label Manager Toko (bebas Supervisor)"
+        }
+      ],
+      "submitted_at": "2026-12-08T04:48:00.038098+00:00"
+    },
+    {
+      "changed_files": [
+        ".cgc/uat/TASK-020.mjs"
+      ],
+      "test_summary": "[Business-Flow UAT TASK-020] PASSED: 5/5 steps (11.61s) | COA/DB Checks: 1/1 passed | Screenshots: 2 file(s)",
+      "impact_verified": [
+        {
+          "path": ".cgc/uat-evidence/TASK-020-01-double-confirm-setor-kas.png",
+          "verified": true,
+          "note": "1. Modal Double Konfirmasi Setor Kas sebelum Tutup Shift"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-020-03-z-report-manager-toko.png",
+          "verified": true,
+          "note": "2. Z-Report menampilkan label peran dinamis (bebas Supervisor)"
+        }
+      ],
+      "submitted_at": "2026-12-08T04:48:32.928252+00:00"
+    }
+  ],
+  "checklist": [
+    {
+      "text": "Saat kasir menekan tombol **Tutup Sesi Kasir** di `POSCashSession`, sistem tidak langsung menutup sesi melainkan menampilkan **modal konfirmasi ulang (double confirmation)** menggunakan komponen existing `<x-pos.modal>` & `<x-pos.utility.button>`.",
+      "done": true
+    },
+    {
+      "text": "Modal konfirmasi ulang menampilkan peringatan pengingat apakah kasir sudah melakukan **Setor Kas**, beserta ringkasan saldo teoritis laci, total setor kas pada sesi aktif, uang fisik yang diinput, dan estimasi selisih.",
+      "done": true
+    },
+    {
+      "text": "Di dalam modal konfirmasi ulang tersedia tombol **Setor Kas Dulu** (menutup modal konfirmasi dan langsung membuka modal Setor Kas) serta tombol **Sudah Setor, Lanjut Tutup Sesi** (mengeksekusi `CloseCashSession`).",
+      "done": true
+    },
+    {
+      "text": "Pada **Z-Report** (`resources/views/pos/z-report.blade.php` & `ZReportController.php`), seluruh teks hardcode **\"Supervisor\"** dihapus dan diganti menjadi **\"Manager Toko\"** (atau menyesuaikan nama role user penutup / `branch->manager` bila ada, dengan fallback `Manager Toko`) serta menampilkan nama penandatangan yang sesuai.",
+      "done": true
+    },
+    {
+      "text": "Feature test memverifikasi double confirmation tutup kasir, pintasan Setor Kas Dulu, dan output Z-Report tidak lagi mengandung teks `Supervisor` melainkan `Manager Toko` / nama role sesuai lulus 100%.",
+      "done": true
+    }
+  ],
+  "revisions": [
+    {
+      "author": "ai",
+      "type": "revision",
+      "message": "Tambahkan penyesuaian Z-Report (resources/views/pos/z-report.blade.php): ganti label 'Supervisor' menjadi 'Manager Toko' dan sesuaikan label jabatan TTD berdasarkan nama role user penutup / manager cabang (fallback 'Manager Toko').",
+      "created_at": "2026-12-08T02:08:24.250021+00:00"
+    }
+  ]
+}

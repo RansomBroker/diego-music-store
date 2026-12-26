@@ -94,6 +94,11 @@
                                             <td class="px-4 py-3">
                                                 <span class="font-black text-slate-850 dark:text-slate-200 block">
                                                     {{ $item->variant->product->name ?? 'Produk Tidak Dikenal' }}
+                                                    @if ($item->isOperational())
+                                                        <span class="ml-1 inline-flex items-center px-1.5 py-0.5 rounded bg-purple-100 dark:bg-purple-900/50 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-700 text-[10px] font-bold">
+                                                            {{ $item->operational_type_label }}
+                                                        </span>
+                                                    @endif
                                                 </span>
                                                 @if($item->variant && $item->variant->name && $item->variant->name !== 'Default')
                                                     <span class="block text-[10px] text-slate-400 dark:text-slate-550 font-medium mt-0.5">Varian: {{ $item->variant->name }}</span>
@@ -260,6 +265,26 @@
                                         <i class="ph-bold ph-file-text text-sm text-indigo-600 dark:text-indigo-400"></i>
                                         <span>Cetak Invoice</span>
                                     </a>
+                                    @if ($selectedSale->hasOperationalItems())
+                                        <a
+                                            href="{{ route('pos.receipt.operational', ['sale' => $selectedSale->id]) }}"
+                                            target="_blank"
+                                            @click="openPrintMenu = false"
+                                            class="flex items-center gap-2.5 px-3.5 py-2 text-xs font-bold text-purple-700 dark:text-purple-300 hover:bg-purple-50 dark:hover:bg-purple-900/30 transition-colors"
+                                        >
+                                            <i class="ph-bold ph-briefcase text-sm"></i>
+                                            <span>Rincian Operasional</span>
+                                        </a>
+                                        <a
+                                            href="{{ route('pos.receipt.operational.pdf', ['sale' => $selectedSale->id]) }}"
+                                            target="_blank"
+                                            @click="openPrintMenu = false"
+                                            class="flex items-center gap-2.5 px-3.5 py-2 text-xs font-bold text-purple-700 dark:text-purple-300 hover:bg-purple-50 dark:hover:bg-purple-900/30 transition-colors"
+                                        >
+                                            <i class="ph-bold ph-file-pdf text-sm"></i>
+                                            <span>PDF Operasional</span>
+                                        </a>
+                                    @endif
                                 </div>
                             </div>
                         @endif

@@ -1,0 +1,632 @@
+{
+  "id": "TASK-019",
+  "affected_pages": [
+    {
+      "surface": "Contract (Resolusi Akun COA Dinamis (Tanpa Hardcode Nama/ID Akun) & Jurnal Terisolasi Cabang): EnsureBranchCoaAccounts",
+      "surface_type": "domain_contract",
+      "path": "app/Actions/Branch/EnsureBranchCoaAccounts.php",
+      "stack": "guardrail",
+      "confidence": "high",
+      "match_level": "domain_contract",
+      "matched_entities": [],
+      "access_types": [
+        "CONTRACT_REQUIRED"
+      ],
+      "pinned": true,
+      "via": "GR-ACCOUNTING-COA-DYNAMIC"
+    },
+    {
+      "surface": "Contract (Resolusi Akun COA Dinamis (Tanpa Hardcode Nama/ID Akun) & Jurnal Terisolasi Cabang): AccountHelper",
+      "surface_type": "domain_contract",
+      "path": "app/Helpers/AccountHelper.php",
+      "stack": "guardrail",
+      "confidence": "high",
+      "match_level": "domain_contract",
+      "matched_entities": [],
+      "access_types": [
+        "CONTRACT_REQUIRED"
+      ],
+      "pinned": true,
+      "via": "GR-ACCOUNTING-COA-DYNAMIC"
+    },
+    {
+      "surface": "Contract (Resolusi Akun COA Dinamis (Tanpa Hardcode Nama/ID Akun) & Jurnal Terisolasi Cabang): Account",
+      "surface_type": "domain_contract",
+      "path": "app/Models/Account.php",
+      "stack": "guardrail",
+      "confidence": "high",
+      "match_level": "domain_contract",
+      "matched_entities": [],
+      "access_types": [
+        "CONTRACT_REQUIRED"
+      ],
+      "pinned": true,
+      "via": "GR-ACCOUNTING-COA-DYNAMIC"
+    },
+    {
+      "surface": "Contract (Template Dokumen Cetak & PDF Wajib Ikut ReceiptSetting): ReceiptSetting",
+      "surface_type": "domain_contract",
+      "path": "app/Models/ReceiptSetting.php",
+      "stack": "guardrail",
+      "confidence": "high",
+      "match_level": "domain_contract",
+      "matched_entities": [],
+      "access_types": [
+        "CONTRACT_REQUIRED"
+      ],
+      "pinned": true,
+      "via": "GR-AUTO-PRINT-TEMPLATE"
+    },
+    {
+      "surface": "Filament Page: EmployeeAttendances",
+      "surface_type": "filament_page",
+      "path": "app/Filament/Pages/EmployeeAttendances.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Employee",
+        "EmployeeAttendance"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "date",
+        "status"
+      ],
+      "lines": [
+        92,
+        97,
+        127,
+        159,
+        164
+      ]
+    },
+    {
+      "surface": "Filament Page: BalanceSheet",
+      "surface_type": "filament_page",
+      "path": "app/Filament/Pages/Reports/BalanceSheet.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "JournalEntry"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "date"
+      ],
+      "lines": [
+        181
+      ]
+    },
+    {
+      "surface": "Filament Page: IncomeStatement",
+      "surface_type": "filament_page",
+      "path": "app/Filament/Pages/Reports/IncomeStatement.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "JournalEntry"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "date"
+      ],
+      "lines": [
+        186
+      ]
+    },
+    {
+      "surface": "Filament Resource: AttendanceViolationLogResource",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/AttendanceViolationLogs/AttendanceViolationLogResource.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "AttendanceViolationLog"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "date",
+        "status"
+      ],
+      "lines": [
+        27
+      ]
+    },
+    {
+      "surface": "Filament Resource: JournalEntryForm",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/JournalEntries/Schemas/JournalEntryForm.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "JournalEntry"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "date"
+      ],
+      "lines": [
+        29
+      ]
+    },
+    {
+      "surface": "Filament Resource: SalesCommissionResource",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/SalesCommissions/SalesCommissionResource.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "SalesCommissionLog"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "date",
+        "status"
+      ],
+      "lines": [
+        25,
+        83,
+        90
+      ]
+    },
+    {
+      "surface": "Livewire: POS",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/POS.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Sale",
+        "SaleCategory",
+        "SalesQuotation"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "sales_rep_id",
+        "status"
+      ],
+      "lines": [
+        174,
+        208,
+        286,
+        700,
+        764
+      ]
+    },
+    {
+      "surface": "Livewire: SalesQueueWidget",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/Pos/SalesQueueWidget.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "SalesQueueMember"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "date",
+        "status"
+      ],
+      "lines": [
+        61,
+        89,
+        113,
+        138,
+        157
+      ]
+    },
+    {
+      "surface": "Livewire: PosAttendanceViolations",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/PosAttendanceViolations.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "AttendanceViolationLog",
+        "Employee"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "date",
+        "status"
+      ],
+      "lines": [
+        179,
+        195,
+        215,
+        238,
+        263
+      ]
+    },
+    {
+      "surface": "Livewire: PosAttendances",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/PosAttendances.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Employee",
+        "EmployeeAttendance"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "date",
+        "status"
+      ],
+      "lines": [
+        236,
+        359,
+        385,
+        389
+      ]
+    },
+    {
+      "surface": "Livewire: PosCommissions",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/PosCommissions.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Employee",
+        "SaleCategory",
+        "SalesCommissionLog",
+        "commission_scheme_employee"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "date",
+        "status"
+      ],
+      "lines": [
+        100,
+        255,
+        464,
+        484,
+        537
+      ]
+    },
+    {
+      "surface": "Livewire: PosCustomerPayments",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/PosCustomerPayments.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "JournalEntry",
+        "Sale"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "date",
+        "status"
+      ],
+      "lines": [
+        164,
+        291,
+        330,
+        340,
+        385
+      ]
+    },
+    {
+      "surface": "Livewire: PosReportsArAging",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/PosReportsArAging.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "JournalEntry",
+        "Sale"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "date"
+      ],
+      "lines": [
+        53,
+        73,
+        93,
+        94
+      ]
+    },
+    {
+      "surface": "Livewire: PosReportsSales",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/PosReportsSales.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Sale",
+        "SaleCategory"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "sales_rep_id"
+      ],
+      "lines": [
+        112,
+        127,
+        276,
+        280,
+        285
+      ]
+    },
+    {
+      "surface": "Livewire: WithPaymentHandling",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/Traits/POS/WithPaymentHandling.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Sale",
+        "SalesDutyLog",
+        "SalesQueueMember"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "sales_rep_id",
+        "status"
+      ],
+      "lines": [
+        176,
+        233,
+        250
+      ]
+    },
+    {
+      "surface": "Blade View: filament.pages.reports.accounts-payable-report",
+      "surface_type": "blade_view",
+      "path": "resources/views/filament/pages/reports/accounts-payable-report.blade.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Branch",
+        "Supplier"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "date"
+      ],
+      "via": "app/Filament/Pages/Reports/AccountsPayableReport.php"
+    }
+  ],
+  "test_evidence": [
+    {
+      "changed_files": [
+        "public/diego-music-store/app/Actions/OwnerDashboard/GetOwnerDashboardData.php",
+        "public/diego-music-store/resources/views/livewire/owner-dashboard-widgets/components/sales-performance.blade.php",
+        "public/diego-music-store/resources/views/livewire/owner-dashboard-widgets/components/chart-scripts.blade.php",
+        "public/diego-music-store/app/Livewire/SalesEmployeeDashboardWidgets.php",
+        "public/diego-music-store/resources/views/livewire/sales-employee-dashboard-widgets/components/header-indicators.blade.php",
+        "public/diego-music-store/tests/Feature/OwnerDashboardChartsAndSalesFilterTest.php"
+      ],
+      "test_summary": "./docker-artisan.sh test tests/Feature/OwnerDashboardChartsAndSalesFilterTest.php -> 1 passed (14 assertions), 0 failures.",
+      "impact_verified": [
+        {
+          "note": "Dashboard Owner FO kini memisahkan Performa Capaian Sales (khusus sales) & Persentase Absensi Staf (seluruh staf aktif 0-100%); filter Performa Sales & Indikator Target berubah menjadi Pilih Sales (khusus sales); bug nominal 0 pada Pareto 80/20 & Grafik Per-Kategori diperbaiki ke $item->total_price + hppForBranch dan diubah ke Horizontal Bar Top 10.",
+          "path": "public/diego-music-store/app/Actions/OwnerDashboard/GetOwnerDashboardData.php",
+          "surface": "Owner Dashboard FO & Sales Performance Widgets",
+          "verified": true
+        }
+      ],
+      "submitted_at": "2026-12-08T02:30:07.259162+00:00"
+    },
+    {
+      "changed_files": [
+        ".cgc/uat/TASK-019.mjs"
+      ],
+      "test_summary": "[Business-Flow UAT TASK-019] FAILED: 1/1 steps (2.72s)",
+      "impact_verified": [],
+      "submitted_at": "2026-12-08T04:45:37.553954+00:00"
+    },
+    {
+      "changed_files": [
+        ".cgc/uat/TASK-019.mjs"
+      ],
+      "test_summary": "[Business-Flow UAT TASK-019] FAILED: 1/1 steps (4.23s) | COA/DB Checks: 0/1 passed",
+      "impact_verified": [],
+      "submitted_at": "2026-12-08T04:45:58.332928+00:00"
+    },
+    {
+      "changed_files": [
+        ".cgc/uat/TASK-019.mjs"
+      ],
+      "test_summary": "[Business-Flow UAT TASK-019] PASSED: 5/5 steps (15.54s) | COA/DB Checks: 1/1 passed | Screenshots: 2 file(s)",
+      "impact_verified": [
+        {
+          "path": ".cgc/uat-evidence/TASK-019-01-owner-dashboard-top.png",
+          "verified": true,
+          "note": "1. Dashboard Owner FO bagian atas & indikator header"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-019-02-owner-dashboard-charts.png",
+          "verified": true,
+          "note": "2. Grafik Pareto 80/20, Kategori, Performa Sales & Absensi Staf"
+        }
+      ],
+      "submitted_at": "2026-12-08T04:46:42.717893+00:00"
+    },
+    {
+      "changed_files": [
+        ".cgc/uat/TASK-019.mjs"
+      ],
+      "test_summary": "[Business-Flow UAT TASK-019] FAILED: 1/1 steps (9.19s) | COA/DB Checks: 0/1 passed | Screenshots: 2 file(s)",
+      "impact_verified": [
+        {
+          "path": ".cgc/uat-evidence/TASK-019-01-owner-dashboard-top.png",
+          "verified": false,
+          "note": "01 Owner Dashboard Top"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-019-02-owner-dashboard-charts.png",
+          "verified": false,
+          "note": "02 Owner Dashboard Charts"
+        }
+      ],
+      "submitted_at": "2026-12-08T15:40:46.801184+00:00"
+    },
+    {
+      "changed_files": [
+        ".cgc/uat/TASK-019.mjs"
+      ],
+      "test_summary": "[Business-Flow UAT TASK-019] FAILED: 2/2 steps (58.48s) | COA/DB Checks: 1/1 passed | Videos: 1 file(s)",
+      "impact_verified": [
+        {
+          "path": ".cgc/uat-evidence/TASK-019-recording.webm",
+          "verified": false,
+          "note": "[Video] Rekaman Video UAT TASK-019"
+        }
+      ],
+      "submitted_at": "2026-12-08T15:42:06.530788+00:00"
+    },
+    {
+      "changed_files": [
+        ".cgc/uat/TASK-019.mjs"
+      ],
+      "test_summary": "[Business-Flow UAT TASK-019] PASSED: 7/7 steps (36.81s) | COA/DB Checks: 1/1 passed | Videos: 1 file(s) | Screenshots: 3 file(s)",
+      "impact_verified": [
+        {
+          "path": ".cgc/uat-evidence/TASK-019-recording.webm",
+          "verified": true,
+          "note": "[Video] Rekaman Video UAT TASK-019"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-019-01-pareto-dan-kategori.png",
+          "verified": true,
+          "note": "1. Grafik Penjualan Per-Kategori (Horizontal Bar Top 10) & Per-Cabang"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-019-02-grafik-sales-vs-absensi.png",
+          "verified": true,
+          "note": "2. 2 Grafik Berdampingan: Performa Capaian Sales (Kiri) & Persentase Absensi Staf 0-100% (Kanan)"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-019-03-filter-pilih-sales.png",
+          "verified": true,
+          "note": "3. Widget Performa Sales & Indikator Target dengan Filter Pilih Sales:"
+        }
+      ],
+      "submitted_at": "2026-12-08T15:43:12.351948+00:00"
+    }
+  ],
+  "checklist": [
+    {
+      "text": "Baris grafik performa staf pada Dashboard Owner FO (`owner-dashboard-widgets/components/sales-performance.blade.php` & `chart-scripts.blade.php`) dipisah menjadi **2 grafik berdampingan** (`grid-cols-1 lg:grid-cols-2`): **Performa Capaian Sales** (kiri) dan **Persentase Absensi Staf** (kanan).",
+      "done": true
+    },
+    {
+      "text": "**Grafik Performa Capaian Sales** hanya menampilkan karyawan yang berperan sebagai Sales (role/jabatan mengandung `sales`, terdaftar di `sales_queue_members`, atau punya omzet/komisi pada periode terpilih) — staf non-sales tidak masuk ke grafik omzet.",
+      "done": true
+    },
+    {
+      "text": "**Grafik Persentase Absensi Staf** menampilkan seluruh staf aktif cabang terpilih (sales maupun non-sales) dengan skala sumbu Y `0–100%`, format label `%`, dan tooltip detail Hadir / Terlambat / Izin / Alfa.",
+      "done": true
+    },
+    {
+      "text": "Pada widget **Performa Sales & Indikator Target** (`SalesEmployeeDashboardWidgets.php` & `header-indicators.blade.php`), label filter diubah dari **\"Pilih Staf:\"** menjadi **\"Pilih Sales:\"** dan isi dropdown hanya memuat staf sales aktif di cabang aktif/terpilih.",
+      "done": true
+    },
+    {
+      "text": "**Analisis Pareto 80/20** (`getParetoChart`) dan **Grafik Penjualan Per-Kategori** (`getSalesByCategoryChart`) diperbaiki untuk memakai `$item->total_price` (kolom asli `sale_items`, bukan `$item->subtotal` yang null/0) dan `hppForBranch($sale->branch_id)` sehingga nominal omzet Pareto & kategori tampil akurat.",
+      "done": true
+    },
+    {
+      "text": "**Grafik Penjualan Per-Kategori** (`categoryChartCanvas`) diubah dari `doughnut` menjadi **Horizontal Bar Chart** terurut dari omzet terbesar (Top 10 + agregasi `Lainnya`), menampilkan **Omzet Penjualan** & **Laba Kotor Est.**, format Rupiah & `%` kontribusi di tooltip + empty state.",
+      "done": true
+    },
+    {
+      "text": "Feature test 2 cabang (Cabang A vs Cabang B) memverifikasi pemisahan grafik sales vs absensi, filter `Pilih Sales`, nominal Pareto 80/20 non-zero, ranking + HPP per cabang pada `categoryChart`, serta isolasi cabang lulus 100%.",
+      "done": true
+    }
+  ],
+  "revisions": [
+    {
+      "author": "ai",
+      "type": "revision",
+      "message": "Tambahkan perbaikan pada widget 'Performa Sales & Indikator Target' (SalesEmployeeDashboardWidgets & header-indicators.blade.php): ubah label 'Pilih Staf:' menjadi 'Pilih Sales:' dan filter dropdown agar hanya menampilkan staf sales di cabang aktif.",
+      "created_at": "2026-12-08T02:04:24.269805+00:00"
+    },
+    {
+      "author": "ai",
+      "type": "revision",
+      "message": "Tambahkan perbaikan Grafik Penjualan Per-Kategori di Dashboard Owner FO: ubah dari doughnut yang penuh legend & ksort alfabetis menjadi Horizontal Bar Chart (Top 10 omzet terbesar + 'Lainnya'), tampilkan Omzet & Laba Kotor Est. (HPP per cabang via hppForBranch), format Rupiah & % kontribusi di tooltip.",
+      "created_at": "2026-12-08T02:05:31.524285+00:00"
+    },
+    {
+      "author": "ai",
+      "type": "revision",
+      "message": "Tambahkan fix bug Analisis Pareto 80/20 & Grafik Per-Kategori: SaleItem memakai kolom total_price bukan subtotal (sebelumnya $item->subtotal menghasilkan 0 sehingga nominal Pareto & omzet kategori tidak tampil).",
+      "created_at": "2026-12-08T02:06:41.497092+00:00"
+    }
+  ]
+}

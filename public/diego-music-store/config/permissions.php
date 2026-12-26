@@ -209,6 +209,10 @@ return [
                             'label' => 'Laporan Penjualan',
                             'permissions' => ['fo.reports.sales' => 'Tampil & Lihat'],
                         ],
+                        'fo_reports_operational' => [
+                            'label' => 'Laporan Manajemen Operasional',
+                            'permissions' => ['fo.reports.operational' => 'Tampil & Lihat'],
+                        ],
                         'fo_reports_sales_queue' => [
                             'label' => 'Antrian & Giliran Sales',
                             'permissions' => ['fo.reports.sales_queue' => 'Tampil & Lihat'],
@@ -278,6 +282,15 @@ return [
                                 'fo.sale_categories.create' => 'Tambah',
                                 'fo.sale_categories.edit' => 'Ubah',
                                 'fo.sale_categories.delete' => 'Hapus',
+                            ],
+                        ],
+                        'fo_operational_types' => [
+                            'label' => 'Jenis Operasional',
+                            'permissions' => [
+                                'fo.operational_types.view' => 'Tampil & Lihat',
+                                'fo.operational_types.create' => 'Tambah',
+                                'fo.operational_types.edit' => 'Ubah',
+                                'fo.operational_types.delete' => 'Hapus',
                             ],
                         ],
                         'fo_payment_methods' => [

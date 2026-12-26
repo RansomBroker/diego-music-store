@@ -1,0 +1,678 @@
+{
+  "id": "TASK-024",
+  "affected_pages": [
+    {
+      "surface": "Contract (Template Dokumen Cetak & PDF Wajib Ikut ReceiptSetting): ReceiptSetting",
+      "surface_type": "domain_contract",
+      "path": "app/Models/ReceiptSetting.php",
+      "stack": "guardrail",
+      "confidence": "high",
+      "match_level": "domain_contract",
+      "matched_entities": [],
+      "access_types": [
+        "CONTRACT_REQUIRED"
+      ],
+      "pinned": true,
+      "via": "GR-AUTO-PRINT-TEMPLATE"
+    },
+    {
+      "surface": "Filament Resource: FocusProductResource",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/FocusProductResource.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "FocusProduct",
+        "ProductBranchStock"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "stock"
+      ],
+      "lines": [
+        44,
+        68,
+        85,
+        86,
+        96
+      ]
+    },
+    {
+      "surface": "Filament Resource: SalesInvoiceForm",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/SalesInvoices/Schemas/SalesInvoiceForm.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Product",
+        "ProductVariant",
+        "SalesInvoice",
+        "SalesQuotation"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "customer_id",
+        "discount_type",
+        "discount_value",
+        "name",
+        "price",
+        "sku",
+        "unit_id"
+      ],
+      "lines": [
+        29,
+        46,
+        55,
+        170,
+        171
+      ]
+    },
+    {
+      "surface": "Filament Resource: SalesQuotationForm",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/SalesQuotations/Schemas/SalesQuotationForm.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Product",
+        "ProductVariant",
+        "SalesQuotation"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "customer_id",
+        "customer_name",
+        "discount_type",
+        "discount_value",
+        "name",
+        "price",
+        "sku"
+      ],
+      "lines": [
+        30,
+        58,
+        150,
+        151,
+        167
+      ]
+    },
+    {
+      "surface": "Filament Resource: SalesQuotationsTable",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/SalesQuotations/Tables/SalesQuotationsTable.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "SalesQuotation"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "customer_id",
+        "customer_name"
+      ],
+      "lines": [
+        40,
+        80,
+        86,
+        95,
+        99
+      ]
+    },
+    {
+      "surface": "Filament Resource: StockMovementsTable",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/StockMovements/Tables/StockMovementsTable.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Product",
+        "ProductVariant"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "name",
+        "product_id",
+        "type",
+        "unit_id"
+      ],
+      "lines": [
+        108,
+        121
+      ]
+    },
+    {
+      "surface": "Filament Resource: StockOpnameForm",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/StockOpnames/Schemas/StockOpnameForm.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Product",
+        "ProductBranchStock",
+        "ProductVariant"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "name",
+        "sku",
+        "stock"
+      ],
+      "lines": [
+        86,
+        87,
+        103,
+        110
+      ]
+    },
+    {
+      "surface": "Livewire: POS",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/POS.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Customer",
+        "Product",
+        "ProductVariant",
+        "Sale",
+        "SalesQuotation"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "category",
+        "customer_id",
+        "customer_name",
+        "discount_type",
+        "discount_value",
+        "is_active",
+        "name"
+      ],
+      "lines": [
+        38,
+        49,
+        174,
+        286,
+        435
+      ]
+    },
+    {
+      "surface": "Livewire: POSTransactions",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/POSTransactions.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Customer",
+        "Sale"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "customer_id",
+        "name"
+      ],
+      "lines": [
+        33,
+        37,
+        43,
+        181,
+        209
+      ]
+    },
+    {
+      "surface": "Livewire: PosBranchPerformance",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/PosBranchPerformance.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Customer",
+        "ProductBranchStock",
+        "ProductVariant"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "hpp",
+        "name",
+        "stock"
+      ],
+      "lines": [
+        86,
+        101,
+        119,
+        145,
+        158
+      ]
+    },
+    {
+      "surface": "Livewire: PosCustomerDeposits",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/PosCustomerDeposits.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Customer",
+        "CustomerDeposit",
+        "Product"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "customer_id",
+        "is_active",
+        "name",
+        "phone",
+        "product_id"
+      ],
+      "lines": [
+        64,
+        218,
+        256,
+        315,
+        389
+      ]
+    },
+    {
+      "surface": "Livewire: PosCustomerPayments",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/PosCustomerPayments.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Customer",
+        "Sale"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "customer_id",
+        "name"
+      ],
+      "lines": [
+        164,
+        291,
+        330,
+        385,
+        422
+      ]
+    },
+    {
+      "surface": "Livewire: PosSalesQuotations",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/PosSalesQuotations.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Customer",
+        "ProductVariant",
+        "SalesQuotation"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "customer_id",
+        "customer_name",
+        "discount_type",
+        "discount_value",
+        "name",
+        "phone",
+        "price"
+      ],
+      "lines": [
+        113,
+        124,
+        197,
+        232,
+        329
+      ]
+    },
+    {
+      "surface": "Livewire: PosServiceManagement",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/PosServiceManagement.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "ServiceOrder"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "customer_name"
+      ],
+      "lines": [
+        96,
+        137,
+        183,
+        214,
+        215
+      ]
+    },
+    {
+      "surface": "Livewire: PosSupplierPayments",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/PosSupplierPayments.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Customer",
+        "Sale"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "customer_id",
+        "name"
+      ],
+      "lines": [
+        147,
+        243,
+        346,
+        377
+      ]
+    },
+    {
+      "surface": "Livewire: StockOpnameTasks",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/StockOpnameTasks.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Product",
+        "ProductBranchStock",
+        "ProductVariant"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "cost_price",
+        "hpp",
+        "stock",
+        "type"
+      ],
+      "lines": [
+        151,
+        275,
+        277,
+        350
+      ]
+    },
+    {
+      "surface": "Livewire: WithDraftTransactions",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/Traits/POS/WithDraftTransactions.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Customer",
+        "PosHeldTransaction"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "customer_id",
+        "customer_name",
+        "pricing_tier_id"
+      ],
+      "lines": [
+        41,
+        43,
+        56,
+        95,
+        112
+      ]
+    },
+    {
+      "surface": "Livewire: WithPaymentHandling",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/Traits/POS/WithPaymentHandling.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Customer",
+        "PosHeldTransaction",
+        "Sale"
+      ],
+      "access_types": [
+        "READS",
+        "WRITES"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "customer_id",
+        "pricing_tier_id"
+      ],
+      "lines": [
+        176,
+        216,
+        272,
+        273
+      ]
+    },
+    {
+      "surface": "Blade View: filament.pages.reports.stock-list-report",
+      "surface_type": "blade_view",
+      "path": "resources/views/filament/pages/reports/stock-list-report.blade.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Branch",
+        "Product"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "stock"
+      ],
+      "via": "app/Filament/Pages/Reports/StockListReport.php"
+    },
+    {
+      "surface": "Blade View: livewire.pos-sales-quotations",
+      "surface_type": "blade_view",
+      "path": "resources/views/livewire/pos-sales-quotations.blade.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Customer",
+        "ProductVariant",
+        "SalesQuotation"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "customer_id"
+      ],
+      "via": "app/Livewire/PosSalesQuotations.php"
+    }
+  ],
+  "test_evidence": [
+    {
+      "changed_files": [
+        "public/diego-music-store/database/migrations/2026_12_09_083000_add_customer_name_to_customer_deposits_table.php",
+        "public/diego-music-store/app/Models/CustomerDeposit.php",
+        "public/diego-music-store/app/Actions/CustomerDeposit/CreateCustomerDeposit.php",
+        "public/diego-music-store/app/Actions/CustomerDeposit/UpdateCustomerDeposit.php",
+        "public/diego-music-store/app/Actions/CustomerDeposit/SettleCustomerDeposit.php",
+        "public/diego-music-store/app/Actions/CustomerDeposit/CancelCustomerDeposit.php",
+        "public/diego-music-store/app/Livewire/PosCustomerDeposits.php",
+        "public/diego-music-store/resources/views/components/pos/form/dropdown-searchable.blade.php",
+        "public/diego-music-store/resources/views/livewire/pos-customer-deposits/components/deposit-modal.blade.php",
+        "public/diego-music-store/resources/views/livewire/pos-customer-deposits/components/deposits-table.blade.php",
+        "public/diego-music-store/resources/views/livewire/pos-customer-deposits/components/settle-modal.blade.php",
+        "public/diego-music-store/tests/Feature/CustomerDepositQuickAddAndStockTest.php"
+      ],
+      "test_summary": "PHPUnit CustomerDepositQuickAddAndStockTest: 1 passed (15 assertions). Verified 1x-use customer deposit (customer_id=null, customer_name), quick-add customer to master via CreateCustomer, settlement without null pointer, and branch-isolated catalog stock display across Branch A vs Branch B.",
+      "impact_verified": [],
+      "submitted_at": "2026-12-09T01:28:56.892833+00:00"
+    },
+    {
+      "changed_files": [
+        ".cgc/uat/TASK-024.mjs"
+      ],
+      "test_summary": "[Business-Flow UAT TASK-024] FAILED: 2/2 steps (70.01s) | Videos: 1 file(s)",
+      "impact_verified": [
+        {
+          "path": ".cgc/uat-evidence/TASK-024-recording.webm",
+          "verified": false,
+          "note": "[Video] Rekaman Video UAT TASK-024"
+        }
+      ],
+      "submitted_at": "2026-12-09T02:04:22.940184+00:00"
+    },
+    {
+      "changed_files": [
+        ".cgc/uat/TASK-024.mjs"
+      ],
+      "test_summary": "[Business-Flow UAT TASK-024] FAILED: 2/3 steps (37.23s) | Videos: 1 file(s) | Screenshots: 1 file(s)",
+      "impact_verified": [
+        {
+          "path": ".cgc/uat-evidence/TASK-024-recording.webm",
+          "verified": false,
+          "note": "[Video] Rekaman Video UAT TASK-024"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-024-01-modal-1x-pakai-dan-stok-katalog.png",
+          "verified": false,
+          "note": "1. Modal Deposit #1: Pelanggan 1x Pakai + Badge Stok Cabang: 8 + DP Rp 500.000"
+        }
+      ],
+      "submitted_at": "2026-12-09T02:05:20.177927+00:00"
+    },
+    {
+      "changed_files": [
+        ".cgc/uat/TASK-024.mjs"
+      ],
+      "test_summary": "[Business-Flow UAT TASK-024] PASSED: 8/8 steps (72.77s) | COA/DB Checks: 3/3 passed | Videos: 1 file(s) | Screenshots: 4 file(s)",
+      "impact_verified": [
+        {
+          "path": ".cgc/uat-evidence/TASK-024-recording.webm",
+          "verified": true,
+          "note": "[Video] Rekaman Video UAT TASK-024"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-024-01-modal-1x-pakai-dan-stok-katalog.png",
+          "verified": true,
+          "note": "1. Modal Deposit #1: Pelanggan 1x Pakai + Badge Stok Cabang: 8 + DP Rp 500.000"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-024-02-edit-deposit-1x-pakai.png",
+          "verified": true,
+          "note": "2. Edit Data #1: Ubah DP Rp 500.000 -> Rp 750.000 (Sisa Rp 750.000)"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-024-03-quick-add-master-pelanggan.png",
+          "verified": true,
+          "note": "3. Modal Deposit #2: Opsi \"Gunakan nama ini (1x Pakai)\" & \"Simpan ke Master Pelanggan\""
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-024-04-tabel-3-deposit-edit-dan-batal.png",
+          "verified": true,
+          "note": "4. Tabel Deposit: Data #1 (1x Pakai, Edited 750rb), Data #2 (Master 400rb), Data #3 (Dibatalkan)"
+        }
+      ],
+      "submitted_at": "2026-12-09T02:07:01.880729+00:00"
+    }
+  ],
+  "checklist": [
+    {
+      "text": "Migrasi `customer_deposits` menjadikan `customer_id` nullable dan menambahkan kolom `customer_name` (nullable string, aman *zero data loss* untuk data eksisting) serta helper/accessor `$deposit->display_customer_name` (`customer?->name ?: customer_name ?: 'Pelanggan Umum'`).",
+      "done": false
+    },
+    {
+      "text": "Pada modal **Buat / Edit Deposit Baru** (`PosCustomerDeposits` & `deposit-modal.blade.php`), input pencarian pelanggan meniru pola **Penawaran Harga (SQ)** (`PosSalesQuotations`): user dapat memilih pelanggan eksisting, klik **\"Gunakan nama ini (1x Pakai)\"** (`customer_id = null`, `customer_name = teks ketikan`), atau klik **\"+ Tambah ke Master Pelanggan\"** (membuat `Customer` baru langsung di tempat lewat `CreateCustomer` Action lalu otomatis terpilih).",
+      "done": false
+    },
+    {
+      "text": "Seluruh tampilan **Deposit Pelanggan** — tabel daftar, pencarian (`search` mencakup `customer_name`), modal pelunasan, pembatalan, dan cetak/PDF bukti deposit — mendukung penuh pelanggan 1x pakai (`customer_id = null`) tanpa null error.",
+      "done": false
+    },
+    {
+      "text": "Pada modal **Buat / Edit Deposit Baru** (mode `Produk yang Sudah Ada (Katalog)`), setiap item pada dropdown katalog produk menampilkan **jumlah stok tersedia di cabang aktif** (`product_branch_stocks` ter-scope `branch_id` cabang aktif) dengan indikator warna (tersedia vs habis), dan info stok cabang aktif tetap tampil saat produk sudah dipilih.",
+      "done": false
+    },
+    {
+      "text": "Feature test 2 cabang (Cabang A vs Cabang B) memverifikasi pembuatan deposit pelanggan 1x pakai, quick-add pelanggan ke master dari modal deposit, akurasi & isolasi stok katalog per cabang, serta pelunasan deposit pelanggan 1x pakai lulus 100%.",
+      "done": false
+    },
+    {
+      "text": "[Guardrail GR-AUTO-BRANCH-PRICING] Harga Jual, Harga Beli & HPP Produk Wajib Per Cabang: Dilarang membaca/menulis harga utama langsung dari kolom global product_variants (price/cost_price/hpp) untuk shared SKU. Wajib gunakan ProductVariant::getBranchPricing($branchId), priceForBranch($branchId), costPriceForBranch($branchId), dan hppForBranch($branchId).",
+      "done": false
+    },
+    {
+      "text": "[Guardrail GR-AUTO-MULTI-BRANCH] Isolasi Ketat Multi-Cabang (Query, Dropdown, Setting & Cache): Setiap query daftar, dropdown pilihan produk/kategori/tier (termasuk PO, Pembelian, Transfer, & POS), validasi unique/exists, cache key, dan provisioning cabang baru wajib ter-scope ke branch_id cabang aktif/terpilih. Wajib sertakan test 2 cabang (Cabang A vs Cabang B).",
+      "done": false
+    },
+    {
+      "text": "[Guardrail GR-AUTO-UI-POS] Gunakan Existing UI Components Area POS: Saat membuat atau mengubah tampilan di area POS, WAJIB pakai komponen existing: <x-pos.table.td>, <x-pos.table.th>, <x-pos.utility.button>, <x-pos.form.input>, <x-pos.utility.pill>, <x-pos.modal> — dilarang membuat tombol/card/modal HTML mentah dengan styling sembarangan. Acuan halaman saudara: resources/views/livewire/pos-payroll-management/components/payroll-table.blade.php, resources/views/livewire/pos-cash-session/components/history-table.blade.php, resources/views/livewire/pos-cash-session/components/transactions-modal.blade.php.",
+      "done": false
+    }
+  ],
+  "revisions": []
+}

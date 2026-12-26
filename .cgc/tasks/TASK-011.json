@@ -1,0 +1,755 @@
+{
+  "id": "TASK-011",
+  "affected_pages": [
+    {
+      "surface": "Action/Service: EnsureBranchCoaAccounts",
+      "surface_type": "action_service",
+      "path": "app/Actions/Branch/EnsureBranchCoaAccounts.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "domain_contract",
+      "matched_entities": [
+        "Account",
+        "JournalEntry"
+      ],
+      "access_types": [
+        "CONTRACT_REQUIRED",
+        "READS",
+        "WRITES"
+      ],
+      "matched_fields": [
+        "account_subtype",
+        "branch_id",
+        "classification",
+        "code",
+        "is_active",
+        "is_header",
+        "name",
+        "normal_balance"
+      ],
+      "lines": [
+        64,
+        65,
+        103,
+        107,
+        412
+      ],
+      "pinned": true,
+      "via": "GR-ACCOUNTING-COA-DYNAMIC"
+    },
+    {
+      "surface": "AccountHelper",
+      "surface_type": "php_module",
+      "path": "app/Helpers/AccountHelper.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "domain_contract",
+      "matched_entities": [
+        "Account"
+      ],
+      "access_types": [
+        "CONTRACT_REQUIRED",
+        "READS",
+        "WRITES"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "classification",
+        "code",
+        "is_active",
+        "is_header",
+        "name"
+      ],
+      "lines": [
+        59,
+        85,
+        94,
+        106,
+        124
+      ],
+      "pinned": true,
+      "via": "GR-ACCOUNTING-COA-DYNAMIC"
+    },
+    {
+      "surface": "Contract (Resolusi Akun COA Dinamis (Tanpa Hardcode Nama/ID Akun) & Jurnal Terisolasi Cabang): Account",
+      "surface_type": "domain_contract",
+      "path": "app/Models/Account.php",
+      "stack": "guardrail",
+      "confidence": "high",
+      "match_level": "domain_contract",
+      "matched_entities": [],
+      "access_types": [
+        "CONTRACT_REQUIRED"
+      ],
+      "pinned": true,
+      "via": "GR-ACCOUNTING-COA-DYNAMIC"
+    },
+    {
+      "surface": "Filament Resource: CashTransactionForm",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/CashTransactions/Schemas/CashTransactionForm.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Account"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "amount",
+        "destination_account_id",
+        "notes",
+        "source_account_id"
+      ],
+      "lines": [
+        136
+      ]
+    },
+    {
+      "surface": "Filament Resource: EmployeeCashAdvanceResource",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/EmployeeCashAdvances/EmployeeCashAdvanceResource.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "EmployeeCashAdvance"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "amount",
+        "notes"
+      ],
+      "lines": [
+        29
+      ]
+    },
+    {
+      "surface": "Filament Page: ListEmployeeCashAdvances",
+      "surface_type": "filament_page",
+      "path": "app/Filament/Resources/EmployeeCashAdvances/Pages/ListEmployeeCashAdvances.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Employee"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "amount"
+      ],
+      "lines": [
+        27
+      ]
+    },
+    {
+      "surface": "Livewire: POSDailyCash",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/POSDailyCash.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Account",
+        "CashSession",
+        "CashTransaction"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "amount",
+        "branch_id",
+        "code",
+        "destination_account_id",
+        "is_active",
+        "is_header",
+        "notes",
+        "source_account_id"
+      ],
+      "lines": [
+        179,
+        201,
+        218,
+        329,
+        509
+      ]
+    },
+    {
+      "surface": "Livewire: PosBranchPerformance",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/PosBranchPerformance.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "CashTransaction"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "amount"
+      ],
+      "lines": [
+        91,
+        149
+      ]
+    },
+    {
+      "surface": "Blade View: pos.receipt",
+      "surface_type": "blade_view",
+      "path": "resources/views/pos/receipt.blade.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Sale"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "amount",
+        "notes"
+      ],
+      "via": "app/Http/Controllers/POS/POSReceiptController.php"
+    },
+    {
+      "surface": "Blade View: pos.z-report",
+      "surface_type": "blade_view",
+      "path": "resources/views/pos/z-report.blade.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "CashSession"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "amount",
+        "notes"
+      ],
+      "via": "app/Http/Controllers/POS/ZReportController.php"
+    },
+    {
+      "surface": "Blade View: public-service-tracking",
+      "surface_type": "blade_view",
+      "path": "resources/views/public-service-tracking.blade.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "ServiceOrder"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "amount",
+        "notes"
+      ],
+      "via": "app/Http/Controllers/PublicServiceTrackingController.php"
+    },
+    {
+      "surface": "Export/Report: ReportHelper",
+      "surface_type": "export_report",
+      "path": "app/Helpers/ReportHelper.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "CashTransaction",
+        "JournalEntry"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "amount",
+        "branch_id",
+        "created_by",
+        "date",
+        "description",
+        "entry_no",
+        "notes",
+        "reference_id"
+      ],
+      "lines": [
+        305,
+        372
+      ]
+    },
+    {
+      "surface": "Action/Service: ApproveCashAdvance",
+      "surface_type": "action_service",
+      "path": "app/Actions/CashAdvance/ApproveCashAdvance.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Account",
+        "EmployeeCashAdvance",
+        "JournalEntry"
+      ],
+      "access_types": [
+        "READS",
+        "WRITES"
+      ],
+      "matched_fields": [
+        "amount",
+        "branch_id",
+        "created_by",
+        "date",
+        "description",
+        "entry_no",
+        "name",
+        "notes"
+      ],
+      "lines": [
+        23,
+        31,
+        33,
+        43,
+        46
+      ]
+    },
+    {
+      "surface": "Action/Service: CreateCashAdvanceRequest",
+      "surface_type": "action_service",
+      "path": "app/Actions/CashAdvance/CreateCashAdvanceRequest.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "EmployeeCashAdvance"
+      ],
+      "access_types": [
+        "READS",
+        "WRITES"
+      ],
+      "matched_fields": [
+        "amount"
+      ],
+      "lines": [
+        20,
+        22,
+        46,
+        47
+      ]
+    },
+    {
+      "surface": "Action/Service: SettleCashAdvanceEarly",
+      "surface_type": "action_service",
+      "path": "app/Actions/CashAdvance/SettleCashAdvanceEarly.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Account",
+        "EmployeeCashAdvance",
+        "JournalEntry"
+      ],
+      "access_types": [
+        "READS",
+        "WRITES"
+      ],
+      "matched_fields": [
+        "amount",
+        "branch_id",
+        "created_by",
+        "date",
+        "description",
+        "entry_no",
+        "name",
+        "notes"
+      ],
+      "lines": [
+        24,
+        33,
+        35,
+        58,
+        61
+      ]
+    },
+    {
+      "surface": "Action/Service: CreateCashTransaction",
+      "surface_type": "action_service",
+      "path": "app/Actions/CashManagement/CreateCashTransaction.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "CashSession",
+        "CashTransaction"
+      ],
+      "access_types": [
+        "READS",
+        "WRITES"
+      ],
+      "matched_fields": [
+        "amount",
+        "destination_account_id",
+        "notes",
+        "source_account_id"
+      ],
+      "lines": [
+        12,
+        23,
+        32,
+        35
+      ]
+    },
+    {
+      "surface": "Action/Service: PostCashTransaction",
+      "surface_type": "action_service",
+      "path": "app/Actions/CashManagement/PostCashTransaction.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "CashSession",
+        "CashTransaction",
+        "JournalEntry"
+      ],
+      "access_types": [
+        "READS",
+        "WRITES"
+      ],
+      "matched_fields": [
+        "amount",
+        "branch_id",
+        "created_by",
+        "date",
+        "description",
+        "destination_account_id",
+        "entry_no",
+        "notes"
+      ],
+      "lines": [
+        15,
+        22,
+        33,
+        34,
+        54
+      ]
+    },
+    {
+      "surface": "Action/Service: UpdateCashTransaction",
+      "surface_type": "action_service",
+      "path": "app/Actions/CashManagement/UpdateCashTransaction.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "CashSession",
+        "CashTransaction",
+        "JournalEntry"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "amount",
+        "branch_id",
+        "date",
+        "description",
+        "destination_account_id",
+        "notes",
+        "posted_at",
+        "posted_by"
+      ],
+      "lines": [
+        16,
+        25,
+        61,
+        64,
+        65
+      ]
+    },
+    {
+      "surface": "Action/Service: GetOwnerDashboardData",
+      "surface_type": "action_service",
+      "path": "app/Actions/OwnerDashboard/GetOwnerDashboardData.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "CashSession",
+        "CashTransaction"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "amount",
+        "branch_id",
+        "opening_cash",
+        "status",
+        "user_id"
+      ],
+      "lines": [
+        135,
+        159,
+        180
+      ]
+    },
+    {
+      "surface": "Action/Service: ProcessPayrollPayment",
+      "surface_type": "action_service",
+      "path": "app/Actions/Payroll/ProcessPayrollPayment.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Account",
+        "EmployeeCashAdvance",
+        "JournalEntry"
+      ],
+      "access_types": [
+        "READS",
+        "WRITES"
+      ],
+      "matched_fields": [
+        "amount",
+        "branch_id",
+        "created_by",
+        "date",
+        "description",
+        "entry_no",
+        "name",
+        "notes"
+      ],
+      "lines": [
+        42,
+        61,
+        65,
+        68,
+        71
+      ]
+    }
+  ],
+  "test_evidence": [
+    {
+      "changed_files": [
+        "public/diego-music-store/resources/views/components/pos/modal.blade.php",
+        "public/diego-music-store/resources/views/components/pos/form/searchable-select.blade.php",
+        "public/diego-music-store/app/Livewire/POSDailyCash.php",
+        "public/diego-music-store/resources/views/livewire/pos-daily-cash.blade.php",
+        "public/diego-music-store/resources/views/livewire/pos-daily-cash/components/transactions-table.blade.php",
+        "public/diego-music-store/resources/views/livewire/pos-daily-cash/components/inflow-modal.blade.php",
+        "public/diego-music-store/resources/views/livewire/pos-daily-cash/components/outflow-modal.blade.php",
+        "public/diego-music-store/resources/views/livewire/pos-daily-cash/components/edit-modal.blade.php",
+        "public/diego-music-store/resources/views/livewire/pos-daily-cash/components/delete-modal.blade.php",
+        "public/diego-music-store/app/Actions/CashManagement/UpdateCashTransaction.php",
+        "public/diego-music-store/app/Actions/CashManagement/DeleteCashTransaction.php",
+        "public/diego-music-store/config/permissions.php",
+        "public/diego-music-store/database/seeders/RoleAndPermissionSeeder.php",
+        "public/diego-music-store/tests/Feature/POSDailyCashTest.php",
+        "public/diego-music-store/tests/Feature/Actions/CashTransactionActionsTest.php"
+      ],
+      "test_summary": "./docker-artisan.sh test tests/Feature/POSDailyCashTest.php tests/Feature/Actions/CashTransactionActionsTest.php -> 14 passed (124 assertions), 0 failures (termasuk edit/delete + sync jurnal/expected_cash, isolasi 2 cabang, dan enforcement permission RBAC).",
+      "impact_verified": [
+        {
+          "note": "Dropdown teleported tidak menutup modal; tombol Edit & Hapus tampil sesuai permission dan sinkron dengan jurnal & saldo sesi.",
+          "path": "public/diego-music-store/app/Livewire/POSDailyCash.php",
+          "surface": "FO Kas Harian (POSDailyCash)",
+          "verified": true
+        },
+        {
+          "note": "@click.outside mengabaikan klik di dalam elemen ber-atribut data-pos-modal-ignore (dropdown teleported).",
+          "path": "public/diego-music-store/resources/views/components/pos/modal.blade.php",
+          "surface": "Reusable POS Modal & Searchable Select",
+          "verified": true
+        }
+      ],
+      "submitted_at": "2026-12-08T01:29:10.238381+00:00"
+    },
+    {
+      "changed_files": [
+        ".cgc/uat/TASK-011.mjs"
+      ],
+      "test_summary": "[Business-Flow UAT TASK-011] FAILED: 0/0 steps (0.14s)",
+      "impact_verified": [],
+      "submitted_at": "2026-12-08T04:15:44.364048+00:00"
+    },
+    {
+      "changed_files": [
+        ".cgc/uat/TASK-011.mjs"
+      ],
+      "test_summary": "[Business-Flow UAT TASK-011] FAILED: 7/7 steps (38.3s) | COA/DB Checks: 1/2 passed | Screenshots: 2 file(s)",
+      "impact_verified": [
+        {
+          "path": ".cgc/uat-evidence/TASK-011-01-kas-masuk-keep-created.png",
+          "verified": false,
+          "note": "1. Kas Masuk [UAT-KEEP] Rp 100.000 tersimpan"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-011-02-edit-kas-masuk-modal.png",
+          "verified": false,
+          "note": "2. Modal Edit Kas Masuk [UAT-KEEP] -> Rp 150.000"
+        }
+      ],
+      "submitted_at": "2026-12-08T04:17:02.544878+00:00"
+    },
+    {
+      "changed_files": [
+        ".cgc/uat/TASK-011.mjs"
+      ],
+      "test_summary": "[Business-Flow UAT TASK-011] FAILED: 10/10 steps (35.84s) | COA/DB Checks: 3/3 passed | Kept for manual check (1): CSH-20261208-0001 — [UAT-KEEP][TASK-011] Modal Tambahan Uji Bisnis (Edited) | Screenshots: 5 file(s)",
+      "impact_verified": [
+        {
+          "path": ".cgc/uat-evidence/TASK-011-01-kas-masuk-keep-created.png",
+          "verified": false,
+          "note": "1. Kas Masuk [UAT-KEEP] Rp 100.000 tersimpan"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-011-02-edit-kas-masuk-modal.png",
+          "verified": false,
+          "note": "2. Modal Edit Kas Masuk [UAT-KEEP] -> Rp 150.000"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-011-03-kas-keluar-del-modal.png",
+          "verified": false,
+          "note": "3. Modal Kas Keluar [UAT-DEL] Rp 25.000"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-011-04-delete-confirm-modal.png",
+          "verified": false,
+          "note": "4. Modal konfirmasi hapus [UAT-DEL]"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-011-05-after-delete-keep-remains.png",
+          "verified": false,
+          "note": "5. Setelah hapus: [UAT-DEL] hilang, [UAT-KEEP] Rp 150.000 tetap ada"
+        }
+      ],
+      "submitted_at": "2026-12-08T04:18:20.464683+00:00"
+    },
+    {
+      "changed_files": [
+        ".cgc/uat/TASK-011.mjs"
+      ],
+      "test_summary": "[Business-Flow UAT TASK-011] FAILED: 9/9 steps (35.93s) | COA/DB Checks: 3/3 passed | Kept for manual check (1): CSH-20261208-0001 — [UAT-KEEP][TASK-011] Modal Tambahan Uji Bisnis (Edited) | Screenshots: 5 file(s)",
+      "impact_verified": [
+        {
+          "path": ".cgc/uat-evidence/TASK-011-01-kas-masuk-keep-created.png",
+          "verified": false,
+          "note": "1. Kas Masuk [UAT-KEEP] Rp 100.000 tersimpan"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-011-02-edit-kas-masuk-modal.png",
+          "verified": false,
+          "note": "2. Modal Edit Kas Masuk [UAT-KEEP] -> Rp 150.000"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-011-03-kas-keluar-del-modal.png",
+          "verified": false,
+          "note": "3. Modal Kas Keluar [UAT-DEL] Rp 25.000"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-011-04-delete-confirm-modal.png",
+          "verified": false,
+          "note": "04 Delete Confirm Modal"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-011-05-after-delete-keep-remains.png",
+          "verified": false,
+          "note": "05 After Delete Keep Remains"
+        }
+      ],
+      "submitted_at": "2026-12-08T04:19:46.516451+00:00"
+    },
+    {
+      "changed_files": [
+        ".cgc/uat/TASK-011.mjs"
+      ],
+      "test_summary": "[Business-Flow UAT TASK-011] PASSED: 11/11 steps (43.72s) | COA/DB Checks: 4/4 passed | Kept for manual check (1): CSH-20261208-0001 — [UAT-KEEP][TASK-011] Modal Tambahan Uji Bisnis (Edited) | Deleted & rolled back (1) | Screenshots: 5 file(s)",
+      "impact_verified": [
+        {
+          "path": ".cgc/uat-evidence/TASK-011-01-kas-masuk-keep-created.png",
+          "verified": true,
+          "note": "1. Kas Masuk [UAT-KEEP] Rp 100.000 tersimpan"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-011-02-edit-kas-masuk-modal.png",
+          "verified": true,
+          "note": "2. Modal Edit Kas Masuk [UAT-KEEP] -> Rp 150.000"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-011-03-kas-keluar-del-modal.png",
+          "verified": true,
+          "note": "3. Modal Kas Keluar [UAT-DEL] Rp 25.000"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-011-04-delete-confirm-modal.png",
+          "verified": true,
+          "note": "4. Modal konfirmasi hapus [UAT-DEL]"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-011-05-after-delete-keep-remains.png",
+          "verified": true,
+          "note": "5. Setelah hapus: [UAT-DEL] hilang, [UAT-KEEP] Rp 150.000 tetap ada"
+        }
+      ],
+      "submitted_at": "2026-12-08T04:21:15.067651+00:00"
+    }
+  ],
+  "checklist": [
+    {
+      "text": "Memilih akun kategori di modal Kas Masuk/Keluar/Edit tidak menutup modal.",
+      "done": true
+    },
+    {
+      "text": "Pengguna berhak akses dapat mengedit transaksi Kas Masuk, Kas Keluar, dan Setor Kas di Kas Harian FO, dengan jurnal & expected_cash sesi ter-update otomatis.",
+      "done": true
+    },
+    {
+      "text": "Pengguna berhak akses dapat menghapus transaksi kas harian di FO via modal konfirmasi, dengan jurnal terkait terhapus & expected_cash sesi terhitung ulang.",
+      "done": true
+    },
+    {
+      "text": "Isolasi 2 cabang terjamin (transaksi & akun cabang lain tidak bisa diakses/diubah/dihapus).",
+      "done": true
+    },
+    {
+      "text": "Seluruh Feature test POSDailyCashTest & CashTransactionActionsTest lulus.",
+      "done": true
+    },
+    {
+      "text": "[Guardrail GR-ACCOUNTING-COA-DYNAMIC] Resolusi Akun COA Dinamis (Tanpa Hardcode Nama/ID Akun) & Jurnal Terisolasi Cabang: Dilarang keras lookup akun COA berdasarkan nama string mentah (Account::where('name', ...)) atau hardcode account_id angka. Wajib resolve akun per branch_id berurutan via: (1) FK/setting entitas (Branch/PaymentMethod/Product/Supplier/EnsureBranchCoaAccounts), (2) AccountHelper::findByCode($code, $branchId), atau (3) classification/account_subtype dengan is_header=false. Setiap jurnal wajib balanced (debit == credit), ter-scope branch_id, dan menghormati MonthlyClosing.",
+      "done": true
+    },
+    {
+      "text": "[Guardrail GR-AUTO-MULTI-BRANCH] Isolasi Ketat Multi-Cabang (Query, Dropdown, Setting & Cache): Setiap query daftar, dropdown pilihan produk/kategori/tier (termasuk PO, Pembelian, Transfer, & POS), validasi unique/exists, cache key, dan provisioning cabang baru wajib ter-scope ke branch_id cabang aktif/terpilih. Wajib sertakan test 2 cabang (Cabang A vs Cabang B).",
+      "done": true
+    },
+    {
+      "text": "[Guardrail GR-AUTO-ACTION-PATTERN] Action Pattern untuk Seluruh Logika Bisnis: Isolasi seluruh logika bisnis ke Action Class di app/Actions/<Domain>/ dengan method execute() dan DB::transaction() untuk operasi multi-tabel. Jangan menumpuk logika bisnis di Livewire, Controller, atau Model.",
+      "done": true
+    },
+    {
+      "text": "[Guardrail GR-AUTO-UI-POS] Gunakan Existing UI Components Area POS: Saat membuat atau mengubah tampilan di area POS, WAJIB pakai komponen existing: <x-pos.table.td>, <x-pos.table.th>, <x-pos.utility.button>, <x-pos.form.input>, <x-pos.utility.pill>, <x-pos.modal> — dilarang membuat tombol/card/modal HTML mentah dengan styling sembarangan. Acuan halaman saudara: resources/views/livewire/pos-payroll-management/components/payroll-table.blade.php, resources/views/livewire/pos-cash-session/components/history-table.blade.php, resources/views/livewire/pos-cash-session/components/transactions-modal.blade.php.",
+      "done": true
+    },
+    {
+      "text": "[Guardrail GR-AUTO-FILAMENT-VIEW] Kustomisasi Tampilan Filament Wajib Pakai Blade View: Dilarang menulis raw HTML string di dalam file PHP Filament (Resource/Form/Table/Modal). Letakkan markup di Blade view terpisah (resources/views/) dan panggil via view(...).",
+      "done": true
+    }
+  ],
+  "revisions": []
+}

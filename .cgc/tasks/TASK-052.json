@@ -1,0 +1,992 @@
+{
+  "id": "TASK-052",
+  "affected_pages": [
+    {
+      "surface": "Contract (Resolusi Akun COA Dinamis (Tanpa Hardcode Nama/ID Akun) & Jurnal Terisolasi Cabang): EnsureBranchCoaAccounts",
+      "surface_type": "domain_contract",
+      "path": "app/Actions/Branch/EnsureBranchCoaAccounts.php",
+      "stack": "guardrail",
+      "confidence": "high",
+      "match_level": "domain_contract",
+      "matched_entities": [],
+      "access_types": [
+        "CONTRACT_REQUIRED"
+      ],
+      "pinned": true,
+      "via": "GR-ACCOUNTING-COA-DYNAMIC"
+    },
+    {
+      "surface": "Contract (Resolusi Akun COA Dinamis (Tanpa Hardcode Nama/ID Akun) & Jurnal Terisolasi Cabang): AccountHelper",
+      "surface_type": "domain_contract",
+      "path": "app/Helpers/AccountHelper.php",
+      "stack": "guardrail",
+      "confidence": "high",
+      "match_level": "domain_contract",
+      "matched_entities": [],
+      "access_types": [
+        "CONTRACT_REQUIRED"
+      ],
+      "pinned": true,
+      "via": "GR-ACCOUNTING-COA-DYNAMIC"
+    },
+    {
+      "surface": "Contract (Resolusi Akun COA Dinamis (Tanpa Hardcode Nama/ID Akun) & Jurnal Terisolasi Cabang): Account",
+      "surface_type": "domain_contract",
+      "path": "app/Models/Account.php",
+      "stack": "guardrail",
+      "confidence": "high",
+      "match_level": "domain_contract",
+      "matched_entities": [],
+      "access_types": [
+        "CONTRACT_REQUIRED"
+      ],
+      "pinned": true,
+      "via": "GR-ACCOUNTING-COA-DYNAMIC"
+    },
+    {
+      "surface": "Contract (Template Dokumen Cetak & PDF Wajib Ikut ReceiptSetting): ReceiptSetting",
+      "surface_type": "domain_contract",
+      "path": "app/Models/ReceiptSetting.php",
+      "stack": "guardrail",
+      "confidence": "high",
+      "match_level": "domain_contract",
+      "matched_entities": [],
+      "access_types": [
+        "CONTRACT_REQUIRED"
+      ],
+      "pinned": true,
+      "via": "GR-AUTO-PRINT-TEMPLATE"
+    },
+    {
+      "surface": "Filament Resource: FocusProductResource",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/FocusProductResource.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "Sale",
+        "SaleItem"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "product_variant_id",
+        "status"
+      ],
+      "lines": [
+        276,
+        278
+      ]
+    },
+    {
+      "surface": "Filament Page: ListSalesReturns",
+      "surface_type": "filament_page",
+      "path": "app/Filament/Resources/SalesReturns/Pages/ListSalesReturns.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "Sale"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "id",
+        "invoice_number",
+        "reason",
+        "return_items",
+        "sale_id",
+        "status"
+      ],
+      "lines": [
+        34,
+        66
+      ]
+    },
+    {
+      "surface": "Filament Widget: PosActionOtpWidget",
+      "surface_type": "filament_widget",
+      "path": "app/Filament/Widgets/PosActionOtpWidget.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "PosActionOtp",
+        "PosActionOtpLog"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "code",
+        "expires_at"
+      ],
+      "lines": [
+        62,
+        70
+      ]
+    },
+    {
+      "surface": "Livewire: POS",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/POS.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "Sale",
+        "SaleCategory",
+        "SalesQuotation"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "cash_session_id",
+        "customer_id",
+        "customer_name",
+        "discount_amount",
+        "discount_type",
+        "discount_value",
+        "grand_total"
+      ],
+      "lines": [
+        194,
+        228,
+        449,
+        1202,
+        1266
+      ]
+    },
+    {
+      "surface": "Livewire: POSCashSession",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/POSCashSession.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "Sale"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "cash_session_id",
+        "grand_total",
+        "notes",
+        "status"
+      ],
+      "lines": [
+        504
+      ]
+    },
+    {
+      "surface": "Livewire: POSTransactions",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/POSTransactions.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "Sale"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "cash_session_id",
+        "customer_id",
+        "invoice_date",
+        "invoice_number",
+        "payment_method",
+        "status"
+      ],
+      "lines": [
+        33,
+        37,
+        43,
+        188,
+        216
+      ]
+    },
+    {
+      "surface": "Livewire: PosBranchPerformance",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/PosBranchPerformance.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "Sale",
+        "SaleItem"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "cogs_total",
+        "grand_total",
+        "payment_method",
+        "quantity",
+        "sale_id",
+        "status"
+      ],
+      "lines": [
+        75,
+        87,
+        131,
+        148,
+        157
+      ]
+    },
+    {
+      "surface": "Livewire: PosCustomerPayments",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/PosCustomerPayments.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "Sale"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "customer_id",
+        "grand_total",
+        "invoice_date",
+        "invoice_number",
+        "notes",
+        "payment_method",
+        "status"
+      ],
+      "lines": [
+        164,
+        296,
+        335,
+        432,
+        472
+      ]
+    },
+    {
+      "surface": "Livewire: PosPaymentMethods",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/PosPaymentMethods.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "Sale"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "payment_method"
+      ],
+      "lines": [
+        222
+      ]
+    },
+    {
+      "surface": "Livewire: PosReports",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/PosReports.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "Sale",
+        "SaleCategory"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "name",
+        "sale_category",
+        "show_in_sales_report_default"
+      ],
+      "lines": [
+        76,
+        91,
+        231,
+        240
+      ]
+    },
+    {
+      "surface": "Livewire: PosReportsArAging",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/PosReportsArAging.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "Sale"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "invoice_date"
+      ],
+      "lines": [
+        53,
+        73,
+        93
+      ]
+    },
+    {
+      "surface": "Livewire: PosReportsSales",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/PosReportsSales.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "Sale",
+        "SaleCategory"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "created_by",
+        "name",
+        "sale_category",
+        "sales_rep_id",
+        "show_in_sales_report_default"
+      ],
+      "lines": [
+        124,
+        139,
+        335,
+        339,
+        344
+      ]
+    },
+    {
+      "surface": "Livewire: PosSaleCategories",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/PosSaleCategories.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "Sale",
+        "SaleCategory"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "digit_length",
+        "end_alphabet",
+        "is_default",
+        "name",
+        "prefix",
+        "sale_category",
+        "sale_category_id"
+      ],
+      "lines": [
+        91,
+        148,
+        167,
+        185,
+        203
+      ]
+    },
+    {
+      "surface": "Livewire: PosSupplierPayments",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/PosSupplierPayments.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "Sale"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "customer_id",
+        "grand_total",
+        "invoice_date",
+        "invoice_number",
+        "notes",
+        "payment_method",
+        "status"
+      ],
+      "lines": [
+        147,
+        243,
+        346
+      ]
+    },
+    {
+      "surface": "Livewire: WithPaymentHandling",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/Traits/POS/WithPaymentHandling.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "Sale",
+        "SalesDutyLog",
+        "SalesQueueMember"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "cash_session_id",
+        "change_amount",
+        "closing_amount",
+        "customer_id",
+        "discount_amount",
+        "grand_total",
+        "invoice_date"
+      ],
+      "lines": [
+        177,
+        236,
+        253
+      ]
+    },
+    {
+      "surface": "Blade View: filament.components.sales-return-partial-form",
+      "surface_type": "blade_view",
+      "path": "resources/views/filament/components/sales-return-partial-form.blade.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "Sale"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "available_qty_for_return",
+        "customer",
+        "grand_total",
+        "id",
+        "invoice_date",
+        "invoice_number",
+        "items",
+        "quantity"
+      ],
+      "lines": [
+        13,
+        14,
+        18,
+        28
+      ],
+      "via": "app/Filament/Resources/SalesReturns/Pages/ListSalesReturns.php"
+    },
+    {
+      "surface": "Blade View: filament.focus-products.activity-tab",
+      "surface_type": "blade_view",
+      "path": "resources/views/filament/focus-products/activity-tab.blade.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "Sale",
+        "SaleItem"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "active_until",
+        "created_at",
+        "dismissal_note",
+        "dismissedBy",
+        "dismissed_at",
+        "focusedBy",
+        "focused_at",
+        "note"
+      ],
+      "via": "app/Filament/Resources/FocusProductResource.php"
+    },
+    {
+      "surface": "Blade View: filament.focus-products.sales-tab",
+      "surface_type": "blade_view",
+      "path": "resources/views/filament/focus-products/sales-tab.blade.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "Sale",
+        "SaleItem"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "discount_amount",
+        "last_sale_date",
+        "quantity",
+        "sale",
+        "total_amount",
+        "total_price",
+        "total_qty",
+        "unit_price"
+      ],
+      "lines": [
+        46,
+        49,
+        52,
+        55
+      ],
+      "via": "app/Filament/Resources/FocusProductResource.php"
+    },
+    {
+      "surface": "Blade View: filament.focus-products.stock-tab",
+      "surface_type": "blade_view",
+      "path": "resources/views/filament/focus-products/stock-tab.blade.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "Sale",
+        "SaleItem"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "aging_days",
+        "created_at",
+        "hpp",
+        "oldest_batch_date",
+        "quantity",
+        "reference_id",
+        "reference_type",
+        "type"
+      ],
+      "via": "app/Filament/Resources/FocusProductResource.php"
+    },
+    {
+      "surface": "Blade View: filament.widgets.pos-action-otp-widget",
+      "surface_type": "blade_view",
+      "path": "resources/views/filament/widgets/pos-action-otp-widget.blade.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "PosActionOtp",
+        "PosActionOtpLog"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "action",
+        "branch",
+        "invoice_number",
+        "recentLogs",
+        "sale_id",
+        "used_at",
+        "user"
+      ],
+      "via": "app/Filament/Widgets/PosActionOtpWidget.php"
+    }
+  ],
+  "test_evidence": [
+    {
+      "changed_files": [
+        "public/diego-music-store/database/migrations/2026_12_24_204500_add_operational_fields_to_sales_and_sale_items_table.php",
+        "public/diego-music-store/database/migrations/2026_12_24_204600_add_allow_manual_discount_to_product_branch_prices_table.php",
+        "public/diego-music-store/app/Models/Sale.php",
+        "public/diego-music-store/app/Models/SaleItem.php",
+        "public/diego-music-store/app/Models/ProductBranchPrice.php",
+        "public/diego-music-store/app/Models/ProductVariant.php",
+        "public/diego-music-store/app/Filament/Resources/Products/Tables/ProductsTable.php",
+        "public/diego-music-store/app/Filament/Resources/Products/Schemas/ProductForm.php",
+        "public/diego-music-store/app/Actions/Product/CreateProduct.php",
+        "public/diego-music-store/app/Actions/Product/UpdateProduct.php",
+        "public/diego-music-store/app/Actions/PosOtp/VerifyPosCheckoutOtp.php",
+        "public/diego-music-store/app/Livewire/POS.php",
+        "public/diego-music-store/app/Livewire/Traits/POS/WithCartManagement.php",
+        "public/diego-music-store/app/Livewire/Traits/POS/WithPaymentHandling.php",
+        "public/diego-music-store/resources/views/filament/pages/pos/components/cart-sidebar.blade.php",
+        "public/diego-music-store/resources/views/filament/pages/pos/components/checkout-otp-modal.blade.php",
+        "public/diego-music-store/resources/views/filament/pages/pos/pos.blade.php",
+        "public/diego-music-store/app/Actions/Sales/CreatePOSSale.php",
+        "public/diego-music-store/app/Actions/Sales/UpdatePOSSale.php",
+        "public/diego-music-store/app/Actions/Commission/CalculateSaleCommission.php",
+        "public/diego-music-store/app/Helpers/ReportHelper.php",
+        "public/diego-music-store/resources/views/livewire/pos-reports-sales/components/sales-table.blade.php",
+        "public/diego-music-store/resources/views/livewire/pos-reports-sales/components/print-template.blade.php",
+        "public/diego-music-store/app/Livewire/PosReportsOperational.php",
+        "public/diego-music-store/resources/views/livewire/pos-reports-operational.blade.php",
+        "public/diego-music-store/config/permissions.php",
+        "public/diego-music-store/app/Helpers/PermissionHelper.php",
+        "public/diego-music-store/app/Http/Controllers/POS/PosWebController.php",
+        "public/diego-music-store/routes/web.php",
+        "public/diego-music-store/resources/views/filament/pages/pos/components/sidebar.blade.php",
+        "public/diego-music-store/app/Actions/Sales/GenerateSaleDocumentPdf.php",
+        "public/diego-music-store/app/Http/Controllers/POS/POSReceiptController.php",
+        "public/diego-music-store/resources/views/pos/operational-invoice.blade.php",
+        "public/diego-music-store/resources/views/pos/operational-invoice-pdf.blade.php",
+        "public/diego-music-store/resources/views/livewire/pos-transactions/components/details-modal.blade.php",
+        "public/diego-music-store/tests/Feature/PosOperationalStockAndDiscountControlTest.php",
+        "docs/cgc-features.yaml"
+      ],
+      "test_summary": "Migrations applied successfully. PosOperationalStockAndDiscountControlTest: 5 passed (41 assertions). Regression tests (PosReportsTest, PosTransactionOtpAndDeleteTest, POSReceiptPrintAndPdfTest, DiscountEventTest): 25 passed (257 assertions). Incremental graph sync started (job 3c4f2ec1-be8a-4efd-acbf-3a4402a60969).",
+      "impact_verified": [
+        {
+          "note": "Unit & feature test memverifikasi isolasi toggle allow_manual_discount per cabang, OTP checkout, jurnal 611901001 vs 511501001, komisi sales, laporan penjualan & operasional, serta cetak HTML/PDF invoice operasional lintas cabang.",
+          "path": "public/diego-music-store/app/Livewire/POS.php",
+          "surface": "POS Cart & Checkout OTP",
+          "verified": true
+        },
+        {
+          "note": "Transaksi 100% operasional dikecualikan; transaksi mix tampil dengan badge operasional, harga coret, dan subtotal Rp 0.",
+          "path": "public/diego-music-store/resources/views/livewire/pos-reports-sales/components/sales-table.blade.php",
+          "surface": "Laporan Penjualan",
+          "verified": true
+        },
+        {
+          "note": "Menampilkan seluruh item operasional (100% & mix) terisolasi per cabang dengan total nilai nominal harga jual serta tombol cetak & PDF.",
+          "path": "public/diego-music-store/app/Livewire/PosReportsOperational.php",
+          "surface": "Laporan Manajemen Operasional",
+          "verified": true
+        },
+        {
+          "note": "HTML & PDF invoice operasional mengikuti ReceiptSetting cabang dan memblokir akses lintas cabang (403).",
+          "path": "public/diego-music-store/app/Http/Controllers/POS/POSReceiptController.php",
+          "surface": "Cetak Rincian / Invoice Operasional",
+          "verified": true
+        }
+      ],
+      "submitted_at": "2026-12-24T13:46:00.724553+00:00"
+    },
+    {
+      "changed_files": [
+        ".cgc/uat/TASK-052.mjs"
+      ],
+      "test_summary": "[Business-Flow UAT TASK-052] FAILED: 0/0 steps (11.66s)",
+      "impact_verified": [],
+      "submitted_at": "2026-12-24T14:33:36.905875+00:00"
+    },
+    {
+      "changed_files": [
+        ".cgc/uat/TASK-052.mjs"
+      ],
+      "test_summary": "[Business-Flow UAT TASK-052] FAILED: 0/0 steps (6.63s)",
+      "impact_verified": [],
+      "submitted_at": "2026-12-24T14:34:19.685875+00:00"
+    },
+    {
+      "changed_files": [
+        ".cgc/uat/TASK-052.mjs"
+      ],
+      "test_summary": "[Business-Flow UAT TASK-052] FAILED: 4/5 steps (37.66s) | COA/DB Checks: 4/4 passed | Deleted & rolled back (1) | Videos: 1 file(s) | Screenshots: 1 file(s)",
+      "impact_verified": [
+        {
+          "path": ".cgc/uat-evidence/TASK-052-recording.webm",
+          "verified": false,
+          "note": "[Video] Rekaman Video UAT TASK-052"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-052-laporan-operasional.png",
+          "verified": false,
+          "note": "Laporan Manajemen Operasional (5 kolom KPI di atas tabel+filter)"
+        }
+      ],
+      "submitted_at": "2026-12-24T14:35:28.004413+00:00"
+    },
+    {
+      "changed_files": [
+        ".cgc/uat/TASK-052.mjs"
+      ],
+      "test_summary": "[Business-Flow UAT TASK-052] FAILED: 4/4 steps (42.45s) | COA/DB Checks: 4/4 passed | Deleted & rolled back (1) | Videos: 1 file(s) | Screenshots: 1 file(s)",
+      "impact_verified": [
+        {
+          "path": ".cgc/uat-evidence/TASK-052-recording.webm",
+          "verified": false,
+          "note": "[Video] Rekaman Video UAT TASK-052"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-052-laporan-operasional.png",
+          "verified": false,
+          "note": "Laporan Operasional"
+        }
+      ],
+      "submitted_at": "2026-12-24T14:36:49.662165+00:00"
+    },
+    {
+      "changed_files": [
+        ".cgc/uat/TASK-052.mjs"
+      ],
+      "test_summary": "[Business-Flow UAT TASK-052] FAILED: 4/5 steps (38.97s) | COA/DB Checks: 4/4 passed | Deleted & rolled back (1) | Videos: 1 file(s) | Screenshots: 1 file(s)",
+      "impact_verified": [
+        {
+          "path": ".cgc/uat-evidence/TASK-052-recording.webm",
+          "verified": false,
+          "note": "[Video] Rekaman Video UAT TASK-052"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-052-laporan-operasional.png",
+          "verified": false,
+          "note": "Laporan Manajemen Operasional (5 kolom KPI di atas tabel+filter)"
+        }
+      ],
+      "submitted_at": "2026-12-24T14:37:49.120141+00:00"
+    },
+    {
+      "changed_files": [
+        ".cgc/uat/TASK-052.mjs"
+      ],
+      "test_summary": "[Business-Flow UAT TASK-052] FAILED: 4/4 steps (37.37s) | COA/DB Checks: 4/4 passed | Deleted & rolled back (1) | Videos: 1 file(s) | Screenshots: 1 file(s)",
+      "impact_verified": [
+        {
+          "path": ".cgc/uat-evidence/TASK-052-recording.webm",
+          "verified": false,
+          "note": "[Video] Rekaman Video UAT TASK-052"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-052-laporan-operasional.png",
+          "verified": false,
+          "note": "Laporan Operasional"
+        }
+      ],
+      "submitted_at": "2026-12-24T14:38:53.081576+00:00"
+    },
+    {
+      "changed_files": [
+        ".cgc/uat/TASK-052.mjs"
+      ],
+      "test_summary": "[Business-Flow UAT TASK-052] PASSED: 8/8 steps (29.71s) | COA/DB Checks: 4/4 passed | Deleted & rolled back (1) | Videos: 1 file(s) | Screenshots: 2 file(s)",
+      "impact_verified": [
+        {
+          "path": ".cgc/uat-evidence/TASK-052-recording.webm",
+          "verified": true,
+          "note": "[Video] Rekaman Video UAT TASK-052"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-052-laporan-operasional.png",
+          "verified": true,
+          "note": "Laporan Manajemen Operasional (5 kolom KPI di atas tabel+filter)"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-052-invoice-operasional.png",
+          "verified": true,
+          "note": "Cetak HTML Invoice Operasional"
+        }
+      ],
+      "submitted_at": "2026-12-24T14:39:49.466800+00:00"
+    },
+    {
+      "changed_files": [
+        ".cgc/uat/TASK-052.mjs"
+      ],
+      "test_summary": "[Business-Flow UAT TASK-052] FAILED: 1/1 steps (39.47s) | Deleted & rolled back (1) | Videos: 1 file(s) | Screenshots: 4 file(s)",
+      "impact_verified": [
+        {
+          "path": ".cgc/uat-evidence/TASK-052-recording.webm",
+          "verified": false,
+          "note": "[Video] Rekaman Video UAT TASK-052"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-052-01-bo-dashboard.png",
+          "verified": false,
+          "note": "Back Office Dashboard & Widget OTP 6 Digit"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-052-02-bo-toggle-diskon.png",
+          "verified": false,
+          "note": "BO Produk (ACRYLIC PICK 1.0MM): Toggle Diskon Manual POS = OFF"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-052-invoice-operasional.png",
+          "verified": false,
+          "note": "Invoice Operasional"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-052-laporan-operasional.png",
+          "verified": false,
+          "note": "Laporan Operasional"
+        }
+      ],
+      "submitted_at": "2026-12-24T14:54:00.487031+00:00"
+    },
+    {
+      "changed_files": [
+        ".cgc/uat/TASK-052.mjs"
+      ],
+      "test_summary": "[Business-Flow UAT TASK-052] FAILED: 3/3 steps (72.75s) | COA/DB Checks: 1/1 passed | Deleted & rolled back (1) | Videos: 1 file(s) | Screenshots: 7 file(s)",
+      "impact_verified": [
+        {
+          "path": ".cgc/uat-evidence/TASK-052-recording.webm",
+          "verified": false,
+          "note": "[Video] Rekaman Video UAT TASK-052"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-052-01-bo-dashboard.png",
+          "verified": false,
+          "note": "Back Office Dashboard & Widget OTP 6 Digit"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-052-02-bo-toggle-diskon.png",
+          "verified": false,
+          "note": "BO Produk (ACRYLIC PICK 1.0MM): Toggle Diskon Manual POS = OFF"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-052-03-pos-terkunci-dan-pilih-ops.png",
+          "verified": false,
+          "note": "POS: ACRYLIC PICK 1.0MM — Diskon Terkunci & Dropdown Pilih Operasional"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-052-04-pos-operasional-toko.png",
+          "verified": false,
+          "note": "POS: 100% Operasional (Rp 0 & Tombol Konfirmasi Operasional)"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-052-05-pos-mix.png",
+          "verified": false,
+          "note": "POS Mix: ACRYLIC PICK 2.0MM (Reguler) + ACRYLIC PICK 1.0MM (Complimentary)"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-052-invoice-operasional.png",
+          "verified": false,
+          "note": "Invoice Operasional"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-052-laporan-operasional.png",
+          "verified": false,
+          "note": "Laporan Operasional"
+        }
+      ],
+      "submitted_at": "2026-12-24T14:55:31.101680+00:00"
+    },
+    {
+      "changed_files": [
+        ".cgc/uat/TASK-052.mjs"
+      ],
+      "test_summary": "[Business-Flow UAT TASK-052] FAILED: 9/10 steps (70.19s) | COA/DB Checks: 3/3 passed | Deleted & rolled back (1) | Videos: 1 file(s) | Screenshots: 10 file(s)",
+      "impact_verified": [
+        {
+          "path": ".cgc/uat-evidence/TASK-052-recording.webm",
+          "verified": false,
+          "note": "[Video] Rekaman Video UAT TASK-052"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-052-01-bo-dashboard.png",
+          "verified": false,
+          "note": "Back Office Dashboard & Widget OTP 6 Digit"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-052-02-bo-toggle-diskon.png",
+          "verified": false,
+          "note": "BO Produk (ACRYLIC PICK 1.0MM): Toggle Diskon Manual POS = OFF"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-052-03-pos-terkunci-dan-pilih-ops.png",
+          "verified": false,
+          "note": "POS: ACRYLIC PICK 1.0MM — Diskon Terkunci & Dropdown Pilih Operasional"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-052-04-pos-operasional-toko.png",
+          "verified": false,
+          "note": "POS: 100% Operasional (Rp 0 & Tombol Konfirmasi Operasional)"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-052-05-pos-mix.png",
+          "verified": false,
+          "note": "POS Mix: ACRYLIC PICK 2.0MM (Reguler) + ACRYLIC PICK 1.0MM (Complimentary)"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-052-06-laporan-penjualan.png",
+          "verified": false,
+          "note": "Laporan Penjualan: 100% Ops tersembunyi, Mix tampil dgn badge Complimentary"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-052-07-laporan-operasional.png",
+          "verified": false,
+          "note": "Manajemen Operasional: 5 Kolom KPI di atas Tabel+Filter (Produk Asli)"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-052-08-invoice-operasional.png",
+          "verified": false,
+          "note": "Invoice Operasional HTML (ACRYLIC PICK 1.0MM)"
+        }
+      ],
+      "submitted_at": "2026-12-24T14:57:13.697264+00:00"
+    }
+  ],
+  "checklist": [
+    {
+      "text": "[Guardrail GR-AUTO-MULTI-BRANCH] Isolasi Ketat Multi-Cabang (Query, Dropdown, Setting & Cache): Setiap query daftar, dropdown pilihan produk/kategori/tier (termasuk PO, Pembelian, Transfer, & POS), validasi unique/exists, cache key, dan provisioning cabang baru wajib ter-scope ke branch_id cabang aktif/terpilih. Wajib sertakan test 2 cabang (Cabang A vs Cabang B).",
+      "done": true
+    },
+    {
+      "text": "[Guardrail GR-AUTO-BRANCH-PRICING] Harga Jual, Harga Beli & HPP Produk Wajib Per Cabang: Dilarang membaca/menulis harga utama langsung dari kolom global product_variants (price/cost_price/hpp) untuk shared SKU. Wajib gunakan ProductVariant::getBranchPricing($branchId), priceForBranch($branchId), costPriceForBranch($branchId), dan hppForBranch($branchId).",
+      "done": true
+    },
+    {
+      "text": "[Guardrail GR-AUTO-PRINT-TEMPLATE] Template Dokumen Cetak & PDF Wajib Ikut ReceiptSetting: Semua dokumen cetak/PDF (Struk POS, Invoice, Tagihan, Surat Penawaran / Sales Quotation, Kwitansi) wajib membaca konfigurasi header, footer, logo, info bank, dan kategori dari ReceiptSetting per branch_id — dilarang membuat template header/footer hardcode terpisah.",
+      "done": true
+    },
+    {
+      "text": "Buat migrasi dan perbarui model Sale, SaleItem, ProductBranchPrice, ProductVariant",
+      "done": true
+    },
+    {
+      "text": "Tambah toggle ON/OFF Diskon Manual POS per cabang di Back Office Products",
+      "done": true
+    },
+    {
+      "text": "Buat Action VerifyPosCheckoutOtp untuk validasi & audit log OTP checkout",
+      "done": true
+    },
+    {
+      "text": "Tambah kontrol Pilih Operasional, kunci diskon manual, dan modal OTP/konfirmasi operasional di POS",
+      "done": true
+    },
+    {
+      "text": "Perbarui CreatePOSSale, UpdatePOSSale, dan CalculateSaleCommission",
+      "done": true
+    },
+    {
+      "text": "Perbarui Laporan Penjualan, buat Laporan Manajemen Operasional, dan cetak HTML/PDF Invoice Operasional",
+      "done": true
+    },
+    {
+      "text": "Tulis Feature test multi-cabang dan jalankan regresi terkait",
+      "done": true
+    }
+  ],
+  "revisions": []
+}

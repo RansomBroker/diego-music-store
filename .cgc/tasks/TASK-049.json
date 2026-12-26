@@ -1,0 +1,498 @@
+{
+  "id": "TASK-049",
+  "affected_pages": [
+    {
+      "surface": "Contract (Resolusi Akun COA Dinamis (Tanpa Hardcode Nama/ID Akun) & Jurnal Terisolasi Cabang): EnsureBranchCoaAccounts",
+      "surface_type": "domain_contract",
+      "path": "app/Actions/Branch/EnsureBranchCoaAccounts.php",
+      "stack": "guardrail",
+      "confidence": "high",
+      "match_level": "domain_contract",
+      "matched_entities": [],
+      "access_types": [
+        "CONTRACT_REQUIRED"
+      ],
+      "pinned": true,
+      "via": "GR-ACCOUNTING-COA-DYNAMIC"
+    },
+    {
+      "surface": "Contract (Resolusi Akun COA Dinamis (Tanpa Hardcode Nama/ID Akun) & Jurnal Terisolasi Cabang): AccountHelper",
+      "surface_type": "domain_contract",
+      "path": "app/Helpers/AccountHelper.php",
+      "stack": "guardrail",
+      "confidence": "high",
+      "match_level": "domain_contract",
+      "matched_entities": [],
+      "access_types": [
+        "CONTRACT_REQUIRED"
+      ],
+      "pinned": true,
+      "via": "GR-ACCOUNTING-COA-DYNAMIC"
+    },
+    {
+      "surface": "Contract (Resolusi Akun COA Dinamis (Tanpa Hardcode Nama/ID Akun) & Jurnal Terisolasi Cabang): Account",
+      "surface_type": "domain_contract",
+      "path": "app/Models/Account.php",
+      "stack": "guardrail",
+      "confidence": "high",
+      "match_level": "domain_contract",
+      "matched_entities": [],
+      "access_types": [
+        "CONTRACT_REQUIRED"
+      ],
+      "pinned": true,
+      "via": "GR-ACCOUNTING-COA-DYNAMIC"
+    },
+    {
+      "surface": "Livewire: POSTransactions",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/POSTransactions.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "PaymentMethod"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "account_id",
+        "code",
+        "is_active",
+        "name",
+        "parent_id"
+      ],
+      "lines": [
+        598,
+        699,
+        703
+      ]
+    },
+    {
+      "surface": "Livewire: PaymentModal",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/Pos/PaymentModal.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "PaymentMethod"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "code",
+        "is_active",
+        "name",
+        "parent_id"
+      ],
+      "lines": [
+        58,
+        65
+      ]
+    },
+    {
+      "surface": "Livewire: PosCustomerDeposits",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/PosCustomerDeposits.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "PaymentMethod"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "account_id",
+        "code",
+        "is_active",
+        "name"
+      ],
+      "lines": [
+        315,
+        325,
+        562
+      ]
+    },
+    {
+      "surface": "Livewire: PosCustomerPayments",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/PosCustomerPayments.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "PaymentMethod"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "account_id",
+        "code",
+        "is_active",
+        "name"
+      ],
+      "lines": [
+        116,
+        137,
+        242,
+        470
+      ]
+    },
+    {
+      "surface": "Livewire: PosPaymentMethods",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/PosPaymentMethods.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "PaymentMethod"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "account_id",
+        "code",
+        "is_active",
+        "is_default",
+        "name",
+        "parent_id"
+      ],
+      "lines": [
+        89,
+        144,
+        162,
+        191,
+        223
+      ]
+    },
+    {
+      "surface": "Livewire: PosReportsSales",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/PosReportsSales.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "PaymentMethod"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "is_active",
+        "name"
+      ],
+      "lines": [
+        342
+      ]
+    },
+    {
+      "surface": "Livewire: WithPaymentHandling",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/Traits/POS/WithPaymentHandling.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "PaymentMethod"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "lines": [
+        159
+      ]
+    },
+    {
+      "surface": "Blade View: livewire.pos-customer-deposits",
+      "surface_type": "blade_view",
+      "path": "resources/views/livewire/pos-customer-deposits.blade.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "PaymentMethod"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "via": "app/Livewire/PosCustomerDeposits.php"
+    },
+    {
+      "surface": "Blade View: livewire.pos-customer-deposits.components.deposit-modal",
+      "surface_type": "blade_view",
+      "path": "resources/views/livewire/pos-customer-deposits/components/deposit-modal.blade.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "PaymentMethod"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "account_id",
+        "code",
+        "firstWhere",
+        "name"
+      ],
+      "lines": [
+        145,
+        146
+      ]
+    },
+    {
+      "surface": "Blade View: livewire.pos-customer-deposits.components.settle-modal",
+      "surface_type": "blade_view",
+      "path": "resources/views/livewire/pos-customer-deposits/components/settle-modal.blade.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "PaymentMethod"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "account_id",
+        "code",
+        "firstWhere",
+        "name"
+      ],
+      "lines": [
+        52,
+        53
+      ]
+    },
+    {
+      "surface": "Blade View: livewire.pos-customer-payments",
+      "surface_type": "blade_view",
+      "path": "resources/views/livewire/pos-customer-payments.blade.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "PaymentMethod"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "via": "app/Livewire/PosCustomerPayments.php"
+    },
+    {
+      "surface": "Blade View: livewire.pos-payment-methods",
+      "surface_type": "blade_view",
+      "path": "resources/views/livewire/pos-payment-methods.blade.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "PaymentMethod"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "via": "app/Livewire/PosPaymentMethods.php"
+    },
+    {
+      "surface": "Blade View: livewire.pos-reports-sales",
+      "surface_type": "blade_view",
+      "path": "resources/views/livewire/pos-reports-sales.blade.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "PaymentMethod"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "via": "app/Livewire/PosReportsSales.php"
+    },
+    {
+      "surface": "Blade View: livewire.pos-transactions",
+      "surface_type": "blade_view",
+      "path": "resources/views/livewire/pos-transactions.blade.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "PaymentMethod"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "via": "app/Livewire/POSTransactions.php"
+    },
+    {
+      "surface": "Action/Service: CreatePaymentMethod",
+      "surface_type": "action_service",
+      "path": "app/Actions/PaymentMethod/CreatePaymentMethod.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "PaymentMethod"
+      ],
+      "access_types": [
+        "READS",
+        "WRITES"
+      ],
+      "matched_fields": [
+        "account_id",
+        "code",
+        "is_active",
+        "is_default",
+        "name",
+        "parent_id"
+      ],
+      "lines": [
+        3,
+        15,
+        17,
+        25,
+        33
+      ]
+    },
+    {
+      "surface": "Action/Service: UpdatePaymentMethod",
+      "surface_type": "action_service",
+      "path": "app/Actions/PaymentMethod/UpdatePaymentMethod.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "PaymentMethod"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "account_id",
+        "code",
+        "is_active",
+        "is_default",
+        "name",
+        "parent_id"
+      ],
+      "lines": [
+        3,
+        14,
+        16,
+        18
+      ]
+    },
+    {
+      "surface": "Action/Service: CreatePOSSale",
+      "surface_type": "action_service",
+      "path": "app/Actions/Sales/CreatePOSSale.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "PaymentMethod"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "account_id",
+        "name"
+      ],
+      "lines": [
+        290
+      ]
+    },
+    {
+      "surface": "Action/Service: UpdatePOSSale",
+      "surface_type": "action_service",
+      "path": "app/Actions/Sales/UpdatePOSSale.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "PaymentMethod"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "account_id",
+        "name"
+      ],
+      "lines": [
+        299
+      ]
+    }
+  ],
+  "test_evidence": [
+    {
+      "changed_files": [
+        "public/diego-music-store/database/migrations/2026_12_21_105549_add_quick_amounts_to_payment_methods_table.php",
+        "public/diego-music-store/app/Models/PaymentMethod.php",
+        "public/diego-music-store/app/Actions/PaymentMethod/CreatePaymentMethod.php",
+        "public/diego-music-store/app/Actions/PaymentMethod/UpdatePaymentMethod.php",
+        "public/diego-music-store/app/Livewire/PosPaymentMethods.php",
+        "public/diego-music-store/resources/views/livewire/pos-payment-methods/components/method-modal.blade.php",
+        "public/diego-music-store/app/Livewire/Pos/PaymentModal.php",
+        "public/diego-music-store/resources/views/livewire/pos/payment-modal.blade.php",
+        "public/diego-music-store/tests/Feature/PaymentMethodQuickAmountsTest.php"
+      ],
+      "test_summary": "PaymentMethodQuickAmountsTest (3/3 passed), PosPaymentModalMultiMethodTest (1/1 passed), PosPaymentModalOrderTest (1/1 passed). Total: 5 passed (33 assertions). Migration 2026_12_21_105549_add_quick_amounts_to_payment_methods_table applied.",
+      "impact_verified": [
+        {
+          "note": "Tambah/hapus daftar nominal cepat (terurut ascending, deduplikasi) untuk metode pembayaran utama",
+          "path": "resources/views/livewire/pos-payment-methods/components/method-modal.blade.php",
+          "surface": "FO Master Metode Pembayaran",
+          "verified": true
+        },
+        {
+          "note": "Tombol Uang Pas + tombol nominal dinamis dari payment_methods.quick_amounts, langsung mengganti nilai input cash",
+          "path": "resources/views/livewire/pos/payment-modal.blade.php",
+          "surface": "POS PaymentModal",
+          "verified": true
+        }
+      ],
+      "submitted_at": "2026-12-21T03:56:53.705582+00:00"
+    }
+  ],
+  "checklist": [
+    {
+      "text": "[Guardrail GR-ACCOUNTING-COA-DYNAMIC] Resolusi Akun COA Dinamis (Tanpa Hardcode Nama/ID Akun) & Jurnal Terisolasi Cabang: Dilarang keras lookup akun COA berdasarkan nama string mentah (Account::where('name', ...)) atau hardcode account_id angka. Wajib resolve akun per branch_id berurutan via: (1) FK/setting entitas (Branch/PaymentMethod/Product/Supplier/EnsureBranchCoaAccounts), (2) AccountHelper::findByCode($code, $branchId), atau (3) classification/account_subtype dengan is_header=false. Setiap jurnal wajib balanced (debit == credit), ter-scope branch_id, dan menghormati MonthlyClosing.",
+      "done": true
+    },
+    {
+      "text": "[Guardrail GR-AUTO-UI-POS] Gunakan Existing UI Components Area POS: Saat membuat atau mengubah tampilan di area POS, WAJIB pakai komponen existing: <x-pos.table.td>, <x-pos.table.th>, <x-pos.utility.button>, <x-pos.form.input>, <x-pos.utility.pill>, <x-pos.modal> — dilarang membuat tombol/card/modal HTML mentah dengan styling sembarangan. Acuan halaman saudara: resources/views/livewire/pos-payroll-management/components/payroll-table.blade.php, resources/views/livewire/pos-cash-session/components/history-table.blade.php, resources/views/livewire/pos-cash-session/components/transactions-modal.blade.php.",
+      "done": true
+    },
+    {
+      "text": "[Guardrail GR-AUTO-BRANCH-PRICING] Harga Jual, Harga Beli & HPP Produk Wajib Per Cabang: Dilarang membaca/menulis harga utama langsung dari kolom global product_variants (price/cost_price/hpp) untuk shared SKU. Wajib gunakan ProductVariant::getBranchPricing($branchId), priceForBranch($branchId), costPriceForBranch($branchId), dan hppForBranch($branchId).",
+      "done": true
+    }
+  ],
+  "revisions": [
+    {
+      "author": "ai",
+      "type": "status_note",
+      "message": "Memulai implementasi pengaturan tombol nominal cepat (quick_amounts) pada master Metode Pembayaran dan PaymentModal POS.",
+      "created_at": "2026-12-21T03:56:04.969507+00:00"
+    }
+  ]
+}

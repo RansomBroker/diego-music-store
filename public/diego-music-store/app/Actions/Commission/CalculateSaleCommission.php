@@ -25,6 +25,10 @@ class CalculateSaleCommission
         ?CommissionScheme $schemeOverride = null,
         bool $syncMonthlyPendingLogs = true
     ): ?SalesCommissionLog {
+        if ($sale->is_operational_only) {
+            return null;
+        }
+
         return DB::transaction(function () use ($sale, $employee, $schemeOverride, $syncMonthlyPendingLogs) {
             $scheme = $schemeOverride;
 
@@ -75,6 +79,7 @@ class CalculateSaleCommission
             $monthlySales = 0.0;
             if ($employee->user_id) {
                 $monthlySales = (float) Sale::where('status', 'completed')
+                    ->where('is_operational_only', false)
                     ->when($sale->branch_id, fn ($q) => $q->where('branch_id', $sale->branch_id))
                     ->where('sales_rep_id', $employee->user_id)
                     ->whereYear('invoice_date', $year)

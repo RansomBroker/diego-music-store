@@ -40,6 +40,12 @@ Route::middleware('auth.pos')->group(function () {
     Route::get('/pos', App\Livewire\POS::class)
         ->middleware('feature.permission:fo.pos.view')
         ->name('pos');
+    Route::get('/pos/receipt/{sale}/operational/pdf', [App\Http\Controllers\POS\POSReceiptController::class, 'downloadOperationalPdf'])
+        ->middleware('feature.permission:fo.pos.print|fo.transactions.view|fo.reports.operational')
+        ->name('pos.receipt.operational.pdf');
+    Route::get('/pos/receipt/{sale}/operational', [App\Http\Controllers\POS\POSReceiptController::class, 'operational'])
+        ->middleware('feature.permission:fo.pos.print|fo.transactions.view|fo.reports.operational')
+        ->name('pos.receipt.operational');
     Route::get('/pos/receipt/{sale}/raw-text', [App\Http\Controllers\POS\POSReceiptController::class, 'rawText'])
         ->middleware('feature.permission:fo.pos.print|fo.transactions.view')
         ->name('pos.receipt.raw-text');
@@ -120,6 +126,9 @@ Route::middleware('auth.pos')->group(function () {
     Route::get('/pos/reports/sales', App\Livewire\PosReportsSales::class)
         ->middleware('feature.permission:fo.reports.sales')
         ->name('pos.reports.sales');
+    Route::get('/pos/reports/operational', App\Livewire\PosReportsOperational::class)
+        ->middleware('feature.permission:fo.reports.operational')
+        ->name('pos.reports.operational');
     Route::get('/pos/reports/sales-queue', App\Livewire\PosReportsSalesQueue::class)
         ->middleware('feature.permission:fo.reports.sales_queue')
         ->name('pos.reports.sales-queue');
@@ -173,6 +182,9 @@ Route::middleware('auth.pos')->group(function () {
     Route::get('/pos/sale-categories', App\Livewire\PosSaleCategories::class)
         ->middleware('feature.permission:fo.sale_categories.view')
         ->name('pos.sale-categories');
+    Route::get('/pos/operational-types', App\Livewire\PosOperationalTypes::class)
+        ->middleware('feature.permission:fo.operational_types.view')
+        ->name('pos.operational-types');
     Route::get('/pos/payment-methods', App\Livewire\PosPaymentMethods::class)
         ->middleware('feature.permission:fo.payment_methods.view')
         ->name('pos.payment-methods');

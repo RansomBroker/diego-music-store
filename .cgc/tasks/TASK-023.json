@@ -1,0 +1,489 @@
+{
+  "id": "TASK-023",
+  "affected_pages": [
+    {
+      "surface": "Contract (Resolusi Akun COA Dinamis (Tanpa Hardcode Nama/ID Akun) & Jurnal Terisolasi Cabang): EnsureBranchCoaAccounts",
+      "surface_type": "domain_contract",
+      "path": "app/Actions/Branch/EnsureBranchCoaAccounts.php",
+      "stack": "guardrail",
+      "confidence": "high",
+      "match_level": "domain_contract",
+      "matched_entities": [],
+      "access_types": [
+        "CONTRACT_REQUIRED"
+      ],
+      "pinned": true,
+      "via": "GR-ACCOUNTING-COA-DYNAMIC"
+    },
+    {
+      "surface": "Contract (Resolusi Akun COA Dinamis (Tanpa Hardcode Nama/ID Akun) & Jurnal Terisolasi Cabang): AccountHelper",
+      "surface_type": "domain_contract",
+      "path": "app/Helpers/AccountHelper.php",
+      "stack": "guardrail",
+      "confidence": "high",
+      "match_level": "domain_contract",
+      "matched_entities": [],
+      "access_types": [
+        "CONTRACT_REQUIRED"
+      ],
+      "pinned": true,
+      "via": "GR-ACCOUNTING-COA-DYNAMIC"
+    },
+    {
+      "surface": "Contract (Resolusi Akun COA Dinamis (Tanpa Hardcode Nama/ID Akun) & Jurnal Terisolasi Cabang): Account",
+      "surface_type": "domain_contract",
+      "path": "app/Models/Account.php",
+      "stack": "guardrail",
+      "confidence": "high",
+      "match_level": "domain_contract",
+      "matched_entities": [],
+      "access_types": [
+        "CONTRACT_REQUIRED"
+      ],
+      "pinned": true,
+      "via": "GR-ACCOUNTING-COA-DYNAMIC"
+    },
+    {
+      "surface": "Filament Page: PurchaseReport",
+      "surface_type": "filament_page",
+      "path": "app/Filament/Pages/Reports/PurchaseReport.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "PurchaseTransaction"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id"
+      ],
+      "lines": [
+        67
+      ]
+    },
+    {
+      "surface": "Filament Page: StockOpnameReport",
+      "surface_type": "filament_page",
+      "path": "app/Filament/Pages/Reports/StockOpnameReport.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "StockOpname"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id"
+      ],
+      "lines": [
+        62
+      ]
+    },
+    {
+      "surface": "Filament Page: SupplierPaymentReport",
+      "surface_type": "filament_page",
+      "path": "app/Filament/Pages/Reports/SupplierPaymentReport.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "SupplierPayment"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id"
+      ],
+      "lines": [
+        67
+      ]
+    },
+    {
+      "surface": "Filament Page: StockOpnameReview",
+      "surface_type": "filament_page",
+      "path": "app/Filament/Pages/StockOpnameReview.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "StockOpnameAssignment",
+        "StockOpnamePeriod"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "review_notes",
+        "status",
+        "stock_opname_period_id"
+      ],
+      "lines": [
+        49,
+        51,
+        52,
+        53,
+        172
+      ]
+    },
+    {
+      "surface": "Filament Resource: CashTransactionResource",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/CashTransactions/CashTransactionResource.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "CashTransaction"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id"
+      ],
+      "lines": [
+        24
+      ]
+    },
+    {
+      "surface": "Filament Resource: DeliveryOrderResource",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/DeliveryOrders/DeliveryOrderResource.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "DeliveryOrder"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id"
+      ],
+      "lines": [
+        24
+      ]
+    },
+    {
+      "surface": "Filament Resource: FocusProductResource",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/FocusProductResource.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "ProductBranchStock"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id"
+      ],
+      "lines": [
+        86,
+        300
+      ]
+    },
+    {
+      "surface": "Filament Resource: PurchaseOrderResource",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/PurchaseOrders/PurchaseOrderResource.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "PurchaseOrder"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id"
+      ],
+      "lines": [
+        24
+      ]
+    },
+    {
+      "surface": "Filament Resource: PurchaseOrderForm",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/PurchaseOrders/Schemas/PurchaseOrderForm.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "ProductBranchStock"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id"
+      ],
+      "lines": [
+        320
+      ]
+    },
+    {
+      "surface": "Filament Page: ListPurchaseReturns",
+      "surface_type": "filament_page",
+      "path": "app/Filament/Resources/PurchaseReturns/Pages/ListPurchaseReturns.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "PurchaseTransaction"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id"
+      ],
+      "lines": [
+        47,
+        75,
+        80,
+        150
+      ]
+    },
+    {
+      "surface": "Filament Resource: PurchaseTransactionResource",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/PurchaseTransactions/PurchaseTransactionResource.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "PurchaseTransaction"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id"
+      ],
+      "lines": [
+        26
+      ]
+    },
+    {
+      "surface": "Filament Resource: PurchaseTransactionForm",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/PurchaseTransactions/Schemas/PurchaseTransactionForm.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "ProductBranchStock",
+        "PurchaseOrder"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id"
+      ],
+      "lines": [
+        56,
+        66,
+        466
+      ]
+    },
+    {
+      "surface": "Filament Page: ListStockOpnamePeriods",
+      "surface_type": "filament_page",
+      "path": "app/Filament/Resources/StockOpnamePeriods/Pages/ListStockOpnamePeriods.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "StockOpnamePeriod"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "lines": [
+        33
+      ]
+    },
+    {
+      "surface": "Filament Resource: StockOpnamePeriodForm",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/StockOpnamePeriods/Schemas/StockOpnamePeriodForm.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "StockOpnamePeriod",
+        "StockOpnamePreset"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id"
+      ],
+      "lines": [
+        63,
+        68,
+        69,
+        70,
+        71
+      ]
+    },
+    {
+      "surface": "Filament Resource: StockOpnamePeriodResource",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/StockOpnamePeriods/StockOpnamePeriodResource.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "StockOpnamePeriod"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id"
+      ],
+      "lines": [
+        22
+      ]
+    },
+    {
+      "surface": "Filament Resource: StockOpnamePeriodsTable",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/StockOpnamePeriods/Tables/StockOpnamePeriodsTable.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "StockOpnameAssignment",
+        "StockOpnamePeriod"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS",
+        "WRITES"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "status"
+      ],
+      "lines": [
+        32,
+        33,
+        34,
+        35,
+        36
+      ]
+    },
+    {
+      "surface": "Filament Resource: StockOpnamePresetForm",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/StockOpnamePresets/Schemas/StockOpnamePresetForm.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "StockOpnamePreset"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id"
+      ],
+      "lines": [
+        46
+      ]
+    }
+  ],
+  "test_evidence": [
+    {
+      "changed_files": [
+        "public/diego-music-store/app/Providers/AppServiceProvider.php",
+        "public/diego-music-store/app/Filament/Resources/CashTransactions/CashTransactionResource.php",
+        "public/diego-music-store/app/Filament/Resources/CashTransactions/Pages/ListCashTransactions.php",
+        "public/diego-music-store/app/Filament/Resources/CashTransactions/Tables/CashTransactionsTable.php",
+        "public/diego-music-store/app/Filament/Resources/DeliveryOrders/DeliveryOrderResource.php",
+        "public/diego-music-store/app/Filament/Resources/DeliveryOrders/Pages/ListDeliveryOrders.php",
+        "public/diego-music-store/app/Filament/Resources/DeliveryOrders/Tables/DeliveryOrdersTable.php",
+        "public/diego-music-store/app/Filament/Resources/StockOpnames/StockOpnameResource.php",
+        "public/diego-music-store/app/Filament/Resources/StockOpnames/Pages/ListStockOpnames.php",
+        "public/diego-music-store/app/Filament/Resources/StockOpnames/Tables/StockOpnamesTable.php",
+        "public/diego-music-store/app/Filament/Resources/SupplierPayments/SupplierPaymentResource.php",
+        "public/diego-music-store/app/Filament/Resources/SupplierPayments/Pages/ListSupplierPayments.php",
+        "public/diego-music-store/app/Filament/Resources/SupplierPayments/Tables/SupplierPaymentsTable.php",
+        "public/diego-music-store/app/Filament/Resources/AssetDisposals/AssetDisposalResource.php",
+        "public/diego-music-store/app/Filament/Resources/AttendanceViolationLogs/AttendanceViolationLogResource.php",
+        "public/diego-music-store/app/Filament/Resources/JournalEntries/Tables/JournalEntriesTable.php",
+        "public/diego-music-store/app/Filament/Resources/PurchaseTransactions/Tables/PurchaseTransactionsTable.php",
+        "public/diego-music-store/app/Filament/Resources/SalesCommissions/SalesCommissionResource.php",
+        "public/diego-music-store/tests/Feature/BackofficeModalCrudSortAndToastTest.php"
+      ],
+      "test_summary": "PHPUnit BackofficeModalCrudSortAndToastTest: 1 passed (13 assertions) + php -l ALL PHP SYNTAX OK across all 41 Filament Resources. Verified 4 converted CRUD resources are modal-only, 35 operational BO tables sort newest-first (defaultSort id desc), global Indonesian toast notifications on Create/Edit/Delete + custom Post/Approve/Waive actions, and 2-branch isolation.",
+      "impact_verified": [],
+      "submitted_at": "2026-12-09T00:26:14.684226+00:00"
+    }
+  ],
+  "checklist": [
+    {
+      "text": "Seluruh tabel transaksi & inputan operasional di Backoffice Filament (PO, Transaksi Pembelian, Retur Pembelian, Pelunasan Hutang, Transfer Antar Cabang, Stok Opname, Mutasi Inventori, Faktur Penjualan, Penawaran/SQ, Retur Penjualan, Surat Jalan/DO, Kas Harian, Jurnal Umum, Penggajian, Kasbon, Pelepasan Aset, Produk, Pelanggan, Supplier, dll.) memiliki `defaultSort` agar **data/transaksi terbaru selalu tampil di urutan paling atas** (`created_at` / `id` `desc`), kecuali master COA (`Accounts`/`AccountClassifications`) yang tetap terurut berdasarkan kode akun.",
+      "done": true
+    },
+    {
+      "text": "Seluruh resource Backoffice Filament yang masih memakai halaman terpisah (`CreateRecord` / `EditRecord`) — yaitu `CashTransactionResource`, `DeliveryOrderResource`, `StockOpnameResource`, dan `SupplierPaymentResource` (serta cek `FocusProductResource` untuk `ViewAction` modal bila sesuai) — diubah menjadi **Modal CRUD** langsung di halaman `ListRecords` / `ManageRecords` sehingga setelah klik Simpan/Save Changes modal otomatis tertutup dan tabel langsung refresh di halaman daftar.",
+      "done": false
+    },
+    {
+      "text": "Seluruh aksi Modal CRUD (`CreateAction`, `EditAction`, `DeleteAction`) dan custom modal `Action::make(...)` di seluruh Backoffice Filament Resources (termasuk 25+ file dengan custom `->using()`/`->action()` seperti `ListPurchaseOrders`, `ListProducts`, `ListCustomers`, `ListSuppliers`, `ListJournalEntries`, `ListSalesInvoices`, `ListSalesQuotations`, `ListInventoryMutations`, `ListEmployees`, `ListUsers`, dll.) dipastikan selalu menampilkan **Toast Notification** Filament (`->successNotificationTitle(...)` / `Notification::make()->title(...)->success()->send()` dan `->danger()->send()` saat gagal validasi/exception).",
+      "done": true
+    },
+    {
+      "text": "Apabila masih ada halaman non-modal (`EditRecord`/`CreateRecord`) yang dipertahankan karena alasan khusus, wajib mengimplementasikan `getRedirectUrl(): string { return $this->getResource()::getUrl('index'); }` agar tidak pernah diam di halaman edit setelah `Save changes`.",
+      "done": false
+    },
+    {
+      "text": "Isolasi cabang (`branch_id` cabang aktif) tetap terjaga di seluruh modal Create/Edit/Delete & query tabel hasil konversi; Feature test (termasuk skenario 2 cabang Cabang A vs Cabang B) memverifikasi urutan terbaru di atas, modal CRUD berjalan bersih, toast notification terkirim, dan isolasi cabang lulus 100%.",
+      "done": false
+    },
+    {
+      "text": "[Guardrail GR-ACCOUNTING-COA-DYNAMIC] Resolusi Akun COA Dinamis (Tanpa Hardcode Nama/ID Akun) & Jurnal Terisolasi Cabang: Dilarang keras lookup akun COA berdasarkan nama string mentah (Account::where('name', ...)) atau hardcode account_id angka. Wajib resolve akun per branch_id berurutan via: (1) FK/setting entitas (Branch/PaymentMethod/Product/Supplier/EnsureBranchCoaAccounts), (2) AccountHelper::findByCode($code, $branchId), atau (3) classification/account_subtype dengan is_header=false. Setiap jurnal wajib balanced (debit == credit), ter-scope branch_id, dan menghormati MonthlyClosing.",
+      "done": false
+    },
+    {
+      "text": "[Guardrail GR-AUTO-FILAMENT-VIEW] Kustomisasi Tampilan Filament Wajib Pakai Blade View: Dilarang menulis raw HTML string di dalam file PHP Filament (Resource/Form/Table/Modal). Letakkan markup di Blade view terpisah (resources/views/) dan panggil via view(...).",
+      "done": true
+    },
+    {
+      "text": "[Guardrail GR-AUTO-MULTI-BRANCH] Isolasi Ketat Multi-Cabang (Query, Dropdown, Setting & Cache): Setiap query daftar, dropdown pilihan produk/kategori/tier (termasuk PO, Pembelian, Transfer, & POS), validasi unique/exists, cache key, dan provisioning cabang baru wajib ter-scope ke branch_id cabang aktif/terpilih. Wajib sertakan test 2 cabang (Cabang A vs Cabang B).",
+      "done": false
+    }
+  ],
+  "revisions": []
+}

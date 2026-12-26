@@ -101,6 +101,21 @@ class POS extends Component
     public $taxPercent = 11;
     public $showPaymentModal = false;
 
+    // Checkout PIN/OTP & Operational confirmation state
+    public bool $operationalMode = false;
+    public string $defaultOperationalType = 'operasional_toko';
+    public string $operationalTypeSelection = '';
+    public string $operationalPurpose = '';
+    public string $operationalRecipient = '';
+    public string $operationalNotes = '';
+    public string $operationalFormError = '';
+    public bool $showCheckoutOtpModal = false;
+    public string $checkoutOtpCode = '';
+    public string $checkoutOtpError = '';
+    public string $checkoutOtpMode = 'operational_only'; // 'operational_only' | 'payment_checkout'
+    public array $pendingCheckoutPayload = [];
+    public bool $pendingCheckoutSendWhatsApp = false;
+
     // Available branches and current branch
     public $selectedBranchId = null;
     public $selectedBranchName = '';
@@ -168,6 +183,9 @@ class POS extends Component
         $this->selectedSalesRepName = Auth::user() ? Auth::user()->name : '';
         $this->invoiceDate = now()->format('Y-m-d');
         $this->saleCategory = $this->getDefaultSaleCategoryName();
+        if (request()->query('mode') === 'operational' && ! request()->query('edit')) {
+            $this->operationalMode = true;
+        }
         $this->updatePreviewInvoiceNumber();
         $this->viewMode = session('pos_view_mode', 'grid');
 
@@ -233,6 +251,13 @@ class POS extends Component
                     $this->enableTax = $sale->tax_amount > 0;
                     $this->notes = $sale->notes ?? '';
                     $this->invoiceDate = $sale->invoice_date->format('Y-m-d');
+                    if ($sale->is_operational_only) {
+                        $this->operationalMode = true;
+                        $this->operationalTypeSelection = (string) ($sale->items->first()?->operational_type ?? '');
+                        $this->operationalPurpose = (string) ($sale->operational_purpose ?? '');
+                        $this->operationalRecipient = (string) ($sale->operational_recipient ?? '');
+                        $this->operationalNotes = (string) ($sale->notes ?? '');
+                    }
 
                     $resolvedSaleTierId = $sale->pricing_tier_id
                         ?: ($sale->customer?->pricing_tier_id ?: null);
@@ -256,20 +281,23 @@ class POS extends Component
                             ? (\App\Models\PricingTier::resolveIdForBranch((int) $item->pricing_tier_id, (int) $this->selectedBranchId) ?? $this->selectedPricingTierId)
                             : $this->selectedPricingTierId;
                         
+                        $branchPricing = $v->getBranchPricing($this->selectedBranchId);
                         $this->cart[$v->id] = [
                             'variant_id' => $v->id,
                             'name' => $name,
                             'price' => $item->unit_price,
-                            'base_price' => $v->priceForBranch($this->selectedBranchId),
+                            'base_price' => $branchPricing['price'],
                             'tier_prices' => $tierPricesMap,
                             'qty' => $item->quantity,
                             'type' => $v->product->type,
                             'category' => $v->product->category ?? null,
                             'emoji' => $v->product->isService() ? '🛠️' : ($v->product->isBundle() ? '📦' : '🎸'),
                             'notes' => $item->notes ?? '',
-                            'discount_value' => $item->discount_amount / max(1, $item->quantity),
-                            'discount_type' => 'percent',
+                            'discount_value' => $item->isOperational() ? 100 : ($item->discount_amount / max(1, $item->quantity)),
+                            'discount_type' => $item->isOperational() ? 'percent' : 'percent',
                             'discount_amount' => $item->discount_amount,
+                            'allow_manual_discount' => (bool) ($branchPricing['allow_manual_discount'] ?? true),
+                            'operational_type' => $item->operational_type ?: null,
                             'pricing_tier_id' => $resolvedItemTierId,
                             'sales_rep_id' => $item->sales_rep_id,
                             'technician_id' => $item->technician_id,
@@ -1263,7 +1291,12 @@ class POS extends Component
 
     public function updatePreviewInvoiceNumber(): void
     {
-        $this->previewInvoiceNumber = \App\Models\Sale::generateInvoiceNumber($this->saleCategory, $this->selectedBranchId ? (int) $this->selectedBranchId : null);
+        $branchId = $this->selectedBranchId ? (int) $this->selectedBranchId : null;
+        if (! $this->editingSaleId && ($this->operationalMode || $this->isAllOperationalCart)) {
+            $this->previewInvoiceNumber = \App\Models\Sale::generateOperationalNumber($branchId);
+            return;
+        }
+        $this->previewInvoiceNumber = \App\Models\Sale::generateInvoiceNumber($this->saleCategory, $branchId);
     }
 
     public function updatedSaleCategory(): void
@@ -1281,6 +1314,12 @@ class POS extends Component
             $this->updatePreviewInvoiceNumber();
         }
         return $this->previewInvoiceNumber;
+    }
+
+    public function getOperationalTypesProperty(): array
+    {
+        $branchId = $this->selectedBranchId ? (int) $this->selectedBranchId : null;
+        return \App\Models\OperationalType::optionsForBranch($branchId, onlyActive: true);
     }
 
     public function getBranchesProperty()

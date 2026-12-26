@@ -1,0 +1,484 @@
+{
+  "id": "TASK-036",
+  "affected_pages": [
+    {
+      "surface": "Contract (Resolusi Akun COA Dinamis (Tanpa Hardcode Nama/ID Akun) & Jurnal Terisolasi Cabang): EnsureBranchCoaAccounts",
+      "surface_type": "domain_contract",
+      "path": "app/Actions/Branch/EnsureBranchCoaAccounts.php",
+      "stack": "guardrail",
+      "confidence": "high",
+      "match_level": "domain_contract",
+      "matched_entities": [],
+      "access_types": [
+        "CONTRACT_REQUIRED"
+      ],
+      "pinned": true,
+      "via": "GR-ACCOUNTING-COA-DYNAMIC"
+    },
+    {
+      "surface": "Contract (Resolusi Akun COA Dinamis (Tanpa Hardcode Nama/ID Akun) & Jurnal Terisolasi Cabang): AccountHelper",
+      "surface_type": "domain_contract",
+      "path": "app/Helpers/AccountHelper.php",
+      "stack": "guardrail",
+      "confidence": "high",
+      "match_level": "domain_contract",
+      "matched_entities": [],
+      "access_types": [
+        "CONTRACT_REQUIRED"
+      ],
+      "pinned": true,
+      "via": "GR-ACCOUNTING-COA-DYNAMIC"
+    },
+    {
+      "surface": "Contract (Resolusi Akun COA Dinamis (Tanpa Hardcode Nama/ID Akun) & Jurnal Terisolasi Cabang): Account",
+      "surface_type": "domain_contract",
+      "path": "app/Models/Account.php",
+      "stack": "guardrail",
+      "confidence": "high",
+      "match_level": "domain_contract",
+      "matched_entities": [],
+      "access_types": [
+        "CONTRACT_REQUIRED"
+      ],
+      "pinned": true,
+      "via": "GR-ACCOUNTING-COA-DYNAMIC"
+    },
+    {
+      "surface": "Contract (Template Dokumen Cetak & PDF Wajib Ikut ReceiptSetting): ReceiptSetting",
+      "surface_type": "domain_contract",
+      "path": "app/Models/ReceiptSetting.php",
+      "stack": "guardrail",
+      "confidence": "high",
+      "match_level": "domain_contract",
+      "matched_entities": [],
+      "access_types": [
+        "CONTRACT_REQUIRED"
+      ],
+      "pinned": true,
+      "via": "GR-AUTO-PRINT-TEMPLATE"
+    },
+    {
+      "surface": "Filament Resource: FocusProductResource",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/FocusProductResource.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "ProductBranchStock",
+        "Sale",
+        "SaleItem",
+        "StockMovement"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "hpp",
+        "product_variant_id"
+      ],
+      "lines": [
+        86,
+        276,
+        278,
+        300,
+        307
+      ]
+    },
+    {
+      "surface": "Filament Resource: ProductForm",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/Products/Schemas/ProductForm.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "ProductVariant",
+        "StockMovement"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "cost_price",
+        "hpp"
+      ],
+      "lines": [
+        51,
+        174,
+        284,
+        381,
+        461
+      ]
+    },
+    {
+      "surface": "Filament Resource: StockMovementsTable",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/StockMovements/Tables/StockMovementsTable.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "ProductVariant"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "hpp"
+      ],
+      "lines": [
+        121
+      ]
+    },
+    {
+      "surface": "Livewire: PosBranchPerformance",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/PosBranchPerformance.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "CashTransaction",
+        "ProductBranchStock",
+        "ProductVariant",
+        "Sale",
+        "SaleItem"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "hpp"
+      ],
+      "lines": [
+        75,
+        85,
+        86,
+        91,
+        101
+      ]
+    },
+    {
+      "surface": "Livewire: StockOpnameTasks",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/StockOpnameTasks.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "ProductBranchStock",
+        "ProductVariant",
+        "StockOpnameItem"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "cost_price",
+        "hpp"
+      ],
+      "lines": [
+        151,
+        157,
+        166,
+        315,
+        396
+      ]
+    },
+    {
+      "surface": "Blade View: backoffice.products.stock-card-modal",
+      "surface_type": "blade_view",
+      "path": "resources/views/backoffice/products/stock-card-modal.blade.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Product",
+        "Supplier"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "hpp"
+      ],
+      "via": "app/Filament/Resources/Products/Tables/ProductsTable.php"
+    },
+    {
+      "surface": "Blade View: backoffice.products.stock-movements-table",
+      "surface_type": "blade_view",
+      "path": "resources/views/backoffice/products/stock-movements-table.blade.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Account",
+        "PricingTier",
+        "Product",
+        "ProductVariant",
+        "StockMovement",
+        "Supplier",
+        "Unit"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "hpp"
+      ],
+      "via": "app/Filament/Resources/Products/Schemas/ProductForm.php"
+    },
+    {
+      "surface": "Blade View: filament.focus-products.stock-tab",
+      "surface_type": "blade_view",
+      "path": "resources/views/filament/focus-products/stock-tab.blade.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "FocusProduct",
+        "ProductBranchStock",
+        "Sale",
+        "SaleItem",
+        "StockMovement"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "hpp"
+      ],
+      "via": "app/Filament/Resources/FocusProductResource.php"
+    },
+    {
+      "surface": "Blade View: filament.pages.reports.ending-inventory-report",
+      "surface_type": "blade_view",
+      "path": "resources/views/filament/pages/reports/ending-inventory-report.blade.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Branch",
+        "Product"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "cost_price"
+      ],
+      "via": "app/Filament/Pages/Reports/EndingInventoryReport.php"
+    },
+    {
+      "surface": "Blade View: filament.pages.reports.stock-list-report",
+      "surface_type": "blade_view",
+      "path": "resources/views/filament/pages/reports/stock-list-report.blade.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Branch",
+        "Product"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "cost_price",
+        "hpp"
+      ],
+      "via": "app/Filament/Pages/Reports/StockListReport.php"
+    },
+    {
+      "surface": "Blade View: filament.pages.reports.stock-movement-report",
+      "surface_type": "blade_view",
+      "path": "resources/views/filament/pages/reports/stock-movement-report.blade.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Branch",
+        "Product"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "hpp"
+      ],
+      "via": "app/Filament/Pages/Reports/StockMovementReport.php"
+    },
+    {
+      "surface": "Blade View: filament.pages.reports.stock-opname-report",
+      "surface_type": "blade_view",
+      "path": "resources/views/filament/pages/reports/stock-opname-report.blade.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Branch",
+        "StockOpname"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "cost_price"
+      ],
+      "via": "app/Filament/Pages/Reports/StockOpnameReport.php"
+    },
+    {
+      "surface": "Export/Report: GenerateEndingInventoryReport",
+      "surface_type": "export_report",
+      "path": "app/Actions/Inventory/GenerateEndingInventoryReport.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "ProductVariant"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "cost_price",
+        "hpp"
+      ],
+      "lines": [
+        31
+      ]
+    },
+    {
+      "surface": "Export/Report: GenerateStockListReport",
+      "surface_type": "export_report",
+      "path": "app/Actions/Inventory/GenerateStockListReport.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "ProductVariant"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "cost_price",
+        "hpp"
+      ],
+      "lines": [
+        27
+      ]
+    },
+    {
+      "surface": "Export/Report: GenerateStockMovementReport",
+      "surface_type": "export_report",
+      "path": "app/Actions/Inventory/GenerateStockMovementReport.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "StockMovement"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "hpp"
+      ],
+      "lines": [
+        37
+      ]
+    },
+    {
+      "surface": "Export/Report: ReportHelper",
+      "surface_type": "export_report",
+      "path": "app/Helpers/ReportHelper.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "CashTransaction",
+        "ProductVariant",
+        "Sale",
+        "SaleCategory",
+        "SaleItem"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "cost_price",
+        "discount_amount",
+        "hpp",
+        "notes",
+        "quantity",
+        "sale_id",
+        "sales_rep_id"
+      ],
+      "lines": [
+        78,
+        138,
+        147,
+        196,
+        332
+      ]
+    }
+  ],
+  "test_evidence": [],
+  "checklist": [
+    {
+      "text": "**Validasi `$selectedBranchId` & Permission di `PosReports` (HIGH):** Tambahkan `boot()` permission guard, validasi `$this->selectedBranchId` terhadap `BranchHelper::getAllowedBranchesQuery()->pluck('id')` di `updatedSelectedBranchId()` & `render()`, dan larang fallback `null` (konsolidasi semua cabang) bagi user non-global.",
+      "done": false
+    },
+    {
+      "text": "**Isolasi & Per-Branch COGS di `PosBranchPerformance` (HIGH/MEDIUM):** Validasi `$selectedBranchId` terhadap cabang yang diizinkan; saat `'all'` oleh non-global user, wajib filter `whereIn('branch_id', $allowedBranchIds)` pada `Sale`, `CashTransaction`, `ProductBranchStock`, dan `arSales`; serta ganti pembacaan COGS global `product_variants.cost_price/hpp` (L87, L146) dengan harga per cabang (`product_branch_prices` fallback `product_variants` sesuai guardrail `GR-AUTO-BRANCH-PRICING`).",
+      "done": false
+    },
+    {
+      "text": "**Validasi `$selectedBranchId` di `PosReportsSalesQueue` (HIGH):** Validasi `$this->selectedBranchId` pada `exportExcel()` (L58) dan `getSalesUsersProperty()` (L118) terhadap `BranchHelper::getAllowedBranchesQuery()`.",
+      "done": false
+    },
+    {
+      "text": "**Scope Dropdown Sales/Kasir di `PosReportsSales` (MEDIUM):** Perbaiki query `$salesUsers` & `$cashierUsers` (L324–330) agar bagian `whereHas('roles', ...)` juga ter-scope ke `$branchScopeIds` (tidak membocorkan user sales/kasir cabang lain).",
+      "done": false
+    },
+    {
+      "text": "**Dashboard FO & Sales (`FrontOfficeDashboard` & `GetSalesEmployeeDashboardData`) (MEDIUM):** Filter fallback `CommissionScheme` di `FrontOfficeDashboard::render()` (L102–109) dengan `where('branch_id', $branchId)`, dan tambahkan `where('branch_id', $branchId)` pada `$monthlySales` & `$todaySales` di `GetSalesEmployeeDashboardData.php` (L82–101).",
+      "done": false
+    },
+    {
+      "text": "**Verifikasi Regresi Seluruh Laporan & Widget FO Lainnya:** Pastikan `OwnerDashboardWidgets`, `SalesEmployeeDashboardWidgets`, `PosReportsArAging`, `PosReportsArSettlement`, `PosReportsDailyCash`, dan `PosReportsStockPrices` tidak bisa di-tamper ke cabang lain.",
+      "done": false
+    },
+    {
+      "text": "**Feature Test 2 Cabang (Cabang A vs Cabang B):** Lulus test otomatis untuk tampering `$selectedBranchId` di `PosReports`, `PosBranchPerformance`, `PosReportsSalesQueue`, filter dropdown `PosReportsSales`, `FrontOfficeDashboard`, dan `GetSalesEmployeeDashboardData`.",
+      "done": false
+    },
+    {
+      "text": "[Guardrail GR-AUTO-MULTI-BRANCH] Isolasi Ketat Multi-Cabang (Query, Dropdown, Setting & Cache): Setiap query daftar, dropdown pilihan produk/kategori/tier (termasuk PO, Pembelian, Transfer, & POS), validasi unique/exists, cache key, dan provisioning cabang baru wajib ter-scope ke branch_id cabang aktif/terpilih. Wajib sertakan test 2 cabang (Cabang A vs Cabang B).",
+      "done": false
+    },
+    {
+      "text": "[Guardrail GR-ACCOUNTING-COA-DYNAMIC] Resolusi Akun COA Dinamis (Tanpa Hardcode Nama/ID Akun) & Jurnal Terisolasi Cabang: Dilarang keras lookup akun COA berdasarkan nama string mentah (Account::where('name', ...)) atau hardcode account_id angka. Wajib resolve akun per branch_id berurutan via: (1) FK/setting entitas (Branch/PaymentMethod/Product/Supplier/EnsureBranchCoaAccounts), (2) AccountHelper::findByCode($code, $branchId), atau (3) classification/account_subtype dengan is_header=false. Setiap jurnal wajib balanced (debit == credit), ter-scope branch_id, dan menghormati MonthlyClosing.",
+      "done": false
+    }
+  ],
+  "revisions": []
+}

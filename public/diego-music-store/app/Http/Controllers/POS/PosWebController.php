@@ -26,6 +26,7 @@ class PosWebController extends Controller
         $user = Auth::user();
         $reportRoutes = [
             'fo.reports.sales' => 'pos.reports.sales',
+            'fo.reports.operational' => 'pos.reports.operational',
             'fo.reports.sales_queue' => 'pos.reports.sales-queue',
             'fo.reports.ar_aging' => 'pos.reports.ar-aging',
             'fo.reports.ar_settlement' => 'pos.reports.ar-settlement',

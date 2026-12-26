@@ -1,0 +1,748 @@
+{
+  "id": "TASK-047",
+  "affected_pages": [
+    {
+      "surface": "Contract (Resolusi Akun COA Dinamis (Tanpa Hardcode Nama/ID Akun) & Jurnal Terisolasi Cabang): EnsureBranchCoaAccounts",
+      "surface_type": "domain_contract",
+      "path": "app/Actions/Branch/EnsureBranchCoaAccounts.php",
+      "stack": "guardrail",
+      "confidence": "high",
+      "match_level": "domain_contract",
+      "matched_entities": [],
+      "access_types": [
+        "CONTRACT_REQUIRED"
+      ],
+      "pinned": true,
+      "via": "GR-ACCOUNTING-COA-DYNAMIC"
+    },
+    {
+      "surface": "Contract (Resolusi Akun COA Dinamis (Tanpa Hardcode Nama/ID Akun) & Jurnal Terisolasi Cabang): AccountHelper",
+      "surface_type": "domain_contract",
+      "path": "app/Helpers/AccountHelper.php",
+      "stack": "guardrail",
+      "confidence": "high",
+      "match_level": "domain_contract",
+      "matched_entities": [],
+      "access_types": [
+        "CONTRACT_REQUIRED"
+      ],
+      "pinned": true,
+      "via": "GR-ACCOUNTING-COA-DYNAMIC"
+    },
+    {
+      "surface": "Contract (Resolusi Akun COA Dinamis (Tanpa Hardcode Nama/ID Akun) & Jurnal Terisolasi Cabang): Account",
+      "surface_type": "domain_contract",
+      "path": "app/Models/Account.php",
+      "stack": "guardrail",
+      "confidence": "high",
+      "match_level": "domain_contract",
+      "matched_entities": [],
+      "access_types": [
+        "CONTRACT_REQUIRED"
+      ],
+      "pinned": true,
+      "via": "GR-ACCOUNTING-COA-DYNAMIC"
+    },
+    {
+      "surface": "Filament Resource: ProductForm",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/Products/Schemas/ProductForm.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "ProductVariant"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "cost_price",
+        "discount_type",
+        "discount_value",
+        "hpp",
+        "is_active",
+        "name",
+        "price"
+      ],
+      "lines": [
+        48,
+        178,
+        288,
+        386,
+        468
+      ]
+    },
+    {
+      "surface": "Action/Service: SyncBranchDisplayHpp",
+      "surface_type": "action_service",
+      "path": "app/Actions/Inventory/SyncBranchDisplayHpp.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "ProductBranchPrice",
+        "ProductBranchStock",
+        "ProductVariant"
+      ],
+      "access_types": [
+        "READS",
+        "WRITES"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "cost_price",
+        "discount_type",
+        "discount_value",
+        "hpp",
+        "price"
+      ],
+      "lines": [
+        15,
+        25,
+        36,
+        40,
+        53
+      ]
+    },
+    {
+      "surface": "Action/Service: CreatePurchaseTransaction",
+      "surface_type": "action_service",
+      "path": "app/Actions/Procurement/CreatePurchaseTransaction.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "ProductBranchPrice",
+        "ProductBranchStock",
+        "ProductVariant"
+      ],
+      "access_types": [
+        "READS",
+        "WRITES"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "cost_price",
+        "discount_type",
+        "discount_value",
+        "hpp",
+        "name",
+        "price"
+      ],
+      "lines": [
+        86,
+        182,
+        187,
+        203
+      ]
+    },
+    {
+      "surface": "Action/Service: GetProductPurchasePriceHistory",
+      "surface_type": "action_service",
+      "path": "app/Actions/Procurement/GetProductPurchasePriceHistory.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "ProductVariant"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "cost_price",
+        "discount_type",
+        "discount_value",
+        "hpp",
+        "name",
+        "price"
+      ],
+      "lines": [
+        46,
+        296,
+        335,
+        355
+      ]
+    },
+    {
+      "surface": "Action/Service: PostPurchaseTransaction",
+      "surface_type": "action_service",
+      "path": "app/Actions/Procurement/PostPurchaseTransaction.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "ProductBranchPrice",
+        "ProductBranchStock"
+      ],
+      "access_types": [
+        "READS",
+        "WRITES"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "cost_price",
+        "discount_type",
+        "discount_value",
+        "hpp",
+        "price"
+      ],
+      "lines": [
+        60,
+        95,
+        96,
+        99,
+        103
+      ]
+    },
+    {
+      "surface": "Action/Service: UpdatePurchaseTransaction",
+      "surface_type": "action_service",
+      "path": "app/Actions/Procurement/UpdatePurchaseTransaction.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "ProductBranchPrice",
+        "ProductBranchStock",
+        "ProductVariant"
+      ],
+      "access_types": [
+        "READS",
+        "WRITES"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "cost_price",
+        "discount_type",
+        "discount_value",
+        "hpp",
+        "name",
+        "price"
+      ],
+      "lines": [
+        104,
+        213,
+        218,
+        234
+      ]
+    },
+    {
+      "surface": "Action/Service: CreateProduct",
+      "surface_type": "action_service",
+      "path": "app/Actions/Product/CreateProduct.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "ProductBranchPrice",
+        "ProductBranchStock",
+        "ProductVariant"
+      ],
+      "access_types": [
+        "WRITES"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "cost_price",
+        "discount_type",
+        "discount_value",
+        "hpp",
+        "is_active",
+        "name",
+        "price"
+      ],
+      "lines": [
+        52,
+        85,
+        98,
+        131,
+        161
+      ]
+    },
+    {
+      "surface": "Action/Service: ImportProducts",
+      "surface_type": "action_service",
+      "path": "app/Actions/Product/ImportProducts.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "ProductBranchPrice",
+        "ProductBranchStock",
+        "ProductVariant"
+      ],
+      "access_types": [
+        "READS",
+        "WRITES"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "cost_price",
+        "discount_type",
+        "discount_value",
+        "hpp",
+        "is_active",
+        "name",
+        "price"
+      ],
+      "lines": [
+        473,
+        498,
+        501,
+        532,
+        535
+      ]
+    },
+    {
+      "surface": "Action/Service: RestoreBranchPricesFromExcel",
+      "surface_type": "action_service",
+      "path": "app/Actions/Product/RestoreBranchPricesFromExcel.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "ProductBranchPrice",
+        "ProductBranchStock"
+      ],
+      "access_types": [
+        "READS",
+        "WRITES"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "cost_price",
+        "discount_type",
+        "discount_value",
+        "hpp",
+        "price"
+      ],
+      "lines": [
+        78,
+        212,
+        229,
+        360,
+        361
+      ]
+    },
+    {
+      "surface": "Action/Service: UpdateProduct",
+      "surface_type": "action_service",
+      "path": "app/Actions/Product/UpdateProduct.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "ProductBranchPrice",
+        "ProductBranchStock",
+        "ProductVariant"
+      ],
+      "access_types": [
+        "READS",
+        "WRITES"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "cost_price",
+        "discount_type",
+        "discount_value",
+        "hpp",
+        "is_active",
+        "name",
+        "price"
+      ],
+      "lines": [
+        68,
+        96,
+        134,
+        167,
+        231
+      ]
+    },
+    {
+      "surface": "Action/Service: CompleteStockTransfer",
+      "surface_type": "action_service",
+      "path": "app/Actions/StockTransfer/CompleteStockTransfer.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "ProductBranchPrice",
+        "ProductVariant"
+      ],
+      "access_types": [
+        "READS",
+        "WRITES"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "cost_price",
+        "discount_type",
+        "discount_value",
+        "hpp",
+        "name",
+        "price"
+      ],
+      "lines": [
+        208,
+        253,
+        296,
+        304
+      ]
+    },
+    {
+      "surface": "Action/Service: ResolveStockTransferSkuConflict",
+      "surface_type": "action_service",
+      "path": "app/Actions/StockTransfer/ResolveStockTransferSkuConflict.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "ProductBranchPrice",
+        "ProductBranchStock",
+        "ProductVariant"
+      ],
+      "access_types": [
+        "READS",
+        "WRITES"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "cost_price",
+        "discount_type",
+        "discount_value",
+        "hpp",
+        "is_active",
+        "name",
+        "price"
+      ],
+      "lines": [
+        50,
+        59,
+        99,
+        103,
+        165
+      ]
+    },
+    {
+      "surface": "Filament Resource: PurchaseOrderForm",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/PurchaseOrders/Schemas/PurchaseOrderForm.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "ProductBranchStock",
+        "ProductVariant"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "discount_type",
+        "discount_value",
+        "name",
+        "price"
+      ],
+      "lines": [
+        157,
+        191,
+        196,
+        207,
+        236
+      ]
+    },
+    {
+      "surface": "Filament Resource: PurchaseTransactionForm",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/PurchaseTransactions/Schemas/PurchaseTransactionForm.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "ProductBranchStock",
+        "ProductVariant"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "discount_type",
+        "discount_value",
+        "name",
+        "price"
+      ],
+      "lines": [
+        328,
+        362,
+        367,
+        378,
+        408
+      ]
+    },
+    {
+      "surface": "Filament Resource: SalesInvoiceForm",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/SalesInvoices/Schemas/SalesInvoiceForm.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "ProductVariant"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "discount_type",
+        "discount_value",
+        "name",
+        "price"
+      ],
+      "lines": [
+        170,
+        187,
+        194,
+        207
+      ]
+    },
+    {
+      "surface": "Filament Resource: SalesQuotationForm",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/SalesQuotations/Schemas/SalesQuotationForm.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "ProductVariant"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "discount_type",
+        "discount_value",
+        "name",
+        "price"
+      ],
+      "lines": [
+        150,
+        167,
+        174,
+        187
+      ]
+    },
+    {
+      "surface": "Livewire: POS",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/POS.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "ProductVariant"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "discount_type",
+        "discount_value",
+        "name",
+        "price"
+      ],
+      "lines": [
+        597,
+        686,
+        1331,
+        1404
+      ]
+    },
+    {
+      "surface": "Livewire: PosSalesQuotations",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/PosSalesQuotations.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "ProductVariant"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "discount_type",
+        "discount_value",
+        "name",
+        "price"
+      ],
+      "lines": [
+        232,
+        538,
+        550
+      ]
+    },
+    {
+      "surface": "Livewire: WithCartManagement",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/Traits/POS/WithCartManagement.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "ProductVariant"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "discount_type",
+        "discount_value",
+        "is_active",
+        "name",
+        "price"
+      ],
+      "lines": [
+        21,
+        37,
+        39,
+        128,
+        184
+      ]
+    },
+    {
+      "surface": "Export/Report: ReportHelper",
+      "surface_type": "export_report",
+      "path": "app/Helpers/ReportHelper.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "ProductVariant"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "cost_price",
+        "hpp",
+        "name",
+        "price"
+      ],
+      "lines": [
+        434
+      ]
+    }
+  ],
+  "test_evidence": [
+    {
+      "changed_files": [
+        "public/diego-music-store/database/migrations/2026_12_21_050000_create_discount_events_table.php",
+        "public/diego-music-store/app/Models/DiscountEvent.php",
+        "public/diego-music-store/app/Models/Branch.php",
+        "public/diego-music-store/app/Actions/DiscountEvent/CalculateVariantEventDiscount.php",
+        "public/diego-music-store/app/Actions/DiscountEvent/SaveDiscountEvent.php",
+        "public/diego-music-store/app/Actions/DiscountEvent/ToggleDiscountEventActive.php",
+        "public/diego-music-store/app/Actions/DiscountEvent/DeleteDiscountEvent.php",
+        "public/diego-music-store/config/permissions.php",
+        "public/diego-music-store/app/Filament/Resources/DiscountEvents/DiscountEventResource.php",
+        "public/diego-music-store/app/Filament/Resources/DiscountEvents/Schemas/DiscountEventForm.php",
+        "public/diego-music-store/app/Filament/Resources/DiscountEvents/Tables/DiscountEventsTable.php",
+        "public/diego-music-store/app/Filament/Resources/DiscountEvents/Pages/ListDiscountEvents.php",
+        "public/diego-music-store/app/Helpers/ProductHelper.php",
+        "public/diego-music-store/app/Livewire/PosCatalog.php",
+        "public/diego-music-store/resources/views/livewire/pos-catalog.blade.php",
+        "public/diego-music-store/app/Livewire/Traits/POS/WithCartManagement.php",
+        "public/diego-music-store/app/Livewire/POS.php",
+        "public/diego-music-store/resources/views/components/pos/product-card.blade.php",
+        "public/diego-music-store/resources/views/components/pos/product-list-item.blade.php",
+        "public/diego-music-store/app/Actions/Branch/CreateBranch.php",
+        "docs/cgc-features.yaml",
+        "docs/project-registry.md",
+        "public/diego-music-store/tests/Unit/CalculateVariantEventDiscountTest.php",
+        "public/diego-music-store/tests/Feature/DiscountEventTest.php"
+      ],
+      "test_summary": "Migrasi discount_events sukses (434.36ms). Unit & Feature tests: ./docker-artisan.sh test --filter=\"CalculateVariantEventDiscountTest|DiscountEventTest\" => 12 passed (77 assertions) dalam 6.04s. Bug stale dirty attribute di ToggleDiscountEventActive sudah ditemukan oleh test dan diperbaiki dengan $event->refresh().",
+      "impact_verified": [
+        {
+          "note": "CRUD modal + ToggleColumn single active per branch + branch isolation",
+          "path": "app/Filament/Resources/DiscountEvents/",
+          "surface": "Backoffice Event Diskon",
+          "verified": true
+        },
+        {
+          "note": "Banner event aktif, badge diskon event, override diskon bawaan, copy_text promo",
+          "path": "app/Livewire/PosCatalog.php",
+          "surface": "Front Office Katalog Produk",
+          "verified": true
+        },
+        {
+          "note": "Auto-apply event discount saat addToCart & ganti pricing tier, plus tampilan harga diskon di card/list item (tetap hormati censorPrices)",
+          "path": "app/Livewire/POS.php",
+          "surface": "Front Office POS Kasir",
+          "verified": true
+        },
+        {
+          "note": "Duplikasi terisolasi template DiscountEvent dengan is_active = false",
+          "path": "app/Actions/Branch/CreateBranch.php",
+          "surface": "Provisioning Cabang Baru",
+          "verified": true
+        }
+      ],
+      "submitted_at": "2026-12-20T22:05:54.043502+00:00"
+    }
+  ],
+  "checklist": [
+    {
+      "text": "[Guardrail GR-AUTO-BRANCH-PRICING] Harga Jual, Harga Beli & HPP Produk Wajib Per Cabang: Dilarang membaca/menulis harga utama langsung dari kolom global product_variants (price/cost_price/hpp) untuk shared SKU. Wajib gunakan ProductVariant::getBranchPricing($branchId), priceForBranch($branchId), costPriceForBranch($branchId), dan hppForBranch($branchId).",
+      "done": true
+    },
+    {
+      "text": "[Guardrail GR-AUTO-MULTI-BRANCH] Isolasi Ketat Multi-Cabang (Query, Dropdown, Setting & Cache): Setiap query daftar, dropdown pilihan produk/kategori/tier (termasuk PO, Pembelian, Transfer, & POS), validasi unique/exists, cache key, dan provisioning cabang baru wajib ter-scope ke branch_id cabang aktif/terpilih. Wajib sertakan test 2 cabang (Cabang A vs Cabang B).",
+      "done": true
+    },
+    {
+      "text": "[Guardrail GR-ACCOUNTING-COA-DYNAMIC] Resolusi Akun COA Dinamis (Tanpa Hardcode Nama/ID Akun) & Jurnal Terisolasi Cabang: Dilarang keras lookup akun COA berdasarkan nama string mentah (Account::where('name', ...)) atau hardcode account_id angka. Wajib resolve akun per branch_id berurutan via: (1) FK/setting entitas (Branch/PaymentMethod/Product/Supplier/EnsureBranchCoaAccounts), (2) AccountHelper::findByCode($code, $branchId), atau (3) classification/account_subtype dengan is_header=false. Setiap jurnal wajib balanced (debit == credit), ter-scope branch_id, dan menghormati MonthlyClosing.",
+      "done": true
+    },
+    {
+      "text": "Buat migrasi `discount_events`, model `DiscountEvent` (relasi Branch, cache per cabang, scope branch), dan relasi di `Branch`.",
+      "done": true
+    },
+    {
+      "text": "Buat Action classes di `app/Actions/DiscountEvent/` (`SaveDiscountEvent`, `ToggleDiscountEventActive`, `DeleteDiscountEvent`, `CalculateVariantEventDiscount`) & helper jika perlu.",
+      "done": true
+    },
+    {
+      "text": "Daftarkan permission `bo.discount_events.*` di `config/permissions.php` dan buat Filament Resource `DiscountEventResource` (Form, Table dengan ToggleColumn, List page).",
+      "done": true
+    },
+    {
+      "text": "Integrasikan perhitungan diskon event di `ProductHelper::calculateCatalogPricingSummary`, `PosCatalog`, dan `pos-catalog.blade.php` (termasuk banner event aktif).",
+      "done": true
+    },
+    {
+      "text": "Integrasikan diskon event di POS (`WithCartManagement`, `POS`, `product-card.blade.php`, `product-list-item.blade.php`).",
+      "done": true
+    },
+    {
+      "text": "Integrasikan kloning terisolasi `DiscountEvent` di `CreateBranch::execute()`.",
+      "done": true
+    },
+    {
+      "text": "Update `docs/cgc-features.yaml` & `docs/project-registry.md`, tulis Unit & Feature test (termasuk isolasi 2 cabang & kloning cabang baru), dan jalankan test suite.",
+      "done": true
+    }
+  ],
+  "revisions": []
+}

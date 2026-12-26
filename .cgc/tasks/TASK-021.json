@@ -1,0 +1,730 @@
+{
+  "id": "TASK-021",
+  "affected_pages": [
+    {
+      "surface": "Contract (Resolusi Akun COA Dinamis (Tanpa Hardcode Nama/ID Akun) & Jurnal Terisolasi Cabang): EnsureBranchCoaAccounts",
+      "surface_type": "domain_contract",
+      "path": "app/Actions/Branch/EnsureBranchCoaAccounts.php",
+      "stack": "guardrail",
+      "confidence": "high",
+      "match_level": "domain_contract",
+      "matched_entities": [],
+      "access_types": [
+        "CONTRACT_REQUIRED"
+      ],
+      "pinned": true,
+      "via": "GR-ACCOUNTING-COA-DYNAMIC"
+    },
+    {
+      "surface": "Contract (Resolusi Akun COA Dinamis (Tanpa Hardcode Nama/ID Akun) & Jurnal Terisolasi Cabang): AccountHelper",
+      "surface_type": "domain_contract",
+      "path": "app/Helpers/AccountHelper.php",
+      "stack": "guardrail",
+      "confidence": "high",
+      "match_level": "domain_contract",
+      "matched_entities": [],
+      "access_types": [
+        "CONTRACT_REQUIRED"
+      ],
+      "pinned": true,
+      "via": "GR-ACCOUNTING-COA-DYNAMIC"
+    },
+    {
+      "surface": "Contract (Resolusi Akun COA Dinamis (Tanpa Hardcode Nama/ID Akun) & Jurnal Terisolasi Cabang): Account",
+      "surface_type": "domain_contract",
+      "path": "app/Models/Account.php",
+      "stack": "guardrail",
+      "confidence": "high",
+      "match_level": "domain_contract",
+      "matched_entities": [],
+      "access_types": [
+        "CONTRACT_REQUIRED"
+      ],
+      "pinned": true,
+      "via": "GR-ACCOUNTING-COA-DYNAMIC"
+    },
+    {
+      "surface": "Filament Resource: ProductForm",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/Products/Schemas/ProductForm.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Product",
+        "ProductVariant",
+        "StockMovement",
+        "Unit"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "barcode",
+        "branch_id",
+        "code",
+        "cost_price",
+        "discount_type",
+        "discount_value",
+        "hpp",
+        "is_active"
+      ],
+      "lines": [
+        51,
+        73,
+        97,
+        104,
+        108
+      ]
+    },
+    {
+      "surface": "Filament Resource: ProductsTable",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/Products/Tables/ProductsTable.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Product"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "unit_id"
+      ],
+      "lines": [
+        221,
+        236
+      ]
+    },
+    {
+      "surface": "Filament Resource: PurchaseOrderForm",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/PurchaseOrders/Schemas/PurchaseOrderForm.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Product",
+        "ProductBranchStock",
+        "ProductVariant",
+        "Unit"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "base_unit_id",
+        "branch_id",
+        "conversion_factor",
+        "discount_type",
+        "discount_value",
+        "is_active",
+        "name",
+        "price"
+      ],
+      "lines": [
+        281,
+        282,
+        315,
+        320,
+        331
+      ]
+    },
+    {
+      "surface": "Filament Resource: PurchaseTransactionForm",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/PurchaseTransactions/Schemas/PurchaseTransactionForm.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Product",
+        "ProductBranchStock",
+        "ProductVariant",
+        "Unit"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "base_unit_id",
+        "branch_id",
+        "conversion_factor",
+        "discount_type",
+        "discount_value",
+        "is_active",
+        "name",
+        "price"
+      ],
+      "lines": [
+        427,
+        428,
+        461,
+        466,
+        477
+      ]
+    },
+    {
+      "surface": "Filament Resource: SalesInvoiceForm",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/SalesInvoices/Schemas/SalesInvoiceForm.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Product",
+        "ProductVariant"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "discount_type",
+        "discount_value",
+        "name",
+        "price",
+        "sku",
+        "unit_id"
+      ],
+      "lines": [
+        170,
+        171,
+        187,
+        194,
+        195
+      ]
+    },
+    {
+      "surface": "Filament Resource: StockMovementsTable",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/StockMovements/Tables/StockMovementsTable.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Product",
+        "ProductVariant"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "hpp",
+        "product_id",
+        "sku",
+        "unit_id"
+      ],
+      "lines": [
+        107,
+        120
+      ]
+    },
+    {
+      "surface": "Filament Resource: UnitForm",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/Units/Schemas/UnitForm.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Unit"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "base_unit_id",
+        "conversion_factor"
+      ],
+      "lines": [
+        24,
+        29,
+        33,
+        35
+      ]
+    },
+    {
+      "surface": "Livewire: PosUnits",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/PosUnits.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Unit"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "base_unit_id",
+        "conversion_factor"
+      ],
+      "lines": [
+        94,
+        136,
+        161,
+        184,
+        193
+      ]
+    },
+    {
+      "surface": "Blade View: filament.components.purchase-return-partial-form",
+      "surface_type": "blade_view",
+      "path": "resources/views/filament/components/purchase-return-partial-form.blade.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Account",
+        "PurchaseReturn",
+        "PurchaseTransaction"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "grand_total",
+        "purchase_type",
+        "qty_received",
+        "transaction_date",
+        "transaction_no"
+      ],
+      "lines": [
+        3
+      ],
+      "via": "app/Filament/Resources/PurchaseReturns/Pages/ListPurchaseReturns.php"
+    },
+    {
+      "surface": "Blade View: pdfs.stock-transfer-delivery-note",
+      "surface_type": "blade_view",
+      "path": "resources/views/pdfs/stock-transfer-delivery-note.blade.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "StockTransfer"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "qty_received"
+      ],
+      "via": "app/Http/Controllers/BackOffice/StockTransferPdfController.php"
+    },
+    {
+      "surface": "Action/Service: CreatePurchaseOrder",
+      "surface_type": "action_service",
+      "path": "app/Actions/Procurement/CreatePurchaseOrder.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "ProductVariant",
+        "PurchaseOrderItem"
+      ],
+      "access_types": [
+        "READS",
+        "WRITES"
+      ],
+      "matched_fields": [
+        "discount_type",
+        "discount_value",
+        "name",
+        "price",
+        "unit_id"
+      ],
+      "lines": [
+        73,
+        76
+      ]
+    },
+    {
+      "surface": "Action/Service: CreatePurchaseTransaction",
+      "surface_type": "action_service",
+      "path": "app/Actions/Procurement/CreatePurchaseTransaction.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "ProductBranchPrice",
+        "ProductBranchStock",
+        "ProductVariant",
+        "PurchaseTransaction",
+        "PurchaseTransactionDetail"
+      ],
+      "access_types": [
+        "READS",
+        "WRITES"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "cost_price",
+        "discount_type",
+        "discount_value",
+        "hpp",
+        "name",
+        "price",
+        "qty_bonus"
+      ],
+      "lines": [
+        16,
+        18,
+        29,
+        33,
+        44
+      ]
+    },
+    {
+      "surface": "Action/Service: PostPurchaseTransaction",
+      "surface_type": "action_service",
+      "path": "app/Actions/Procurement/PostPurchaseTransaction.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "ProductBranchPrice",
+        "ProductBranchStock",
+        "ProductTierPrice",
+        "PurchaseTransaction",
+        "PurchaseTransactionDetail",
+        "StockMovement"
+      ],
+      "access_types": [
+        "READS",
+        "WRITES"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "is_manual_override",
+        "price",
+        "pricing_tier_id",
+        "product_variant_id",
+        "qty_bonus",
+        "qty_received",
+        "unit_id"
+      ],
+      "lines": [
+        16,
+        17,
+        19,
+        58,
+        102
+      ]
+    },
+    {
+      "surface": "Action/Service: RevertPurchaseTransactionPosting",
+      "surface_type": "action_service",
+      "path": "app/Actions/Procurement/RevertPurchaseTransactionPosting.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "ProductBranchStock",
+        "PurchaseTransaction",
+        "PurchaseTransactionDetail"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "qty_received"
+      ],
+      "lines": [
+        20,
+        45,
+        129
+      ]
+    },
+    {
+      "surface": "Action/Service: UpdatePurchaseOrder",
+      "surface_type": "action_service",
+      "path": "app/Actions/Procurement/UpdatePurchaseOrder.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "ProductVariant",
+        "PurchaseOrderItem"
+      ],
+      "access_types": [
+        "READS",
+        "WRITES"
+      ],
+      "matched_fields": [
+        "discount_type",
+        "discount_value",
+        "name",
+        "price",
+        "unit_id"
+      ],
+      "lines": [
+        66,
+        69
+      ]
+    },
+    {
+      "surface": "Action/Service: UpdatePurchaseTransaction",
+      "surface_type": "action_service",
+      "path": "app/Actions/Procurement/UpdatePurchaseTransaction.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "ProductBranchPrice",
+        "ProductBranchStock",
+        "ProductVariant",
+        "PurchaseTransaction",
+        "PurchaseTransactionDetail"
+      ],
+      "access_types": [
+        "READS",
+        "WRITES"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "cost_price",
+        "discount_type",
+        "discount_value",
+        "hpp",
+        "name",
+        "price",
+        "qty_bonus"
+      ],
+      "lines": [
+        17,
+        19,
+        21,
+        58,
+        89
+      ]
+    },
+    {
+      "surface": "Action/Service: CreateProduct",
+      "surface_type": "action_service",
+      "path": "app/Actions/Product/CreateProduct.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Product",
+        "ProductBranchPrice",
+        "ProductBranchStock",
+        "ProductBundle",
+        "ProductVariant"
+      ],
+      "access_types": [
+        "READS",
+        "WRITES"
+      ],
+      "matched_fields": [
+        "barcode",
+        "branch_id",
+        "child_variant_id",
+        "cost_price",
+        "discount_type",
+        "discount_value",
+        "hpp",
+        "is_active"
+      ],
+      "lines": [
+        3,
+        26,
+        28,
+        31,
+        32
+      ]
+    }
+  ],
+  "test_evidence": [
+    {
+      "changed_files": [
+        "public/diego-music-store/app/Helpers/UnitHelper.php",
+        "public/diego-music-store/app/Filament/Resources/PurchaseTransactions/Schemas/PurchaseTransactionForm.php",
+        "public/diego-music-store/app/Filament/Resources/PurchaseOrders/Schemas/PurchaseOrderForm.php",
+        "public/diego-music-store/tests/Feature/PurchaseUnitSelectionAndBranchIsolationTest.php"
+      ],
+      "test_summary": "PHPUnit PurchaseUnitSelectionAndBranchIsolationTest: 1 passed (14 assertions). Verified UnitHelper returns all active units beyond Pieces (Set, Pack, Box isi 12), calculates qty_base accurately, preserves historical inactive units, and isolates posted branch stock across Branch A vs Branch B.",
+      "impact_verified": [],
+      "submitted_at": "2026-12-09T00:19:46.597520+00:00"
+    },
+    {
+      "changed_files": [
+        ".cgc/uat/TASK-021.mjs"
+      ],
+      "test_summary": "[Business-Flow UAT TASK-021] FAILED: 4/4 steps (110.87s) | Videos: 1 file(s) | Screenshots: 2 file(s)",
+      "impact_verified": [
+        {
+          "path": ".cgc/uat-evidence/TASK-021-recording.webm",
+          "verified": false,
+          "note": "[Video] Rekaman Video UAT TASK-021"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-021-01-master-satuan-konversi-box12.png",
+          "verified": false,
+          "note": "1. Buat Master Satuan Konversi: Box 12 = 12 Pieces"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-021-02-po-satuan-konversi-box12.png",
+          "verified": false,
+          "note": "2. Modal PO: Satuan Box 12 (isi 12), Qty 2 -> Qty Dasar 24 pcs"
+        }
+      ],
+      "submitted_at": "2026-12-09T00:37:37.021535+00:00"
+    },
+    {
+      "changed_files": [
+        ".cgc/uat/TASK-021.mjs"
+      ],
+      "test_summary": "[Business-Flow UAT TASK-021] FAILED: 3/4 steps (45.84s) | Videos: 1 file(s) | Screenshots: 2 file(s)",
+      "impact_verified": [
+        {
+          "path": ".cgc/uat-evidence/TASK-021-recording.webm",
+          "verified": false,
+          "note": "[Video] Rekaman Video UAT TASK-021"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-021-01-master-satuan-konversi-box12.png",
+          "verified": false,
+          "note": "1. Buat Master Satuan Konversi: Box 12 = 12 Pieces"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-021-02-po-satuan-konversi-box12.png",
+          "verified": false,
+          "note": "2. Modal PO: Satuan Box 12 (isi 12), Qty 2 -> Qty Dasar 24 pcs"
+        }
+      ],
+      "submitted_at": "2026-12-09T00:38:59.761289+00:00"
+    },
+    {
+      "changed_files": [
+        ".cgc/uat/TASK-021.mjs"
+      ],
+      "test_summary": "[Business-Flow UAT TASK-021] FAILED: 4/4 steps (112.06s) | Videos: 1 file(s) | Screenshots: 2 file(s)",
+      "impact_verified": [
+        {
+          "path": ".cgc/uat-evidence/TASK-021-recording.webm",
+          "verified": false,
+          "note": "[Video] Rekaman Video UAT TASK-021"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-021-01-master-satuan-konversi-box12.png",
+          "verified": false,
+          "note": "1. Buat Master Satuan Konversi: Box 12 = 12 Pieces"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-021-02-po-satuan-konversi-box12.png",
+          "verified": false,
+          "note": "2. Modal PO: Satuan Box 12 (isi 12), Qty 2 -> Qty Dasar 24 pcs"
+        }
+      ],
+      "submitted_at": "2026-12-09T00:41:17.635934+00:00"
+    },
+    {
+      "changed_files": [
+        ".cgc/uat/TASK-021.mjs"
+      ],
+      "test_summary": "[Business-Flow UAT TASK-021] FAILED: 3/4 steps (83.6s) | Videos: 1 file(s) | Screenshots: 2 file(s)",
+      "impact_verified": [
+        {
+          "path": ".cgc/uat-evidence/TASK-021-recording.webm",
+          "verified": false,
+          "note": "[Video] Rekaman Video UAT TASK-021"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-021-01-master-satuan-konversi-box12.png",
+          "verified": false,
+          "note": "1. Buat Master Satuan Konversi: Box 12 = 12 Pieces"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-021-02-po-satuan-konversi-box12.png",
+          "verified": false,
+          "note": "2. Modal PO: Satuan Box 12 (isi 12), Qty 2 -> Qty Dasar 24 pcs"
+        }
+      ],
+      "submitted_at": "2026-12-09T00:43:13.131797+00:00"
+    },
+    {
+      "changed_files": [
+        ".cgc/uat/TASK-021.mjs"
+      ],
+      "test_summary": "[Business-Flow UAT TASK-021] PASSED: 7/7 steps (87.54s) | COA/DB Checks: 1/1 passed | Videos: 1 file(s) | Screenshots: 4 file(s)",
+      "impact_verified": [
+        {
+          "path": ".cgc/uat-evidence/TASK-021-recording.webm",
+          "verified": true,
+          "note": "[Video] Rekaman Video UAT TASK-021"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-021-01-master-satuan-konversi-box12.png",
+          "verified": true,
+          "note": "1. Buat Master Satuan Konversi: Box 12 = 12 Pieces"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-021-02-po-satuan-konversi-box12.png",
+          "verified": true,
+          "note": "2. Modal PO: Satuan Box 12 (isi 12), Qty 2 -> Qty Dasar 24 pcs"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-021-03-pembelian-satuan-konversi-box12.png",
+          "verified": true,
+          "note": "3. Modal Transaksi Pembelian: Satuan Box 12 (isi 12), Qty Diterima 2 -> Qty Terkecil 24"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-021-04-pembelian-posted-terbaru-di-atas.png",
+          "verified": true,
+          "note": "4. Transaksi Pembelian Posted + Toast Notifikasi + Urutan Terbaru di Atas"
+        }
+      ],
+      "submitted_at": "2026-12-09T00:45:16.701772+00:00"
+    }
+  ],
+  "checklist": [
+    {
+      "text": "Dropdown `Satuan` (`unit_id`) pada item repeater `PurchaseTransactionForm` (dan konsisten di `PurchaseOrderForm`) menampilkan seluruh satuan aktif dari master `units` (bukan hanya `Pieces`), dengan urutan satuan default produk & turunannya di atas lalu satuan aktif lainnya.",
+      "done": false
+    },
+    {
+      "text": "Saat produk dipilih, satuan default produk (`product.unit_id`) tetap otomatis terisi, namun user dapat menggantinya ke satuan aktif lain (mis. `Set`, `Unit`, `Pack`, atau satuan kemasan dengan `conversion_factor > 1`).",
+      "done": false
+    },
+    {
+      "text": "Saat satuan diubah atau qty diubah, `qty_base` (`Qty Terkecil`) otomatis dihitung ulang (`round((qty_received + qty_bonus) * conversion_factor, 2)`), dan label satuan konversi tetap menampilkan `(isi X)` bila `conversion_factor > 1`.",
+      "done": false
+    },
+    {
+      "text": "Penyimpanan (`CreatePurchaseTransaction` & `UpdatePurchaseTransaction`) serta mode Edit/View memuat kembali `unit_id` yang dipilih dengan benar dan menambah/menyesuaikan `ProductBranchStock` pada `branch_id` cabang aktif tanpa memengaruhi cabang lain.",
+      "done": false
+    },
+    {
+      "text": "Feature test 2 cabang (Cabang A vs Cabang B) memverifikasi transaksi pembelian dengan satuan non-Pieces (termasuk konversi `qty_base`) tersimpan akurat dan terisolasi per cabang.",
+      "done": false
+    },
+    {
+      "text": "[Guardrail GR-AUTO-MULTI-BRANCH] Isolasi Ketat Multi-Cabang (Query, Dropdown, Setting & Cache): Setiap query daftar, dropdown pilihan produk/kategori/tier (termasuk PO, Pembelian, Transfer, & POS), validasi unique/exists, cache key, dan provisioning cabang baru wajib ter-scope ke branch_id cabang aktif/terpilih. Wajib sertakan test 2 cabang (Cabang A vs Cabang B).",
+      "done": false
+    },
+    {
+      "text": "[Guardrail GR-AUTO-BRANCH-PRICING] Harga Jual, Harga Beli & HPP Produk Wajib Per Cabang: Dilarang membaca/menulis harga utama langsung dari kolom global product_variants (price/cost_price/hpp) untuk shared SKU. Wajib gunakan ProductVariant::getBranchPricing($branchId), priceForBranch($branchId), costPriceForBranch($branchId), dan hppForBranch($branchId).",
+      "done": false
+    },
+    {
+      "text": "[Guardrail GR-ACCOUNTING-COA-DYNAMIC] Resolusi Akun COA Dinamis (Tanpa Hardcode Nama/ID Akun) & Jurnal Terisolasi Cabang: Dilarang keras lookup akun COA berdasarkan nama string mentah (Account::where('name', ...)) atau hardcode account_id angka. Wajib resolve akun per branch_id berurutan via: (1) FK/setting entitas (Branch/PaymentMethod/Product/Supplier/EnsureBranchCoaAccounts), (2) AccountHelper::findByCode($code, $branchId), atau (3) classification/account_subtype dengan is_header=false. Setiap jurnal wajib balanced (debit == credit), ter-scope branch_id, dan menghormati MonthlyClosing.",
+      "done": false
+    }
+  ],
+  "revisions": []
+}

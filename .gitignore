@@ -28,3 +28,7 @@ Thumbs.db
 tools/codegraphcontext-laravel/
 DATA_BARANG_SOFT_GUITAR_CLEAN.xlsx
 .cgc/uat-evidence/
+
+# Sky CGC UAT video recordings
+.cgc/uat-evidence/*.webm
+.cgc/uat-evidence/*.mp4

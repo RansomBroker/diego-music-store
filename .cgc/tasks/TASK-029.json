@@ -1,0 +1,564 @@
+{
+  "id": "TASK-029",
+  "affected_pages": [
+    {
+      "surface": "Action/Service: EnsureBranchCoaAccounts",
+      "surface_type": "action_service",
+      "path": "app/Actions/Branch/EnsureBranchCoaAccounts.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "domain_contract",
+      "matched_entities": [
+        "Account"
+      ],
+      "access_types": [
+        "CONTRACT_REQUIRED",
+        "READS",
+        "WRITES"
+      ],
+      "matched_fields": [
+        "branch_id"
+      ],
+      "lines": [
+        64,
+        65,
+        103,
+        107
+      ],
+      "pinned": true,
+      "via": "GR-ACCOUNTING-COA-DYNAMIC"
+    },
+    {
+      "surface": "AccountHelper",
+      "surface_type": "php_module",
+      "path": "app/Helpers/AccountHelper.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "domain_contract",
+      "matched_entities": [
+        "Account"
+      ],
+      "access_types": [
+        "CONTRACT_REQUIRED",
+        "READS",
+        "WRITES"
+      ],
+      "matched_fields": [
+        "branch_id"
+      ],
+      "lines": [
+        59,
+        85,
+        94,
+        106,
+        124
+      ],
+      "pinned": true,
+      "via": "GR-ACCOUNTING-COA-DYNAMIC"
+    },
+    {
+      "surface": "Contract (Resolusi Akun COA Dinamis (Tanpa Hardcode Nama/ID Akun) & Jurnal Terisolasi Cabang): Account",
+      "surface_type": "domain_contract",
+      "path": "app/Models/Account.php",
+      "stack": "guardrail",
+      "confidence": "high",
+      "match_level": "domain_contract",
+      "matched_entities": [],
+      "access_types": [
+        "CONTRACT_REQUIRED"
+      ],
+      "pinned": true,
+      "via": "GR-ACCOUNTING-COA-DYNAMIC"
+    },
+    {
+      "surface": "Contract (Template Dokumen Cetak & PDF Wajib Ikut ReceiptSetting): ReceiptSetting",
+      "surface_type": "domain_contract",
+      "path": "app/Models/ReceiptSetting.php",
+      "stack": "guardrail",
+      "confidence": "high",
+      "match_level": "domain_contract",
+      "matched_entities": [],
+      "access_types": [
+        "CONTRACT_REQUIRED"
+      ],
+      "pinned": true,
+      "via": "GR-AUTO-PRINT-TEMPLATE"
+    },
+    {
+      "surface": "Filament Page: EmployeeAttendances",
+      "surface_type": "filament_page",
+      "path": "app/Filament/Pages/EmployeeAttendances.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "AttendanceBackdateRequest",
+        "Employee",
+        "EmployeeAttendance"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "employee_id",
+        "nik"
+      ],
+      "lines": [
+        92,
+        97,
+        127,
+        159,
+        164
+      ]
+    },
+    {
+      "surface": "Filament Resource: AttendanceViolationLogResource",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/AttendanceViolationLogs/AttendanceViolationLogResource.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "AttendanceViolationLog"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "employee_id"
+      ],
+      "lines": [
+        27
+      ]
+    },
+    {
+      "surface": "Filament Resource: CommissionSchemeResource",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/CommissionSchemes/CommissionSchemeResource.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "CommissionScheme"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "target_product_id"
+      ],
+      "lines": [
+        22
+      ]
+    },
+    {
+      "surface": "Filament Resource: EmployeeCashAdvanceResource",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/EmployeeCashAdvances/EmployeeCashAdvanceResource.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "EmployeeCashAdvance"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "advance_number",
+        "branch_id",
+        "disbursement_account_id",
+        "employee_id",
+        "receipt_account_id"
+      ],
+      "lines": [
+        29
+      ]
+    },
+    {
+      "surface": "Filament Page: ListEmployeeCashAdvances",
+      "surface_type": "filament_page",
+      "path": "app/Filament/Resources/EmployeeCashAdvances/Pages/ListEmployeeCashAdvances.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Employee"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "employee_id"
+      ],
+      "lines": [
+        27
+      ]
+    },
+    {
+      "surface": "Filament Resource: KpiTemplateResource",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/KpiTemplates/KpiTemplateResource.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "KpiTemplate"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "employee_id"
+      ],
+      "lines": [
+        26
+      ]
+    },
+    {
+      "surface": "Filament Page: ListPayrolls",
+      "surface_type": "filament_page",
+      "path": "app/Filament/Resources/Payrolls/Pages/ListPayrolls.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Payroll"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "payment_account_id",
+        "payroll_code"
+      ],
+      "lines": [
+        30,
+        33,
+        48
+      ]
+    },
+    {
+      "surface": "Livewire: EmployeeDayOffCalendar",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/EmployeeDayOffCalendar.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "EmployeeDayOff"
+      ],
+      "access_types": [
+        "READS",
+        "WRITES"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "employee_id"
+      ],
+      "lines": [
+        110,
+        123,
+        133,
+        163,
+        184
+      ]
+    },
+    {
+      "surface": "Livewire: FrontOfficeDashboard",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/FrontOfficeDashboard.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "CommissionScheme",
+        "Employee",
+        "EmployeeAttendance",
+        "SalesCommissionLog"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "employee_id",
+        "user_id"
+      ],
+      "lines": [
+        49,
+        79,
+        87,
+        91,
+        96
+      ]
+    },
+    {
+      "surface": "Livewire: PosAttendanceViolations",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/PosAttendanceViolations.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "AttendanceViolationLog",
+        "AttendanceViolationRule",
+        "Employee"
+      ],
+      "access_types": [
+        "READS",
+        "WRITES"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "deduction_amount",
+        "deduction_type",
+        "employee_id",
+        "is_active",
+        "max_minutes",
+        "min_minutes",
+        "name"
+      ],
+      "lines": [
+        75,
+        114,
+        152,
+        165,
+        179
+      ]
+    },
+    {
+      "surface": "Livewire: PosAttendances",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/PosAttendances.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "AttendanceBackdateRequest",
+        "Employee",
+        "EmployeeAttendance"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "employee_id",
+        "nik"
+      ],
+      "lines": [
+        236,
+        322,
+        359,
+        385,
+        389
+      ]
+    },
+    {
+      "surface": "Livewire: PosCommissions",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/PosCommissions.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "CommissionGroupMember",
+        "CommissionScheme",
+        "Employee",
+        "SalesCommissionLog",
+        "commission_scheme_employee"
+      ],
+      "access_types": [
+        "READS",
+        "WRITES"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "employee_id",
+        "nik",
+        "target_product_id"
+      ],
+      "lines": [
+        91,
+        157,
+        207,
+        230,
+        255
+      ]
+    },
+    {
+      "surface": "Livewire: PosEmployeeTasks",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/PosEmployeeTasks.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Employee",
+        "EmployeeTask"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "employee_id",
+        "user_id"
+      ],
+      "lines": [
+        38,
+        64,
+        117,
+        119,
+        137
+      ]
+    },
+    {
+      "surface": "Livewire: PosEmployees",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/PosEmployees.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Employee"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "nik",
+        "user_id"
+      ],
+      "lines": [
+        100,
+        146,
+        212,
+        245
+      ]
+    },
+    {
+      "surface": "Livewire: PosKpiPerformance",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/PosKpiPerformance.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Employee",
+        "KpiEvaluation",
+        "KpiTemplate"
+      ],
+      "access_types": [
+        "READS",
+        "WRITES"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "employee_id"
+      ],
+      "lines": [
+        84,
+        113,
+        179,
+        230,
+        231
+      ]
+    },
+    {
+      "surface": "Livewire: PosPayrollManagement",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/PosPayrollManagement.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Payroll",
+        "PayrollItem"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "employee_id"
+      ],
+      "lines": [
+        26,
+        42,
+        58,
+        83,
+        98
+      ]
+    }
+  ],
+  "test_evidence": [],
+  "checklist": [
+    {
+      "text": "**Migrasi & Backfill `branch_id`:** Tambahkan `branch_id` FK ke `branches` pada `attendance_violation_rules` dan `kpi_templates` dengan backfill kloning ke seluruh cabang aktif (*zero data loss*), serta ubah `employees.nik` menjadi composite `unique(branch_id, nik)`.",
+      "done": false
+    },
+    {
+      "text": "**Pemasangan Bertahap `BelongsToBranch`:** Pasang trait `BelongsToBranch` pada model HR: `Employee`, `EmployeeAttendance`, `AttendanceViolationRule`, `EmployeeCashAdvance`, `Payroll`, `PayrollItem`, `CommissionScheme`, `KpiTemplate`, `KpiEvaluation`.",
+      "done": false
+    },
+    {
+      "text": "**Kloning Master HR di `CreateBranch`:** Pembuatan cabang baru otomatis meng-clone `AttendanceViolationRule`, `KpiTemplate` (umum/berbasis jabatan dengan `employee_id IS NULL`), dan `CommissionScheme` (umum dengan remap `target_sale_category_id` ke `SaleCategory` cabang baru) secara terisolasi.",
+      "done": false
+    },
+    {
+      "text": "**Payroll BO (`Payrolls/` & `GenerateMonthlyPayroll`):** Kunci `ListPayrolls` (`exportRekapExcel`, `payPayroll`, `generate`), `AccountHelper::cashAndBankQuery($activeBranchId)`, filter tabel `PayrollResource`, dan `GenerateMonthlyPayroll` (wajib `$branchId` non-null + pass `$branchId` ke `Payroll::generatePayrollCode($period, $branchId)`) ketat ke cabang aktif.",
+      "done": false
+    },
+    {
+      "text": "**Kasbon Karyawan (`EmployeeCashAdvances/` & `CreateCashAdvanceRequest`):** Scope modal create `employee_id` (`ListEmployeeCashAdvances`), `AccountHelper::cashAndBankQuery($activeBranchId)` pada modal `approve` & `earlyRepayment`, hapus/scope filter `branch_id`, verifikasi `employee.branch_id` di `CreateCashAdvanceRequest`, & pass `$employee->branch_id` ke `generateAdvanceNumber()`.",
+      "done": false
+    },
+    {
+      "text": "**KPI (`KpiTemplates/`, `KpiEvaluations/`, `CalculateEmployeeKpi`):** Scope `KpiTemplateResource` (`getEloquentQuery()`, `employee_id` dropdown, auto-set `branch_id`), scope `ListKpiEvaluations` `recalculate` hanya ke karyawan cabang aktif, scope filter `period`/`branch_id`, dan pastikan `CalculateEmployeeKpi` memfilter `KpiTemplate` serta `Sale` berdasarkan `$employee->branch_id`.",
+      "done": false
+    },
+    {
+      "text": "**Aturan Pelanggaran Absensi (`AttendanceViolationRules/` & `ProcessAttendanceViolations`):** Scope `AttendanceViolationRuleResource` dan `ProcessAttendanceViolations` (`late_in` & `early_out`) ketat ke `branch_id` cabang terkait.",
+      "done": false
+    },
+    {
+      "text": "**Komisi (`CommissionSchemes/` & `CalculateSaleCommission`):** Kunci `branch_id` ke cabang aktif (tanpa opsi global `Semua Cabang` / `orWhereNull('branch_id')`), scope `target_product_id` ke produk yang tersedia di cabang aktif, dan filter `CalculateSaleCommission` ketat ke `$sale->branch_id`.",
+      "done": false
+    },
+    {
+      "text": "**Karyawan & Absensi (`Employees/`, `CreateEmployee`, `EmployeeAttendances`):** Kunci `branch_id` di `EmployeeForm` ke cabang aktif, ubah validasi `nik` ke `unique(branch_id, nik)`, scope dropdown `user_id` ke user cabang aktif, perbaiki `CreateEmployee` agar lookup `user_id` ter-scope `branch_id`, dan tambah verifikasi server-side `where('branch_id', $activeBranchId)` pada `EmployeeAttendances::recordAttendance`.",
+      "done": false
+    },
+    {
+      "text": "**Feature Test 2 Cabang (Cabang A vs Cabang B):** Lulus test otomatis untuk Payroll, Kasbon, KPI Recalculate & CalculateEmployeeKpi, AttendanceViolationRule & ProcessAttendanceViolations, CommissionScheme, Employee/NIK, serta kloning master HR saat `CreateBranch`.",
+      "done": false
+    },
+    {
+      "text": "[Guardrail GR-AUTO-MULTI-BRANCH] Isolasi Ketat Multi-Cabang (Query, Dropdown, Setting & Cache): Setiap query daftar, dropdown pilihan produk/kategori/tier (termasuk PO, Pembelian, Transfer, & POS), validasi unique/exists, cache key, dan provisioning cabang baru wajib ter-scope ke branch_id cabang aktif/terpilih. Wajib sertakan test 2 cabang (Cabang A vs Cabang B).",
+      "done": false
+    },
+    {
+      "text": "[Guardrail GR-ACCOUNTING-COA-DYNAMIC] Resolusi Akun COA Dinamis (Tanpa Hardcode Nama/ID Akun) & Jurnal Terisolasi Cabang: Dilarang keras lookup akun COA berdasarkan nama string mentah (Account::where('name', ...)) atau hardcode account_id angka. Wajib resolve akun per branch_id berurutan via: (1) FK/setting entitas (Branch/PaymentMethod/Product/Supplier/EnsureBranchCoaAccounts), (2) AccountHelper::findByCode($code, $branchId), atau (3) classification/account_subtype dengan is_header=false. Setiap jurnal wajib balanced (debit == credit), ter-scope branch_id, dan menghormati MonthlyClosing.",
+      "done": false
+    },
+    {
+      "text": "[Guardrail GR-AUTO-FILAMENT-VIEW] Kustomisasi Tampilan Filament Wajib Pakai Blade View: Dilarang menulis raw HTML string di dalam file PHP Filament (Resource/Form/Table/Modal). Letakkan markup di Blade view terpisah (resources/views/) dan panggil via view(...).",
+      "done": false
+    }
+  ],
+  "revisions": []
+}

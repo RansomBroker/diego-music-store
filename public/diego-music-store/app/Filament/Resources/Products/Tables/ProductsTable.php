@@ -144,6 +144,38 @@ class ProductsTable
                     })
                     ->label('Harga Jual Dasar'),
 
+                ToggleColumn::make('allow_manual_discount')
+                    ->label('Diskon Manual POS')
+                    ->getStateUsing(function ($record): bool {
+                        $branchId = auth()->check() ? BranchHelper::getActiveBranchId() : null;
+
+                        return $record->allowsManualDiscountForBranch($branchId);
+                    })
+                    ->updateStateUsing(function ($record, $state): bool {
+                        $branchId = auth()->check() ? BranchHelper::getActiveBranchId() : null;
+                        if ($branchId) {
+                            $pricing = $record->getBranchPricing($branchId);
+                            \App\Models\ProductBranchPrice::updateOrCreate(
+                                [
+                                    'product_variant_id' => $record->id,
+                                    'branch_id' => (int) $branchId,
+                                ],
+                                [
+                                    'price' => (int) $pricing['price'],
+                                    'cost_price' => (int) $pricing['cost_price'],
+                                    'hpp' => (int) $pricing['hpp'],
+                                    'discount_value' => (float) $pricing['discount_value'],
+                                    'discount_type' => $pricing['discount_type'] ?: 'fixed',
+                                    'tax_value' => (float) $pricing['tax_value'],
+                                    'tax_type' => $pricing['tax_type'] ?: 'percent',
+                                    'allow_manual_discount' => (bool) $state,
+                                ]
+                            );
+                        }
+
+                        return (bool) $state;
+                    }),
+
                 ToggleColumn::make('is_active')
                     ->label('Aktif')
                     ->updateStateUsing(function ($record, $state): bool {
@@ -310,6 +342,7 @@ class ProductsTable
                                     'discount_type' => $branchPricing['discount_type'],
                                     'tax_value' => $branchPricing['tax_value'],
                                     'tax_type' => $branchPricing['tax_type'],
+                                    'allow_manual_discount' => (bool) ($branchPricing['allow_manual_discount'] ?? true),
                                     'cost_price' => $branchPricing['cost_price'],
                                     'hpp' => $branchPricing['hpp'],
                                     'tier_prices' => $tierState['tier_prices'],
@@ -328,6 +361,7 @@ class ProductsTable
                                 $data['discount_type'] = $branchPricing['discount_type'];
                                 $data['tax_value'] = $branchPricing['tax_value'];
                                 $data['tax_type'] = $branchPricing['tax_type'];
+                                $data['allow_manual_discount'] = (bool) ($branchPricing['allow_manual_discount'] ?? true);
                                 $data['cost_price'] = $branchPricing['cost_price'];
                                 $data['hpp'] = $branchPricing['hpp'];
 

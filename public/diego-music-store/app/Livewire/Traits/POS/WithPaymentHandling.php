@@ -30,8 +30,98 @@ trait WithPaymentHandling
                 ->send();
             return;
         }
+
+        if ($this->operationalMode || $this->isAllOperationalCart) {
+            $this->checkoutOtpMode = 'operational_only';
+            $this->checkoutOtpCode = '';
+            $this->checkoutOtpError = '';
+            $this->operationalFormError = '';
+            if (! $this->editingSaleId) {
+                $this->operationalTypeSelection = '';
+                $this->operationalPurpose = '';
+                $this->operationalRecipient = '';
+                $this->operationalNotes = trim((string) ($this->notes ?? ''));
+            }
+            $this->pendingCheckoutPayload = [];
+            $this->pendingCheckoutSendWhatsApp = false;
+            $this->showPaymentModal = false;
+            $this->showCheckoutOtpModal = true;
+            return;
+        }
         
         $this->showPaymentModal = true;
+    }
+
+    public function closeCheckoutOtpModal(): void
+    {
+        $this->showCheckoutOtpModal = false;
+        $this->checkoutOtpCode = '';
+        $this->checkoutOtpError = '';
+        $this->operationalFormError = '';
+        $this->pendingCheckoutPayload = [];
+        $this->pendingCheckoutSendWhatsApp = false;
+    }
+
+    public function confirmCheckoutOtp()
+    {
+        $requiredPerm = !empty($this->editingSaleId) ? 'fo.pos.edit_sale' : 'fo.pos.checkout';
+        abort_unless(PermissionHelper::can(Auth::user(), $requiredPerm), 403);
+
+        $isOpOnlyMode = $this->checkoutOtpMode === 'operational_only';
+        $selectedOpType = '';
+        if ($isOpOnlyMode) {
+            $selectedOpType = trim((string) $this->operationalTypeSelection);
+            $branchId = $this->selectedBranchId ? (int) $this->selectedBranchId : null;
+            $resolvedType = $selectedOpType !== ''
+                ? \App\Models\OperationalType::resolveByCodeForBranch($selectedOpType, $branchId)
+                : null;
+            if (! $resolvedType || ! $resolvedType->is_active) {
+                $this->operationalFormError = 'Jenis operasional wajib dipilih.';
+                return;
+            }
+            $this->operationalFormError = '';
+        }
+
+        $requiresOtp = \App\Helpers\PosOtpHelper::requiresOtp(Auth::user())
+            && ($isOpOnlyMode || $this->hasOperationalItems || $this->hasFullManualDiscount);
+
+        $codeToPass = null;
+        if ($requiresOtp) {
+            try {
+                app(\App\Actions\PosOtp\VerifyPosCheckoutOtp::class)->validateCode($this->checkoutOtpCode);
+                $codeToPass = $this->checkoutOtpCode;
+            } catch (\InvalidArgumentException $e) {
+                $this->checkoutOtpError = $e->getMessage();
+                return;
+            }
+        }
+
+        $this->checkoutOtpError = '';
+        $this->showCheckoutOtpModal = false;
+
+        if ($isOpOnlyMode) {
+            foreach ($this->cart as $vId => $cItem) {
+                $this->cart[$vId]['operational_type'] = $selectedOpType;
+            }
+            $this->clearComputedCartTotals();
+
+            return $this->executeCheckout([
+                'selectedPaymentMethods' => [],
+                'paymentAmounts' => [],
+                'notes' => trim((string) $this->operationalNotes),
+                'operational_purpose' => trim((string) $this->operationalPurpose) ?: null,
+                'operational_recipient' => trim((string) $this->operationalRecipient) ?: null,
+                'customerPhone' => $this->customerPhone ?? '',
+                'isOperationalOnly' => true,
+            ], false, $codeToPass, true);
+        }
+
+        $payload = $this->pendingCheckoutPayload;
+        $sendWa = $this->pendingCheckoutSendWhatsApp;
+        $this->pendingCheckoutPayload = [];
+        $this->pendingCheckoutSendWhatsApp = false;
+
+        return $this->executeCheckout($payload, $sendWa, $codeToPass, true);
     }
 
     #[On('close-payment-modal')]
@@ -41,11 +131,25 @@ trait WithPaymentHandling
     }
 
     #[On('execute-checkout')]
-    public function executeCheckout(array $paymentData, bool $sendWhatsApp = false)
+    public function executeCheckout(array $paymentData, bool $sendWhatsApp = false, ?string $verifiedOtpCode = null, bool $otpAlreadyChecked = false)
     {
         $requiredPerm = !empty($this->editingSaleId) ? 'fo.pos.edit_sale' : 'fo.pos.checkout';
         abort_unless(PermissionHelper::can(Auth::user(), $requiredPerm), 403);
-        $selectedPaymentMethods = $paymentData['selectedPaymentMethods'] ?? ['cash'];
+
+        $isOperationalOnly = $this->isAllOperationalCart || !empty($paymentData['isOperationalOnly']);
+
+        if (! $otpAlreadyChecked && $this->requiresCheckoutOtp) {
+            $this->pendingCheckoutPayload = $paymentData;
+            $this->pendingCheckoutSendWhatsApp = $sendWhatsApp;
+            $this->checkoutOtpMode = $isOperationalOnly ? 'operational_only' : 'payment_checkout';
+            $this->checkoutOtpCode = '';
+            $this->checkoutOtpError = '';
+            $this->showPaymentModal = false;
+            $this->showCheckoutOtpModal = true;
+            return;
+        }
+
+        $selectedPaymentMethods = $isOperationalOnly ? [] : ($paymentData['selectedPaymentMethods'] ?? ['cash']);
         $paymentAmounts = $paymentData['paymentAmounts'] ?? [];
         $amountCash = $paymentData['amountCash'] ?? 0;
         $amountDebit = $paymentData['amountDebit'] ?? 0;
@@ -64,7 +168,7 @@ trait WithPaymentHandling
 
         $hasCredit = in_array('credit', $selectedPaymentMethods);
 
-        if (!$hasCredit) {
+        if (! $isOperationalOnly && ! $hasCredit) {
             if (in_array('cash', $selectedPaymentMethods)) {
                 if ($totalPaid < $this->grandTotal) {
                     Notification::make()
@@ -103,6 +207,8 @@ trait WithPaymentHandling
                     'price' => $c['price'],
                     'discount_amount' => $c['discount_amount'] ?? 0,
                     'notes' => $c['notes'] ?? null,
+                    'operational_type' => $c['operational_type'] ?? null,
+                    'event_discount_applied' => ! empty($c['discount_event_name']),
                     'sales_rep_id' => $c['sales_rep_id'] ?? null,
                     'technician_id' => $c['technician_id'] ?? null,
                     'pricing_tier_id' => isset($c['pricing_tier_id']) && is_numeric($c['pricing_tier_id']) ? (int) $c['pricing_tier_id'] : null,
@@ -168,7 +274,9 @@ trait WithPaymentHandling
                     }
                 }
             }
-            $paymentMethodString = empty($methodNames) ? 'Tunai' : implode(' & ', $methodNames);
+            $paymentMethodString = $isOperationalOnly
+                ? 'Operasional'
+                : (empty($methodNames) ? 'Tunai' : implode(' & ', $methodNames));
 
             $isEditing = !empty($this->editingSaleId);
             $salePricingTierId = is_numeric($this->selectedPricingTierId) ? (int) $this->selectedPricingTierId : null;
@@ -181,16 +289,19 @@ trait WithPaymentHandling
                     'invoice_date' => $this->invoiceDate,
                     'payment_method' => $paymentMethodString,
                     'payments' => $paymentsData,
-                    'paid_amount' => $totalPaid,
-                    'change_amount' => $change,
-                    'discount_amount' => $this->discountAmount + $pointDiscount,
-                    'tax_amount' => $this->taxAmount,
+                    'paid_amount' => $isOperationalOnly ? 0 : $totalPaid,
+                    'change_amount' => $isOperationalOnly ? 0 : $change,
+                    'discount_amount' => $isOperationalOnly ? 0 : ($this->discountAmount + $pointDiscount),
+                    'tax_amount' => $isOperationalOnly ? 0 : $this->taxAmount,
                     'items' => $itemsData,
                     'sale_category' => $this->saleCategory,
                     'pricing_tier_id' => $salePricingTierId,
                     'sales_quotation_id' => $this->sourceSalesQuotationId,
                     'service_order_id' => $this->sourceServiceOrderId,
                     'notes' => $notes,
+                    'operational_purpose' => $paymentData['operational_purpose'] ?? null,
+                    'operational_recipient' => $paymentData['operational_recipient'] ?? null,
+                    'otp_code' => $verifiedOtpCode,
                 ]);
             } else {
                 $sale = app(CreatePOSSale::class)->execute([
@@ -201,16 +312,19 @@ trait WithPaymentHandling
                     'invoice_date' => $this->invoiceDate,
                     'payment_method' => $paymentMethodString,
                     'payments' => $paymentsData,
-                    'paid_amount' => $totalPaid,
-                    'change_amount' => $change,
-                    'discount_amount' => $this->discountAmount + $pointDiscount,
-                    'tax_amount' => $this->taxAmount,
+                    'paid_amount' => $isOperationalOnly ? 0 : $totalPaid,
+                    'change_amount' => $isOperationalOnly ? 0 : $change,
+                    'discount_amount' => $isOperationalOnly ? 0 : ($this->discountAmount + $pointDiscount),
+                    'tax_amount' => $isOperationalOnly ? 0 : $this->taxAmount,
                     'items' => $itemsData,
                     'sale_category' => $this->saleCategory,
                     'pricing_tier_id' => $salePricingTierId,
                     'sales_quotation_id' => $this->sourceSalesQuotationId,
                     'service_order_id' => $this->sourceServiceOrderId,
                     'notes' => $notes,
+                    'operational_purpose' => $paymentData['operational_purpose'] ?? null,
+                    'operational_recipient' => $paymentData['operational_recipient'] ?? null,
+                    'otp_code' => $verifiedOtpCode,
                 ]);
             }
 
@@ -292,6 +406,7 @@ trait WithPaymentHandling
             $this->selectedSalesRepName = Auth::user() ? Auth::user()->name : '';
             $this->salesSearch = '';
             $this->saleCategory = $this->getDefaultSaleCategoryName();
+            $this->clearComputedCartTotals();
             $this->updatedSaleCategory();
             $this->invoiceDate = now()->format('Y-m-d');
             $this->showPaymentModal = false;
@@ -303,9 +418,20 @@ trait WithPaymentHandling
             cache()->forget('pos_today_sales_' . $activeSession->id);
             $this->dispatch('pos-today-sales-updated', formatted: number_format($this->todaySalesTotal, 0, ',', '.'));
 
-            // Dispatch print event for thermal receipt printing
+            // Dispatch print event for thermal receipt printing (skip thermal receipt for pure operational)
             $this->lastSaleId = $sale->id;
-            $this->dispatch('print-receipt', saleId: $sale->id);
+            if (! $sale->is_operational_only) {
+                $this->dispatch('print-receipt', saleId: $sale->id);
+            }
+
+            $this->showCheckoutOtpModal = false;
+            $this->checkoutOtpCode = '';
+            $this->checkoutOtpError = '';
+            $this->operationalTypeSelection = '';
+            $this->operationalPurpose = '';
+            $this->operationalRecipient = '';
+            $this->operationalNotes = '';
+            $this->operationalFormError = '';
 
             // Send WhatsApp receipt if requested and phone number is available
             if ($sendWhatsApp && !empty($targetPhone)) {
@@ -325,14 +451,27 @@ trait WithPaymentHandling
                 }
             }
 
-            Notification::make()
-                ->title($isEditing ? 'Transaksi Diperbarui' : 'Transaksi Sukses')
-                ->body($isEditing ? "Faktur {$sale->invoice_number} berhasil diperbarui." : "Faktur {$sale->invoice_number} berhasil dicatat.")
-                ->success()
-                ->send();
+            if ($sale->is_operational_only) {
+                Notification::make()
+                    ->title('Transaksi Operasional Tersimpan')
+                    ->body("Pengeluaran stok operasional {$sale->invoice_number} berhasil dicatat.")
+                    ->actions([
+                        \Filament\Actions\Action::make('print_operational')
+                            ->label('Cetak Rincian Operasional')
+                            ->url(route('pos.receipt.operational', $sale), shouldOpenInNewTab: true),
+                    ])
+                    ->success()
+                    ->send();
+            } else {
+                Notification::make()
+                    ->title($isEditing ? 'Transaksi Diperbarui' : 'Transaksi Sukses')
+                    ->body($isEditing ? "Faktur {$sale->invoice_number} berhasil diperbarui." : "Faktur {$sale->invoice_number} berhasil dicatat.")
+                    ->success()
+                    ->send();
+            }
 
             if ($isEditing) {
-                return redirect()->to('/pos/transactions');
+                return redirect()->to($sale->is_operational_only ? '/pos/reports/operational' : '/pos/transactions');
             }
 
         } catch (\Exception $e) {

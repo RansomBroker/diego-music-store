@@ -1,0 +1,513 @@
+{
+  "id": "TASK-037",
+  "affected_pages": [
+    {
+      "surface": "Filament Page: EmployeeAttendances",
+      "surface_type": "filament_page",
+      "path": "app/Filament/Pages/EmployeeAttendances.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "AttendanceBackdateRequest",
+        "Employee",
+        "EmployeeAttendance"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id"
+      ],
+      "lines": [
+        92,
+        97,
+        127,
+        159,
+        164
+      ]
+    },
+    {
+      "surface": "Filament Page: StockOpnameReview",
+      "surface_type": "filament_page",
+      "path": "app/Filament/Pages/StockOpnameReview.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "StockOpnameAssignment"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "review_notes",
+        "status",
+        "stock_opname_period_id"
+      ],
+      "lines": [
+        203,
+        225,
+        227
+      ]
+    },
+    {
+      "surface": "Filament Resource: AttendanceViolationLogResource",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/AttendanceViolationLogs/AttendanceViolationLogResource.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "AttendanceViolationLog"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id"
+      ],
+      "lines": [
+        27
+      ]
+    },
+    {
+      "surface": "Filament Resource: CommissionSchemeResource",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/CommissionSchemes/CommissionSchemeResource.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "CommissionScheme"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id"
+      ],
+      "lines": [
+        22
+      ]
+    },
+    {
+      "surface": "Filament Resource: EmployeeCashAdvanceResource",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/EmployeeCashAdvances/EmployeeCashAdvanceResource.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "EmployeeCashAdvance"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id"
+      ],
+      "lines": [
+        29
+      ]
+    },
+    {
+      "surface": "Filament Page: ListEmployeeCashAdvances",
+      "surface_type": "filament_page",
+      "path": "app/Filament/Resources/EmployeeCashAdvances/Pages/ListEmployeeCashAdvances.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "Employee"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "amount",
+        "employee_id",
+        "is_active",
+        "name",
+        "reason",
+        "tenor_months"
+      ],
+      "lines": [
+        27
+      ]
+    },
+    {
+      "surface": "Filament Resource: EmployeeResource",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/Employees/EmployeeResource.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "Employee"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id"
+      ],
+      "lines": [
+        24
+      ]
+    },
+    {
+      "surface": "Filament Resource: FocusProductResource",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/FocusProductResource.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "ProductBranchStock"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id"
+      ],
+      "lines": [
+        86,
+        300
+      ]
+    },
+    {
+      "surface": "Filament Resource: KpiEvaluationResource",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/KpiEvaluations/KpiEvaluationResource.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "KpiEvaluation"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id"
+      ],
+      "lines": [
+        27,
+        99
+      ]
+    },
+    {
+      "surface": "Filament Page: ListKpiEvaluations",
+      "surface_type": "filament_page",
+      "path": "app/Filament/Resources/KpiEvaluations/Pages/ListKpiEvaluations.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "Employee"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "is_active"
+      ],
+      "lines": [
+        24
+      ]
+    },
+    {
+      "surface": "Filament Page: ListPayrolls",
+      "surface_type": "filament_page",
+      "path": "app/Filament/Resources/Payrolls/Pages/ListPayrolls.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "Payroll"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id"
+      ],
+      "lines": [
+        30,
+        33,
+        48
+      ]
+    },
+    {
+      "surface": "Filament Resource: PayrollResource",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/Payrolls/PayrollResource.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "PayrollItem"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id"
+      ],
+      "lines": [
+        29
+      ]
+    },
+    {
+      "surface": "Filament Resource: PurchaseOrderForm",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/PurchaseOrders/Schemas/PurchaseOrderForm.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "ProductBranchStock"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id"
+      ],
+      "lines": [
+        326
+      ]
+    },
+    {
+      "surface": "Filament Resource: PurchaseTransactionForm",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/PurchaseTransactions/Schemas/PurchaseTransactionForm.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "ProductBranchStock"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id"
+      ],
+      "lines": [
+        428
+      ]
+    },
+    {
+      "surface": "Filament Resource: StockOpnamePeriodsTable",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/StockOpnamePeriods/Tables/StockOpnamePeriodsTable.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "StockOpnameAssignment"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "status"
+      ],
+      "lines": [
+        145
+      ]
+    },
+    {
+      "surface": "Filament Resource: StockOpnameForm",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/StockOpnames/Schemas/StockOpnameForm.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "ProductBranchStock"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id"
+      ],
+      "lines": [
+        110
+      ]
+    },
+    {
+      "surface": "Filament Resource: StockTransferResource",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/StockTransferResource.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "ProductBranchStock"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id"
+      ],
+      "lines": [
+        167
+      ]
+    },
+    {
+      "surface": "Livewire: EmployeeDayOffCalendar",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/EmployeeDayOffCalendar.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "EmployeeDayOff"
+      ],
+      "access_types": [
+        "READS",
+        "WRITES"
+      ],
+      "matched_fields": [
+        "branch_id"
+      ],
+      "lines": [
+        110,
+        123,
+        133,
+        163,
+        184
+      ]
+    },
+    {
+      "surface": "Livewire: FrontOfficeDashboard",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/FrontOfficeDashboard.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "CommissionScheme",
+        "Employee",
+        "EmployeeAttendance"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id"
+      ],
+      "lines": [
+        49,
+        79,
+        87,
+        102
+      ]
+    },
+    {
+      "surface": "Livewire: PosAttendanceViolations",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/PosAttendanceViolations.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "AttendanceViolationLog",
+        "Employee"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "approved_by",
+        "branch_id",
+        "date",
+        "deduction_amount",
+        "employee_id",
+        "late_early_minutes",
+        "status",
+        "violation_type"
+      ],
+      "lines": [
+        179,
+        195,
+        215,
+        238,
+        263
+      ]
+    }
+  ],
+  "test_evidence": [],
+  "checklist": [
+    {
+      "text": "**IDOR & Branch Filter `PosPayrollManagement` (CRITICAL):** Verifikasi `branch_id` cabang aktif/diizinkan pada `openPreviewModal()`, `openEditItemModal()`, `saveItemDetails()`, `approvePayroll()`, `cancelPayroll()`, `processPayment()`, dan `exportExcel()`; tambah permission guard pada `openPreviewModal()`; serta scope `$branches` & validasi `$this->filterBranchId` terhadap `BranchHelper::getAllowedBranchesQuery()`.",
+      "done": false
+    },
+    {
+      "text": "**IDOR & Branch Filter `PosCommissions` (HIGH):** Verifikasi `branch_id` pada seluruh aksi `CommissionScheme` (`openSchemeModal`, `saveScheme` + `Rule::exists('employees', 'id')->where('branch_id', ...)`, `toggleSchemeStatus`, `deleteScheme`), `CommissionGroup` (`openGroupModal`, `saveGroup`, `deleteGroup`, `openGroupDetailModal`, `claimGroupCommission`), dan `approveEmployeeRecap($employeeId)`; serta validasi `$filterBranchId` & `$branches` terhadap `BranchHelper::getAllowedBranchesQuery()`.",
+      "done": false
+    },
+    {
+      "text": "**IDOR `PosEmployees` (HIGH):** Tambahkan filter `where('branch_id', BranchHelper::getActiveBranchId())` pada `openEdit()`, `save()`, dan `delete()` (tidak boleh `Employee::findOrFail()` bebas).",
+      "done": false
+    },
+    {
+      "text": "**IDOR & Filter `PosAttendanceViolations` (HIGH):** Verifikasi `employee.branch_id` terhadap cabang aktif/diizinkan pada `approveLog()`, `waiveLog()`, dan `bulkApproveLogs()`; serta validasi `$filterBranchId` pada `exportCsv()` & `render()` agar tidak membocorkan semua cabang saat kosong.",
+      "done": false
+    },
+    {
+      "text": "**IDOR `PosAttendanceRadiuses` (HIGH):** Verifikasi `$branchId === BranchHelper::getActiveBranchId()` (atau allowed branch) pada `openEditModal(int $branchId)` dan `saveRadius()`.",
+      "done": false
+    },
+    {
+      "text": "**Filter `PosKpiPerformance` (HIGH):** Scope daftar cabang & karyawan serta validasi `$filterBranchId` terhadap `BranchHelper::getAllowedBranchesQuery()` (user dengan `fo.kpi.manage` tapi hanya 1 cabang tidak boleh melihat evaluasi KPI cabang lain).",
+      "done": false
+    },
+    {
+      "text": "**Pemasangan Bertahap `BelongsToBranch`:** Pasang trait `BelongsToBranch` pada sisa model HR FO (`CommissionGroup`, `EmployeeTask`, `EmployeeDayOff`, `EmployeeOvertime`, `AttendanceBackdateRequest`).",
+      "done": false
+    },
+    {
+      "text": "**Verifikasi Regresi Halaman HR & Opname FO Lainnya:** Pastikan `PosAttendances`, `EmployeeDayOffCalendar`, `PosEmployeeTasks`, `StockOpnameTasks`, dan `StockOpnameReview` (Livewire) terisolasi ketat per cabang aktif.",
+      "done": false
+    },
+    {
+      "text": "**Feature Test 2 Cabang (Cabang A vs Cabang B):** Lulus test otomatis untuk seluruh aksi IDOR & filter cabang di `PosPayrollManagement`, `PosCommissions`, `PosEmployees`, `PosAttendanceViolations`, `PosAttendanceRadiuses`, dan `PosKpiPerformance`.",
+      "done": false
+    },
+    {
+      "text": "[Guardrail GR-AUTO-MULTI-BRANCH] Isolasi Ketat Multi-Cabang (Query, Dropdown, Setting & Cache): Setiap query daftar, dropdown pilihan produk/kategori/tier (termasuk PO, Pembelian, Transfer, & POS), validasi unique/exists, cache key, dan provisioning cabang baru wajib ter-scope ke branch_id cabang aktif/terpilih. Wajib sertakan test 2 cabang (Cabang A vs Cabang B).",
+      "done": false
+    },
+    {
+      "text": "[Guardrail GR-AUTO-UI-POS] Gunakan Existing UI Components Area POS: Saat membuat atau mengubah tampilan di area POS, WAJIB pakai komponen existing: <x-pos.table.td>, <x-pos.table.th>, <x-pos.utility.button>, <x-pos.form.input>, <x-pos.utility.pill>, <x-pos.modal> — dilarang membuat tombol/card/modal HTML mentah dengan styling sembarangan. Acuan halaman saudara: resources/views/livewire/pos-payroll-management/components/payroll-table.blade.php, resources/views/livewire/pos-cash-session/components/history-table.blade.php, resources/views/livewire/pos-cash-session/components/transactions-modal.blade.php.",
+      "done": false
+    },
+    {
+      "text": "[Guardrail GR-AUTO-BRANCH-PRICING] Harga Jual, Harga Beli & HPP Produk Wajib Per Cabang: Dilarang membaca/menulis harga utama langsung dari kolom global product_variants (price/cost_price/hpp) untuk shared SKU. Wajib gunakan ProductVariant::getBranchPricing($branchId), priceForBranch($branchId), costPriceForBranch($branchId), dan hppForBranch($branchId).",
+      "done": false
+    }
+  ],
+  "revisions": []
+}

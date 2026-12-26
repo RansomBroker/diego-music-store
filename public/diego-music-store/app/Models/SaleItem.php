@@ -10,6 +10,12 @@ class SaleItem extends Model
 {
     use HasFactory;
 
+    public const OPERATIONAL_TYPES = [
+        'operasional_toko' => 'Operasional Toko',
+        'complimentary' => 'Complimentary',
+        'csr' => 'CSR',
+    ];
+
     protected $fillable = [
         'sale_id',
         'product_variant_id',
@@ -20,6 +26,7 @@ class SaleItem extends Model
         'unit_hpp',
         'cogs_total',
         'notes',
+        'operational_type',
         'sales_rep_id',
         'technician_id',
         'pricing_tier_id',
@@ -79,5 +86,29 @@ class SaleItem extends Model
     public function pricingTier(): BelongsTo
     {
         return $this->belongsTo(PricingTier::class, 'pricing_tier_id');
+    }
+
+    public function isOperational(): bool
+    {
+        return filled($this->operational_type);
+    }
+
+    public function getOperationalTypeLabelAttribute(): ?string
+    {
+        if (! $this->isOperational()) {
+            return null;
+        }
+
+        $code = (string) $this->operational_type;
+        $branchId = $this->relationLoaded('sale')
+            ? $this->sale?->branch_id
+            : ($this->sale_id ? Sale::query()->whereKey($this->sale_id)->value('branch_id') : null);
+
+        $resolved = OperationalType::resolveByCodeForBranch($code, $branchId ? (int) $branchId : null);
+        if ($resolved) {
+            return $resolved->name;
+        }
+
+        return self::OPERATIONAL_TYPES[$code] ?? \Illuminate\Support\Str::headline($code);
     }
 }

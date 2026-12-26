@@ -27,7 +27,14 @@
                         <span class="block text-[10px] text-slate-400 mt-0.5">{{ $sale->created_at->format('H:i') }}</span>
                     </x-pos.table.td>
                     <x-pos.table.td class="whitespace-nowrap font-black text-slate-900 dark:text-white">
-                        {{ $sale->invoice_number }}
+                        <div class="flex items-center gap-1.5">
+                            <span>{{ $sale->invoice_number }}</span>
+                            @if ($sale->is_operational_only)
+                                <x-pos.utility.pill variant="info" size="xs" class="!bg-purple-100 !text-purple-700 !border-purple-200 dark:!bg-purple-900/40 dark:!text-purple-300 dark:!border-purple-800">
+                                    Operasional
+                                </x-pos.utility.pill>
+                            @endif
+                        </div>
                     </x-pos.table.td>
                     <x-pos.table.td class="whitespace-nowrap">
                         {{ $sale->branch->name ?? '-' }}

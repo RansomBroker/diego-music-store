@@ -8,6 +8,7 @@ use App\Models\Account;
 use App\Models\Customer;
 use App\Models\JournalEntry;
 use App\Models\JournalItem;
+use App\Models\OperationalType;
 use App\Models\PricingTier;
 use App\Models\ProductBranchStock;
 use App\Models\ProductVariant;
@@ -93,23 +94,51 @@ class UpdatePOSSale
             $sale->items()->delete();
             $sale->payments()->delete();
 
-            // 5. Pre-calculate new subtotal
+            // 5. Pre-calculate new subtotal & operational classification
             $processedItems = [];
             $itemTierIds = [];
+            $operationalCount = 0;
             foreach ($items as $item) {
                 $variant = ProductVariant::findOrFail($item['variant_id']);
                 $qty = intval($item['qty'] ?? 1);
-                $unitPrice = intval($item['price'] ?? $variant->price);
-                $itemDiscount = intval($item['discount_amount'] ?? 0);
+                $unitPrice = intval($item['price'] ?? $variant->priceForBranch($branchId));
+                $gross = $unitPrice * $qty;
+
+                $rawOpType = isset($item['operational_type']) ? trim((string) $item['operational_type']) : '';
+                $opType = $rawOpType !== '' ? $rawOpType : null;
+                $opAccountId = null;
+                $opTypeName = null;
+                if ($opType !== null) {
+                    $opTypeModel = OperationalType::resolveByCodeForBranch($opType, $branchId);
+                    if (! $opTypeModel || ! $opTypeModel->is_active) {
+                        throw new \InvalidArgumentException("Jenis operasional '{$opType}' tidak valid atau nonaktif untuk cabang ini.");
+                    }
+                    $opAccount = $opTypeModel->account_id
+                        ? Account::query()->where('branch_id', $branchId)->where('is_header', false)->find($opTypeModel->account_id)
+                        : null;
+                    if (! $opAccount) {
+                        throw new \InvalidArgumentException("Jenis operasional '{$opTypeModel->name}' belum memiliki akun COA yang valid untuk cabang ini. Silakan atur akun COA di Master Jenis Operasional.");
+                    }
+                    $opAccountId = (int) $opAccount->id;
+                    $opTypeName = (string) $opTypeModel->name;
+                }
+
+                if ($opType !== null) {
+                    $operationalCount++;
+                    $itemDiscount = $gross;
+                    $itemTotal = 0;
+                } else {
+                    $itemDiscount = intval($item['discount_amount'] ?? 0);
+                    $itemTotal = $gross - $itemDiscount;
+                    $subtotal += $itemTotal;
+                }
+
                 $itemTierId = (!empty($item['pricing_tier_id']) && is_numeric($item['pricing_tier_id']))
                     ? (PricingTier::resolveIdForBranch((int) $item['pricing_tier_id'], $branchId) ?? (int) $item['pricing_tier_id'])
                     : null;
                 if ($itemTierId) {
                     $itemTierIds[] = $itemTierId;
                 }
-                
-                $itemTotal = ($unitPrice * $qty) - $itemDiscount;
-                $subtotal += $itemTotal;
 
                 $processedItems[] = [
                     'variant' => $variant,
@@ -118,10 +147,24 @@ class UpdatePOSSale
                     'discount_amount' => $itemDiscount,
                     'total_price' => $itemTotal,
                     'notes' => $item['notes'] ?? null,
+                    'operational_type' => $opType,
+                    'operational_account_id' => $opAccountId,
+                    'operational_type_name' => $opTypeName,
                     'sales_rep_id' => $item['sales_rep_id'] ?? null,
                     'technician_id' => !empty($item['technician_id']) ? (int) $item['technician_id'] : null,
                     'pricing_tier_id' => $itemTierId,
                 ];
+            }
+
+            $isOperationalOnly = $operationalCount > 0 && $operationalCount === count($processedItems);
+            if ($isOperationalOnly) {
+                $discountAmount = 0;
+                $taxAmount = 0;
+                $subtotal = 0;
+                $grandTotal = 0;
+                $paymentMethod = 'Operasional';
+            } else {
+                $grandTotal = max(0, $subtotal - $discountAmount + $taxAmount);
             }
 
             $salePricingTierId = (!empty($data['pricing_tier_id']) && is_numeric($data['pricing_tier_id']))
@@ -143,11 +186,9 @@ class UpdatePOSSale
                 }
             }
 
-            $grandTotal = $subtotal - $discountAmount + $taxAmount;
-
-            $isPiutang = str_contains(strtolower($paymentMethod), 'piutang') || strtolower($paymentMethod) === 'credit';
+            $isPiutang = ! $isOperationalOnly && (str_contains(strtolower($paymentMethod), 'piutang') || strtolower($paymentMethod) === 'credit');
             $creditAmount = 0;
-            if (!empty($data['payments'])) {
+            if (! $isOperationalOnly && ! empty($data['payments'])) {
                 foreach ($data['payments'] as $pay) {
                     if (strtolower($pay['method']) === 'credit' || str_contains(strtolower($pay['method']), 'piutang')) {
                         $creditAmount += floatval($pay['amount']);
@@ -158,10 +199,10 @@ class UpdatePOSSale
                 $creditAmount = $grandTotal;
             }
 
-            $saleStatus = ($isPiutang || $creditAmount > 0) ? 'pending' : 'completed';
+            $saleStatus = (! $isOperationalOnly && ($isPiutang || $creditAmount > 0)) ? 'pending' : 'completed';
 
             // 6. Update Sale Header (keep invoice number unchanged)
-            $defaultPaid = $isPiutang ? max(0, $grandTotal - (int) $creditAmount) : $grandTotal;
+            $defaultPaid = $isOperationalOnly ? 0 : ($isPiutang ? max(0, $grandTotal - (int) $creditAmount) : $grandTotal);
             $sale->update([
                 'customer_id' => $customerId,
                 'sales_rep_id' => $salesRepId,
@@ -169,10 +210,13 @@ class UpdatePOSSale
                 'discount_amount' => $discountAmount,
                 'tax_amount' => $taxAmount,
                 'grand_total' => $grandTotal,
-                'paid_amount' => intval($data['paid_amount'] ?? $defaultPaid),
-                'change_amount' => max(0, intval($data['change_amount'] ?? 0)),
+                'paid_amount' => $isOperationalOnly ? 0 : intval($data['paid_amount'] ?? $defaultPaid),
+                'change_amount' => $isOperationalOnly ? 0 : max(0, intval($data['change_amount'] ?? 0)),
                 'payment_method' => $paymentMethod,
                 'status' => $saleStatus,
+                'is_operational_only' => $isOperationalOnly,
+                'operational_purpose' => $isOperationalOnly ? (filled($data['operational_purpose'] ?? null) ? trim((string) $data['operational_purpose']) : null) : null,
+                'operational_recipient' => $isOperationalOnly ? (filled($data['operational_recipient'] ?? null) ? trim((string) $data['operational_recipient']) : null) : null,
                 'sale_category' => $data['sale_category'] ?? 'Store',
                 'pricing_tier_id' => $salePricingTierId,
                 'notes' => $data['notes'] ?? null,
@@ -190,7 +234,9 @@ class UpdatePOSSale
             }
 
             // 7. Create New Sale Items and handle Stock Deduction & FIFO Movement
-            $totalCOGS = 0;
+            $salesCOGS = 0;
+            $operationalCOGS = 0;
+            $operationalCogsByAccount = [];
             $consumeFifo = app(ConsumeFifoLayers::class);
             foreach ($processedItems as $pi) {
                 $variant = $pi['variant'];
@@ -204,6 +250,7 @@ class UpdatePOSSale
                     'discount_amount' => $pi['discount_amount'],
                     'total_price' => $pi['total_price'],
                     'notes' => $pi['notes'],
+                    'operational_type' => $pi['operational_type'] ?? null,
                     'sales_rep_id' => $pi['sales_rep_id'],
                     'technician_id' => $pi['technician_id'] ?? null,
                     'pricing_tier_id' => $pi['pricing_tier_id'] ?? $salePricingTierId,
@@ -257,128 +304,178 @@ class UpdatePOSSale
                         'cogs_total' => $fifo['total_cost'],
                     ]);
 
-                    $totalCOGS += $fifo['total_cost'];
+                    if (! empty($pi['operational_type'])) {
+                        $operationalCOGS += $fifo['total_cost'];
+                        $opAccKey = (int) $pi['operational_account_id'];
+                        if (! isset($operationalCogsByAccount[$opAccKey])) {
+                            $operationalCogsByAccount[$opAccKey] = ['amount' => 0, 'labels' => []];
+                        }
+                        $operationalCogsByAccount[$opAccKey]['amount'] += $fifo['total_cost'];
+                        if (! empty($pi['operational_type_name'])) {
+                            $operationalCogsByAccount[$opAccKey]['labels'][] = $pi['operational_type_name'];
+                        }
+                    } else {
+                        $salesCOGS += $fifo['total_cost'];
+                    }
                 }
             }
 
             // 8. Automatic Journal Entry Creation
-            $journalNo = JournalEntry::resolveBranchPrefix($branchId ? (int) $branchId : null) . '-POS-' . now()->format('Ymd') . '-' . str_pad(rand(1, 9999), 4, '0', STR_PAD_LEFT);
-            
-            $journalEntry = JournalEntry::create([
-                'branch_id' => $branchId,
-                'entry_no' => $journalNo,
-                'date' => $data['invoice_date'] ?? now()->toDateString(),
-                'description' => "Penjualan Kasir POS (Update): No. Invoice {$sale->invoice_number}",
-                'reference_type' => 'Sales',
-                'reference_id' => $sale->id,
-                'status' => 'posted',
-                'created_by' => Auth::id(),
-                'posted_at' => now(),
-                'posted_by' => Auth::id(),
-            ]);
+            $shouldCreateJournal = ! $isOperationalOnly || $operationalCOGS > 0;
+            if ($shouldCreateJournal) {
+                $journalNo = JournalEntry::resolveBranchPrefix($branchId ? (int) $branchId : null) . ($isOperationalOnly ? '-OPS-' : '-POS-') . now()->format('Ymd') . '-' . str_pad(rand(1, 9999), 4, '0', STR_PAD_LEFT);
 
-            // Resolve Account Helper strictly scoped to the sale's branch
-            $resolveAccount = function($code, $defaultName, $classification) use ($branchId) {
-                return \App\Helpers\AccountHelper::resolveAccountId($code, $defaultName, $classification, $branchId);
-            };
+                $journalEntry = JournalEntry::create([
+                    'branch_id' => $branchId,
+                    'entry_no' => $journalNo,
+                    'date' => $data['invoice_date'] ?? now()->toDateString(),
+                    'description' => $isOperationalOnly
+                        ? "Pengeluaran Stok Operasional POS (Update): No. {$sale->invoice_number}"
+                        : "Penjualan Kasir POS (Update): No. Invoice {$sale->invoice_number}",
+                    'reference_type' => 'Sales',
+                    'reference_id' => $sale->id,
+                    'status' => 'posted',
+                    'created_by' => Auth::id(),
+                    'posted_at' => now(),
+                    'posted_by' => Auth::id(),
+                ]);
 
-            // 8a. Debit: Receivables or Bank or Cash (supporting Split Payment)
-            $payments = $data['payments'] ?? [
-                ['method' => $paymentMethod, 'amount' => $grandTotal, 'ref' => null]
-            ];
+                // Resolve Account Helper strictly scoped to the sale's branch
+                $resolveAccount = function ($code, $defaultName, $classification) use ($branchId) {
+                    return \App\Helpers\AccountHelper::resolveAccountId($code, $defaultName, $classification, $branchId);
+                };
 
-            foreach ($payments as $pay) {
-                $payMethod = $pay['method'];
-                $payAmount = intval($pay['amount']);
-                $payRef = $pay['ref'] ?? null;
-                
-                if ($payAmount <= 0) {
-                    continue;
-                }
+                if (! $isOperationalOnly) {
+                    // 8a. Debit: Receivables or Bank or Cash (supporting Split Payment)
+                    $payments = $data['payments'] ?? [
+                        ['method' => $paymentMethod, 'amount' => $grandTotal, 'ref' => null]
+                    ];
 
-                $dbMethod = \App\Models\PaymentMethod::resolveForCheckout($payMethod, $pay['sub_method'] ?? null);
-                if ($dbMethod) {
-                    $debitAccId = \App\Helpers\AccountHelper::resolveAccountForBranch($dbMethod->getEffectiveAccountId(), $branchId)
-                        ?: $resolveAccount('111101001', 'KAS', 'Asset');
-                    $methodName = $dbMethod->formatCheckoutLabel($payRef);
-                } else {
-                    if ($payMethod === 'credit') {
-                        $debitAccId = $resolveAccount('111301001', 'PIUTANG DAGANG', 'Asset');
-                        $methodName = 'Piutang';
-                    } elseif ($payMethod === 'debit') {
-                        $debitAccId = $resolveAccount('111201001', 'BANK BCA', 'Asset');
-                        $methodName = 'Debit BCA' . ($payRef ? " (Ref: {$payRef})" : '');
-                    } else {
-                        $debitAccId = $resolveAccount('111101001', 'KAS', 'Asset');
-                        $methodName = 'Tunai';
+                    foreach ($payments as $pay) {
+                        $payMethod = $pay['method'];
+                        $payAmount = intval($pay['amount']);
+                        $payRef = $pay['ref'] ?? null;
+
+                        if ($payAmount <= 0) {
+                            continue;
+                        }
+
+                        $dbMethod = \App\Models\PaymentMethod::resolveForCheckout($payMethod, $pay['sub_method'] ?? null);
+                        if ($dbMethod) {
+                            $debitAccId = \App\Helpers\AccountHelper::resolveAccountForBranch($dbMethod->getEffectiveAccountId(), $branchId)
+                                ?: $resolveAccount('111101001', 'KAS', 'Asset');
+                            $methodName = $dbMethod->formatCheckoutLabel($payRef);
+                        } else {
+                            if ($payMethod === 'credit') {
+                                $debitAccId = $resolveAccount('111301001', 'PIUTANG DAGANG', 'Asset');
+                                $methodName = 'Piutang';
+                            } elseif ($payMethod === 'debit') {
+                                $debitAccId = $resolveAccount('111201001', 'BANK BCA', 'Asset');
+                                $methodName = 'Debit BCA' . ($payRef ? " (Ref: {$payRef})" : '');
+                            } else {
+                                $debitAccId = $resolveAccount('111101001', 'KAS', 'Asset');
+                                $methodName = 'Tunai';
+                            }
+                        }
+
+                        \App\Models\SalePayment::create([
+                            'sale_id' => $sale->id,
+                            'payment_method_id' => $dbMethod?->id,
+                            'amount' => $payAmount,
+                            'reference' => $payRef,
+                        ]);
+
+                        JournalItem::create([
+                            'journal_entry_id' => $journalEntry->id,
+                            'account_id' => $debitAccId,
+                            'debit' => $payAmount,
+                            'credit' => 0,
+                            'notes' => "Penerimaan POS - {$methodName}",
+                        ]);
+                    }
+
+                    // 8b. Credit: Sales Revenue & Output VAT (PPN Keluaran)
+                    $salesAccId = $resolveAccount('411101001', 'PENJUALAN', 'Revenue');
+                    $netSales = max(0, $grandTotal - $taxAmount);
+
+                    if ($netSales > 0) {
+                        JournalItem::create([
+                            'journal_entry_id' => $journalEntry->id,
+                            'account_id' => $salesAccId,
+                            'debit' => 0,
+                            'credit' => $netSales,
+                            'notes' => "Pendapatan Penjualan POS",
+                        ]);
+                    }
+
+                    if ($taxAmount > 0) {
+                        $taxAccId = $resolveAccount('211201001', 'HUTANG PPN (PPN KELUARAN)', 'Liability');
+                        JournalItem::create([
+                            'journal_entry_id' => $journalEntry->id,
+                            'account_id' => $taxAccId,
+                            'debit' => 0,
+                            'credit' => $taxAmount,
+                            'notes' => "PPN Keluaran POS",
+                        ]);
                     }
                 }
 
-                \App\Models\SalePayment::create([
-                    'sale_id' => $sale->id,
-                    'payment_method_id' => $dbMethod?->id,
-                    'amount' => $payAmount,
-                    'reference' => $payRef,
-                ]);
+                $inventoryAccId = ($salesCOGS > 0 || $operationalCOGS > 0)
+                    ? \App\Helpers\AccountHelper::resolveBranchInventoryAccountId($branchId)
+                    : null;
 
-                JournalItem::create([
-                    'journal_entry_id' => $journalEntry->id,
-                    'account_id' => $debitAccId,
-                    'debit' => $payAmount,
-                    'credit' => 0,
-                    'notes' => "Penerimaan POS - {$methodName}",
-                ]);
+                // 8c. COGS Journal (regular sales items only)
+                if ($salesCOGS > 0 && $inventoryAccId) {
+                    $cogsAccId = $resolveAccount('511501001', 'HARGA POKOK PENJUALAN', 'Expense');
+
+                    JournalItem::create([
+                        'journal_entry_id' => $journalEntry->id,
+                        'account_id' => $cogsAccId,
+                        'debit' => $salesCOGS,
+                        'credit' => 0,
+                        'notes' => "HPP Penjualan POS",
+                    ]);
+
+                    JournalItem::create([
+                        'journal_entry_id' => $journalEntry->id,
+                        'account_id' => $inventoryAccId,
+                        'debit' => 0,
+                        'credit' => $salesCOGS,
+                        'notes' => "Pengurangan Persediaan POS",
+                    ]);
+                }
+
+                // 8d. Operational Stock Expense Journal (per operational type COA, NEVER booked into HPP / no fallback)
+                if ($operationalCOGS > 0 && $inventoryAccId) {
+                    foreach ($operationalCogsByAccount as $opExpenseAccId => $entry) {
+                        $entryAmount = (int) ($entry['amount'] ?? 0);
+                        if ($entryAmount <= 0) {
+                            continue;
+                        }
+                        $labelText = implode(', ', array_unique($entry['labels'] ?? []));
+                        JournalItem::create([
+                            'journal_entry_id' => $journalEntry->id,
+                            'account_id' => (int) $opExpenseAccId,
+                            'debit' => $entryAmount,
+                            'credit' => 0,
+                            'notes' => $labelText !== ''
+                                ? "Beban Operasional Stok ({$labelText})"
+                                : "Beban Operasional Stok (Non-Penjualan)",
+                        ]);
+                    }
+
+                    JournalItem::create([
+                        'journal_entry_id' => $journalEntry->id,
+                        'account_id' => $inventoryAccId,
+                        'debit' => 0,
+                        'credit' => $operationalCOGS,
+                        'notes' => "Pengurangan Persediaan Operasional POS",
+                    ]);
+                }
             }
 
-            // 8b. Credit: Sales Revenue & Output VAT (PPN Keluaran)
-            $salesAccId = $resolveAccount('411101001', 'PENJUALAN', 'Revenue');
-            $netSales = max(0, $grandTotal - $taxAmount);
-
-            JournalItem::create([
-                'journal_entry_id' => $journalEntry->id,
-                'account_id' => $salesAccId,
-                'debit' => 0,
-                'credit' => $netSales,
-                'notes' => "Pendapatan Penjualan POS",
-            ]);
-
-            if ($taxAmount > 0) {
-                $taxAccId = $resolveAccount('211201001', 'HUTANG PPN (PPN KELUARAN)', 'Liability');
-                JournalItem::create([
-                    'journal_entry_id' => $journalEntry->id,
-                    'account_id' => $taxAccId,
-                    'debit' => 0,
-                    'credit' => $taxAmount,
-                    'notes' => "PPN Keluaran POS",
-                ]);
-            }
-
-            // 8c. COGS Journal (if physical goods sold)
-            if ($totalCOGS > 0) {
-                $cogsAccId = $resolveAccount('511501001', 'HARGA POKOK PENJUALAN', 'Expense');
-                $inventoryAccId = \App\Helpers\AccountHelper::resolveBranchInventoryAccountId($branchId);
-
-                // Debit COGS
-                JournalItem::create([
-                    'journal_entry_id' => $journalEntry->id,
-                    'account_id' => $cogsAccId,
-                    'debit' => $totalCOGS,
-                    'credit' => 0,
-                    'notes' => "HPP Penjualan POS",
-                ]);
-
-                // Credit Inventory
-                JournalItem::create([
-                    'journal_entry_id' => $journalEntry->id,
-                    'account_id' => $inventoryAccId,
-                    'debit' => 0,
-                    'credit' => $totalCOGS,
-                    'notes' => "Pengurangan Persediaan POS",
-                ]);
-            }
-
-            // Calculate and update Sales Commission (Fail-safe)
-            if ($sale->sales_rep_id) {
+            // Calculate and update Sales Commission (Fail-safe; skip pure operational)
+            if (! $isOperationalOnly && $sale->sales_rep_id) {
                 try {
                     $salesRepUser = \App\Models\User::find($sale->sales_rep_id);
                     $employee = $salesRepUser?->employee ?: ($salesRepUser ? \App\Models\Employee::where('user_id', $salesRepUser->id)->first() : null);

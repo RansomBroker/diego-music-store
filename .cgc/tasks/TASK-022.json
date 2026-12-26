@@ -1,0 +1,553 @@
+{
+  "id": "TASK-022",
+  "affected_pages": [
+    {
+      "surface": "Contract (Resolusi Akun COA Dinamis (Tanpa Hardcode Nama/ID Akun) & Jurnal Terisolasi Cabang): EnsureBranchCoaAccounts",
+      "surface_type": "domain_contract",
+      "path": "app/Actions/Branch/EnsureBranchCoaAccounts.php",
+      "stack": "guardrail",
+      "confidence": "high",
+      "match_level": "domain_contract",
+      "matched_entities": [],
+      "access_types": [
+        "CONTRACT_REQUIRED"
+      ],
+      "pinned": true,
+      "via": "GR-ACCOUNTING-COA-DYNAMIC"
+    },
+    {
+      "surface": "Contract (Resolusi Akun COA Dinamis (Tanpa Hardcode Nama/ID Akun) & Jurnal Terisolasi Cabang): AccountHelper",
+      "surface_type": "domain_contract",
+      "path": "app/Helpers/AccountHelper.php",
+      "stack": "guardrail",
+      "confidence": "high",
+      "match_level": "domain_contract",
+      "matched_entities": [],
+      "access_types": [
+        "CONTRACT_REQUIRED"
+      ],
+      "pinned": true,
+      "via": "GR-ACCOUNTING-COA-DYNAMIC"
+    },
+    {
+      "surface": "Contract (Resolusi Akun COA Dinamis (Tanpa Hardcode Nama/ID Akun) & Jurnal Terisolasi Cabang): Account",
+      "surface_type": "domain_contract",
+      "path": "app/Models/Account.php",
+      "stack": "guardrail",
+      "confidence": "high",
+      "match_level": "domain_contract",
+      "matched_entities": [],
+      "access_types": [
+        "CONTRACT_REQUIRED"
+      ],
+      "pinned": true,
+      "via": "GR-ACCOUNTING-COA-DYNAMIC"
+    },
+    {
+      "surface": "Contract (Template Dokumen Cetak & PDF Wajib Ikut ReceiptSetting): ReceiptSetting",
+      "surface_type": "domain_contract",
+      "path": "app/Models/ReceiptSetting.php",
+      "stack": "guardrail",
+      "confidence": "high",
+      "match_level": "domain_contract",
+      "matched_entities": [],
+      "access_types": [
+        "CONTRACT_REQUIRED"
+      ],
+      "pinned": true,
+      "via": "GR-AUTO-PRINT-TEMPLATE"
+    },
+    {
+      "surface": "Filament Page: PurchaseReport",
+      "surface_type": "filament_page",
+      "path": "app/Filament/Pages/Reports/PurchaseReport.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "PurchaseTransaction"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "grand_total",
+        "invoice_number"
+      ],
+      "lines": [
+        67
+      ]
+    },
+    {
+      "surface": "Filament Resource: SalesInvoiceForm",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/SalesInvoices/Schemas/SalesInvoiceForm.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "ProductVariant",
+        "SalesInvoice",
+        "SalesQuotation"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "discount_type",
+        "discount_value",
+        "invoice_date",
+        "invoice_number",
+        "name",
+        "price",
+        "sku"
+      ],
+      "lines": [
+        29,
+        46,
+        55,
+        170,
+        187
+      ]
+    },
+    {
+      "surface": "Filament Resource: SalesQuotationsTable",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/SalesQuotations/Tables/SalesQuotationsTable.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "SalesQuotation"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "grand_total"
+      ],
+      "lines": [
+        39,
+        79,
+        85,
+        94,
+        98
+      ]
+    },
+    {
+      "surface": "Filament Page: ListSalesReturns",
+      "surface_type": "filament_page",
+      "path": "app/Filament/Resources/SalesReturns/Pages/ListSalesReturns.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Sale"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "invoice_number"
+      ],
+      "lines": [
+        34,
+        66
+      ]
+    },
+    {
+      "surface": "Filament Resource: SupplierPaymentForm",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/SupplierPayments/Schemas/SupplierPaymentForm.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "PurchaseTransaction"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "grand_total",
+        "invoice_number"
+      ],
+      "lines": [
+        276,
+        278,
+        311
+      ]
+    },
+    {
+      "surface": "Livewire: POS",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/POS.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Customer",
+        "ProductVariant",
+        "Sale",
+        "SaleCategory",
+        "SalesQuotation"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "discount_type",
+        "discount_value",
+        "grand_total",
+        "invoice_date",
+        "invoice_number",
+        "name",
+        "phone"
+      ],
+      "lines": [
+        38,
+        49,
+        174,
+        208,
+        286
+      ]
+    },
+    {
+      "surface": "Livewire: POSCashSession",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/POSCashSession.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Sale"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "grand_total"
+      ],
+      "lines": [
+        504
+      ]
+    },
+    {
+      "surface": "Livewire: POSTransactions",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/POSTransactions.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Customer",
+        "Sale"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "invoice_number",
+        "name"
+      ],
+      "lines": [
+        33,
+        37,
+        43,
+        181,
+        209
+      ]
+    },
+    {
+      "surface": "Livewire: PosBranchPerformance",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/PosBranchPerformance.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Customer",
+        "ProductBranchStock",
+        "ProductVariant",
+        "Sale",
+        "SaleItem"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "grand_total",
+        "hpp",
+        "name"
+      ],
+      "lines": [
+        75,
+        85,
+        86,
+        101,
+        119
+      ]
+    },
+    {
+      "surface": "Livewire: PosCustomerPayments",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/PosCustomerPayments.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Customer",
+        "Sale"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "grand_total",
+        "invoice_date",
+        "invoice_number",
+        "name"
+      ],
+      "lines": [
+        164,
+        291,
+        330,
+        385,
+        422
+      ]
+    },
+    {
+      "surface": "Livewire: PosReports",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/PosReports.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Sale",
+        "SaleCategory"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "sale_category"
+      ],
+      "lines": [
+        76,
+        91,
+        231,
+        240
+      ]
+    },
+    {
+      "surface": "Livewire: PosReportsArAging",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/PosReportsArAging.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Customer",
+        "Sale"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "invoice_date"
+      ],
+      "lines": [
+        53,
+        73,
+        93,
+        192
+      ]
+    },
+    {
+      "surface": "Livewire: PosReportsSales",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/PosReportsSales.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Customer",
+        "Sale",
+        "SaleCategory"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "name",
+        "sale_category"
+      ],
+      "lines": [
+        112,
+        127,
+        271,
+        276,
+        280
+      ]
+    },
+    {
+      "surface": "Livewire: PosSaleCategories",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/PosSaleCategories.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Sale",
+        "SaleCategory"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "sale_category"
+      ],
+      "lines": [
+        91,
+        148,
+        167,
+        185,
+        203
+      ]
+    },
+    {
+      "surface": "Livewire: PosSalesQuotations",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/PosSalesQuotations.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Customer",
+        "ProductVariant",
+        "SalesQuotation"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "discount_type",
+        "discount_value",
+        "grand_total",
+        "name",
+        "phone",
+        "price",
+        "sku"
+      ],
+      "lines": [
+        113,
+        124,
+        197,
+        232,
+        329
+      ]
+    },
+    {
+      "surface": "Livewire: PosSupplierPayments",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/PosSupplierPayments.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Customer",
+        "Sale"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "grand_total",
+        "invoice_date",
+        "invoice_number",
+        "name"
+      ],
+      "lines": [
+        147,
+        243,
+        346,
+        377
+      ]
+    }
+  ],
+  "test_evidence": [
+    {
+      "changed_files": [
+        "public/diego-music-store/app/Livewire/PosReportsSales.php",
+        "public/diego-music-store/app/Helpers/ReportHelper.php",
+        "public/diego-music-store/resources/views/livewire/pos-reports-sales/components/filter-card.blade.php",
+        "public/diego-music-store/resources/views/livewire/pos-reports-sales/components/sales-table.blade.php",
+        "public/diego-music-store/resources/views/livewire/pos-reports-sales/components/print-template.blade.php",
+        "public/diego-music-store/tests/Feature/PosReportsSalesSortAndLayoutTest.php"
+      ],
+      "test_summary": "PHPUnit PosReportsSalesSortAndLayoutTest (1 passed, 16 assertions) & SaleCategoryBranchIsolationAndReportFilterTest (4 passed). Verified default today date range, perPage=0 (show all), sortOrder oldest/newest, invoice_time display, Grand Total per invoice + bold borders, and 2-branch isolation.",
+      "impact_verified": [],
+      "submitted_at": "2026-12-09T00:23:10.509737+00:00"
+    }
+  ],
+  "checklist": [
+    {
+      "text": "Pada **Laporan ERP > Laporan Penjualan** (`PosReportsSales`), default filter tanggal (`dateFrom` & `dateTo`) saat halaman dibuka (`mount()`) maupun setelah `resetFilters()` adalah **hari ini** (per hari), bukan awal bulan berjalan.",
+      "done": false
+    },
+    {
+      "text": "Tersedia filter dropdown **Urutan Transaksi** (`sortOrder`) di `filter-card.blade.php` dengan 2 pilihan: **Terlama → Terbaru (Terbaru di Bawah)** (`oldest`, default sesuai permintaan No 63) dan **Terbaru → Terlama (Terbaru di Atas)** (`newest`), yang mengurutkan transaksi berdasarkan tanggal & jam (`invoice_date`, `created_at`, `id`) pada mode `detail`, `per_nota`, dan tampilan cetak (`print-template.blade.php`).",
+      "done": false
+    },
+    {
+      "text": "Informasi **jam transaksi** (`H:i`, mis. `14:35`) tampil jelas di dekat tanggal pada tabel mode `detail`, `per_nota`, dan `print-template.blade.php`.",
+      "done": false
+    },
+    {
+      "text": "Default `perPage` pada `PosReportsSales` diatur agar **langsung menampilkan semua data** (`0` = Semua) tanpa terpotong 15 baris, tetap menyediakan opsi ubah batas baris jika diperlukan, dan tidak memutus grup `rowspan` item dalam 1 invoice.",
+      "done": false
+    },
+    {
+      "text": "Pada tabel mode `detail` (`sales-table.blade.php` & `print-template.blade.php`), tampil kolom **Grand Total** per invoice (rowspan per invoice, menghormati sensor harga `PriceCensorHelper`) serta **pembatas tabel/kolom antar invoice yang tegas (bold border)** sehingga batas setiap transaksi mudah dibaca.",
+      "done": false
+    },
+    {
+      "text": "Isolasi cabang & filter default `SaleCategory` per cabang tetap terjaga ketat; Feature test 2 cabang (Cabang A vs Cabang B) memverifikasi default tanggal hari ini, sort `oldest` vs `newest`, tampilan jam, tampil semua data, grand total per invoice, sensor harga, dan isolasi cabang lulus 100%.",
+      "done": false
+    },
+    {
+      "text": "[Guardrail GR-AUTO-MULTI-BRANCH] Isolasi Ketat Multi-Cabang (Query, Dropdown, Setting & Cache): Setiap query daftar, dropdown pilihan produk/kategori/tier (termasuk PO, Pembelian, Transfer, & POS), validasi unique/exists, cache key, dan provisioning cabang baru wajib ter-scope ke branch_id cabang aktif/terpilih. Wajib sertakan test 2 cabang (Cabang A vs Cabang B).",
+      "done": false
+    },
+    {
+      "text": "[Guardrail GR-ACCOUNTING-COA-DYNAMIC] Resolusi Akun COA Dinamis (Tanpa Hardcode Nama/ID Akun) & Jurnal Terisolasi Cabang: Dilarang keras lookup akun COA berdasarkan nama string mentah (Account::where('name', ...)) atau hardcode account_id angka. Wajib resolve akun per branch_id berurutan via: (1) FK/setting entitas (Branch/PaymentMethod/Product/Supplier/EnsureBranchCoaAccounts), (2) AccountHelper::findByCode($code, $branchId), atau (3) classification/account_subtype dengan is_header=false. Setiap jurnal wajib balanced (debit == credit), ter-scope branch_id, dan menghormati MonthlyClosing.",
+      "done": false
+    },
+    {
+      "text": "[Guardrail GR-AUTO-BRANCH-PRICING] Harga Jual, Harga Beli & HPP Produk Wajib Per Cabang: Dilarang membaca/menulis harga utama langsung dari kolom global product_variants (price/cost_price/hpp) untuk shared SKU. Wajib gunakan ProductVariant::getBranchPricing($branchId), priceForBranch($branchId), costPriceForBranch($branchId), dan hppForBranch($branchId).",
+      "done": false
+    }
+  ],
+  "revisions": []
+}

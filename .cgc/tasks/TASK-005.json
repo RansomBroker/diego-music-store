@@ -1,0 +1,78 @@
+{
+  "id": "TASK-005",
+  "affected_pages": [],
+  "test_evidence": [
+    {
+      "changed_files": [
+        "public/diego-music-store/app/Helpers/FormatHelper.php",
+        "public/diego-music-store/app/Filament/StateCasts/RupiahStateCast.php",
+        "public/diego-music-store/app/Providers/AppServiceProvider.php",
+        "public/diego-music-store/app/Filament/Resources/Products/Schemas/ProductForm.php",
+        "public/diego-music-store/app/Filament/Resources/StockTransferResource.php",
+        "public/diego-music-store/app/Filament/Resources/DeliveryOrders/Schemas/DeliveryOrderForm.php",
+        "public/diego-music-store/app/Filament/Resources/PurchaseTransactions/Schemas/PurchaseTransactionForm.php",
+        "public/diego-music-store/app/Filament/Resources/PurchaseOrders/Schemas/PurchaseOrderForm.php",
+        "public/diego-music-store/app/Filament/Resources/PurchaseOrders/Tables/PurchaseOrdersTable.php",
+        "public/diego-music-store/app/Filament/Resources/SupplierPayments/Schemas/SupplierPaymentForm.php",
+        "public/diego-music-store/app/Filament/Pages/Settings/PoSmartAssistSettingsPage.php",
+        "public/diego-music-store/app/Filament/Resources/SalesInvoices/Schemas/SalesInvoiceForm.php",
+        "public/diego-music-store/app/Filament/Resources/SalesQuotations/Schemas/SalesQuotationForm.php",
+        "public/diego-music-store/app/Filament/Resources/CashTransactions/Schemas/CashTransactionForm.php",
+        "public/diego-music-store/app/Filament/Resources/JournalEntries/Schemas/JournalEntryForm.php",
+        "public/diego-music-store/app/Filament/Resources/ScheduledJournalEntries/Schemas/ScheduledJournalEntryForm.php",
+        "public/diego-music-store/app/Filament/Resources/Assets/AssetResource.php",
+        "public/diego-music-store/app/Filament/Resources/AssetDisposals/AssetDisposalResource.php",
+        "public/diego-music-store/app/Filament/Resources/Employees/Schemas/EmployeeForm.php",
+        "public/diego-music-store/app/Filament/Resources/Payrolls/Schemas/PayrollItemForm.php",
+        "public/diego-music-store/app/Filament/Resources/EmployeeCashAdvances/EmployeeCashAdvanceResource.php",
+        "public/diego-music-store/app/Filament/Resources/EmployeeCashAdvances/Pages/ListEmployeeCashAdvances.php",
+        "public/diego-music-store/app/Filament/Resources/AttendanceViolationRules/AttendanceViolationRuleResource.php",
+        "public/diego-music-store/app/Filament/Resources/AttendanceViolationLogs/AttendanceViolationLogResource.php",
+        "public/diego-music-store/app/Filament/Resources/KpiTemplates/KpiTemplateResource.php",
+        "public/diego-music-store/app/Filament/Resources/CommissionSchemes/CommissionSchemeResource.php",
+        "public/diego-music-store/tests/Unit/Helpers/FormatHelperTest.php",
+        "public/diego-music-store/tests/Feature/Filament/RupiahInputAutoformatFormsTest.php"
+      ],
+      "test_summary": "./docker-artisan.sh test (8 suites: FormatHelperTest, PricingTierHelperTest, RupiahInputAutoformatFormsTest, SalesInvoiceResourceModalTest, PricingTierModesAndProductPriceResetTest, PurchaseHppAfterShippingSyncTest, PurchaseTransactionPricingTiersModalTest, ProductBranchPriceIsolationTest) -> 24 passed (199 assertions), 0 failures.",
+      "impact_verified": [],
+      "submitted_at": "2026-12-06T08:15:49.211577+00:00"
+    },
+    {
+      "changed_files": [
+        "public/diego-music-store/app/Helpers/FormatHelper.php",
+        "public/diego-music-store/app/Filament/StateCasts/RupiahStateCast.php",
+        "public/diego-music-store/app/Providers/AppServiceProvider.php"
+      ],
+      "test_summary": "./docker-artisan.sh test (8 suites: FormatHelperTest, PricingTierHelperTest, RupiahInputAutoformatFormsTest, SalesInvoiceResourceModalTest, PricingTierModesAndProductPriceResetTest, PurchaseHppAfterShippingSyncTest, PurchaseTransactionPricingTiersModalTest, ProductBranchPriceIsolationTest) -> 24 passed (199 assertions), 0 failures.",
+      "impact_verified": [],
+      "submitted_at": "2026-12-06T08:15:59.351516+00:00"
+    }
+  ],
+  "checklist": [
+    {
+      "text": "Seluruh input nominal/harga/uang di Backoffice Filament (21+ Form/Resource termasuk Produk, Pembelian, PO, Sales Invoice, Sales Quotation, Pembayaran Supplier, Kas/Jurnal, Gaji/Kasbon, Aset, Delivery Order, Stock Transfer, & Settings) menerapkan autoformat Rupiah pemisah ribuan titik (`1.500.000`) saat diketik menggunakan macro `TextInput::rupiah()` (konsisten dengan POS).",
+      "done": false
+    },
+    {
+      "text": "Seluruh `->numeric()` yang berkonflik dengan `currencyMask` pada field Rupiah diganti dengan `->rupiah()` (tanpa merusak validasi min/max & input negatif bila diperlukan).",
+      "done": false
+    },
+    {
+      "text": "Semua callback reaktif (`afterStateUpdated`, `live`, kalkulasi subtotal/HPP/tier/grand total) di seluruh form Backoffice menggunakan `FormatHelper::parseRupiah(...)` — **tidak ada** `(int) $get(...)` atau `(float) $get(...)` mentah pada field bertitik yang dapat menyebabkan salah hitung (`(int) \"1.500.000\" === 1`).",
+      "done": false
+    },
+    {
+      "text": "Saat form **Edit** dibuka, nilai dari database (integer/decimal) langsung tampil terformat dengan pemisah ribuan titik (`1.500.000`) dan saat disimpan kembali ke database ter-dehydrate sebagai angka integer murni.",
+      "done": false
+    },
+    {
+      "text": "Input dinamis `Rp` vs `%` (seperti Diskon / Pajak di `ProductForm`) hanya menerapkan autoformat Rupiah saat mode `fixed` (`Rp`) dan tetap mendukung angka biasa/desimal saat mode `percent` (`%`).",
+      "done": false
+    },
+    {
+      "text": "Unit & Feature test lulus untuk `FormatHelper::parseRupiah`, dehydrate state `TextInput::rupiah()`, serta kalkulasi reaktif pada `ProductForm`, `PurchaseTransactionForm`, `PurchaseOrderForm`, dan `SalesInvoiceForm` dengan input terformat titik (`\"1.500.000\"`).",
+      "done": false
+    }
+  ],
+  "revisions": []
+}

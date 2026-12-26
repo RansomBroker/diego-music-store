@@ -1,0 +1,514 @@
+{
+  "id": "TASK-031",
+  "affected_pages": [
+    {
+      "surface": "Action/Service: EnsureBranchCoaAccounts",
+      "surface_type": "action_service",
+      "path": "app/Actions/Branch/EnsureBranchCoaAccounts.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "domain_contract",
+      "matched_entities": [
+        "Account"
+      ],
+      "access_types": [
+        "CONTRACT_REQUIRED",
+        "READS",
+        "WRITES"
+      ],
+      "matched_fields": [
+        "branch_id"
+      ],
+      "lines": [
+        64,
+        65,
+        103,
+        107
+      ],
+      "pinned": true,
+      "via": "GR-ACCOUNTING-COA-DYNAMIC"
+    },
+    {
+      "surface": "AccountHelper",
+      "surface_type": "php_module",
+      "path": "app/Helpers/AccountHelper.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "domain_contract",
+      "matched_entities": [
+        "Account"
+      ],
+      "access_types": [
+        "CONTRACT_REQUIRED",
+        "READS",
+        "WRITES"
+      ],
+      "matched_fields": [
+        "branch_id"
+      ],
+      "lines": [
+        59,
+        85,
+        94,
+        106,
+        124
+      ],
+      "pinned": true,
+      "via": "GR-ACCOUNTING-COA-DYNAMIC"
+    },
+    {
+      "surface": "Contract (Resolusi Akun COA Dinamis (Tanpa Hardcode Nama/ID Akun) & Jurnal Terisolasi Cabang): Account",
+      "surface_type": "domain_contract",
+      "path": "app/Models/Account.php",
+      "stack": "guardrail",
+      "confidence": "high",
+      "match_level": "domain_contract",
+      "matched_entities": [],
+      "access_types": [
+        "CONTRACT_REQUIRED"
+      ],
+      "pinned": true,
+      "via": "GR-ACCOUNTING-COA-DYNAMIC"
+    },
+    {
+      "surface": "Contract (Template Dokumen Cetak & PDF Wajib Ikut ReceiptSetting): ReceiptSetting",
+      "surface_type": "domain_contract",
+      "path": "app/Models/ReceiptSetting.php",
+      "stack": "guardrail",
+      "confidence": "high",
+      "match_level": "domain_contract",
+      "matched_entities": [],
+      "access_types": [
+        "CONTRACT_REQUIRED"
+      ],
+      "pinned": true,
+      "via": "GR-AUTO-PRINT-TEMPLATE"
+    },
+    {
+      "surface": "Filament Page: PurchaseReport",
+      "surface_type": "filament_page",
+      "path": "app/Filament/Pages/Reports/PurchaseReport.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "PurchaseTransaction"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "invoice_number"
+      ],
+      "lines": [
+        67
+      ]
+    },
+    {
+      "surface": "Filament Resource: SalesInvoiceForm",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/SalesInvoices/Schemas/SalesInvoiceForm.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "SalesInvoice",
+        "SalesQuotation"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "invoice_number",
+        "quotation_number"
+      ],
+      "lines": [
+        29,
+        46,
+        55
+      ]
+    },
+    {
+      "surface": "Filament Resource: SalesQuotationForm",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/SalesQuotations/Schemas/SalesQuotationForm.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "SalesQuotation"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "quotation_number"
+      ],
+      "lines": [
+        30,
+        58
+      ]
+    },
+    {
+      "surface": "Filament Resource: SalesQuotationsTable",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/SalesQuotations/Tables/SalesQuotationsTable.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "SalesQuotation"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "quotation_number"
+      ],
+      "lines": [
+        40,
+        80,
+        86,
+        95,
+        99
+      ]
+    },
+    {
+      "surface": "Filament Page: ListSalesReturns",
+      "surface_type": "filament_page",
+      "path": "app/Filament/Resources/SalesReturns/Pages/ListSalesReturns.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Sale"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "invoice_number"
+      ],
+      "lines": [
+        34,
+        66
+      ]
+    },
+    {
+      "surface": "Filament Resource: SupplierPaymentForm",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/SupplierPayments/Schemas/SupplierPaymentForm.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "PurchaseTransaction"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "invoice_number"
+      ],
+      "lines": [
+        344,
+        346,
+        379
+      ]
+    },
+    {
+      "surface": "Livewire: POS",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/POS.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Sale",
+        "SaleCategory",
+        "SalesQuotation"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "invoice_number",
+        "quotation_number"
+      ],
+      "lines": [
+        174,
+        208,
+        286,
+        700,
+        764
+      ]
+    },
+    {
+      "surface": "Livewire: POSTransactions",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/POSTransactions.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Account",
+        "Sale"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "invoice_number"
+      ],
+      "lines": [
+        33,
+        37,
+        43,
+        181,
+        209
+      ]
+    },
+    {
+      "surface": "Livewire: PosCustomerPayments",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/PosCustomerPayments.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Account",
+        "Sale"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "invoice_number"
+      ],
+      "lines": [
+        64,
+        164,
+        250,
+        291,
+        330
+      ]
+    },
+    {
+      "surface": "Livewire: PosSalesQuotations",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/PosSalesQuotations.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "SalesQuotation"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "quotation_number"
+      ],
+      "lines": [
+        113,
+        124,
+        329,
+        352,
+        366
+      ]
+    },
+    {
+      "surface": "Livewire: PosSupplierPayments",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/PosSupplierPayments.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Account",
+        "Sale"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "invoice_number"
+      ],
+      "lines": [
+        70,
+        125,
+        147,
+        243,
+        346
+      ]
+    },
+    {
+      "surface": "Livewire: WithPaymentHandling",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/Traits/POS/WithPaymentHandling.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Sale",
+        "SalesDutyLog",
+        "SalesQueueMember"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "invoice_number"
+      ],
+      "lines": [
+        176,
+        233,
+        250
+      ]
+    },
+    {
+      "surface": "Blade View: backoffice.sales-invoices.print",
+      "surface_type": "blade_view",
+      "path": "resources/views/backoffice/sales-invoices/print.blade.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "SalesInvoice"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "invoice_number"
+      ],
+      "via": "app/Http/Controllers/BackOffice/SalesInvoicePrintController.php"
+    },
+    {
+      "surface": "Blade View: filament.components.sales-return-partial-form",
+      "surface_type": "blade_view",
+      "path": "resources/views/filament/components/sales-return-partial-form.blade.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Sale"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "invoice_number"
+      ],
+      "lines": [
+        13,
+        14,
+        18,
+        28
+      ],
+      "via": "app/Filament/Resources/SalesReturns/Pages/ListSalesReturns.php"
+    },
+    {
+      "surface": "Blade View: filament.pages.reports.accounts-payable-report",
+      "surface_type": "blade_view",
+      "path": "resources/views/filament/pages/reports/accounts-payable-report.blade.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Supplier"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "invoice_number"
+      ],
+      "via": "app/Filament/Pages/Reports/AccountsPayableReport.php"
+    },
+    {
+      "surface": "Blade View: filament.pages.reports.purchase-report",
+      "surface_type": "blade_view",
+      "path": "resources/views/filament/pages/reports/purchase-report.blade.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "PurchaseTransaction",
+        "Supplier"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "invoice_number"
+      ],
+      "via": "app/Filament/Pages/Reports/PurchaseReport.php"
+    }
+  ],
+  "test_evidence": [],
+  "checklist": [
+    {
+      "text": "**Sales Quotation (`SalesQuotationForm`):** Kunci `branch_id` ke `BranchHelper::getActiveBranchId()`, pastikan dropdown customer/item ter-scope ke cabang aktif.",
+      "done": false
+    },
+    {
+      "text": "**Sales Invoice (`SalesInvoiceForm`):** Kunci `branch_id` ke `BranchHelper::getActiveBranchId()` dan ubah validasi `invoice_number` menjadi `unique` per `branch_id`.",
+      "done": false
+    },
+    {
+      "text": "**Sales Return (`ListSalesReturns`):** Tambahkan verifikasi server-side `Sale::where('branch_id', BranchHelper::getActiveBranchId())->findOrFail($data['sale_id'])` saat submit retur.",
+      "done": false
+    },
+    {
+      "text": "**Action Pelunasan Piutang (`SettleCustomerReceivable`):** Verifikasi `$cashAccount->branch_id === $sale->branch_id` (atau resolve via `AccountHelper::resolveAccountForBranch`) sebelum posting jurnal pelunasan piutang.",
+      "done": false
+    },
+    {
+      "text": "**Composite Unique Constraint per Cabang:** Ubah unique global menjadi composite `(branch_id, ...)` untuk `sales.invoice_number`, `sales_invoices.invoice_number`, `sales_quotations.quotation_number`, dan `sales_returns.return_number`.",
+      "done": false
+    },
+    {
+      "text": "**Pemasangan Bertahap `BelongsToBranch`:** Pasang trait `BelongsToBranch` pada `Sale`, `SalesQuotation`, `SalesInvoice`, dan `SalesReturn`.",
+      "done": false
+    },
+    {
+      "text": "**Feature Test 2 Cabang (Cabang A vs Cabang B):** Lulus test otomatis untuk SQ, Sales Invoice (termasuk nomor invoice sama di 2 cabang), Sales Return server-side guard, dan `SettleCustomerReceivable` menolak akun COA cabang lain.",
+      "done": false
+    },
+    {
+      "text": "[Guardrail GR-AUTO-PRINT-TEMPLATE] Template Dokumen Cetak & PDF Wajib Ikut ReceiptSetting: Semua dokumen cetak/PDF (Struk POS, Invoice, Tagihan, Surat Penawaran / Sales Quotation, Kwitansi) wajib membaca konfigurasi header, footer, logo, info bank, dan kategori dari ReceiptSetting per branch_id — dilarang membuat template header/footer hardcode terpisah.",
+      "done": false
+    },
+    {
+      "text": "[Guardrail GR-ACCOUNTING-COA-DYNAMIC] Resolusi Akun COA Dinamis (Tanpa Hardcode Nama/ID Akun) & Jurnal Terisolasi Cabang: Dilarang keras lookup akun COA berdasarkan nama string mentah (Account::where('name', ...)) atau hardcode account_id angka. Wajib resolve akun per branch_id berurutan via: (1) FK/setting entitas (Branch/PaymentMethod/Product/Supplier/EnsureBranchCoaAccounts), (2) AccountHelper::findByCode($code, $branchId), atau (3) classification/account_subtype dengan is_header=false. Setiap jurnal wajib balanced (debit == credit), ter-scope branch_id, dan menghormati MonthlyClosing.",
+      "done": false
+    },
+    {
+      "text": "[Guardrail GR-AUTO-MULTI-BRANCH] Isolasi Ketat Multi-Cabang (Query, Dropdown, Setting & Cache): Setiap query daftar, dropdown pilihan produk/kategori/tier (termasuk PO, Pembelian, Transfer, & POS), validasi unique/exists, cache key, dan provisioning cabang baru wajib ter-scope ke branch_id cabang aktif/terpilih. Wajib sertakan test 2 cabang (Cabang A vs Cabang B).",
+      "done": false
+    }
+  ],
+  "revisions": []
+}

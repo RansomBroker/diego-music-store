@@ -88,6 +88,7 @@
         :technicians="$this->technicians"
         :saleCategories="$this->saleCategories"
         :editingSaleId="$editingSaleId"
+        :operationalMode="$operationalMode"
         :sourceSalesQuotationId="$sourceSalesQuotationId"
         :sourceSalesQuotationNumber="$sourceSalesQuotationNumber"
         :sourceProspectName="$sourceProspectName"
@@ -123,6 +124,9 @@
             :censor-prices="$this->shouldCensorPrices"
         />
     @endif
+
+    <!-- Checkout PIN/OTP & Operational Confirmation Modal -->
+    @include('filament.pages.pos.components.checkout-otp-modal')
 
     <!-- Create Customer Modal -->
     @if ($showCreateCustomerModal)

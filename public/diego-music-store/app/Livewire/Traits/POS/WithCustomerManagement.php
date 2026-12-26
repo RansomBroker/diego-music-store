@@ -78,6 +78,7 @@ trait WithCustomerManagement
         $this->newCustomerPricingTierId = $this->getDefaultRetailPricingTierId();
         $this->newCustomerSaleCategoryId = $this->saleCategories->firstWhere('name', $this->saleCategory)?->id;
         $this->newCustomerIsLoyaltyMember = true;
+        $this->resetValidation();
         
         $this->showCreateCustomerModal = true;
     }
@@ -86,9 +87,23 @@ trait WithCustomerManagement
     {
         abort_unless(PermissionHelper::can(Auth::user(), 'fo.customers.create'), 403);
         $branchId = $this->selectedBranchId ? (int) $this->selectedBranchId : null;
+
+        // Normalize empty strings to null so MySQL UNIQUE(phone) and nullable FK integers behave cleanly
+        $this->newCustomerName = trim((string) $this->newCustomerName);
+        $this->newCustomerPhone = trim((string) $this->newCustomerPhone) !== '' ? trim((string) $this->newCustomerPhone) : null;
+        $this->newCustomerEmail = trim((string) $this->newCustomerEmail) !== '' ? trim((string) $this->newCustomerEmail) : null;
+        $this->newCustomerAddress = trim((string) $this->newCustomerAddress) !== '' ? trim((string) $this->newCustomerAddress) : null;
+        $this->newCustomerPricingTierId = filled($this->newCustomerPricingTierId) ? (int) $this->newCustomerPricingTierId : null;
+        $this->newCustomerSaleCategoryId = filled($this->newCustomerSaleCategoryId) ? (int) $this->newCustomerSaleCategoryId : null;
+
         $this->validate([
             'newCustomerName' => 'required|string|max:255',
-            'newCustomerPhone' => 'nullable|string|max:255',
+            'newCustomerPhone' => [
+                'nullable',
+                'string',
+                'max:255',
+                Rule::unique('customers', 'phone'),
+            ],
             'newCustomerEmail' => 'nullable|email|max:255',
             'newCustomerAddress' => 'nullable|string|max:1000',
             'newCustomerPricingTierId' => [
@@ -101,6 +116,7 @@ trait WithCustomerManagement
             ],
         ], [
             'newCustomerName.required' => 'Nama pelanggan wajib diisi.',
+            'newCustomerPhone.unique' => 'Nomor telepon sudah terdaftar untuk pelanggan lain.',
             'newCustomerEmail.email' => 'Format email tidak valid.',
         ]);
 
@@ -110,7 +126,7 @@ trait WithCustomerManagement
             'email' => $this->newCustomerEmail,
             'address' => $this->newCustomerAddress,
             'pricing_tier_id' => $this->newCustomerPricingTierId,
-            'sale_category_id' => $this->newCustomerSaleCategoryId ?: null,
+            'sale_category_id' => $this->newCustomerSaleCategoryId,
             'is_loyalty_member' => true,
             'loyalty_points' => 0,
         ]);

@@ -300,6 +300,9 @@ class UpdateProduct
             'discount_type' => $payload['discount_type'] ?? ($existing?->discount_type ?? $variant->discount_type ?: 'fixed'),
             'tax_value' => (float) ($payload['tax_value'] ?? ($existing?->tax_value ?? $variant->tax_value ?? 0)),
             'tax_type' => $payload['tax_type'] ?? ($existing?->tax_type ?? $variant->tax_type ?: 'percent'),
+            'allow_manual_discount' => array_key_exists('allow_manual_discount', $payload)
+                ? (bool) $payload['allow_manual_discount']
+                : ($existing ? (bool) ($existing->allow_manual_discount ?? true) : true),
         ];
 
         if (array_key_exists('cost_price', $payload)) {

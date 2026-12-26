@@ -1,0 +1,556 @@
+{
+  "id": "TASK-039",
+  "affected_pages": [
+    {
+      "surface": "Contract (Resolusi Akun COA Dinamis (Tanpa Hardcode Nama/ID Akun) & Jurnal Terisolasi Cabang): EnsureBranchCoaAccounts",
+      "surface_type": "domain_contract",
+      "path": "app/Actions/Branch/EnsureBranchCoaAccounts.php",
+      "stack": "guardrail",
+      "confidence": "high",
+      "match_level": "domain_contract",
+      "matched_entities": [],
+      "access_types": [
+        "CONTRACT_REQUIRED"
+      ],
+      "pinned": true,
+      "via": "GR-ACCOUNTING-COA-DYNAMIC"
+    },
+    {
+      "surface": "Contract (Resolusi Akun COA Dinamis (Tanpa Hardcode Nama/ID Akun) & Jurnal Terisolasi Cabang): AccountHelper",
+      "surface_type": "domain_contract",
+      "path": "app/Helpers/AccountHelper.php",
+      "stack": "guardrail",
+      "confidence": "high",
+      "match_level": "domain_contract",
+      "matched_entities": [],
+      "access_types": [
+        "CONTRACT_REQUIRED"
+      ],
+      "pinned": true,
+      "via": "GR-ACCOUNTING-COA-DYNAMIC"
+    },
+    {
+      "surface": "Contract (Resolusi Akun COA Dinamis (Tanpa Hardcode Nama/ID Akun) & Jurnal Terisolasi Cabang): Account",
+      "surface_type": "domain_contract",
+      "path": "app/Models/Account.php",
+      "stack": "guardrail",
+      "confidence": "high",
+      "match_level": "domain_contract",
+      "matched_entities": [],
+      "access_types": [
+        "CONTRACT_REQUIRED"
+      ],
+      "pinned": true,
+      "via": "GR-ACCOUNTING-COA-DYNAMIC"
+    },
+    {
+      "surface": "Filament Resource: PurchaseOrderForm",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/PurchaseOrders/Schemas/PurchaseOrderForm.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "ProductBranchStock"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_product_name",
+        "branch_sku"
+      ],
+      "lines": [
+        326
+      ]
+    },
+    {
+      "surface": "Filament Resource: PurchaseTransactionForm",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/PurchaseTransactions/Schemas/PurchaseTransactionForm.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "ProductBranchStock"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_product_name",
+        "branch_sku"
+      ],
+      "lines": [
+        428
+      ]
+    },
+    {
+      "surface": "Filament Resource: StockTransferResource",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/StockTransferResource.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "ProductBranchStock",
+        "StockTransfer"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "approved_at",
+        "branch_product_name",
+        "branch_sku",
+        "cancelled_at",
+        "completed_at",
+        "description",
+        "from_branch_id",
+        "in_transit_at"
+      ],
+      "lines": [
+        56,
+        75,
+        167,
+        364,
+        368
+      ]
+    },
+    {
+      "surface": "Export/Report: GenerateStockTransferDeliveryNotePdf",
+      "surface_type": "export_report",
+      "path": "app/Actions/StockTransfer/GenerateStockTransferDeliveryNotePdf.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "ProductBranchStock",
+        "StockTransfer"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_product_name",
+        "branch_sku",
+        "from_branch_id",
+        "sj_driver_name",
+        "sj_manager_name",
+        "sj_receiver_name",
+        "sj_warehouse_name",
+        "transfer_number"
+      ],
+      "lines": [
+        3,
+        14,
+        18,
+        45,
+        83
+      ]
+    },
+    {
+      "surface": "Action/Service: CreateProduct",
+      "surface_type": "action_service",
+      "path": "app/Actions/Product/CreateProduct.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "ProductBranchStock"
+      ],
+      "access_types": [
+        "WRITES"
+      ],
+      "matched_fields": [
+        "branch_product_name",
+        "branch_sku"
+      ],
+      "lines": [
+        161
+      ]
+    },
+    {
+      "surface": "Action/Service: DuplicateProduct",
+      "surface_type": "action_service",
+      "path": "app/Actions/Product/DuplicateProduct.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "ProductBranchStock"
+      ],
+      "access_types": [
+        "READS",
+        "WRITES"
+      ],
+      "matched_fields": [
+        "branch_product_name",
+        "branch_sku"
+      ],
+      "lines": [
+        52,
+        65,
+        69
+      ]
+    },
+    {
+      "surface": "Action/Service: ImportProducts",
+      "surface_type": "action_service",
+      "path": "app/Actions/Product/ImportProducts.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "ProductBranchStock"
+      ],
+      "access_types": [
+        "READS",
+        "WRITES"
+      ],
+      "matched_fields": [
+        "branch_product_name",
+        "branch_sku"
+      ],
+      "lines": [
+        496,
+        550,
+        563,
+        649,
+        662
+      ]
+    },
+    {
+      "surface": "Action/Service: RestoreBranchPricesFromExcel",
+      "surface_type": "action_service",
+      "path": "app/Actions/Product/RestoreBranchPricesFromExcel.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "ProductBranchStock"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_product_name",
+        "branch_sku"
+      ],
+      "lines": [
+        76,
+        227,
+        343,
+        344,
+        345
+      ]
+    },
+    {
+      "surface": "Action/Service: AnalyzeStockTransferItemSkuConflict",
+      "surface_type": "action_service",
+      "path": "app/Actions/StockTransfer/AnalyzeStockTransferItemSkuConflict.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "ProductBranchStock",
+        "StockTransfer",
+        "StockTransferItem"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_product_name",
+        "branch_sku",
+        "description",
+        "from_branch_id",
+        "product_variant_id",
+        "to_branch_id"
+      ],
+      "lines": [
+        3,
+        17,
+        26,
+        36,
+        47
+      ]
+    },
+    {
+      "surface": "Action/Service: ResolveStockTransferSkuConflict",
+      "surface_type": "action_service",
+      "path": "app/Actions/StockTransfer/ResolveStockTransferSkuConflict.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "ProductBranchStock",
+        "StockTransfer",
+        "StockTransferItem"
+      ],
+      "access_types": [
+        "READS",
+        "WRITES"
+      ],
+      "matched_fields": [
+        "branch_product_name",
+        "branch_sku",
+        "from_branch_id",
+        "resolved_branch_sku",
+        "sku_resolution_action",
+        "sku_rule_detected",
+        "to_branch_id"
+      ],
+      "lines": [
+        3,
+        29,
+        44,
+        53,
+        93
+      ]
+    },
+    {
+      "surface": "Filament Resource: FocusProductResource",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/FocusProductResource.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "ProductBranchStock"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "hpp",
+        "product_variant_id",
+        "stock"
+      ],
+      "lines": [
+        86,
+        300
+      ]
+    },
+    {
+      "surface": "Filament Resource: StockOpnameForm",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/StockOpnames/Schemas/StockOpnameForm.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "ProductBranchStock"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "product_variant_id",
+        "stock"
+      ],
+      "lines": [
+        110
+      ]
+    },
+    {
+      "surface": "Filament Page: CreateStockTransfer",
+      "surface_type": "filament_page",
+      "path": "app/Filament/Resources/StockTransferResource/Pages/CreateStockTransfer.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "StockTransfer"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "qty",
+        "total_cost",
+        "total_qty"
+      ],
+      "lines": [
+        16
+      ]
+    },
+    {
+      "surface": "Filament Page: ListStockTransfers",
+      "surface_type": "filament_page",
+      "path": "app/Filament/Resources/StockTransferResource/Pages/ListStockTransfers.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "StockTransfer"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "qty",
+        "total_cost",
+        "total_qty"
+      ],
+      "lines": [
+        23,
+        30
+      ]
+    },
+    {
+      "surface": "Livewire: PosBranchPerformance",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/PosBranchPerformance.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "ProductBranchStock"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "hpp",
+        "stock"
+      ],
+      "lines": [
+        101,
+        158
+      ]
+    },
+    {
+      "surface": "Livewire: PosCustomerDeposits",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/PosCustomerDeposits.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "ProductBranchStock"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "stock"
+      ],
+      "lines": [
+        373
+      ]
+    },
+    {
+      "surface": "Livewire: PosNotificationDrawer",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/PosNotificationDrawer.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "StockTransfer"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "status",
+        "to_branch_id",
+        "transfer_number"
+      ],
+      "lines": [
+        68,
+        95
+      ]
+    }
+  ],
+  "test_evidence": [
+    {
+      "changed_files": [
+        "public/diego-music-store/app/Actions/StockTransfer/CompleteStockTransfer.php",
+        "public/diego-music-store/app/Actions/StockTransfer/ResolveStockTransferSkuConflict.php",
+        "public/diego-music-store/app/Actions/StockTransfer/AnalyzeStockTransferItemSkuConflict.php",
+        "public/diego-music-store/tests/Feature/StockTransferReceiveAndSkuResolutionTest.php"
+      ],
+      "test_summary": "StockTransferReceiveAndSkuResolutionTest: 4 passed (0 failed). Verified StockTransferModalAndEditDeleteTest & StockTransferDeliveryNotePdfTest passed; 3 legacy tests in StockTransferTest & InterBranchStockTransferDualJournalTest fail due to pre-existing schema/route changes unrelated to this fix.",
+      "impact_verified": [
+        {
+          "path": "public/diego-music-store/app/Filament/Resources/StockTransferResource.php",
+          "verified": true
+        },
+        {
+          "path": "public/diego-music-store/app/Filament/Resources/StockTransferResource/Pages/ViewStockTransfer.php",
+          "verified": true
+        }
+      ],
+      "submitted_at": "2026-12-12T04:36:44.537256+00:00"
+    },
+    {
+      "changed_files": [
+        ".cgc/uat/TASK-039.mjs"
+      ],
+      "test_summary": "[Business-Flow UAT TASK-039] FAILED: 2/3 steps (43.7s) | Videos: 1 file(s) | Screenshots: 1 file(s)",
+      "impact_verified": [
+        {
+          "path": ".cgc/uat-evidence/TASK-039-recording.webm",
+          "verified": false,
+          "note": "[Video] Rekaman Video UAT TASK-039"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-039-01-modal-terima-real-13-items.png",
+          "verified": false,
+          "note": "1. Modal Terima Barang TRF-202612-00003 (13 item): bebas false-positive Rule 5"
+        }
+      ],
+      "submitted_at": "2026-12-12T04:44:48.583954+00:00"
+    },
+    {
+      "changed_files": [
+        ".cgc/uat/TASK-039.mjs"
+      ],
+      "test_summary": "[Business-Flow UAT TASK-039] PASSED: 5/5 steps (41.71s) | COA/DB Checks: 1/1 passed | Kept for manual check (1): TRF-202612-00003 (DIEGO MUSIC STORE PONTIANAK -> SOFT GUITAR STORE) | Videos: 1 file(s) | Screenshots: 2 file(s)",
+      "impact_verified": [
+        {
+          "path": ".cgc/uat-evidence/TASK-039-recording.webm",
+          "verified": true,
+          "note": "[Video] Rekaman Video UAT TASK-039"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-039-01-modal-terima-real-13-items.png",
+          "verified": true,
+          "note": "1. Modal Terima Barang TRF-202612-00003 (13 item): bebas false-positive Rule 5"
+        },
+        {
+          "path": ".cgc/uat-evidence/TASK-039-02-trf-completed.png",
+          "verified": true,
+          "note": "2. Daftar Transfer BO: TRF-202612-00003 berhasil COMPLETED tanpa error"
+        }
+      ],
+      "submitted_at": "2026-12-12T04:45:51.690588+00:00"
+    }
+  ],
+  "checklist": [
+    {
+      "text": "[Guardrail GR-AUTO-MULTI-BRANCH] Isolasi Ketat Multi-Cabang (Query, Dropdown, Setting & Cache): Setiap query daftar, dropdown pilihan produk/kategori/tier (termasuk PO, Pembelian, Transfer, & POS), validasi unique/exists, cache key, dan provisioning cabang baru wajib ter-scope ke branch_id cabang aktif/terpilih. Wajib sertakan test 2 cabang (Cabang A vs Cabang B).",
+      "done": true
+    },
+    {
+      "text": "[Guardrail GR-ACCOUNTING-COA-DYNAMIC] Resolusi Akun COA Dinamis (Tanpa Hardcode Nama/ID Akun) & Jurnal Terisolasi Cabang: Dilarang keras lookup akun COA berdasarkan nama string mentah (Account::where('name', ...)) atau hardcode account_id angka. Wajib resolve akun per branch_id berurutan via: (1) FK/setting entitas (Branch/PaymentMethod/Product/Supplier/EnsureBranchCoaAccounts), (2) AccountHelper::findByCode($code, $branchId), atau (3) classification/account_subtype dengan is_header=false. Setiap jurnal wajib balanced (debit == credit), ter-scope branch_id, dan menghormati MonthlyClosing.",
+      "done": true
+    },
+    {
+      "text": "[Guardrail GR-AUTO-BRANCH-PRICING] Harga Jual, Harga Beli & HPP Produk Wajib Per Cabang: Dilarang membaca/menulis harga utama langsung dari kolom global product_variants (price/cost_price/hpp) untuk shared SKU. Wajib gunakan ProductVariant::getBranchPricing($branchId), priceForBranch($branchId), costPriceForBranch($branchId), dan hppForBranch($branchId).",
+      "done": true
+    }
+  ],
+  "revisions": []
+}

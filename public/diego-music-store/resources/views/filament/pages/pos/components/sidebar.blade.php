@@ -37,6 +37,7 @@
     $isDailyCash       = request()->is('pos/daily-cash*');
     $isCustomerPayments = request()->is('pos/customer-payments*');
     $isServiceManagement = request()->is('pos/service-management*');
+    $isOperationalReport = request()->routeIs('pos.reports.operational');
     $isEmployees       = request()->is('pos/employees*');
     $isEmployeeTasks   = request()->is('pos/employee-tasks*');
     $isAttendances     = request()->is('pos/attendances*');
@@ -49,7 +50,7 @@
     $isKpi             = request()->is('pos/kpi-performance*');
     $isPayroll         = request()->is('pos/payroll*');
     $isReports         = request()->is('pos/reports*');
-    $isInputData       = request()->is('pos/customers*') || request()->is('pos/users*') || request()->is('pos/units*') || request()->is('pos/customer-labels*') || request()->is('pos/sale-categories*') || request()->is('pos/payment-methods*') || request()->is('pos/vouchers*');
+    $isInputData       = request()->is('pos/customers*') || request()->is('pos/users*') || request()->is('pos/units*') || request()->is('pos/customer-labels*') || request()->is('pos/sale-categories*') || request()->is('pos/operational-types*') || request()->is('pos/payment-methods*') || request()->is('pos/vouchers*');
     $isUtility         = request()->is('pos/privileges*') || request()->is('pos/store-profile*') || request()->is('pos/receipt-settings*') || request()->is('pos/barcode-print*') || request()->is('pos/branches*') || request()->is('pos/branch-performance*') || request()->is('pos/whatsapp-settings*');
 
     // Granular Front Office permissions (allow-list)
@@ -65,7 +66,8 @@
     $canMenuDailyCash        = \App\Helpers\PermissionHelper::canAccessFrontofficeFeature($navUser, 'fo.daily_cash.view');
     $canMenuCustomerPayments = \App\Helpers\PermissionHelper::canAccessFrontofficeFeature($navUser, 'fo.customer_payments.view');
     $canMenuService          = \App\Helpers\PermissionHelper::canAccessFrontofficeFeature($navUser, 'fo.service.view');
-    $hasOperationalSection   = $canMenuDailyCash || $canMenuCustomerPayments || $canMenuService;
+    $canReportOperational    = \App\Helpers\PermissionHelper::canAccessFrontofficeFeature($navUser, 'fo.reports.operational');
+    $hasOperationalSection   = $canMenuDailyCash || $canMenuCustomerPayments || $canMenuService || $canReportOperational;
 
     $canMenuEmployees        = \App\Helpers\PermissionHelper::canAccessFrontofficeFeature($navUser, 'fo.employees.view');
     $canMenuEmployeeTasks    = \App\Helpers\PermissionHelper::canAccessFrontofficeFeature($navUser, 'fo.employee_tasks.view');
@@ -86,16 +88,17 @@
     $canReportArSettlement   = \App\Helpers\PermissionHelper::canAccessFrontofficeFeature($navUser, 'fo.reports.ar_settlement');
     $canReportDailyCash      = \App\Helpers\PermissionHelper::canAccessFrontofficeFeature($navUser, 'fo.reports.daily_cash');
     $canReportStockPrices    = \App\Helpers\PermissionHelper::canAccessFrontofficeFeature($navUser, 'fo.reports.stock_prices');
-    $hasReportsGroup         = $canReportSales || $canReportSalesQueue || $canReportArAging || $canReportArSettlement || $canReportDailyCash || $canReportStockPrices;
+    $hasReportsGroup         = $canReportSales || $canReportOperational || $canReportSalesQueue || $canReportArAging || $canReportArSettlement || $canReportDailyCash || $canReportStockPrices;
 
     $canMenuCustomers        = \App\Helpers\PermissionHelper::canAccessFrontofficeFeature($navUser, 'fo.customers.view');
     $canMenuCustomerLabels   = \App\Helpers\PermissionHelper::canAccessFrontofficeFeature($navUser, 'fo.customer_labels.view');
     $canMenuUsers            = \App\Helpers\PermissionHelper::canAccessFrontofficeFeature($navUser, 'fo.users.view');
     $canMenuUnits            = \App\Helpers\PermissionHelper::canAccessFrontofficeFeature($navUser, 'fo.units.view');
     $canMenuSaleCategories   = \App\Helpers\PermissionHelper::canAccessFrontofficeFeature($navUser, 'fo.sale_categories.view');
+    $canMenuOperationalTypes = \App\Helpers\PermissionHelper::canAccessFrontofficeFeature($navUser, 'fo.operational_types.view');
     $canMenuPaymentMethods   = \App\Helpers\PermissionHelper::canAccessFrontofficeFeature($navUser, 'fo.payment_methods.view');
     $canMenuVouchers         = \App\Helpers\PermissionHelper::canAccessFrontofficeFeature($navUser, 'fo.vouchers.view');
-    $hasMasterGroup          = $canMenuCustomers || $canMenuCustomerLabels || $canMenuUsers || $canMenuUnits || $canMenuSaleCategories || $canMenuPaymentMethods || $canMenuVouchers;
+    $hasMasterGroup          = $canMenuCustomers || $canMenuCustomerLabels || $canMenuUsers || $canMenuUnits || $canMenuSaleCategories || $canMenuOperationalTypes || $canMenuPaymentMethods || $canMenuVouchers;
 
     $canMenuPrivileges       = \App\Helpers\PermissionHelper::canAccessFrontofficeFeature($navUser, 'fo.privileges.view');
     $canMenuStoreProfile     = \App\Helpers\PermissionHelper::canAccessFrontofficeFeature($navUser, 'fo.store_profile.view');
@@ -454,6 +457,18 @@
                     <span x-show="!isCompact" class="truncate font-semibold">Service</span>
                 </a>
                 @endif
+
+                @if($canReportOperational)
+                <!-- Manajemen Operasional -->
+                <a href="{{ route('pos.reports.operational') }}"
+                   @click="if (window.innerWidth < 768) closeMobile()"
+                   class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm transition-colors {{ $isOperationalReport ? 'bg-primary/10 dark:bg-blue-950/60 text-primary dark:text-blue-400 font-extrabold border-l-4 border-primary dark:border-blue-400 shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white font-semibold' }}"
+                   :class="isCompact ? 'justify-center px-0' : ''"
+                   :title="isCompact ? 'Manajemen Operasional' : ''">
+                    <i class="ph-bold ph-briefcase text-xl flex-shrink-0 {{ $isOperationalReport ? 'text-primary dark:text-blue-400' : 'text-slate-400 dark:text-slate-500' }}"></i>
+                    <span x-show="!isCompact" class="truncate font-semibold">Manajemen Operasional</span>
+                </a>
+                @endif
             </div>
             @endif
 
@@ -630,6 +645,13 @@
                             Laporan Penjualan
                         </a>
                         @endif
+                        @if($canReportOperational)
+                        <a href="{{ route('pos.reports.operational') }}"
+                           @click="if (window.innerWidth < 768) closeMobile()"
+                           class="block py-2 px-3 rounded-xl transition-colors {{ request()->routeIs('pos.reports.operational') ? 'text-primary dark:text-blue-400 font-bold bg-primary-light/50 dark:bg-blue-950/50' : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white font-medium hover:bg-slate-100/80 dark:hover:bg-slate-800/80' }}">
+                            Laporan Manajemen Operasional
+                        </a>
+                        @endif
                         @if($canReportSalesQueue)
                         <a href="{{ route('pos.reports.sales-queue') }}"
                            @click="if (window.innerWidth < 768) closeMobile()"
@@ -720,6 +742,13 @@
                            @click="if (window.innerWidth < 768) closeMobile()"
                            class="block py-2 px-3 rounded-xl transition-colors {{ request()->routeIs('pos.sale-categories') ? 'text-primary dark:text-blue-400 font-bold bg-primary-light/50 dark:bg-blue-950/50' : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white font-medium hover:bg-slate-100/80 dark:hover:bg-slate-800/80' }}">
                             Kategori Penjualan
+                        </a>
+                        @endif
+                        @if($canMenuOperationalTypes)
+                        <a href="{{ route('pos.operational-types') }}"
+                           @click="if (window.innerWidth < 768) closeMobile()"
+                           class="block py-2 px-3 rounded-xl transition-colors {{ request()->routeIs('pos.operational-types') ? 'text-primary dark:text-blue-400 font-bold bg-primary-light/50 dark:bg-blue-950/50' : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white font-medium hover:bg-slate-100/80 dark:hover:bg-slate-800/80' }}">
+                            Jenis Operasional
                         </a>
                         @endif
                         @if($canMenuPaymentMethods)

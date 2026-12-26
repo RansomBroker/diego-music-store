@@ -22,6 +22,9 @@ class ReportHelper
      */
     private static function applySalesFilters($query, array $filters = []): void
     {
+        if (empty($filters['includeOperationalOnly'])) {
+            $query->where('is_operational_only', false);
+        }
         if (!empty($filters['dateFrom'])) {
             $query->whereDate('invoice_date', '>=', $filters['dateFrom']);
         }
@@ -154,9 +157,13 @@ class ReportHelper
         $grandTotal = $nonCensoredSales->sum('grand_total');
 
         // Use recorded FIFO COGS snapshot when available, falling back to branch HPP for legacy/service items
+        // Operational items are excluded from sales COGS (booked as operational stock expense).
         $totalCOGS = 0;
         foreach ($nonCensoredSales as $sale) {
             foreach ($sale->items as $item) {
+                if ($item->isOperational()) {
+                    continue;
+                }
                 $variant = $item->variant;
                 if ((int) ($item->cogs_total ?? 0) > 0) {
                     $totalCOGS += (int) $item->cogs_total;
@@ -581,6 +588,8 @@ class ReportHelper
                     'subtotal'         => $subtotal,
                     'grand_total'      => floatval($sale->grand_total),
                     'notes'            => $item->notes ?: ($sale->notes ?? '-'),
+                    'operational_type' => $item->operational_type,
+                    'operational_type_label' => $item->operational_type_label,
                     'is_first_item'    => ($idx === 0),
                     'rowspan'          => $itemCount,
                     'is_censored'      => $isSaleCensored,
@@ -762,6 +771,7 @@ class ReportHelper
             $query->whereHas('variant', fn($vq) => $vq->where('product_id', $filters['productId']));
         }
 
+        $query->whereNull('operational_type');
         $query->whereHas('sale', function ($sq) use ($filters) {
             $sq->where('status', 'completed');
             static::applySalesFilters($sq, $filters);
@@ -819,6 +829,135 @@ class ReportHelper
             'total_products'     => count($items),
             'grand_total_qty'    => $grandTotalQty,
             'grand_total_revenue'=> $grandTotalRevenue,
+        ];
+    }
+
+    /**
+     * Get Laporan Manajemen Operasional (items marked Operasional Toko, Complimentary, or CSR).
+     * Includes both 100% operational transactions and operational items inside mixed transactions.
+     */
+    public static function getOperationalReport(array $filters = []): array
+    {
+        $query = Sale::with([
+            'branch',
+            'customer',
+            'creator',
+            'salesRep',
+            'items' => function ($iq) use ($filters) {
+                $iq->whereNotNull('operational_type')
+                    ->when(! empty($filters['operationalType']), fn ($q) => $q->where('operational_type', $filters['operationalType']))
+                    ->with(['variant.product', 'salesRep']);
+            },
+        ])
+            ->where('status', '!=', 'cancelled')
+            ->whereHas('items', function ($iq) use ($filters) {
+                $iq->whereNotNull('operational_type')
+                    ->when(! empty($filters['operationalType']), fn ($q) => $q->where('operational_type', $filters['operationalType']));
+            });
+
+        if (! empty($filters['dateFrom'])) {
+            $query->whereDate('invoice_date', '>=', $filters['dateFrom']);
+        }
+        if (! empty($filters['dateTo'])) {
+            $query->whereDate('invoice_date', '<=', $filters['dateTo']);
+        }
+        if (! empty($filters['branchId'])) {
+            $query->where('branch_id', (int) $filters['branchId']);
+        } elseif (! empty($filters['branchIds']) && is_array($filters['branchIds'])) {
+            $query->whereIn('branch_id', array_map('intval', $filters['branchIds']));
+        }
+        if (! empty($filters['search'])) {
+            $s = '%' . trim((string) $filters['search']) . '%';
+            $query->where(function ($q) use ($s) {
+                $q->where('invoice_number', 'like', $s)
+                    ->orWhere('notes', 'like', $s)
+                    ->orWhere('operational_purpose', 'like', $s)
+                    ->orWhere('operational_recipient', 'like', $s)
+                    ->orWhereHas('customer', fn ($cq) => $cq->where('name', 'like', $s))
+                    ->orWhereHas('items.variant', fn ($vq) => $vq->where('name', 'like', $s)->orWhere('sku', 'like', $s))
+                    ->orWhereHas('items.variant.product', fn ($pq) => $pq->where('name', 'like', $s));
+            });
+        }
+
+        $sortDir = (($filters['sortOrder'] ?? 'newest') === 'oldest') ? 'asc' : 'desc';
+        $sales = $query->orderBy('invoice_date', $sortDir)->orderBy('id', $sortDir)->get();
+
+        $rows = [];
+        $totalQty = 0;
+        $totalNominal = 0;
+        $byType = [];
+        if (! empty($filters['branchId'])) {
+            foreach (\App\Models\OperationalType::getCachedForBranch((int) $filters['branchId'], false) as $ot) {
+                $byType[(string) $ot->code] = ['label' => (string) $ot->name, 'qty' => 0, 'nominal' => 0];
+            }
+        } elseif (! empty($filters['branchIds']) && is_array($filters['branchIds'])) {
+            foreach (array_map('intval', $filters['branchIds']) as $bid) {
+                foreach (\App\Models\OperationalType::getCachedForBranch($bid, false) as $ot) {
+                    $code = (string) $ot->code;
+                    if (! isset($byType[$code])) {
+                        $byType[$code] = ['label' => (string) $ot->name, 'qty' => 0, 'nominal' => 0];
+                    }
+                }
+            }
+        }
+
+        foreach ($sales as $sale) {
+            $opItems = $sale->items;
+            $itemCount = $opItems->count();
+            $saleNominalTotal = $opItems->sum(fn (SaleItem $it) => (int) $it->unit_price * (int) $it->quantity);
+
+            foreach ($opItems as $idx => $item) {
+                $variant = $item->variant;
+                $productName = $variant?->product?->name ?? 'Barang';
+                if ($variant && ! empty($variant->name)) {
+                    $productName .= ' (' . $variant->name . ')';
+                }
+                $qty = (int) $item->quantity;
+                $unitPrice = (int) $item->unit_price;
+                $nominal = $unitPrice * $qty;
+                $opType = (string) $item->operational_type;
+                $opLabel = $item->operational_type_label ?? $opType;
+
+                $totalQty += $qty;
+                $totalNominal += $nominal;
+                if (! isset($byType[$opType])) {
+                    $byType[$opType] = ['label' => $opLabel, 'qty' => 0, 'nominal' => 0];
+                }
+                $byType[$opType]['qty'] += $qty;
+                $byType[$opType]['nominal'] += $nominal;
+
+                $rows[] = [
+                    'sale_id' => $sale->id,
+                    'invoice_number' => $sale->invoice_number,
+                    'invoice_date' => $sale->invoice_date?->format('d/m/Y') ?? '-',
+                    'invoice_time' => $sale->created_at?->format('H:i') ?? '',
+                    'branch_name' => $sale->branch?->name ?? '-',
+                    'customer_name' => $sale->customer?->name ?? 'Umum / Internal',
+                    'cashier_name' => $sale->creator?->name ?? '-',
+                    'is_operational_only' => (bool) $sale->is_operational_only,
+                    'sku' => $variant?->sku ?? '-',
+                    'product_name' => $productName,
+                    'operational_type' => $opType,
+                    'operational_type_label' => $item->operational_type_label ?? $opType,
+                    'quantity' => $qty,
+                    'unit_price' => $unitPrice,
+                    'nominal_total' => $nominal,
+                    'sale_nominal_total' => (int) $saleNominalTotal,
+                    'operational_purpose' => $sale->operational_purpose,
+                    'operational_recipient' => $sale->operational_recipient,
+                    'notes' => $item->notes ?: ($sale->notes ?: '-'),
+                    'is_first_item' => $idx === 0,
+                    'rowspan' => $itemCount,
+                ];
+            }
+        }
+
+        return [
+            'items' => $rows,
+            'total_transactions' => $sales->count(),
+            'total_qty' => $totalQty,
+            'total_nominal' => $totalNominal,
+            'by_type' => $byType,
         ];
     }
 }

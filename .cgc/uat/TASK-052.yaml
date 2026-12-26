@@ -1,0 +1,40 @@
+task_id: TASK-052
+title: 'UAT TASK-052 (Video Lengkap + Produk Asli): Manajemen Stok Operasional FO,
+  PIN/OTP POS & Kontrol Diskon Manual'
+summary: Rekaman 1 video menyeluruh (Back Office → POS 100% Operasional → POS Mix
+  → OTP Non-Owner → Laporan Penjualan → Manajemen Operasional → Invoice Operasional
+  HTML/PDF) memakai produk fisik asli dengan restore otomatis 100%.
+script_file: .cgc/uat/TASK-052.mjs
+command: ''
+cwd: ''
+base_url: http://diego.localhost
+retention_policy: cleanup_all
+flow_steps:
+- 'Scene 1: Back Office Dashboard (widget OTP 6 digit) & menu Produk (nonaktifkan
+  toggle Diskon Manual POS untuk Produk Asli A)'
+- 'Scene 2: POS — tambah Produk Asli A (lihat kolom diskon Terkunci & dropdown Pilih
+  Operasional tepat di sebelah nama produk), pilih Operasional Toko, klik Konfirmasi
+  Operasional & Simpan Operasional (Owner bypass)'
+- 'Scene 3: POS — transaksi Mix (Produk Asli B reguler + Produk Asli A Complimentary),
+  bayar Tunai Uang Pas & simpan'
+- 'Scene 4: Verifikasi PIN/OTP non-owner (ditolak tanpa OTP, lolos & tercatat audit
+  log dengan OTP aktif Backoffice)'
+- 'Scene 5: Laporan Penjualan — pastikan transaksi 100% Operasional tidak muncul,
+  transaksi Mix muncul dengan badge Complimentary & Rp 0'
+- 'Scene 6: Klik menu sidebar Manajemen Operasional (5 kolom KPI di atas tabel+filter
+  terintegrasi), buka Cetak HTML & verifikasi PDF Invoice Operasional, serta cek isolasi
+  Cabang B'
+coa_checks:
+- Menggunakan 2 produk fisik asli aktif (tanpa produk dummy) dengan snapshot & restore
+  penuh di finally
+- Toggle allow_manual_discount terisolasi per branch_id (Cabang A diubah OFF saat
+  UAT lalu dipulihkan ke nilai awal; Cabang B tidak berubah)
+- 'Transaksi 100% Operasional (Owner bypass): grand_total=0, stok FIFO terpotong,
+  jurnal debit 611901001 BEBAN OPERASIONAL STOK dan TIDAK mendebit 511501001 HPP'
+- 'Transaksi Mix (Penjualan + Complimentary): grand_total hanya dari produk reguler,
+  jurnal COGS terpisah antara 511501001 dan 611901001'
+- Non-owner wajib OTP 6 digit Backoffice untuk Operasional & Diskon 100% (ditolak
+  tanpa OTP, lolos dengan OTP valid & tercatat di pos_action_otp_logs)
+- Cleanup aman via DeletePOSSale sehingga stok & setting produk asli kembali 100%
+  seperti semula
+updated_at: '2026-12-24T14:53:08.530867+00:00'

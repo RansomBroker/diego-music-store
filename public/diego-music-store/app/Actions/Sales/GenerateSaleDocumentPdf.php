@@ -115,6 +115,43 @@ class GenerateSaleDocumentPdf
         return $this->streamPdf($pdf, "{$prefix}-{$safeInvoice}.pdf");
     }
 
+    public function executeOperationalForSale(Sale $sale): Response
+    {
+        $sale->loadMissing([
+            'branch',
+            'customer',
+            'salesRep',
+            'creator',
+            'items' => fn ($q) => $q->whereNotNull('operational_type')->with(['variant.product', 'salesRep']),
+        ]);
+
+        $setting = ReceiptSetting::where('branch_id', $sale->branch_id)->first();
+        $catCfg = $setting
+            ? $setting->getCategoryConfig('invoice')
+            : ReceiptSetting::defaultCategorySettings('A4')['invoice'];
+
+        $items = $sale->items;
+        $nominalTotal = $items->sum(fn ($it) => (int) $it->unit_price * (int) $it->quantity);
+        $documentTitle = \App\Models\OperationalType::resolveDocumentTitleForSale($sale);
+
+        $pdf = Pdf::setOption('isRemoteEnabled', false)
+            ->loadView('pos.operational-invoice-pdf', [
+                'sale' => $sale,
+                'items' => $items,
+                'nominalTotal' => (int) $nominalTotal,
+                'documentTitle' => $documentTitle,
+                'setting' => $setting,
+                'catCfg' => $catCfg,
+            ]);
+
+        $paperWidth = (string) ($catCfg['paper_width'] ?? 'A4');
+        $this->applyPaperSize($pdf, in_array($paperWidth, ['A4', 'A5', 'Letter'], true) ? $paperWidth : 'A4', $items->count(), 'invoice');
+
+        $safeInvoice = $this->sanitizeFilenamePart((string) $sale->invoice_number);
+
+        return $this->streamPdf($pdf, "Operasional-{$safeInvoice}.pdf");
+    }
+
     private function applyPaperSize($pdf, string $paperWidth, int $itemCount, string $format): void
     {
         if ($paperWidth === '58mm') {

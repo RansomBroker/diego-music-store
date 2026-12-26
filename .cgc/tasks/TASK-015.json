@@ -1,0 +1,606 @@
+{
+  "id": "TASK-015",
+  "affected_pages": [
+    {
+      "surface": "Action/Service: EnsureBranchCoaAccounts",
+      "surface_type": "action_service",
+      "path": "app/Actions/Branch/EnsureBranchCoaAccounts.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "domain_contract",
+      "matched_entities": [
+        "Account",
+        "JournalItem"
+      ],
+      "access_types": [
+        "CONTRACT_REQUIRED",
+        "READS",
+        "WRITES"
+      ],
+      "matched_fields": [
+        "account_id",
+        "branch_id"
+      ],
+      "lines": [
+        64,
+        65,
+        103,
+        107,
+        298
+      ],
+      "pinned": true,
+      "via": "GR-ACCOUNTING-COA-DYNAMIC"
+    },
+    {
+      "surface": "AccountHelper",
+      "surface_type": "php_module",
+      "path": "app/Helpers/AccountHelper.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "domain_contract",
+      "matched_entities": [
+        "Account"
+      ],
+      "access_types": [
+        "CONTRACT_REQUIRED",
+        "READS",
+        "WRITES"
+      ],
+      "matched_fields": [
+        "branch_id"
+      ],
+      "lines": [
+        59,
+        85,
+        94,
+        106,
+        124
+      ],
+      "pinned": true,
+      "via": "GR-ACCOUNTING-COA-DYNAMIC"
+    },
+    {
+      "surface": "Contract (Resolusi Akun COA Dinamis (Tanpa Hardcode Nama/ID Akun) & Jurnal Terisolasi Cabang): Account",
+      "surface_type": "domain_contract",
+      "path": "app/Models/Account.php",
+      "stack": "guardrail",
+      "confidence": "high",
+      "match_level": "domain_contract",
+      "matched_entities": [],
+      "access_types": [
+        "CONTRACT_REQUIRED"
+      ],
+      "pinned": true,
+      "via": "GR-ACCOUNTING-COA-DYNAMIC"
+    },
+    {
+      "surface": "Filament Page: GeneralLedger",
+      "surface_type": "filament_page",
+      "path": "app/Filament/Pages/Reports/GeneralLedger.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Account"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "account_id",
+        "branch_id"
+      ],
+      "lines": [
+        115
+      ]
+    },
+    {
+      "surface": "Filament Page: PurchaseReport",
+      "surface_type": "filament_page",
+      "path": "app/Filament/Pages/Reports/PurchaseReport.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "PurchaseTransaction"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "supplier_id"
+      ],
+      "lines": [
+        64
+      ]
+    },
+    {
+      "surface": "Filament Page: PurchaseReturnReport",
+      "surface_type": "filament_page",
+      "path": "app/Filament/Pages/Reports/PurchaseReturnReport.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "PurchaseReturn"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "supplier_id"
+      ],
+      "lines": [
+        64
+      ]
+    },
+    {
+      "surface": "Filament Page: SupplierPaymentReport",
+      "surface_type": "filament_page",
+      "path": "app/Filament/Pages/Reports/SupplierPaymentReport.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "SupplierPayment"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "account_id",
+        "branch_id",
+        "supplier_id"
+      ],
+      "lines": [
+        64
+      ]
+    },
+    {
+      "surface": "Filament Resource: AccountsTable",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/Accounts/Tables/AccountsTable.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Account",
+        "JournalItem"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "account_id",
+        "branch_id"
+      ],
+      "lines": [
+        37,
+        71,
+        73,
+        106,
+        108
+      ]
+    },
+    {
+      "surface": "Filament Resource: AssetDisposalResource",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/AssetDisposals/AssetDisposalResource.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Account",
+        "AssetDisposal"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "account_id",
+        "branch_id"
+      ],
+      "lines": [
+        33,
+        49,
+        209,
+        218,
+        220
+      ]
+    },
+    {
+      "surface": "Filament Resource: FocusProductResource",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/FocusProductResource.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "FocusProduct",
+        "ProductBranchStock",
+        "SaleItem",
+        "StockMovement"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "product_variant_id"
+      ],
+      "lines": [
+        44,
+        68,
+        85,
+        86,
+        96
+      ]
+    },
+    {
+      "surface": "Filament Page: ListFocusProducts",
+      "surface_type": "filament_page",
+      "path": "app/Filament/Resources/FocusProductResource/Pages/ListFocusProducts.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "FocusProduct",
+        "FocusProductRecommendation",
+        "ProductVariant"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "name",
+        "product_variant_id",
+        "sku"
+      ],
+      "lines": [
+        31,
+        35,
+        40,
+        45,
+        50
+      ]
+    },
+    {
+      "surface": "Filament Resource: JournalEntryForm",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/JournalEntries/Schemas/JournalEntryForm.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "JournalEntry"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "account_id",
+        "branch_id"
+      ],
+      "lines": [
+        29
+      ]
+    },
+    {
+      "surface": "Filament Resource: ProductForm",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/Products/Schemas/ProductForm.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Account",
+        "Product",
+        "ProductVariant"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "barcode",
+        "branch_id",
+        "cost_price",
+        "discount_type",
+        "discount_value",
+        "hpp",
+        "is_active",
+        "name"
+      ],
+      "lines": [
+        51,
+        73,
+        104,
+        108,
+        174
+      ]
+    },
+    {
+      "surface": "Filament Resource: ProductsTable",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/Products/Tables/ProductsTable.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Product"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "supplier_id"
+      ],
+      "lines": [
+        184,
+        199
+      ]
+    },
+    {
+      "surface": "Filament Resource: PurchaseOrderForm",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/PurchaseOrders/Schemas/PurchaseOrderForm.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Product",
+        "ProductVariant"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "discount_type",
+        "discount_value",
+        "is_active",
+        "name",
+        "price",
+        "sku",
+        "supplier_id"
+      ],
+      "lines": [
+        278,
+        279,
+        292,
+        297,
+        298
+      ]
+    },
+    {
+      "surface": "Filament Resource: PurchaseTransactionForm",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/PurchaseTransactions/Schemas/PurchaseTransactionForm.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Product",
+        "ProductVariant",
+        "PurchaseOrder"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "discount_type",
+        "discount_value",
+        "is_active",
+        "name",
+        "price",
+        "sku",
+        "supplier_id"
+      ],
+      "lines": [
+        56,
+        66,
+        422,
+        423,
+        436
+      ]
+    },
+    {
+      "surface": "Filament Page: ListStockMovements",
+      "surface_type": "filament_page",
+      "path": "app/Filament/Resources/StockMovements/Pages/ListStockMovements.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "ProductVariant",
+        "StockMovement"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "name",
+        "product_variant_id",
+        "sku"
+      ],
+      "lines": [
+        32,
+        57,
+        117,
+        125,
+        131
+      ]
+    },
+    {
+      "surface": "Filament Resource: StockOpnameForm",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/StockOpnames/Schemas/StockOpnameForm.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "ProductBranchStock",
+        "ProductVariant"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "name",
+        "product_variant_id",
+        "sku"
+      ],
+      "lines": [
+        86,
+        103,
+        110
+      ]
+    },
+    {
+      "surface": "Filament Resource: StockTransferResource",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/StockTransferResource.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "ProductBranchStock",
+        "ProductVariant"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "barcode",
+        "branch_id",
+        "is_active",
+        "name",
+        "product_variant_id",
+        "sku"
+      ],
+      "lines": [
+        129,
+        150,
+        162,
+        167,
+        191
+      ]
+    },
+    {
+      "surface": "Filament Resource: SupplierPaymentForm",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/SupplierPayments/Schemas/SupplierPaymentForm.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "PurchaseTransaction",
+        "SupplierPaymentItem"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "amount_due",
+        "amount_paid",
+        "branch_id",
+        "item_type",
+        "purchase_transaction_id",
+        "supplier_id"
+      ],
+      "lines": [
+        156,
+        202,
+        268,
+        270,
+        278
+      ]
+    }
+  ],
+  "test_evidence": [
+    {
+      "changed_files": [
+        "public/diego-music-store/app/Filament/Resources/PurchaseOrders/Schemas/PurchaseOrderForm.php",
+        "public/diego-music-store/app/Filament/Resources/PurchaseTransactions/Schemas/PurchaseTransactionForm.php",
+        "public/diego-music-store/app/Filament/Resources/PurchaseReturns/Pages/ListPurchaseReturns.php",
+        "public/diego-music-store/app/Filament/Resources/SupplierPayments/Schemas/SupplierPaymentForm.php",
+        "public/diego-music-store/app/Filament/Pages/Reports/AccountsPayableReport.php",
+        "public/diego-music-store/app/Filament/Pages/Reports/PurchaseReport.php",
+        "public/diego-music-store/app/Filament/Pages/Reports/PurchaseReturnReport.php",
+        "public/diego-music-store/app/Filament/Pages/Reports/SupplierPaymentReport.php",
+        "public/diego-music-store/app/Filament/Pages/Reports/VendorLedger.php",
+        "public/diego-music-store/tests/Feature/PurchasingAndPayableBranchIsolationTest.php"
+      ],
+      "test_summary": "./docker-artisan.sh test tests/Feature/PurchasingAndPayableBranchIsolationTest.php -> 2 passed (10 assertions), 0 failures.",
+      "impact_verified": [
+        {
+          "note": "Seluruh dropdown produk di PO & Pembelian kini inner-join ke product_branch_stocks cabang aktif; dropdown akun kas/bank di Retur Pembelian & Laporan Pelunasan Hutang ter-scope branch_id; open*DetailModal pada laporan Pembelian/Retur/Pelunasan Hutang memblokir akses lintas cabang.",
+          "path": "public/diego-music-store/app/Filament/Resources/PurchaseTransactions/Schemas/PurchaseTransactionForm.php",
+          "surface": "Backoffice Purchasing Group & Payable Reports",
+          "verified": true
+        }
+      ],
+      "submitted_at": "2026-12-08T02:19:53.342333+00:00"
+    }
+  ],
+  "checklist": [
+    {
+      "text": "Dropdown produk (`product_variant_id`) pada `PurchaseOrderForm` dan `PurchaseTransactionForm` (`options`, `getSearchResultsUsing`, & `getOptionLabelUsing`) hanya menampilkan produk/varian yang terdaftar di `product_branch_stocks` untuk cabang aktif/terpilih (orphan & produk cabang lain tidak muncul), dengan pencarian `where(fn ($q) => ...)` yang benar.",
+      "done": true
+    },
+    {
+      "text": "Dropdown `branch_id`, `po_id`, `dp_account_id`, `shipping_payment_account_id`, dan `warehouse_id` di `PurchaseOrderForm`, `PurchaseTransactionForm`, `ListPurchaseReturns`, dan `SupplierPaymentForm` seluruhnya ter-scope ketat ke cabang aktif / cabang yang diizinkan user.",
+      "done": true
+    },
+    {
+      "text": "`ListPurchaseReturns` dan `SupplierPaymentReport` memanggil `AccountHelper::cashAndBankQuery($branchId)` dengan `$branchId` aktif/terpilih (bukan tanpa argumen).",
+      "done": true
+    },
+    {
+      "text": "Seluruh laporan (`AccountsPayableReport`, `PurchaseReport`, `PurchaseReturnReport`, `SupplierPaymentReport`, `VendorLedger`) — termasuk query utama, filter dropdown, `open*DetailModal()`, cetak PDF, dan ekspor Excel — ter-scope ketat ke cabang aktif/terpilih yang diizinkan.",
+      "done": true
+    },
+    {
+      "text": "Validasi server-side di Action terkait menolak `product_variant_id` / `account_id` / `purchase_transaction_id` lintas cabang.",
+      "done": true
+    },
+    {
+      "text": "Feature test 2 cabang (Cabang A vs Cabang B) membuktikan produk, akun kas/bank, faktur hutang, retur, pelunasan, dan laporan Cabang A tidak pernah bercampur atau bocor ke Cabang B lulus 100%.",
+      "done": true
+    },
+    {
+      "text": "[Guardrail GR-AUTO-MULTI-BRANCH] Isolasi Ketat Multi-Cabang (Query, Dropdown, Setting & Cache): Setiap query daftar, dropdown pilihan produk/kategori/tier (termasuk PO, Pembelian, Transfer, & POS), validasi unique/exists, cache key, dan provisioning cabang baru wajib ter-scope ke branch_id cabang aktif/terpilih. Wajib sertakan test 2 cabang (Cabang A vs Cabang B).",
+      "done": true
+    },
+    {
+      "text": "[Guardrail GR-ACCOUNTING-COA-DYNAMIC] Resolusi Akun COA Dinamis (Tanpa Hardcode Nama/ID Akun) & Jurnal Terisolasi Cabang: Dilarang keras lookup akun COA berdasarkan nama string mentah (Account::where('name', ...)) atau hardcode account_id angka. Wajib resolve akun per branch_id berurutan via: (1) FK/setting entitas (Branch/PaymentMethod/Product/Supplier/EnsureBranchCoaAccounts), (2) AccountHelper::findByCode($code, $branchId), atau (3) classification/account_subtype dengan is_header=false. Setiap jurnal wajib balanced (debit == credit), ter-scope branch_id, dan menghormati MonthlyClosing.",
+      "done": true
+    },
+    {
+      "text": "[Guardrail GR-AUTO-BRANCH-PRICING] Harga Jual, Harga Beli & HPP Produk Wajib Per Cabang: Dilarang membaca/menulis harga utama langsung dari kolom global product_variants (price/cost_price/hpp) untuk shared SKU. Wajib gunakan ProductVariant::getBranchPricing($branchId), priceForBranch($branchId), costPriceForBranch($branchId), dan hppForBranch($branchId).",
+      "done": true
+    }
+  ],
+  "revisions": []
+}

@@ -58,6 +58,64 @@ class POSReceiptController extends Controller
     }
 
     /**
+     * Show the printable Operational Stock Detail / Invoice with nominal selling values.
+     */
+    public function operational(Sale $sale)
+    {
+        if (! Auth::check()) {
+            abort(403, 'Unauthorized.');
+        }
+
+        abort_unless(\App\Helpers\PermissionHelper::canAccessFrontofficeFeature(Auth::user(), ['fo.pos.print', 'fo.transactions.view', 'fo.reports.operational']), 403);
+        abort_unless((int) $sale->branch_id === (int) \App\Helpers\BranchHelper::getActiveBranchId(), 403);
+
+        $sale->load([
+            'branch',
+            'customer',
+            'salesRep',
+            'creator',
+            'items' => fn ($q) => $q->whereNotNull('operational_type')->with(['variant.product', 'salesRep']),
+        ]);
+
+        abort_if($sale->items->isEmpty(), 404, 'Transaksi ini tidak memiliki item operasional.');
+
+        $setting = ReceiptSetting::where('branch_id', $sale->branch_id)->first();
+        $catCfg = $setting
+            ? $setting->getCategoryConfig('invoice')
+            : ReceiptSetting::defaultCategorySettings('A4')['invoice'];
+
+        $nominalTotal = $sale->items->sum(fn ($it) => (int) $it->unit_price * (int) $it->quantity);
+        $documentTitle = \App\Models\OperationalType::resolveDocumentTitleForSale($sale);
+
+        return view('pos.operational-invoice', [
+            'sale' => $sale,
+            'items' => $sale->items,
+            'nominalTotal' => (int) $nominalTotal,
+            'documentTitle' => $documentTitle,
+            'setting' => $setting,
+            'catCfg' => $catCfg,
+        ]);
+    }
+
+    /**
+     * Download PDF for Operational Stock Detail / Invoice with nominal selling values.
+     */
+    public function downloadOperationalPdf(Sale $sale, GenerateSaleDocumentPdf $pdfGenerator)
+    {
+        if (! Auth::check()) {
+            abort(403, 'Unauthorized.');
+        }
+
+        abort_unless(\App\Helpers\PermissionHelper::canAccessFrontofficeFeature(Auth::user(), ['fo.pos.print', 'fo.transactions.view', 'fo.reports.operational']), 403);
+        abort_unless((int) $sale->branch_id === (int) \App\Helpers\BranchHelper::getActiveBranchId(), 403);
+
+        $hasOp = $sale->items()->whereNotNull('operational_type')->exists();
+        abort_if(! $hasOp, 404, 'Transaksi ini tidak memiliki item operasional.');
+
+        return $pdfGenerator->executeOperationalForSale($sale);
+    }
+
+    /**
      * Return clean thermal plain-text receipt formatted according to branch ReceiptSetting
      * for Direct Print Agent (ESC/POS).
      */

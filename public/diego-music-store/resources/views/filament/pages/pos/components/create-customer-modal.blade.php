@@ -18,6 +18,14 @@
     maxWidth="md"
 >
     <form wire:submit.prevent="createCustomer" class="space-y-4">
+        @if ($errors->any())
+            <div class="rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 px-3.5 py-2.5 text-xs font-semibold text-rose-600 dark:text-rose-400 space-y-1">
+                @foreach ($errors->all() as $error)
+                    <div>{{ $error }}</div>
+                @endforeach
+            </div>
+        @endif
+
         <!-- Nama Lengkap -->
         <x-pos.form.input 
             label="Nama Lengkap" 

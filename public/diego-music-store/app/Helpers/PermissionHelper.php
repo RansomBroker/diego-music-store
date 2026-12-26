@@ -350,6 +350,7 @@ class PermissionHelper
             'fo.kpi.view' => '/pos/kpi-performance',
             'fo.payroll.view' => '/pos/payroll',
             'fo.reports.sales' => '/pos/reports/sales',
+            'fo.reports.operational' => '/pos/reports/operational',
             'fo.reports.sales_queue' => '/pos/reports/sales-queue',
             'fo.reports.ar_aging' => '/pos/reports/ar-aging',
             'fo.reports.ar_settlement' => '/pos/reports/ar-settlement',
