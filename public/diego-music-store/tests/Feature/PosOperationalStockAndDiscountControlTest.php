@@ -706,4 +706,41 @@ class PosOperationalStockAndDiscountControlTest extends TestCase
             ->value('stock');
         $this->assertSame($stockBefore, $stockAfter);
     }
+
+    public function test_bulk_disable_manual_discount_only_affects_active_branch(): void
+    {
+        $secondProduct = Product::create(['name' => 'Kabel Audio Test', 'type' => 'physical', 'category' => 'Aksesoris', 'is_active' => true]);
+        $secondVariant = ProductVariant::create([
+            'product_id' => $secondProduct->id,
+            'sku' => 'KBL-BULK-01',
+            'name' => '3m',
+            'price' => 80000,
+            'cost_price' => 40000,
+            'hpp' => 40000,
+            'is_active' => true,
+        ]);
+
+        foreach ([$this->branchA, $this->branchB] as $branch) {
+            ProductBranchPrice::updateOrCreate(
+                ['product_variant_id' => $secondVariant->id, 'branch_id' => $branch->id],
+                ['price' => 80000, 'cost_price' => 40000, 'hpp' => 40000, 'allow_manual_discount' => true]
+            );
+            ProductBranchPrice::where('product_variant_id', $this->variant->id)
+                ->where('branch_id', $branch->id)
+                ->update(['allow_manual_discount' => true]);
+        }
+
+        $updated = app(\App\Actions\Product\BulkSetManualDiscount::class)->execute(
+            [$this->variant, $secondVariant],
+            $this->branchA->id,
+            false
+        );
+
+        $this->assertSame(2, $updated);
+        $this->assertFalse($this->variant->fresh()->allowsManualDiscountForBranch($this->branchA->id));
+        $this->assertFalse($secondVariant->fresh()->allowsManualDiscountForBranch($this->branchA->id));
+        // Branch B must remain untouched
+        $this->assertTrue($this->variant->fresh()->allowsManualDiscountForBranch($this->branchB->id));
+        $this->assertTrue($secondVariant->fresh()->allowsManualDiscountForBranch($this->branchB->id));
+    }
 }

@@ -10,9 +10,9 @@ use App\Helpers\PermissionHelper;
 use App\Helpers\ProductHelper;
 use App\Filament\Resources\StockMovements\StockMovementResource;
 use Filament\Actions\Action;
+use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
-use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Notifications\Notification;
 use Filament\Tables\Columns\ImageColumn;
@@ -23,6 +23,7 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Collection;
 
 class ProductsTable
 {
@@ -454,7 +455,35 @@ class ProductsTable
             ])
             ->bulkActions([
                 BulkActionGroup::make([
-                    DeleteBulkAction::make(),
+                    BulkAction::make('disable_manual_discount')
+                        ->label('Matikan Diskon Manual POS')
+                        ->icon('heroicon-o-no-symbol')
+                        ->color('warning')
+                        ->requiresConfirmation()
+                        ->modalHeading('Matikan Diskon Manual POS')
+                        ->modalDescription('Diskon manual POS akan dimatikan untuk semua produk terpilih hanya pada cabang aktif.')
+                        ->deselectRecordsAfterCompletion()
+                        ->visible(fn (): bool => PermissionHelper::canAccessBackofficeFeature(auth()->user(), 'bo.products.edit'))
+                        ->action(function (Collection $records): void {
+                            abort_unless(PermissionHelper::canAccessBackofficeFeature(auth()->user(), 'bo.products.edit'), 403);
+                            $branchId = (int) (auth()->check() ? BranchHelper::getActiveBranchId() : 0);
+                            if ($branchId <= 0) {
+                                Notification::make()
+                                    ->title('Cabang Tidak Ditemukan')
+                                    ->body('Pilih cabang aktif terlebih dahulu.')
+                                    ->danger()
+                                    ->send();
+                                return;
+                            }
+
+                            $count = app(\App\Actions\Product\BulkSetManualDiscount::class)->execute($records, $branchId, false);
+
+                            Notification::make()
+                                ->title('Diskon Manual Dimatikan')
+                                ->body("Diskon manual POS berhasil dimatikan untuk {$count} varian produk di cabang aktif.")
+                                ->success()
+                                ->send();
+                        }),
                 ]),
             ])
             ->recordClasses(function ($record) {
