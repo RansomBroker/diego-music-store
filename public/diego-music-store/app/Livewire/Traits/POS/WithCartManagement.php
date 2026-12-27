@@ -124,14 +124,19 @@ trait WithCartManagement
                     $variant,
                     $this->selectedBranchId ? (int) $this->selectedBranchId : null,
                     (int) $unitPrice,
-                    $activeEvent
+                    $activeEvent,
+                    $this->saleCategory
                 );
-                $isFixedEventDiscount = ($eventCalc['discount_type'] ?? 'percent') === 'fixed';
-                $discountValue = $eventCalc['has_discount']
-                    ? ($isFixedEventDiscount ? (int) $eventCalc['discount_amount'] : (int) $eventCalc['discount_percent'])
-                    : 0;
-                $discountType = ($eventCalc['has_discount'] && $isFixedEventDiscount) ? 'fixed' : 'percent';
-                $discountEventName = $eventCalc['has_discount'] ? $activeEvent->name : null;
+                if ($eventCalc['has_discount']) {
+                    $isFixedEventDiscount = ($eventCalc['discount_type'] ?? 'percent') === 'fixed';
+                    $discountValue = $isFixedEventDiscount ? (int) $eventCalc['discount_amount'] : (int) $eventCalc['discount_percent'];
+                    $discountType = $isFixedEventDiscount ? 'fixed' : 'percent';
+                    $discountEventName = $activeEvent->name;
+                } else {
+                    $discountValue = $defaultDiscountValue;
+                    $discountType = $defaultDiscountType;
+                    $discountEventName = null;
+                }
                 $eventDiscountCancelled = false;
             } else {
                 $discountValue = $defaultDiscountValue;
@@ -344,14 +349,19 @@ trait WithCartManagement
                     $variant,
                     $this->selectedBranchId ? (int) $this->selectedBranchId : null,
                     (int) $price,
-                    $activeEvent
+                    $activeEvent,
+                    $this->saleCategory
                 );
-                $isFixedEventDiscount = ($eventCalc['discount_type'] ?? 'percent') === 'fixed';
-                $item['discount_value'] = $eventCalc['has_discount']
-                    ? ($isFixedEventDiscount ? (int) $eventCalc['discount_amount'] : (int) $eventCalc['discount_percent'])
-                    : 0;
-                $item['discount_type'] = ($eventCalc['has_discount'] && $isFixedEventDiscount) ? 'fixed' : 'percent';
-                $item['discount_event_name'] = $eventCalc['has_discount'] ? $activeEvent->name : null;
+                if ($eventCalc['has_discount']) {
+                    $isFixedEventDiscount = ($eventCalc['discount_type'] ?? 'percent') === 'fixed';
+                    $item['discount_value'] = $isFixedEventDiscount ? (int) $eventCalc['discount_amount'] : (int) $eventCalc['discount_percent'];
+                    $item['discount_type'] = $isFixedEventDiscount ? 'fixed' : 'percent';
+                    $item['discount_event_name'] = $activeEvent->name;
+                } else {
+                    $item['discount_value'] = $item['default_discount_value'] ?? 0;
+                    $item['discount_type'] = $item['default_discount_type'] ?? 'percent';
+                    $item['discount_event_name'] = null;
+                }
             }
 
             $this->recalculateItemDiscountAmount($variantId);

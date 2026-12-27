@@ -32,7 +32,8 @@ class CalculateVariantEventDiscount
         ProductVariant $variant,
         ?int $branchId,
         ?int $sellingPrice = null,
-        ?DiscountEvent $event = null
+        ?DiscountEvent $event = null,
+        ?string $saleCategory = null
     ): array {
         $resolvedEvent = $event ?? ($branchId ? DiscountEvent::activeForBranch($branchId) : null);
         $branchPricing = $variant->getBranchPricing($branchId);
@@ -67,6 +68,10 @@ class CalculateVariantEventDiscount
         }
 
         if (! $resolvedEvent->matchesProductCategory($product?->category)) {
+            return $emptyResult;
+        }
+
+        if (! $resolvedEvent->matchesSaleCategory($saleCategory)) {
             return $emptyResult;
         }
 

@@ -215,6 +215,9 @@ class CreateBranch
                         'included_categories' => is_array($templateEvent->included_categories) && ! empty($templateEvent->included_categories)
                             ? array_values($templateEvent->included_categories)
                             : null,
+                        'included_sale_categories' => is_array($templateEvent->included_sale_categories) && ! empty($templateEvent->included_sale_categories)
+                            ? array_values($templateEvent->included_sale_categories)
+                            : null,
                         'min_product_price' => $templateEvent->min_product_price !== null ? (int) $templateEvent->min_product_price : null,
                         'is_active' => false,
                         'description' => $templateEvent->description,

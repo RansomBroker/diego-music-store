@@ -184,11 +184,13 @@ class DiscountEventTest extends TestCase
         $this->assertSame(126000, $summaryHigh['net_price']);
         $this->assertStringContainsString('Promo: Natal & Tahun Baru', $summaryHigh['copy_text']);
 
-        // Thin margin gets 0% (overrides 15% static)
+        // Thin margin does not qualify for event -> falls back to its 15% static product discount
         $summaryThin = ProductHelper::calculateCatalogPricingSummary($thinMargin->product, $thinMargin, $this->branchA->id);
-        $this->assertFalse($summaryThin['has_discount']);
+        $this->assertTrue($summaryThin['has_discount']);
         $this->assertFalse($summaryThin['is_event_discount']);
-        $this->assertSame(120000, $summaryThin['net_price']);
+        $this->assertNull($summaryThin['event_name']);
+        $this->assertSame(15.0, $summaryThin['discount_value']);
+        $this->assertSame(102000, $summaryThin['net_price']);
 
         // Catalog Livewire page shows banner in Branch A
         Livewire::test(PosCatalog::class)
@@ -742,5 +744,154 @@ class DiscountEventTest extends TestCase
         $this->assertSame('fixed', $cartAfterUpdate[$variantA->id]['discount_type']);
         $this->assertSame(50000, (int) $cartAfterUpdate[$variantA->id]['discount_amount']);
         $this->assertSame(325000, (int) $component->get('subtotal'));
+    }
+
+    public function test_non_qualifying_product_falls_back_to_static_discount_across_pos_catalog_and_barcode(): void
+    {
+        // High margin qualifies for event (37% overrides 10% static)
+        $qualifying = $this->createProductWithBranchPrice($this->branchA, 'Gitar Event', 200000, 100000, 10, 'percent');
+        // Low price fails min_product_price (50000) -> falls back to 10% static product discount
+        $lowPrice = $this->createProductWithBranchPrice($this->branchA, 'Pick Gitar', 40000, 10000, 10, 'percent');
+        // Thin margin fails min_margin_percent -> falls back to 15% static product discount
+        $thinMargin = $this->createProductWithBranchPrice($this->branchA, 'Gitar Tipis', 120000, 100000, 15, 'percent');
+
+        app(SaveDiscountEvent::class)->execute([
+            'branch_id' => $this->branchA->id,
+            'name' => 'Year End Fallback',
+            'min_margin_percent' => 20,
+            'max_discount_percent' => 50,
+            'min_product_price' => 50000,
+            'is_active' => true,
+        ]);
+
+        // 1. Catalog summary
+        $catQual = ProductHelper::calculateCatalogPricingSummary($qualifying->product, $qualifying, $this->branchA->id);
+        $this->assertTrue($catQual['is_event_discount']);
+        $this->assertSame(37.0, $catQual['discount_value']);
+
+        $catLow = ProductHelper::calculateCatalogPricingSummary($lowPrice->product, $lowPrice, $this->branchA->id);
+        $this->assertTrue($catLow['has_discount']);
+        $this->assertFalse($catLow['is_event_discount']);
+        $this->assertSame(10.0, $catLow['discount_value']);
+        $this->assertSame(36000, $catLow['net_price']);
+
+        $catThin = ProductHelper::calculateCatalogPricingSummary($thinMargin->product, $thinMargin, $this->branchA->id);
+        $this->assertTrue($catThin['has_discount']);
+        $this->assertFalse($catThin['is_event_discount']);
+        $this->assertSame(15.0, $catThin['discount_value']);
+        $this->assertSame(102000, $catThin['net_price']);
+
+        // 2. POS cart
+        CashSession::create([
+            'branch_id' => $this->branchA->id,
+            'user_id' => $this->user->id,
+            'opening_balance' => 0,
+            'status' => 'open',
+            'opened_at' => now(),
+        ]);
+
+        $pos = Livewire::test(POS::class)
+            ->call('addToCart', $qualifying->id)
+            ->call('addToCart', $lowPrice->id)
+            ->call('addToCart', $thinMargin->id);
+
+        $cart = $pos->get('cart');
+        $this->assertSame('Year End Fallback', $cart[$qualifying->id]['discount_event_name']);
+        $this->assertSame(37, (int) $cart[$qualifying->id]['discount_value']);
+
+        $this->assertNull($cart[$lowPrice->id]['discount_event_name']);
+        $this->assertSame(10, (int) $cart[$lowPrice->id]['discount_value']);
+        $this->assertSame(4000, (int) $cart[$lowPrice->id]['discount_amount']);
+
+        $this->assertNull($cart[$thinMargin->id]['discount_event_name']);
+        $this->assertSame(15, (int) $cart[$thinMargin->id]['discount_value']);
+        $this->assertSame(18000, (int) $cart[$thinMargin->id]['discount_amount']);
+
+        // 3. Barcode print queue fallback
+        $barcode = Livewire::test(\App\Livewire\PosBarcodePrint::class)
+            ->call('addVariant', $qualifying->id)
+            ->call('addVariant', $lowPrice->id);
+
+        $queue = collect($barcode->get('printQueue'))->keyBy('variant_id');
+        $this->assertTrue($queue[$qualifying->id]['has_event_discount']);
+        $this->assertSame('Year End Fallback', $queue[$qualifying->id]['event_name']);
+        $this->assertSame(126000, (int) $queue[$qualifying->id]['promo_price']);
+
+        $this->assertTrue($queue[$lowPrice->id]['has_event_discount']);
+        $this->assertNull($queue[$lowPrice->id]['event_name']);
+        $this->assertSame(36000, (int) $queue[$lowPrice->id]['promo_price']);
+    }
+
+    public function test_discount_event_filters_by_sale_category_and_clones_in_new_branch(): void
+    {
+        \App\Models\SaleCategory::firstOrCreate(
+            ['branch_id' => $this->branchA->id, 'name' => 'Store'],
+            ['prefix' => 'INV-S', 'is_default' => true]
+        );
+        \App\Models\SaleCategory::firstOrCreate(
+            ['branch_id' => $this->branchA->id, 'name' => 'DISTRIBUSI'],
+            ['prefix' => 'INV-D', 'is_default' => false]
+        );
+
+        $variant = $this->createProductWithBranchPrice($this->branchA, 'Gitar Sale Cat', 200000, 100000, 10, 'percent');
+
+        $event = app(SaveDiscountEvent::class)->execute([
+            'branch_id' => $this->branchA->id,
+            'name' => 'Retail Only Promo',
+            'min_margin_percent' => 20,
+            'max_discount_percent' => 50,
+            'sale_category_scope' => 'selected',
+            'included_sale_categories' => ['Store'],
+            'is_active' => true,
+        ]);
+
+        $this->assertSame(['Store'], $event->included_sale_categories);
+        $this->assertTrue($event->matchesSaleCategory('Store'));
+        $this->assertFalse($event->matchesSaleCategory('DISTRIBUSI'));
+
+        CashSession::create([
+            'branch_id' => $this->branchA->id,
+            'user_id' => $this->user->id,
+            'opening_balance' => 0,
+            'status' => 'open',
+            'opened_at' => now(),
+        ]);
+
+        $pos = Livewire::test(POS::class)
+            ->set('saleCategory', 'Store')
+            ->call('addToCart', $variant->id);
+
+        // Under 'Store' -> Event Discount applies (37%)
+        $cartStore = $pos->get('cart');
+        $this->assertSame('Retail Only Promo', $cartStore[$variant->id]['discount_event_name']);
+        $this->assertSame(37, (int) $cartStore[$variant->id]['discount_value']);
+
+        // Switch to 'DISTRIBUSI' -> Event dropped, falls back to static 10%
+        $pos->set('saleCategory', 'DISTRIBUSI');
+        $cartDist = $pos->get('cart');
+        $this->assertNull($cartDist[$variant->id]['discount_event_name']);
+        $this->assertSame(10, (int) $cartDist[$variant->id]['discount_value']);
+        $this->assertSame(20000, (int) $cartDist[$variant->id]['discount_amount']);
+
+        // Switch back to 'Store' -> Event re-applies (37%)
+        $pos->set('saleCategory', 'Store');
+        $cartBack = $pos->get('cart');
+        $this->assertSame('Retail Only Promo', $cartBack[$variant->id]['discount_event_name']);
+        $this->assertSame(37, (int) $cartBack[$variant->id]['discount_value']);
+
+        // Branch isolation: Branch B has no event, CreateBranch clones included_sale_categories inactive
+        $this->assertNull(DiscountEvent::activeForBranch($this->branchB->id));
+        $newBranch = app(CreateBranch::class)->execute([
+            'name' => 'Cabang C',
+            'store_name' => 'Diego C',
+            'is_active' => true,
+        ]);
+        $clonedEvent = DiscountEvent::query()
+            ->where('branch_id', $newBranch->id)
+            ->where('name', 'Retail Only Promo')
+            ->first();
+        $this->assertNotNull($clonedEvent);
+        $this->assertFalse($clonedEvent->is_active);
+        $this->assertSame(['Store'], $clonedEvent->included_sale_categories);
     }
 }

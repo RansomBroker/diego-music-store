@@ -5,6 +5,7 @@ namespace App\Filament\Resources\DiscountEvents\Schemas;
 use App\Helpers\BranchHelper;
 use App\Models\DiscountEvent;
 use App\Models\Product;
+use App\Models\SaleCategory;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Select;
@@ -136,6 +137,57 @@ class DiscountEventForm
                         ? (array_values(array_filter(array_map(static fn ($v): string => trim((string) $v), (array) $state))) ?: null)
                         : null)
                     ->helperText('Hanya produk dalam kategori yang dipilih di cabang ini yang terdampak event diskon.'),
+
+                Radio::make('sale_category_scope')
+                    ->label('Cakupan Kategori Penjualan')
+                    ->options([
+                        'all' => 'Semua Kategori Penjualan',
+                        'selected' => 'Kategori Penjualan Tertentu Saja',
+                    ])
+                    ->inline()
+                    ->default('all')
+                    ->live()
+                    ->dehydrated(false)
+                    ->afterStateHydrated(function (Radio $component, ?DiscountEvent $record): void {
+                        $component->state(
+                            is_array($record?->included_sale_categories) && ! empty($record->included_sale_categories)
+                                ? 'selected'
+                                : 'all'
+                        );
+                    })
+                    ->afterStateUpdated(function ($state, callable $set): void {
+                        if ($state === 'all') {
+                            $set('included_sale_categories', []);
+                        }
+                    }),
+
+                Select::make('included_sale_categories')
+                    ->label('Kategori Penjualan yang Didiskon')
+                    ->multiple()
+                    ->searchable()
+                    ->preload()
+                    ->options(function (): array {
+                        if (! auth()->check()) {
+                            return [];
+                        }
+                        try {
+                            $branchId = BranchHelper::getActiveBranchId();
+                        } catch (\Throwable) {
+                            return [];
+                        }
+
+                        return SaleCategory::query()
+                            ->where('branch_id', $branchId)
+                            ->orderBy('name')
+                            ->pluck('name', 'name')
+                            ->all();
+                    })
+                    ->visible(fn (callable $get): bool => $get('sale_category_scope') === 'selected')
+                    ->required(fn (callable $get): bool => $get('sale_category_scope') === 'selected')
+                    ->dehydrateStateUsing(fn ($state, callable $get): ?array => $get('sale_category_scope') === 'selected'
+                        ? (array_values(array_filter(array_map(static fn ($v): string => trim((string) $v), (array) $state))) ?: null)
+                        : null)
+                    ->helperText('Event diskon hanya berlaku untuk kategori penjualan yang dipilih (misal: Store saja, tidak untuk Distribusi).'),
 
                 TextInput::make('min_product_price')
                     ->label('Harga Minimal Produk Terdampak (Rp)')

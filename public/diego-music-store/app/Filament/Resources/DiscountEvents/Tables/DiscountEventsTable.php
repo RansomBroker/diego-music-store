@@ -59,6 +59,16 @@ class DiscountEventsTable
                         return count($cats) > 2 ? implode(', ', $cats) : null;
                     }),
 
+                TextColumn::make('included_sale_categories')
+                    ->label('Kategori Penjualan')
+                    ->badge()
+                    ->color(fn (DiscountEvent $record): string => is_array($record->included_sale_categories) && ! empty($record->included_sale_categories) ? 'info' : 'gray')
+                    ->state(fn (DiscountEvent $record): string => $record->formatSaleCategoryScopeLabel())
+                    ->tooltip(function (DiscountEvent $record): ?string {
+                        $cats = is_array($record->included_sale_categories) ? $record->included_sale_categories : [];
+                        return count($cats) > 2 ? implode(', ', $cats) : null;
+                    }),
+
                 TextColumn::make('min_product_price')
                     ->label('Min. Harga Produk')
                     ->badge()

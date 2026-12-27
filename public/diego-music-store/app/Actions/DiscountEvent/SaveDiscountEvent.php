@@ -41,6 +41,20 @@ class SaveDiscountEvent
                 $includedCategories = ! empty($normalizedCategories) ? $normalizedCategories : null;
             }
 
+            $saleCategoryScope = $data['sale_category_scope'] ?? null;
+            if ($saleCategoryScope === 'all') {
+                $includedSaleCategories = null;
+            } else {
+                $rawSaleCategories = $data['included_sale_categories'] ?? null;
+                $normalizedSaleCategories = is_array($rawSaleCategories)
+                    ? array_values(array_unique(array_filter(
+                        array_map(static fn ($item): string => trim((string) $item), $rawSaleCategories),
+                        static fn (string $item): bool => $item !== ''
+                    )))
+                    : [];
+                $includedSaleCategories = ! empty($normalizedSaleCategories) ? $normalizedSaleCategories : null;
+            }
+
             $rawMinPrice = $data['min_product_price'] ?? null;
             $parsedMinPrice = is_string($rawMinPrice)
                 ? FormatHelper::parseNullableRupiah($rawMinPrice, 0)
@@ -56,6 +70,7 @@ class SaveDiscountEvent
                 'max_discount_percent' => round(max(0.0, min(100.0, (float) ($data['max_discount_percent'] ?? 0))), 2),
                 'max_discount_amount' => $maxDiscountAmount,
                 'included_categories' => $includedCategories,
+                'included_sale_categories' => $includedSaleCategories,
                 'min_product_price' => $minProductPrice,
                 'is_active' => $isActive,
                 'description' => isset($data['description']) && trim((string) $data['description']) !== ''

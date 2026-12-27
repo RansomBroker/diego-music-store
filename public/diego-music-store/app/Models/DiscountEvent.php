@@ -20,6 +20,7 @@ class DiscountEvent extends Model
         'max_discount_percent',
         'max_discount_amount',
         'included_categories',
+        'included_sale_categories',
         'min_product_price',
         'is_active',
         'description',
@@ -31,6 +32,7 @@ class DiscountEvent extends Model
         'max_discount_percent' => 'float',
         'max_discount_amount' => 'integer',
         'included_categories' => 'array',
+        'included_sale_categories' => 'array',
         'min_product_price' => 'integer',
         'is_active' => 'boolean',
     ];
@@ -120,6 +122,24 @@ class DiscountEvent extends Model
         return in_array($productCategory, $included, true);
     }
 
+    public function matchesSaleCategory(?string $saleCategory): bool
+    {
+        $included = array_values(array_filter(array_map(
+            static fn ($item): string => strtolower(trim((string) $item)),
+            is_array($this->included_sale_categories) ? $this->included_sale_categories : []
+        ), static fn (string $item): bool => $item !== ''));
+
+        if (empty($included)) {
+            return true;
+        }
+
+        if ($saleCategory === null || trim($saleCategory) === '') {
+            return true;
+        }
+
+        return in_array(strtolower(trim($saleCategory)), $included, true);
+    }
+
     public function matchesProductPrice(int $basePrice): bool
     {
         $minPrice = $this->min_product_price !== null ? (int) $this->min_product_price : 0;
@@ -139,6 +159,24 @@ class DiscountEvent extends Model
 
         if (empty($cats)) {
             return 'Semua Kategori';
+        }
+
+        if (count($cats) <= 2) {
+            return implode(', ', $cats);
+        }
+
+        return count($cats) . ' Kategori';
+    }
+
+    public function formatSaleCategoryScopeLabel(): string
+    {
+        $cats = array_values(array_filter(array_map(
+            static fn ($item): string => trim((string) $item),
+            is_array($this->included_sale_categories) ? $this->included_sale_categories : []
+        ), static fn (string $item): bool => $item !== ''));
+
+        if (empty($cats)) {
+            return 'Semua Penjualan';
         }
 
         if (count($cats) <= 2) {

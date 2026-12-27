@@ -630,7 +630,7 @@ class POS extends Component
 
         $activeEvent = DiscountEvent::activeForBranch($this->selectedBranchId ? (int) $this->selectedBranchId : null);
         $variants = ProductVariant::with([
-            'product:id,name,type',
+            'product:id,name,type,category',
             'tierPrices',
             'branchPrices' => fn ($q) => $q->where('branch_id', $this->selectedBranchId),
             'branchStocks' => fn ($q) => $q->where('branch_id', $this->selectedBranchId),
@@ -646,14 +646,19 @@ class POS extends Component
                         $variant,
                         $this->selectedBranchId ? (int) $this->selectedBranchId : null,
                         (int) $newPrice,
-                        $activeEvent
+                        $activeEvent,
+                        $this->saleCategory
                     );
-                    $isFixedEventDiscount = ($eventCalc['discount_type'] ?? 'percent') === 'fixed';
-                    $this->cart[$variantId]['discount_value'] = $eventCalc['has_discount']
-                        ? ($isFixedEventDiscount ? (int) $eventCalc['discount_amount'] : (int) $eventCalc['discount_percent'])
-                        : 0;
-                    $this->cart[$variantId]['discount_type'] = ($eventCalc['has_discount'] && $isFixedEventDiscount) ? 'fixed' : 'percent';
-                    $this->cart[$variantId]['discount_event_name'] = $eventCalc['has_discount'] ? $activeEvent->name : null;
+                    if ($eventCalc['has_discount']) {
+                        $isFixedEventDiscount = ($eventCalc['discount_type'] ?? 'percent') === 'fixed';
+                        $this->cart[$variantId]['discount_value'] = $isFixedEventDiscount ? (int) $eventCalc['discount_amount'] : (int) $eventCalc['discount_percent'];
+                        $this->cart[$variantId]['discount_type'] = $isFixedEventDiscount ? 'fixed' : 'percent';
+                        $this->cart[$variantId]['discount_event_name'] = $activeEvent->name;
+                    } else {
+                        $this->cart[$variantId]['discount_value'] = $this->cart[$variantId]['default_discount_value'] ?? 0;
+                        $this->cart[$variantId]['discount_type'] = $this->cart[$variantId]['default_discount_type'] ?? 'percent';
+                        $this->cart[$variantId]['discount_event_name'] = null;
+                    }
                 }
                 $this->recalculateItemDiscountAmount($variantId);
                 $this->recalculateItemTaxAmount($variantId);
@@ -1306,6 +1311,63 @@ class POS extends Component
     public function updatedSaleCategory(): void
     {
         $this->updatePreviewInvoiceNumber();
+
+        if (empty($this->cart)) {
+            return;
+        }
+
+        $branchId = $this->selectedBranchId ? (int) $this->selectedBranchId : null;
+        $activeEvent = DiscountEvent::activeForBranch($branchId);
+        if ($activeEvent === null) {
+            return;
+        }
+
+        $variants = ProductVariant::with([
+            'product:id,name,type,category',
+            'branchPrices' => fn ($q) => $branchId ? $q->where('branch_id', $branchId) : $q,
+            'branchStocks' => fn ($q) => $branchId ? $q->where('branch_id', $branchId) : $q,
+        ])->whereIn('id', array_keys($this->cart))->get()->keyBy('id');
+
+        $changed = false;
+        foreach ($this->cart as $variantId => $item) {
+            if (! empty($item['operational_type']) || ! empty($item['event_discount_cancelled'])) {
+                continue;
+            }
+
+            $variant = $variants->get($variantId);
+            if (! $variant) {
+                continue;
+            }
+
+            $eventCalc = CalculateVariantEventDiscount::execute(
+                $variant,
+                $branchId,
+                (int) ($item['price'] ?? 0),
+                $activeEvent,
+                $this->saleCategory
+            );
+
+            if ($eventCalc['has_discount']) {
+                $isFixedEventDiscount = ($eventCalc['discount_type'] ?? 'percent') === 'fixed';
+                $this->cart[$variantId]['discount_value'] = $isFixedEventDiscount ? (int) $eventCalc['discount_amount'] : (int) $eventCalc['discount_percent'];
+                $this->cart[$variantId]['discount_type'] = $isFixedEventDiscount ? 'fixed' : 'percent';
+                $this->cart[$variantId]['discount_event_name'] = $activeEvent->name;
+            } else {
+                $this->cart[$variantId]['discount_value'] = $item['default_discount_value'] ?? 0;
+                $this->cart[$variantId]['discount_type'] = $item['default_discount_type'] ?? 'percent';
+                $this->cart[$variantId]['discount_event_name'] = null;
+            }
+
+            $this->recalculateItemDiscountAmount($variantId);
+            $this->recalculateItemTaxAmount($variantId);
+            $changed = true;
+        }
+
+        if ($changed) {
+            $this->clearComputedCartTotals();
+            $this->autoSaveDraft();
+            $this->syncCartStateToModal();
+        }
     }
 
     /**

@@ -187,7 +187,8 @@ class PosBarcodePrint extends Component
 
     private function buildQueueItem(ProductVariant $variant, ?int $activeBranchId, ?DiscountEvent $activeEvent): array
     {
-        $basePrice = (int) ($variant->priceForBranch($activeBranchId) ?: 0);
+        $branchPricing = $variant->getBranchPricing($activeBranchId);
+        $basePrice = (int) ($branchPricing['price'] ?: $variant->priceForBranch($activeBranchId) ?: 0);
         $eventCalc = $activeEvent
             ? CalculateVariantEventDiscount::execute($variant, $activeBranchId, $basePrice, $activeEvent)
             : null;
@@ -195,15 +196,35 @@ class PosBarcodePrint extends Component
             && ! empty($eventCalc['has_discount'])
             && (int) $eventCalc['net_price'] < $basePrice;
 
+        $hasPromo = $hasEventDiscount;
+        $promoPrice = $hasEventDiscount ? (int) $eventCalc['net_price'] : null;
+        $eventName = $hasEventDiscount ? $activeEvent->name : null;
+
+        if (! $hasEventDiscount) {
+            $defaultDiscountValue = max(0.0, (float) ($branchPricing['discount_value'] ?? 0));
+            $defaultDiscountType = ($branchPricing['discount_type'] ?? 'fixed') === 'percent' ? 'percent' : 'fixed';
+            $defaultDiscountAmount = $defaultDiscountValue > 0
+                ? ($defaultDiscountType === 'percent'
+                    ? (int) round($basePrice * ($defaultDiscountValue / 100))
+                    : (int) round($defaultDiscountValue))
+                : 0;
+            $defaultNetPrice = max(0, $basePrice - $defaultDiscountAmount);
+            if ($defaultDiscountAmount > 0 && $defaultNetPrice < $basePrice) {
+                $hasPromo = true;
+                $promoPrice = $defaultNetPrice;
+                $eventName = null;
+            }
+        }
+
         return [
             'variant_id'         => $variant->id,
             'name'               => $variant->product->name . ($variant->name ? ' (' . $variant->name . ')' : ''),
             'sku'                => $variant->sku ?: '',
             'barcode'            => $variant->barcode ?: '',
             'price'              => $basePrice,
-            'has_event_discount' => $hasEventDiscount,
-            'promo_price'        => $hasEventDiscount ? (int) $eventCalc['net_price'] : null,
-            'event_name'         => $hasEventDiscount ? $activeEvent->name : null,
+            'has_event_discount' => $hasPromo,
+            'promo_price'        => $promoPrice,
+            'event_name'         => $eventName,
             'category'           => $variant->product->category ?? '',
             'qty'                => 1,
         ];

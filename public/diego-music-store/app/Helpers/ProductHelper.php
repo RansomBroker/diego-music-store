@@ -565,18 +565,24 @@ class ProductHelper
         $isEventDiscount = false;
         $eventName = null;
 
+        $usedEventDiscount = false;
         if ($event !== null) {
             $eventCalc = CalculateVariantEventDiscount::execute($variant, $branchId, $basePrice, $event);
-            $discountType = ($eventCalc['discount_type'] ?? 'percent') === 'fixed' ? 'fixed' : 'percent';
-            $discountValue = $discountType === 'fixed'
-                ? (float) $eventCalc['discount_amount']
-                : (float) $eventCalc['discount_percent'];
-            $discountAmount = (int) $eventCalc['discount_amount'];
-            $hasDiscount = (bool) $eventCalc['has_discount'];
-            $netPrice = (int) $eventCalc['net_price'];
-            $isEventDiscount = $hasDiscount;
-            $eventName = $hasDiscount ? $event->name : null;
-        } else {
+            if (! empty($eventCalc['has_discount'])) {
+                $discountType = ($eventCalc['discount_type'] ?? 'percent') === 'fixed' ? 'fixed' : 'percent';
+                $discountValue = $discountType === 'fixed'
+                    ? (float) $eventCalc['discount_amount']
+                    : (float) $eventCalc['discount_percent'];
+                $discountAmount = (int) $eventCalc['discount_amount'];
+                $hasDiscount = true;
+                $netPrice = (int) $eventCalc['net_price'];
+                $isEventDiscount = true;
+                $eventName = $event->name;
+                $usedEventDiscount = true;
+            }
+        }
+
+        if (! $usedEventDiscount) {
             $discountValue = max(0.0, (float) ($pricing['discount_value'] ?? 0));
             $discountType = ($pricing['discount_type'] ?? 'fixed') === 'percent' ? 'percent' : 'fixed';
 
