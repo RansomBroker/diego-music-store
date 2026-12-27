@@ -83,7 +83,7 @@ trait WithPaymentHandling
         }
 
         $requiresOtp = \App\Helpers\PosOtpHelper::requiresOtp(Auth::user())
-            && ($isOpOnlyMode || $this->hasOperationalItems || $this->hasFullManualDiscount);
+            && ($isOpOnlyMode || $this->hasOperationalItems || $this->hasFullManualDiscount || $this->hasRestrictedManualDiscount);
 
         $codeToPass = null;
         if ($requiresOtp) {

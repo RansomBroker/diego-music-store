@@ -60,6 +60,7 @@ class CreatePOSSale
             $itemTierIds = [];
             $hasOperationalItems = false;
             $hasFullDiscount = false;
+            $hasRestrictedManualDiscount = false;
             $operationalCount = 0;
 
             foreach ($items as $item) {
@@ -105,7 +106,7 @@ class CreatePOSSale
                             ? ($defaultDiscType === 'percent' ? intval($gross * ($defaultDiscVal / 100)) : intval($defaultDiscVal))
                             : 0;
                         if ($itemDiscount > $expectedDefaultDiscount) {
-                            throw new \InvalidArgumentException("Diskon manual tidak diizinkan untuk produk {$variant->product->name} di cabang ini.");
+                            $hasRestrictedManualDiscount = true;
                         }
                     }
 
@@ -159,7 +160,7 @@ class CreatePOSSale
                 : Sale::generateInvoiceNumber($data['sale_category'] ?? null, $branchId);
 
             $verifiedOtp = null;
-            if (\App\Helpers\PosOtpHelper::requiresOtp(Auth::user()) && ($hasOperationalItems || $hasFullDiscount)) {
+            if (\App\Helpers\PosOtpHelper::requiresOtp(Auth::user()) && ($hasOperationalItems || $hasFullDiscount || $hasRestrictedManualDiscount)) {
                 $verifiedOtp = app(\App\Actions\PosOtp\VerifyPosCheckoutOtp::class)
                     ->validateCode((string) ($data['otp_code'] ?? ''));
             }
@@ -243,7 +244,9 @@ class CreatePOSSale
             ]);
 
             if ($verifiedOtp !== null) {
-                $otpAction = $hasOperationalItems ? 'operational_checkout' : 'full_discount_checkout';
+                $otpAction = $hasOperationalItems
+                    ? 'operational_checkout'
+                    : ($hasFullDiscount ? 'full_discount_checkout' : 'manual_discount_checkout');
                 app(\App\Actions\PosOtp\VerifyPosCheckoutOtp::class)->logUsage($verifiedOtp, $otpAction, $sale, Auth::user());
             }
 

@@ -429,18 +429,12 @@ trait WithCartManagement
                     ->send();
                 return;
             }
-            if (($this->cart[$variantId]['allow_manual_discount'] ?? true) === false) {
-                Notification::make()
-                    ->title('Diskon Manual Dinonaktifkan')
-                    ->body('Diskon manual tidak diizinkan untuk produk ini.')
-                    ->warning()
-                    ->send();
-                return;
-            }
             $this->cart[$variantId]['discount_value'] = max(0, intval($value));
             $this->cart[$variantId]['discount_event_name'] = null;
+            $this->cart[$variantId]['event_discount_cancelled'] = true;
             $this->recalculateItemDiscountAmount($variantId);
             $this->recalculateItemTaxAmount($variantId);
+            $this->clearComputedCartTotals();
         }
     }
 
@@ -456,18 +450,13 @@ trait WithCartManagement
                     ->send();
                 return;
             }
-            if (($this->cart[$variantId]['allow_manual_discount'] ?? true) === false) {
-                Notification::make()
-                    ->title('Diskon Manual Dinonaktifkan')
-                    ->body('Diskon manual tidak diizinkan untuk produk ini.')
-                    ->warning()
-                    ->send();
-                return;
-            }
             $currentType = $this->cart[$variantId]['discount_type'] ?? 'percent';
             $this->cart[$variantId]['discount_type'] = $currentType === 'percent' ? 'fixed' : 'percent';
+            $this->cart[$variantId]['discount_event_name'] = null;
+            $this->cart[$variantId]['event_discount_cancelled'] = true;
             $this->recalculateItemDiscountAmount($variantId);
             $this->recalculateItemTaxAmount($variantId);
+            $this->clearComputedCartTotals();
         }
     }
 
@@ -643,10 +632,43 @@ trait WithCartManagement
         return $this->subtotal > 0 && $this->grandTotal <= 0;
     }
 
+    public function getHasRestrictedManualDiscountProperty(): bool
+    {
+        foreach ($this->cart as $item) {
+            if (! empty($item['operational_type'])) {
+                continue;
+            }
+            if (($item['allow_manual_discount'] ?? true) === true) {
+                continue;
+            }
+            if (! empty($item['discount_event_name'])) {
+                continue;
+            }
+
+            $itemDiscount = intval($item['discount_amount'] ?? 0);
+            if ($itemDiscount <= 0) {
+                continue;
+            }
+
+            $gross = intval($item['price'] ?? 0) * intval($item['qty'] ?? 1);
+            $defaultVal = (float) ($item['default_discount_value'] ?? 0);
+            $defaultType = (string) ($item['default_discount_type'] ?? 'percent');
+            $expectedDefaultDiscount = $defaultVal > 0
+                ? ($defaultType === 'percent' ? intval($gross * ($defaultVal / 100)) : intval($defaultVal))
+                : 0;
+
+            if ($itemDiscount > $expectedDefaultDiscount) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public function getRequiresCheckoutOtpProperty(): bool
     {
         return \App\Helpers\PosOtpHelper::requiresOtp(Auth::user())
-            && ($this->hasOperationalItems || $this->hasFullManualDiscount);
+            && ($this->hasOperationalItems || $this->hasFullManualDiscount || $this->hasRestrictedManualDiscount);
     }
 
     public function getSubtotalProperty()
@@ -716,6 +738,7 @@ trait WithCartManagement
             $this->isAllOperationalCart,
             $this->hasOperationalItems,
             $this->hasFullManualDiscount,
+            $this->hasRestrictedManualDiscount,
             $this->requiresCheckoutOtp,
         );
     }

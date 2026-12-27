@@ -145,15 +145,17 @@ class PosOperationalStockAndDiscountControlTest extends TestCase
 
     public function test_manual_discount_toggle_is_isolated_per_branch_and_event_discount_still_works(): void
     {
-        // Turn OFF manual discount ONLY in Branch A
+        // Turn OFF manual discount ONLY in Branch A (default discount = 0)
         ProductBranchPrice::where('product_variant_id', $this->variant->id)
             ->where('branch_id', $this->branchA->id)
-            ->update(['allow_manual_discount' => false]);
+            ->update(['allow_manual_discount' => false, 'discount_value' => 0, 'discount_type' => 'percent']);
 
         $this->assertFalse($this->variant->allowsManualDiscountForBranch($this->branchA->id));
         $this->assertTrue($this->variant->allowsManualDiscountForBranch($this->branchB->id));
 
-        // Branch A rejects manual discount via CreatePOSSale
+        $otp = app(GeneratePosActionOtp::class)->execute($this->owner);
+
+        // Branch A: Non-owner manual discount WITHOUT OTP is rejected (OTP required)
         $this->actingAs($this->cashierA);
         session(['pos_active_branch_id' => $this->branchA->id, 'active_branch_id' => $this->branchA->id]);
 
@@ -170,12 +172,29 @@ class PosOperationalStockAndDiscountControlTest extends TestCase
                     'discount_amount' => 10000,
                 ]],
             ]);
-            $this->fail('Expected manual discount to be blocked in Branch A.');
+            $this->fail('Expected manual discount without OTP to be rejected in Branch A.');
         } catch (InvalidArgumentException $e) {
-            $this->assertStringContainsString('Diskon manual tidak diizinkan', $e->getMessage());
+            $this->assertStringContainsString('PIN/OTP', $e->getMessage());
         }
 
-        // Branch A still allows automatic event discount
+        // Branch A: Non-owner manual discount WITH valid OTP succeeds and logs manual_discount_checkout
+        $saleWithOtp = app(CreatePOSSale::class)->execute([
+            'branch_id' => $this->branchA->id,
+            'cash_session_id' => $this->sessionA->id,
+            'payment_method' => 'Tunai',
+            'paid_amount' => 90000,
+            'otp_code' => $otp->code,
+            'items' => [[
+                'variant_id' => $this->variant->id,
+                'qty' => 1,
+                'price' => 100000,
+                'discount_amount' => 10000,
+            ]],
+        ]);
+        $this->assertSame(90000, $saleWithOtp->grand_total);
+        $this->assertTrue(PosActionOtpLog::where('sale_id', $saleWithOtp->id)->where('action', 'manual_discount_checkout')->exists());
+
+        // Branch A: Non-owner with Event Discount WITHOUT OTP still succeeds
         $saleWithEvent = app(CreatePOSSale::class)->execute([
             'branch_id' => $this->branchA->id,
             'cash_session_id' => $this->sessionA->id,
@@ -191,7 +210,61 @@ class PosOperationalStockAndDiscountControlTest extends TestCase
         ]);
         $this->assertSame(90000, $saleWithEvent->grand_total);
 
-        // Branch B still allows manual discount
+        // Branch A: Non-owner with Product Default Discount (10% = 10000) WITHOUT OTP succeeds
+        ProductBranchPrice::where('product_variant_id', $this->variant->id)
+            ->where('branch_id', $this->branchA->id)
+            ->update(['allow_manual_discount' => false, 'discount_value' => 10, 'discount_type' => 'percent']);
+
+        $saleWithDefault = app(CreatePOSSale::class)->execute([
+            'branch_id' => $this->branchA->id,
+            'cash_session_id' => $this->sessionA->id,
+            'payment_method' => 'Tunai',
+            'paid_amount' => 90000,
+            'items' => [[
+                'variant_id' => $this->variant->id,
+                'qty' => 1,
+                'price' => 100000,
+                'discount_amount' => 10000,
+            ]],
+        ]);
+        $this->assertSame(90000, $saleWithDefault->grand_total);
+
+        // Branch A: Non-owner overriding Product Default Discount (15000 > 10000) WITHOUT OTP is rejected
+        try {
+            app(CreatePOSSale::class)->execute([
+                'branch_id' => $this->branchA->id,
+                'cash_session_id' => $this->sessionA->id,
+                'payment_method' => 'Tunai',
+                'paid_amount' => 85000,
+                'items' => [[
+                    'variant_id' => $this->variant->id,
+                    'qty' => 1,
+                    'price' => 100000,
+                    'discount_amount' => 15000,
+                ]],
+            ]);
+            $this->fail('Expected overriding product default discount without OTP to be rejected in Branch A.');
+        } catch (InvalidArgumentException $e) {
+            $this->assertStringContainsString('PIN/OTP', $e->getMessage());
+        }
+
+        // Branch A: Owner manual discount WITHOUT OTP bypasses
+        $this->actingAs($this->owner);
+        $saleOwnerBypass = app(CreatePOSSale::class)->execute([
+            'branch_id' => $this->branchA->id,
+            'cash_session_id' => $this->sessionA->id,
+            'payment_method' => 'Tunai',
+            'paid_amount' => 85000,
+            'items' => [[
+                'variant_id' => $this->variant->id,
+                'qty' => 1,
+                'price' => 100000,
+                'discount_amount' => 15000,
+            ]],
+        ]);
+        $this->assertSame(85000, $saleOwnerBypass->grand_total);
+
+        // Branch B (switch ON) still allows non-owner manual discount WITHOUT OTP
         $this->actingAs($this->cashierB);
         session(['pos_active_branch_id' => $this->branchB->id, 'active_branch_id' => $this->branchB->id]);
 
@@ -742,5 +815,53 @@ class PosOperationalStockAndDiscountControlTest extends TestCase
         // Branch B must remain untouched
         $this->assertTrue($this->variant->fresh()->allowsManualDiscountForBranch($this->branchB->id));
         $this->assertTrue($secondVariant->fresh()->allowsManualDiscountForBranch($this->branchB->id));
+    }
+
+    public function test_pos_livewire_allows_editing_restricted_discount_and_toggles_otp_requirement(): void
+    {
+        // Branch A: switch OFF, default discount 10%
+        ProductBranchPrice::where('product_variant_id', $this->variant->id)
+            ->where('branch_id', $this->branchA->id)
+            ->update(['allow_manual_discount' => false, 'discount_value' => 10, 'discount_type' => 'percent']);
+
+        $this->actingAs($this->cashierA);
+        session(['pos_active_branch_id' => $this->branchA->id, 'active_branch_id' => $this->branchA->id]);
+
+        $component = Livewire::test(POS::class)
+            ->call('addToCart', $this->variant->id);
+
+        // Untouched default discount (10% = 10000) does NOT require OTP
+        $this->assertFalse($component->instance()->requiresCheckoutOtp);
+
+        // Untouched event discount also does NOT require OTP even when switch is OFF
+        $cart = $component->get('cart');
+        $cart[$this->variant->id]['discount_event_name'] = 'YEAR END SALE';
+        $cart[$this->variant->id]['discount_value'] = 20;
+        $cart[$this->variant->id]['discount_type'] = 'percent';
+        $cart[$this->variant->id]['discount_amount'] = 20000;
+        $component->set('cart', $cart);
+        $this->assertFalse($component->instance()->requiresCheckoutOtp);
+
+        // Cashier edits discount on restricted item -> allowed (not locked) and triggers OTP requirement
+        $component->call('updateItemDiscountValue', $this->variant->id, 15);
+        $updatedCart = $component->get('cart');
+        $this->assertSame(15000, intval($updatedCart[$this->variant->id]['discount_amount']));
+        $this->assertNull($updatedCart[$this->variant->id]['discount_event_name']);
+        $this->assertTrue($updatedCart[$this->variant->id]['event_discount_cancelled']);
+        $this->assertTrue($component->instance()->requiresCheckoutOtp);
+
+        // Setting discount back to 0 clears OTP requirement
+        $component->call('updateItemDiscountValue', $this->variant->id, 0);
+        $this->assertFalse($component->instance()->requiresCheckoutOtp);
+
+        // Branch B: switch ON -> editing discount < 100% does NOT require OTP
+        $this->actingAs($this->cashierB);
+        session(['pos_active_branch_id' => $this->branchB->id, 'active_branch_id' => $this->branchB->id]);
+
+        $componentB = Livewire::test(POS::class)
+            ->call('addToCart', $this->variant->id)
+            ->call('updateItemDiscountValue', $this->variant->id, 15);
+
+        $this->assertFalse($componentB->instance()->requiresCheckoutOtp);
     }
 }

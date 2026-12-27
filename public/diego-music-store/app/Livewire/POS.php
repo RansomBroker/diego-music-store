@@ -295,6 +295,10 @@ class POS extends Component
                             'notes' => $item->notes ?? '',
                             'discount_value' => $item->isOperational() ? 100 : ($item->discount_amount / max(1, $item->quantity)),
                             'discount_type' => $item->isOperational() ? 'percent' : 'percent',
+                            'default_discount_value' => $branchPricing['discount_value'] ?? 0,
+                            'default_discount_type' => (!empty($branchPricing['discount_value']) && $branchPricing['discount_value'] > 0)
+                                ? ($branchPricing['discount_type'] ?? 'percent')
+                                : 'percent',
                             'discount_amount' => $item->discount_amount,
                             'allow_manual_discount' => (bool) ($branchPricing['allow_manual_discount'] ?? true),
                             'operational_type' => $item->operational_type ?: null,

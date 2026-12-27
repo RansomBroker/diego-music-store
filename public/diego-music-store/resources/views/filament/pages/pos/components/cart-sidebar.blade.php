@@ -611,17 +611,12 @@
                                                     <div class="h-7 px-2 flex items-center justify-center text-[10px] text-purple-700 dark:text-purple-300 font-bold bg-purple-50 dark:bg-purple-950/40 rounded-md border border-purple-200 dark:border-purple-800 truncate" title="Diskon otomatis 100% (Operasional)">
                                                         100% Ops
                                                     </div>
-                                                @elseif (!$itemAllowManualDisc)
-                                                    <div class="h-7 px-2 flex items-center justify-center gap-1 text-[10px] text-slate-500 dark:text-slate-400 font-bold bg-slate-100 dark:bg-slate-900/80 rounded-md border border-slate-300 dark:border-slate-700 truncate cursor-not-allowed" title="Diskon manual dikunci di Back Office">
-                                                        <i class="ph-bold ph-lock-simple text-[10px]"></i>
-                                                        <span>Terkunci</span>
-                                                    </div>
                                                 @elseif (\App\Helpers\PermissionHelper::can(Auth::user(), 'fo.pos.discount'))
-                                                    <div class="relative flex items-center bg-white dark:bg-slate-900 rounded-md border border-slate-300 dark:border-slate-600 overflow-hidden h-7 w-full">
+                                                    <div class="relative flex items-center bg-white dark:bg-slate-900 rounded-md border {{ !$itemAllowManualDisc ? 'border-amber-400 dark:border-amber-600' : 'border-slate-300 dark:border-slate-600' }} overflow-hidden h-7 w-full" title="{{ !$itemAllowManualDisc ? 'Diskon manual pada produk ini memerlukan PIN/OTP saat checkout' : 'Diskon Item' }}">
                                                         <input 
                                                             type="number" 
                                                             placeholder="Disc 0" 
-                                                            title="Diskon Item"
+                                                            title="{{ !$itemAllowManualDisc ? 'Diskon manual pada produk ini memerlukan PIN/OTP saat checkout' : 'Diskon Item' }}"
                                                             x-model="discountVal"
                                                             @blur="saveDiscount()"
                                                             @keydown.enter.prevent="$el.blur()"

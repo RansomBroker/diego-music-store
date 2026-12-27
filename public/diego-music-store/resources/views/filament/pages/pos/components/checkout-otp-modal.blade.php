@@ -1,6 +1,6 @@
 @php
     $isOpOnly = $checkoutOtpMode === 'operational_only';
-    $requiresOtp = \App\Helpers\PosOtpHelper::requiresOtp(Auth::user()) && ($isOpOnly || $this->hasOperationalItems || $this->hasFullManualDiscount);
+    $requiresOtp = \App\Helpers\PosOtpHelper::requiresOtp(Auth::user()) && ($isOpOnly || $this->hasOperationalItems || $this->hasFullManualDiscount || $this->hasRestrictedManualDiscount);
     $operationalItems = $isOpOnly
         ? collect($cart)
         : collect($cart)->filter(fn ($it) => ! empty($it['operational_type']));
@@ -11,7 +11,7 @@
 <x-pos.modal
     wire:model="showCheckoutOtpModal"
     title="{{ $isOpOnly ? 'Konfirmasi Pengeluaran Operasional' : 'Otorisasi PIN / OTP POS' }}"
-    subtitle="{{ $isOpOnly ? 'Pilih jenis operasional, lengkapi detail opsional, dan konfirmasi.' : 'Transaksi mengandung item operasional atau diskon 100%.' }}"
+    subtitle="{{ $isOpOnly ? 'Pilih jenis operasional, lengkapi detail opsional, dan konfirmasi.' : 'Transaksi memerlukan otorisasi PIN/OTP (item operasional, diskon 100%, atau diskon manual pada produk yang memerlukan PIN).' }}"
     icon="ph-shield-check"
     maxWidth="md"
 >
