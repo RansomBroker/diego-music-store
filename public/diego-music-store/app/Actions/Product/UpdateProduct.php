@@ -74,6 +74,9 @@ class UpdateProduct
                                 : ($variant?->sku ?: ProductHelper::generateUniqueSku()),
                             'barcode' => $variantData['barcode'] ?? null,
                             'name' => $variantData['name'],
+                            'barcode_name' => filled($variantData['barcode_name'] ?? null)
+                                ? mb_substr(trim((string) $variantData['barcode_name']), 0, 120)
+                                : null,
                             'is_active' => true,
                         ];
 
@@ -100,6 +103,9 @@ class UpdateProduct
                                 : ProductHelper::generateUniqueSku(),
                             'barcode' => $variantData['barcode'] ?? null,
                             'name' => $variantData['name'],
+                            'barcode_name' => filled($variantData['barcode_name'] ?? null)
+                                ? mb_substr(trim((string) $variantData['barcode_name']), 0, 120)
+                                : null,
                             'price' => $variantData['price'] ?? 0,
                             'discount_value' => $variantData['discount_value'] ?? 0,
                             'discount_type' => $variantData['discount_type'] ?? 'fixed',
@@ -171,6 +177,9 @@ class UpdateProduct
                             : ProductHelper::generateUniqueSku(),
                         'barcode' => $data['barcode'] ?? null,
                         'name' => null,
+                        'barcode_name' => filled($data['barcode_name'] ?? null)
+                            ? mb_substr(trim((string) $data['barcode_name']), 0, 120)
+                            : null,
                         'price' => $data['price'] ?? 0,
                         'discount_value' => $data['discount_value'] ?? 0,
                         'discount_type' => $data['discount_type'] ?? 'fixed',
@@ -189,6 +198,9 @@ class UpdateProduct
                             : ($variant->sku ?: ProductHelper::generateUniqueSku()),
                         'barcode' => $data['barcode'] ?? null,
                         'name' => null, // ensure it's default
+                        'barcode_name' => filled($data['barcode_name'] ?? null)
+                            ? mb_substr(trim((string) $data['barcode_name']), 0, 120)
+                            : null,
                         'is_active' => true,
                     ];
 

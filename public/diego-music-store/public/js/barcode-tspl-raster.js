@@ -95,16 +95,92 @@
         return { pattern, modules, values };
     }
 
+    // Standard ISO/IEC 15420 EAN-13 encoding tables
+    const EAN13_L = ['0001101','0011001','0010011','0111101','0100011','0110001','0101111','0111011','0110111','0001011'];
+    const EAN13_G = ['0100111','0110011','0011011','0100001','0011101','0111001','0000101','0010001','0001001','0010111'];
+    const EAN13_R = ['1110010','1100110','1101100','1000010','1011100','1001110','1010000','1000100','1001000','1110100'];
+    const EAN13_PARITY = ['LLLLLL','LLGLGG','LLGGLG','LLGGGL','LGLLGG','LGGLLG','LGGGLL','LGLGLG','LGLGGL','LGGLGL'];
+
+    function isValidEan13(text) {
+        const s = String(text == null ? '' : text).trim();
+        if (!/^\d{13}$/.test(s)) return false;
+        let sum = 0;
+        for (let i = 0; i < 12; i++) {
+            sum += Number(s[i]) * (i % 2 === 0 ? 1 : 3);
+        }
+        return ((10 - (sum % 10)) % 10) === Number(s[12]);
+    }
+
+    function encodeEan13(text) {
+        const s = String(text == null ? '' : text).trim();
+        let bits = '101';
+        const parity = EAN13_PARITY[Number(s[0])];
+        for (let i = 0; i < 6; i++) {
+            const d = Number(s[i + 1]);
+            bits += parity[i] === 'L' ? EAN13_L[d] : EAN13_G[d];
+        }
+        bits += '01010';
+        for (let i = 0; i < 6; i++) {
+            bits += EAN13_R[Number(s[i + 7])];
+        }
+        bits += '101';
+
+        let pattern = '';
+        let cur = bits[0];
+        let count = 0;
+        for (let i = 0; i < bits.length; i++) {
+            if (bits[i] === cur) {
+                count++;
+            } else {
+                pattern += String(count);
+                cur = bits[i];
+                count = 1;
+            }
+        }
+        pattern += String(count);
+
+        return { pattern, modules: 95, symbology: 'ean13' };
+    }
+
     function selectOptimalBarcode(code, colWidthDots) {
-        const autoEnc = encodeCode128(code, true);
-        const bEnc = encodeCode128(code, false);
-        const minQz = (scale) => Math.max(12, 10 * scale);
+        const cleanCode = String(code == null ? '' : code).trim();
+        const minMargin = (scale) => (scale >= 2 ? 20 : 12);
         const maxScale = Math.min(4, Math.max(1, Math.floor(colWidthDots / 90)));
+
+        if (isValidEan13(cleanCode)) {
+            const ean = encodeEan13(cleanCode);
+            let eanScale = 1;
+            for (let s = maxScale; s >= 1; s--) {
+                if (ean.modules * s <= colWidthDots - (2 * minMargin(s))) {
+                    eanScale = s;
+                    break;
+                }
+            }
+
+            // On wider 40 mm labels (colWidthDots >= 286), prefer full-width 2-dot Code 128 when it fits cleanly with >= 20 dots quiet zone.
+            const autoPreview = colWidthDots >= 286 ? encodeCode128(cleanCode, true) : null;
+            const preferWiderCode128 = autoPreview !== null
+                && (autoPreview.modules * 2) <= (colWidthDots - (2 * minMargin(2)))
+                && (autoPreview.modules * 2) > (ean.modules * eanScale);
+
+            if (!preferWiderCode128) {
+                return {
+                    pattern: ean.pattern,
+                    modules: ean.modules,
+                    scale: eanScale,
+                    widthDots: ean.modules * eanScale,
+                    symbology: 'ean13',
+                };
+            }
+        }
+
+        const autoEnc = encodeCode128(cleanCode, true);
+        const bEnc = encodeCode128(cleanCode, false);
 
         let chosenScale = 1;
         let found = false;
         for (let s = maxScale; s >= 1; s--) {
-            if (autoEnc.modules * s <= colWidthDots - (2 * minQz(s))) {
+            if (autoEnc.modules * s <= colWidthDots - (2 * minMargin(s))) {
                 chosenScale = s;
                 found = true;
                 break;
@@ -115,10 +191,8 @@
         if (!found) {
             chosenScale = 1;
             chosenEnc = autoEnc;
-        } else if (chosenScale === 1 && bEnc.modules <= colWidthDots - 40) {
-            // Keep Code 128B visual density (~67% width on 33mm) while preserving >=20 dots/side quiet zone
-            chosenEnc = bEnc;
-        } else if (chosenScale >= 2 && bEnc.modules * chosenScale <= colWidthDots - (2 * minQz(chosenScale))) {
+        } else if (chosenScale === 1 && bEnc.modules <= colWidthDots - 36) {
+            // Keep balanced visual density while preserving >= 18 dots/side margin
             chosenEnc = bEnc;
         }
 
@@ -127,6 +201,7 @@
             modules: chosenEnc.modules,
             scale: chosenScale,
             widthDots: chosenEnc.modules * chosenScale,
+            symbology: 'code128',
         };
     }
 
@@ -148,30 +223,93 @@
         return trimmed + ellipsis;
     }
 
-    function drawCenteredText(ctx, text, centerX, topY, maxWidth, font) {
+    function drawFittedCenteredText(ctx, text, centerX, topY, maxWidth, font, minScaleX = 0.62) {
+        const str = String(text == null ? '' : text).trim();
+        if (!str) return '';
+
         ctx.font = font;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'top';
-        const fitted = fitText(ctx, text, maxWidth);
         ctx.fillStyle = '#000000';
-        ctx.fillText(fitted, Math.round(centerX), Math.round(topY));
+
+        const textW = ctx.measureText(str).width;
+        if (textW <= maxWidth || textW <= 0) {
+            ctx.fillText(str, Math.round(centerX), Math.round(topY));
+            return str;
+        }
+
+        const scaleX = maxWidth / textW;
+        if (scaleX >= minScaleX) {
+            ctx.save();
+            ctx.translate(Math.round(centerX), Math.round(topY));
+            ctx.scale(scaleX, 1);
+            ctx.fillText(str, 0, 0);
+            ctx.restore();
+            return str;
+        }
+
+        const fitted = fitText(ctx, str, maxWidth / minScaleX);
+        ctx.save();
+        ctx.translate(Math.round(centerX), Math.round(topY));
+        ctx.scale(minScaleX, 1);
+        ctx.fillText(fitted, 0, 0);
+        ctx.restore();
         return fitted;
     }
 
-    function renderRowToMonochrome(rowItems, cfg) {
+    function resolveTsplCanvasMetrics(cfg) {
         const dotsPerMm = 8; // 203 DPI
         const labelWidth = Math.max(10, parseInt(cfg.width || 33, 10));
         const labelHeight = Math.max(10, parseInt(cfg.height || 15, 10));
         const cols = Math.max(1, parseInt(cfg.columns || 1, 10));
         const gapX = Math.max(0, parseInt(cfg.gapX || 0, 10));
+        const gapY = Math.max(0, parseInt(cfg.gapY || 0, 10));
         const totalWidthMm = (cols * labelWidth) + (Math.max(0, cols - 1) * gapX);
+        const contentWidthDots = totalWidthMm * dotsPerMm;
 
-        const canvasW = totalWidthMm * dotsPerMm;
+        // Unlock full 4-inch (108 mm / 864 dots) printhead for 3-col rolls to remove ~2.5 mm DIRECTION 1 right shift.
+        const useFull4Inch = (cols >= 2 && totalWidthMm >= 95 && totalWidthMm < 108);
+        const tsplWidthMm = useFull4Inch ? 108 : totalWidthMm;
+        const baseLeftDots = useFull4Inch ? 4 : 0; // 0.5 mm safety left margin inside 108 mm printhead
+        const canvasW = tsplWidthMm * dotsPerMm;
         const canvasH = labelHeight * dotsPerMm;
-        const colW = labelWidth * dotsPerMm;
-        const colH = labelHeight * dotsPerMm;
+
         const offsetXDots = Math.round((parseFloat(cfg.offsetX || 0) || 0) * dotsPerMm);
-        const offsetYDots = Math.round((parseFloat(cfg.offsetY || 0) || 0) * dotsPerMm);
+        const baseShiftYDots = (cols === 2 && labelHeight === 20) ? -16 : 0;
+        const offsetYDots = baseShiftYDots + Math.round((parseFloat(cfg.offsetY || 0) || 0) * dotsPerMm);
+
+        let refX = 0;
+        let canvasShiftX = baseLeftDots + offsetXDots;
+        if (offsetXDots > 0 && (baseLeftDots + offsetXDots + contentWidthDots) > canvasW) {
+            refX = offsetXDots;
+            canvasShiftX = baseLeftDots;
+        }
+
+        return {
+            dotsPerMm,
+            labelWidth,
+            labelHeight,
+            cols,
+            gapX,
+            gapY,
+            totalWidthMm,
+            tsplWidthMm,
+            baseLeftDots,
+            baseShiftYDots,
+            canvasW,
+            canvasH,
+            offsetXDots,
+            offsetYDots,
+            refX,
+            canvasShiftX,
+        };
+    }
+
+    function renderRowToMonochrome(rowItems, cfg) {
+        const metrics = resolveTsplCanvasMetrics(cfg);
+        const { dotsPerMm, labelWidth, gapX, canvasW, canvasH, canvasShiftX } = metrics;
+        const colW = labelWidth * dotsPerMm;
+        const colH = metrics.labelHeight * dotsPerMm;
 
         const canvas = document.createElement('canvas');
         canvas.width = canvasW;
@@ -189,141 +327,354 @@
         const storeName = String(cfg.storeName || 'DIEGO MUSIC STORE').toUpperCase();
         const cfgBarH = Math.max(20, parseInt(cfg.barcodeHeight || 35, 10));
 
-        const isCompact = colH <= 140;
+        const isExtraTallCompact = (colW <= 336 && colH >= 200 && colH <= 248);
+        const isCompact = (colH <= 168 || colW <= 288 || isExtraTallCompact);
+        const isTallCompact = isCompact && colH > 130 && !isExtraTallCompact;
+        const compactScale = isTallCompact ? Math.min(1.12, colH / 120) : 1.0;
         const scaleF = isCompact ? 1.0 : Math.min(2.2, colH / 120);
-        const padX = isCompact ? 6 : Math.round(8 * scaleF);
-        const padY = isCompact ? 3 : Math.round(4 * scaleF);
+        const padX = isCompact ? 18 : Math.round(8 * scaleF);
+        const padY = isCompact ? 6 : Math.round(4 * scaleF);
         const usableW = Math.max(16, colW - (padX * 2));
         const usableH = Math.max(20, colH - (padY * 2));
 
-        const fonts = isCompact
-            ? {
-                store: 'bold 10px Arial, Helvetica, sans-serif',
-                storeH: 12,
-                sale: 'bold 14px Arial, Helvetica, sans-serif',
-                saleH: 15,
-                name: 'bold 11px Arial, Helvetica, sans-serif',
-                nameH: 13,
-                code: '10px "Courier New", Courier, monospace',
-                codeH: 11,
-                sku: 'bold 10px "Courier New", Courier, monospace',
-                skuH: 11,
-                dividerH: 5,
-                price: 'bold 12px Arial, Helvetica, sans-serif',
-                priceH: 14,
-                strike: '9px Arial, Helvetica, sans-serif',
-                strikeH: 10,
-                promo: 'bold 12px Arial, Helvetica, sans-serif',
-                promoH: 13,
-                barGapTop: 2,
-                barGapBottom: 2,
+        const buildFontsForRowCount = (textRowCount) => {
+            if (!isCompact) {
+                return {
+                    store: `bold ${Math.round(10 * scaleF)}px Arial, Helvetica, sans-serif`,
+                    storeH: Math.round(12 * scaleF),
+                    sale: `bold ${Math.round(15 * scaleF)}px Arial, Helvetica, sans-serif`,
+                    saleH: Math.round(16 * scaleF),
+                    name: `600 ${Math.round(11 * scaleF)}px Arial, Helvetica, sans-serif`,
+                    nameH: Math.round(14 * scaleF),
+                    nameMinScaleX: 0.65,
+                    code: `600 ${Math.round(11 * scaleF)}px Arial, Helvetica, sans-serif`,
+                    codeH: Math.round(13 * scaleF),
+                    sku: `700 ${Math.round(10 * scaleF)}px Arial, Helvetica, sans-serif`,
+                    skuH: Math.round(12 * scaleF),
+                    dividerH: colH > 180 ? Math.round(6 * scaleF) : 0,
+                    price: `900 ${Math.round(13 * scaleF)}px "Arial Black", Arial, Helvetica, sans-serif`,
+                    priceH: Math.round(16 * scaleF),
+                    strike: `${Math.round(9 * scaleF)}px Arial, Helvetica, sans-serif`,
+                    strikeH: Math.round(11 * scaleF),
+                    promo: `900 ${Math.round(14 * scaleF)}px "Arial Black", Arial, Helvetica, sans-serif`,
+                    promoH: Math.round(16 * scaleF),
+                    barGapTop: Math.round(3 * scaleF),
+                    barGapBottom: Math.round(3 * scaleF),
+                    minBarH: 30,
+                    maxBarH: Math.round(cfgBarH * scaleF),
+                };
             }
-            : {
-                store: `bold ${Math.round(10 * scaleF)}px Arial, Helvetica, sans-serif`,
-                storeH: Math.round(12 * scaleF),
-                sale: `bold ${Math.round(15 * scaleF)}px Arial, Helvetica, sans-serif`,
-                saleH: Math.round(16 * scaleF),
-                name: `bold ${Math.round(11 * scaleF)}px Arial, Helvetica, sans-serif`,
-                nameH: Math.round(14 * scaleF),
-                code: `${Math.round(10 * scaleF)}px "Courier New", Courier, monospace`,
-                codeH: Math.round(12 * scaleF),
-                sku: `bold ${Math.round(10 * scaleF)}px "Courier New", Courier, monospace`,
-                skuH: Math.round(12 * scaleF),
-                dividerH: Math.round(6 * scaleF),
-                price: `bold ${Math.round(12 * scaleF)}px Arial, Helvetica, sans-serif`,
-                priceH: Math.round(15 * scaleF),
-                strike: `${Math.round(9 * scaleF)}px Arial, Helvetica, sans-serif`,
-                strikeH: Math.round(11 * scaleF),
-                promo: `bold ${Math.round(14 * scaleF)}px Arial, Helvetica, sans-serif`,
-                promoH: Math.round(16 * scaleF),
-                barGapTop: Math.round(3 * scaleF),
-                barGapBottom: Math.round(3 * scaleF),
+
+            if (isExtraTallCompact) {
+                if (textRowCount <= 3) {
+                    return {
+                        store: 'bold 16px Arial, Helvetica, sans-serif',
+                        storeH: 19,
+                        sale: '900 24px Arial, Helvetica, sans-serif',
+                        saleH: 26,
+                        name: '700 22px Arial, Helvetica, sans-serif',
+                        nameH: 26,
+                        nameMinScaleX: 0.62,
+                        code: '700 21px Arial, Helvetica, sans-serif',
+                        codeH: 38,
+                        sku: '700 18px Arial, Helvetica, sans-serif',
+                        skuH: 20,
+                        dividerH: 0,
+                        price: '700 36px Arial, Helvetica, sans-serif',
+                        priceH: 40,
+                        strike: '700 20px Arial, Helvetica, sans-serif',
+                        strikeH: 22,
+                        promo: '700 38px Arial, Helvetica, sans-serif',
+                        promoH: 42,
+                        barGapTop: 5,
+                        barGapBottom: 8,
+                        minBarH: 56,
+                        maxBarH: 76,
+                    };
+                }
+
+                if (textRowCount === 4) {
+                    return {
+                        store: 'bold 16px Arial, Helvetica, sans-serif',
+                        storeH: 19,
+                        sale: '900 22px Arial, Helvetica, sans-serif',
+                        saleH: 24,
+                        name: '700 20px Arial, Helvetica, sans-serif',
+                        nameH: 24,
+                        nameMinScaleX: 0.62,
+                        code: '700 20px Arial, Helvetica, sans-serif',
+                        codeH: 37,
+                        sku: '700 16px Arial, Helvetica, sans-serif',
+                        skuH: 18,
+                        dividerH: 0,
+                        price: '700 34px Arial, Helvetica, sans-serif',
+                        priceH: 38,
+                        strike: '700 20px Arial, Helvetica, sans-serif',
+                        strikeH: 22,
+                        promo: '700 38px Arial, Helvetica, sans-serif',
+                        promoH: 42,
+                        barGapTop: 4,
+                        barGapBottom: 7,
+                        minBarH: 52,
+                        maxBarH: 68,
+                    };
+                }
+
+                return {
+                    store: 'bold 16px Arial, Helvetica, sans-serif',
+                    storeH: 19,
+                    sale: '900 22px Arial, Helvetica, sans-serif',
+                    saleH: 24,
+                    name: '700 20px Arial, Helvetica, sans-serif',
+                    nameH: 24,
+                    nameMinScaleX: 0.62,
+                    code: '700 20px Arial, Helvetica, sans-serif',
+                    codeH: 37,
+                    sku: '700 16px Arial, Helvetica, sans-serif',
+                    skuH: 18,
+                    dividerH: 0,
+                    price: '700 32px Arial, Helvetica, sans-serif',
+                    priceH: 36,
+                    strike: '700 20px Arial, Helvetica, sans-serif',
+                    strikeH: 22,
+                    promo: '700 38px Arial, Helvetica, sans-serif',
+                    promoH: 42,
+                    barGapTop: 4,
+                    barGapBottom: 7,
+                    minBarH: 48,
+                    maxBarH: 58,
+                };
+            }
+
+            const sc = (v) => Math.round(v * compactScale);
+
+            if (textRowCount <= 3) {
+                // Retail photo layout: Product Name (uppercase) + full-width barcode + big code + heavy bold price
+                return {
+                    store: `bold ${sc(14)}px Arial, Helvetica, sans-serif`,
+                    storeH: sc(16),
+                    sale: `bold ${sc(17)}px Arial, Helvetica, sans-serif`,
+                    saleH: sc(19),
+                    name: `600 ${sc(17)}px Arial, Helvetica, sans-serif`,
+                    nameH: sc(19),
+                    nameMinScaleX: 0.58,
+                    code: `600 ${sc(16)}px Arial, Helvetica, sans-serif`,
+                    codeH: sc(18),
+                    sku: `700 ${sc(14)}px Arial, Helvetica, sans-serif`,
+                    skuH: sc(16),
+                    dividerH: 0,
+                    price: `900 ${sc(19)}px "Arial Black", Arial, Helvetica, sans-serif`,
+                    priceH: sc(22),
+                    strike: `${sc(10)}px Arial, Helvetica, sans-serif`,
+                    strikeH: sc(12),
+                    promo: `900 ${sc(17)}px "Arial Black", Arial, Helvetica, sans-serif`,
+                    promoH: sc(19),
+                    barGapTop: sc(3),
+                    barGapBottom: sc(3),
+                    minBarH: sc(34),
+                    maxBarH: sc(42),
+                };
+            }
+
+            if (textRowCount === 4) {
+                return {
+                    store: `bold ${sc(11)}px Arial, Helvetica, sans-serif`,
+                    storeH: sc(13),
+                    sale: `bold ${sc(15)}px Arial, Helvetica, sans-serif`,
+                    saleH: sc(16),
+                    name: `600 ${sc(14)}px Arial, Helvetica, sans-serif`,
+                    nameH: sc(16),
+                    nameMinScaleX: 0.60,
+                    code: `600 ${sc(14)}px Arial, Helvetica, sans-serif`,
+                    codeH: sc(16),
+                    sku: `700 ${sc(12)}px Arial, Helvetica, sans-serif`,
+                    skuH: sc(14),
+                    dividerH: 0,
+                    price: `900 ${sc(16)}px "Arial Black", Arial, Helvetica, sans-serif`,
+                    priceH: sc(18),
+                    strike: isTallCompact ? '600 11px Arial, Helvetica, sans-serif' : `${sc(10)}px Arial, Helvetica, sans-serif`,
+                    strikeH: isTallCompact ? 12 : sc(11),
+                    promo: `900 ${sc(15)}px "Arial Black", Arial, Helvetica, sans-serif`,
+                    promoH: sc(17),
+                    barGapTop: sc(2),
+                    barGapBottom: sc(2),
+                    minBarH: sc(28),
+                    maxBarH: isTallCompact ? 44 : sc(36),
+                };
+            }
+
+            return {
+                store: isTallCompact ? 'bold 12px Arial, Helvetica, sans-serif' : `bold ${sc(10)}px Arial, Helvetica, sans-serif`,
+                storeH: isTallCompact ? 14 : sc(11),
+                sale: isTallCompact ? '900 16px Arial, Helvetica, sans-serif' : `bold ${sc(13)}px Arial, Helvetica, sans-serif`,
+                saleH: isTallCompact ? 17 : sc(14),
+                name: isTallCompact ? '600 16px Arial, Helvetica, sans-serif' : `600 ${sc(12)}px Arial, Helvetica, sans-serif`,
+                nameH: isTallCompact ? 17 : sc(14),
+                nameMinScaleX: 0.60,
+                code: isTallCompact ? '600 16px Arial, Helvetica, sans-serif' : `600 ${sc(12)}px Arial, Helvetica, sans-serif`,
+                codeH: isTallCompact ? 17 : sc(13),
+                sku: `700 ${sc(11)}px Arial, Helvetica, sans-serif`,
+                skuH: sc(12),
+                dividerH: 0,
+                price: `900 ${sc(14)}px "Arial Black", Arial, Helvetica, sans-serif`,
+                priceH: sc(16),
+                strike: isTallCompact ? '600 12px Arial, Helvetica, sans-serif' : `${sc(9)}px Arial, Helvetica, sans-serif`,
+                strikeH: isTallCompact ? 13 : sc(10),
+                promo: isTallCompact ? '900 18px "Arial Black", Arial, Helvetica, sans-serif' : `900 ${sc(13)}px "Arial Black", Arial, Helvetica, sans-serif`,
+                promoH: isTallCompact ? 20 : sc(15),
+                barGapTop: sc(2),
+                barGapBottom: sc(2),
+                minBarH: sc(24),
+                maxBarH: isTallCompact ? 38 : sc(32),
             };
+        };
 
         const barcodesToStamp = [];
 
         for (let col = 0; col < rowItems.length; col++) {
             const item = rowItems[col];
-            const originX = (col * (labelWidth + gapX) * dotsPerMm) + offsetXDots;
-            const originY = offsetYDots;
-            const centerX = originX + (colW / 2);
+            const originX = (col * (labelWidth + gapX) * dotsPerMm) + canvasShiftX;
+            const originY = 0; // Y calibration is applied via TSPL SHIFT so canvas never clips top/bottom.
 
-            const isPromo = Boolean(
-                item.has_event_discount &&
+            const hasDiscount = Boolean(
+                (item.has_discount || item.has_event_discount) &&
                 item.promo_price != null &&
                 parseInt(item.promo_price, 10) < parseInt(item.price || 0, 10)
             );
+            const isEventSale = hasDiscount && Boolean(item.has_event_discount);
             const normalPrice = parseInt(item.price || 0, 10);
-            const promoPrice = isPromo ? parseInt(item.promo_price, 10) : normalPrice;
+            const promoPrice = hasDiscount ? parseInt(item.promo_price, 10) : normalPrice;
             const rawBarcode = String(item.barcode || '').trim();
             const rawSku = String(item.sku || '').trim();
             const barcodeCode = rawBarcode !== '' ? rawBarcode : (rawSku !== '' ? rawSku : '00000');
 
+            // On compact stickers (33x15mm / 40x20mm / 40x30mm), SKU rotates 90 deg vertically along the left edge.
+            const hasVerticalSku = isCompact && showSku && rawSku !== '';
+            const skuStripW = hasVerticalSku ? (isExtraTallCompact ? 24 : (isTallCompact ? 28 : 22)) : 0;
+            const contentOriginX = originX + skuStripW;
+            const contentW = Math.max(80, colW - skuStripW);
+            const encoding = selectOptimalBarcode(barcodeCode, contentW);
+            const centeredBarX = contentOriginX + Math.floor((contentW - encoding.widthDots) / 2);
+            const barX = hasVerticalSku
+                ? (isExtraTallCompact
+                    ? Math.max(contentOriginX + 8, centeredBarX - 13)
+                    : (isTallCompact ? Math.max(contentOriginX + 8, centeredBarX - 15) : Math.max(contentOriginX + 10, centeredBarX - 14)))
+                : Math.max(contentOriginX + 2, centeredBarX);
+            const contentCenterX = hasVerticalSku
+                ? Math.round(barX + (encoding.widthDots / 2))
+                : (contentOriginX + (contentW / 2));
+            const contentPadX = hasVerticalSku ? 4 : padX;
+            const maxHalfW = Math.min(
+                contentCenterX - (contentOriginX + 4),
+                (originX + colW - 6) - contentCenterX
+            );
+            const contentUsableW = hasVerticalSku
+                ? Math.max(40, Math.floor(maxHalfW * 2))
+                : Math.max(40, contentW - (contentPadX * 2));
+            const safeUsableW = contentOriginX < 0
+                ? Math.max(40, contentUsableW + (Math.min(0, contentOriginX + contentPadX) * 2))
+                : contentUsableW;
+
             const codeLines = [];
-            if (isPromo) {
-                if (showSku && rawSku !== '') {
+            if (isEventSale) {
+                if (!hasVerticalSku && showSku && rawSku !== '') {
                     codeLines.push({ text: rawSku, isSku: true });
                 }
-                if (showCode && (rawBarcode !== '' ? rawBarcode !== (showSku ? rawSku : '') : !showSku)) {
+                if (showCode && (rawBarcode !== '' ? rawBarcode !== (showSku ? rawSku : '') : (!showSku || hasVerticalSku))) {
                     codeLines.push({ text: barcodeCode, isSku: false });
                 }
             } else {
                 if (showCode) {
                     codeLines.push({ text: barcodeCode, isSku: false });
                 }
-                if (showSku && rawSku !== '' && (!showCode || rawSku !== barcodeCode)) {
+                if (!hasVerticalSku && showSku && rawSku !== '' && (!showCode || rawSku !== barcodeCode)) {
                     codeLines.push({ text: rawSku, isSku: true });
                 }
             }
 
-            const hasHeader = isPromo || showStore;
-            const hasAbovePrice = hasHeader || showName || true || codeLines.length > 0;
+            const hasHeader = isEventSale || showStore;
+            const textRowCount =
+                (hasHeader ? 1 : 0) +
+                (showName ? 1 : 0) +
+                codeLines.length +
+                (showPrice ? (hasDiscount ? 2 : 1) : 0);
+            const fonts = buildFontsForRowCount(textRowCount);
+            const showDivider = showPrice && fonts.dividerH > 0;
             const nonBarH =
-                (hasHeader ? (isPromo ? fonts.saleH : fonts.storeH) : 0) +
+                (hasHeader ? (isEventSale ? fonts.saleH : fonts.storeH) : 0) +
                 (showName ? fonts.nameH : 0) +
                 codeLines.reduce((sum, line) => sum + (line.isSku ? fonts.skuH : fonts.codeH), 0) +
-                (showPrice ? ((hasAbovePrice ? fonts.dividerH : 0) + (isPromo ? (fonts.strikeH + fonts.promoH) : fonts.priceH)) : 0);
+                (showPrice ? ((showDivider ? fonts.dividerH : 0) + (hasDiscount ? (fonts.strikeH + fonts.promoH) : fonts.priceH)) : 0);
 
             const availBarH = Math.max(18, usableH - nonBarH - fonts.barGapTop - fonts.barGapBottom);
-            const targetBarH = isCompact ? cfgBarH : Math.round(cfgBarH * scaleF);
-            const barH = Math.max(isCompact ? 24 : 30, Math.min(targetBarH, availBarH));
+            const targetBarH = isCompact ? availBarH : fonts.maxBarH;
+            const barH = Math.max(fonts.minBarH, Math.min(targetBarH, fonts.maxBarH, availBarH));
             const finalBarH = Math.min(barH, availBarH);
 
             const totalContentH = nonBarH + fonts.barGapTop + finalBarH + fonts.barGapBottom;
-            let y = originY + Math.max(padY, Math.floor((colH - totalContentH) / 2));
+            const compactYBias = isCompact ? (isExtraTallCompact ? 10 : (isTallCompact ? 16 : 3)) : 0;
+            let y = originY + Math.max(padY, Math.floor((colH - totalContentH) / 2) + compactYBias);
+            if (y + totalContentH > originY + colH - 2) {
+                y = Math.max(originY + 2, originY + colH - 2 - totalContentH);
+            }
 
             ctx.save();
             ctx.beginPath();
             ctx.rect(originX, originY, colW, colH);
             ctx.clip();
 
+            if (hasVerticalSku) {
+                const skuFont = isExtraTallCompact
+                    ? '900 22px Arial, Helvetica, sans-serif'
+                    : (isTallCompact ? '900 20px Arial, Helvetica, sans-serif' : '900 15px Arial, Helvetica, sans-serif');
+                const skuCenterY = (isTallCompact || isExtraTallCompact) ? Math.round(y + (totalContentH / 2)) : Math.round(originY + (colH / 2));
+                const maxSkuLen = (isTallCompact || isExtraTallCompact)
+                    ? Math.max(20, Math.min(totalContentH + 10, colH - y - 4))
+                    : Math.max(20, colH - 10);
+                const skuStr = rawSku.toUpperCase();
+                const skuCenterX = isExtraTallCompact ? Math.round(originX + 11) : Math.round(originX + Math.round(skuStripW / 2));
+                ctx.save();
+                ctx.translate(skuCenterX, skuCenterY);
+                ctx.rotate(-Math.PI / 2);
+                ctx.font = skuFont;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillStyle = '#000000';
+                const skuW = ctx.measureText(skuStr).width;
+                if (skuW <= maxSkuLen || skuW <= 0) {
+                    ctx.fillText(skuStr, 0, 0);
+                } else {
+                    const scaleX = Math.max(0.58, maxSkuLen / skuW);
+                    ctx.scale(scaleX, 1);
+                    ctx.fillText(fitText(ctx, skuStr, maxSkuLen / scaleX), 0, 0);
+                }
+                ctx.restore();
+            }
+
             if (hasHeader) {
-                if (isPromo) {
-                    drawCenteredText(ctx, 'SALE', centerX, y, usableW, fonts.sale);
+                if (isEventSale) {
+                    drawFittedCenteredText(ctx, 'SALE', contentCenterX, y, safeUsableW, fonts.sale, 0.7);
                     y += fonts.saleH;
                 } else {
-                    drawCenteredText(ctx, storeName, centerX, y, usableW, fonts.store);
+                    drawFittedCenteredText(ctx, storeName, contentCenterX, y, safeUsableW, fonts.store, 0.65);
                     y += fonts.storeH;
                 }
             }
 
             if (showName) {
-                drawCenteredText(ctx, item.name || '', centerX, y, usableW, fonts.name);
+                const rawDisplayName = String(item.barcode_name || '').trim() || String(item.name || '');
+                const displayName = isCompact ? rawDisplayName.toUpperCase() : rawDisplayName;
+                drawFittedCenteredText(ctx, displayName, contentCenterX, y, safeUsableW, fonts.name, fonts.nameMinScaleX);
                 y += fonts.nameH;
             }
 
             // Record exact 1-bit barcode placement (do NOT draw antialiased bars on canvas)
             y += fonts.barGapTop;
-            const encoding = selectOptimalBarcode(barcodeCode, colW);
-            const barX = Math.max(
-                originX + 2,
-                originX + Math.floor((colW - encoding.widthDots) / 2)
-            );
             barcodesToStamp.push({
                 colIndex: col,
-                originX,
+                originX: contentOriginX,
                 originY,
-                colW,
+                colW: contentW,
                 colH,
                 barX,
                 barY: Math.round(y),
@@ -333,32 +684,32 @@
             y += finalBarH + fonts.barGapBottom;
 
             for (const line of codeLines) {
-                drawCenteredText(ctx, line.text, centerX, y, usableW, line.isSku ? fonts.sku : fonts.code);
+                drawFittedCenteredText(ctx, line.text, contentCenterX, y, safeUsableW, line.isSku ? fonts.sku : fonts.code, 0.72);
                 y += line.isSku ? fonts.skuH : fonts.codeH;
             }
 
             if (showPrice) {
-                if (hasAbovePrice) {
-                    const lineW = Math.round(colW * 0.84);
-                    const lineX = Math.round(originX + ((colW - lineW) / 2));
+                if (showDivider) {
+                    const lineW = Math.round(contentW * 0.84);
+                    const lineX = Math.round(contentOriginX + ((contentW - lineW) / 2));
                     const lineY = Math.round(y + Math.floor(fonts.dividerH / 2));
                     ctx.fillStyle = '#000000';
                     ctx.fillRect(lineX, lineY, lineW, 1);
                     y += fonts.dividerH;
                 }
 
-                if (isPromo) {
+                if (hasDiscount) {
                     const normalText = formatRupiah(normalPrice);
-                    const drawnNormal = drawCenteredText(ctx, normalText, centerX, y, usableW, fonts.strike);
-                    const textW = Math.min(usableW, Math.ceil(ctx.measureText(drawnNormal).width));
+                    const drawnNormal = drawFittedCenteredText(ctx, normalText, contentCenterX, y, safeUsableW, fonts.strike, 0.72);
+                    const textW = Math.min(safeUsableW, Math.ceil(ctx.measureText(drawnNormal).width));
                     const strikeY = Math.round(y + Math.floor(fonts.strikeH * 0.45));
                     ctx.fillStyle = '#000000';
-                    ctx.fillRect(Math.round(centerX - (textW / 2)), strikeY, textW, 1);
+                    ctx.fillRect(Math.round(contentCenterX - (textW / 2)), strikeY, textW, 1);
                     y += fonts.strikeH;
 
-                    drawCenteredText(ctx, formatRupiah(promoPrice), centerX, y, usableW, fonts.promo);
+                    drawFittedCenteredText(ctx, formatRupiah(promoPrice), contentCenterX, y, safeUsableW, fonts.promo, 0.72);
                 } else {
-                    drawCenteredText(ctx, formatRupiah(normalPrice), centerX, y, usableW, fonts.price);
+                    drawFittedCenteredText(ctx, formatRupiah(normalPrice), contentCenterX, y, safeUsableW, fonts.price, 0.72);
                 }
             }
 
@@ -377,7 +728,7 @@
             for (let px = 0; px < canvasW; px++) {
                 const idx = imgRowOffset + (px * 4);
                 const lum = (0.299 * imgData[idx]) + (0.587 * imgData[idx + 1]) + (0.114 * imgData[idx + 2]);
-                if (lum < 175) {
+                if (lum < 170) {
                     bitmap[rowOffset + (px >> 3)] &= ~(0x80 >> (px & 7));
                 }
             }
@@ -452,26 +803,25 @@
     }
 
     function buildTsplBase64(items, cfg) {
-        const labelWidth = Math.max(10, parseInt(cfg.width || 33, 10));
-        const labelHeight = Math.max(10, parseInt(cfg.height || 15, 10));
-        const cols = Math.max(1, parseInt(cfg.columns || 1, 10));
-        const gapX = Math.max(0, parseInt(cfg.gapX || 0, 10));
-        const gapY = Math.max(0, parseInt(cfg.gapY || 0, 10));
-        const totalWidthMm = (cols * labelWidth) + (Math.max(0, cols - 1) * gapX);
+        const metrics = resolveTsplCanvasMetrics(cfg);
+        const { cols, labelHeight, gapY, totalWidthMm, tsplWidthMm, refX, offsetYDots } = metrics;
 
         const list = Array.isArray(items) ? items : [];
         const chunks = [
             encodeAscii(
-                `SIZE ${totalWidthMm} mm, ${labelHeight} mm\r\n` +
+                `SIZE ${tsplWidthMm} mm, ${labelHeight} mm\r\n` +
                 `GAP ${gapY} mm, 0 mm\r\n` +
-                `REFERENCE 0,0\r\n` +
-                `DIRECTION 1\r\n`
+                `REFERENCE ${refX},0\r\n` +
+                `SHIFT ${offsetYDots}\r\n` +
+                `DIRECTION 1\r\n` +
+                `DENSITY 12\r\n` +
+                `SPEED 3\r\n`
             ),
         ];
 
         let rowCount = 0;
-        let canvasW = totalWidthMm * 8;
-        let canvasH = labelHeight * 8;
+        let canvasW = metrics.canvasW;
+        let canvasH = metrics.canvasH;
 
         for (let r = 0; r < list.length; r += cols) {
             const rowItems = list.slice(r, r + cols);
@@ -498,7 +848,10 @@
     const api = {
         CODE128_PATTERNS,
         encodeCode128,
+        isValidEan13,
+        encodeEan13,
         selectOptimalBarcode,
+        resolveTsplCanvasMetrics,
         renderRowToMonochrome,
         buildTsplBase64,
     };

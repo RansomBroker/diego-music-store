@@ -7,9 +7,9 @@
 
     // Column widths in rem (First column is 13.75rem = 220px)
     $costCols = $canViewCost ? "8.75rem 6.875rem 8.75rem " : "";
-    $cols = "13.75rem 10rem 10rem 8.75rem " . $costCols . "8.75rem 8.75rem " . str_repeat('8.75rem ', count($pricingTiers));
-    // 1210px + 140px (discount) + 140px (tax) = 1490px (or 1100px without cost cols)
-    $baseWidth = $canViewCost ? 1490 : 1100;
+    $cols = "13.75rem 10rem 10rem 11rem 8.75rem " . $costCols . "8.75rem 8.75rem " . str_repeat('8.75rem ', count($pricingTiers));
+    // 1490px + 192px (barcode_name 11rem + 1rem gap) = 1682px (or 1292px without cost cols)
+    $baseWidth = $canViewCost ? 1682 : 1292;
     $minWidth = $baseWidth + (140 * count($pricingTiers)) + 56;
 @endphp
 
@@ -152,6 +152,7 @@
     <div data-frozen-header style="position: relative; z-index: 25; will-change: transform;">Nama Varian</div>
     <div data-frozen-header style="position: relative; z-index: 25; will-change: transform;">SKU</div>
     <div data-frozen-header style="position: relative; z-index: 25; will-change: transform;">Barcode</div>
+    <div>Nama Barcode</div>
     @if($canViewCost)
     <div>Harga Beli</div>
     @endif

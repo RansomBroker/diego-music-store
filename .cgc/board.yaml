@@ -18,7 +18,7 @@ columns:
 - id: done
   label: Done
   description: Selesai & terverifikasi
-next_task_number: 55
+next_task_number: 56
 tasks:
 - id: TASK-001
   prd_id: PRD-001-sensor-harga-menyeluruh-front-office-sesuai-pric
@@ -1405,5 +1405,28 @@ tasks:
   checklist_total_count: 12
   checklist_done_count: 12
   revisions_count: 1
-updated_at: '2026-12-26T10:56:21.750257+00:00'
+- id: TASK-055
+  prd_id: PRD-055-nama-singkat-barcode-produk-varian-bo-inline-aut
+  epic_id: ''
+  title: Nama Singkat Barcode Produk & Varian (BO + Inline Auto-Save Cetak Barcode)
+  summary: Saat ini belum ada kolom khusus nama singkat untuk label barcode di produk
+    maupun varian Backoffice. Pengguna ingin bisa mengatur nama singkat barcode langsung
+    di BO Produk maupun edit inline otomatis tersimpan di halaman Cetak Barcode (/po
+  status: testing
+  priority: medium
+  task_type: feature
+  assignee: ''
+  claimed_by: ''
+  claimed_at: ''
+  entities:
+  - ProductVariant
+  - Product
+  created_at: '2026-12-28T09:00:49.454447+00:00'
+  updated_at: '2026-12-28T09:03:06.917650+00:00'
+  affected_pages_count: 21
+  evidence_count: 1
+  checklist_total_count: 9
+  checklist_done_count: 9
+  revisions_count: 1
+updated_at: '2026-12-28T09:03:06.917964+00:00'
 schema_version: 2

@@ -182,6 +182,9 @@ features:
       - harga grosir
       - barcode
       - cetak barcode
+      - nama singkat barcode
+      - nama barcode
+      - barcode_name
       - import produk
       - bundle
       - paket produk

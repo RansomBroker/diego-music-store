@@ -336,6 +336,7 @@ class POSBarcodePrintTest extends TestCase
 
         $sheetA = $this->actingAs($user)->get(route('pos.barcode-print.sheet', ['token' => $tokenA]));
         $sheetA->assertStatus(200);
+        $sheetA->assertSee('label-card promo-card', false);
         $sheetA->assertSee('<div class="sales-banner">SALE</div>', false);
         $sheetA->assertSee('DMS-P-9999');
         $sheetA->assertSee('Rp 10.000.000');
@@ -362,6 +363,7 @@ class POSBarcodePrintTest extends TestCase
 
         $sheetB = $this->actingAs($user)->get(route('pos.barcode-print.sheet', ['token' => $tokenB]));
         $sheetB->assertStatus(200);
+        $sheetB->assertDontSee('promo-card', false);
         $sheetB->assertDontSee('<div class="sales-banner">SALE</div>', false);
     }
 
@@ -459,8 +461,353 @@ class POSBarcodePrintTest extends TestCase
         $sheetRes->assertSee('barcode-tspl-raster.js', false);
         $sheetRes->assertSee('border: none;', false);
         $sheetRes->assertSee('base64_data: raster.base64', false);
-        $sheetRes->assertSee('DMS-P-0001');
+        $sheetRes->assertSee('sku-vertical-cell', false);
+        $sheetRes->assertSee('<div class="sku-code sku-bold">DMS-P-0001</div>', false);
         $sheetRes->assertSee('8991234567890');
+
+        $pdfRes = $this->actingAs($user)->get(route('pos.barcode-print.pdf', ['token' => $token]));
+        $pdfRes->assertStatus(200);
+        $this->assertStringStartsWith('%PDF-', $pdfRes->streamedContent());
+    }
+
+    public function test_apply_retail_compact_preset_configures_33x15mm_photo_layout(): void
+    {
+        $user = $this->createAuthorizedUser();
+        $branchId = (int) session('pos_active_branch_id');
+        $this->actingAs($user);
+
+        Livewire::test(PosBarcodePrint::class)
+            ->call('applyRetailCompactPreset')
+            ->assertSet('paperLayout', '3col')
+            ->assertSet('labelWidth', 33)
+            ->assertSet('labelHeight', 15)
+            ->assertSet('columns', 3)
+            ->assertSet('showStoreName', false)
+            ->assertSet('showProductName', true)
+            ->assertSet('showCode', true)
+            ->assertSet('showSku', false)
+            ->assertSet('showPrice', true)
+            ->call('saveFormatSettings')
+            ->assertHasNoErrors();
+
+        $saved = ReceiptSetting::where('branch_id', $branchId)->firstOrFail()->getBarcodeConfig();
+        $this->assertSame('3col', $saved['layout']);
+        $this->assertFalse((bool) $saved['show_store']);
+        $this->assertTrue((bool) $saved['show_name']);
+        $this->assertTrue((bool) $saved['show_code']);
+        $this->assertFalse((bool) $saved['show_sku']);
+        $this->assertTrue((bool) $saved['show_price']);
+
+        $token = ProductHelper::storeBarcodePrintPayload(array_merge($saved, [
+            'queue' => [
+                [
+                    'variant_id' => 1,
+                    'name' => 'Floopy Beauty Fantasy Monica 21"',
+                    'sku' => 'DMS-P-0001',
+                    'barcode' => '3016401111210801',
+                    'price' => 275000,
+                    'qty' => 3,
+                ],
+            ],
+        ]));
+
+        $sheetRes = $this->actingAs($user)->get(route('pos.barcode-print.sheet', ['token' => $token]));
+        $sheetRes->assertStatus(200);
+        $sheetRes->assertSee('label-card compact-rows-3', false);
+        $sheetRes->assertSee('border-top: none;', false);
+        $sheetRes->assertSee('text-transform: uppercase;', false);
+        $sheetRes->assertSee('3016401111210801');
+        $sheetRes->assertSee('Rp 275.000');
+
+        $pdfRes = $this->actingAs($user)->get(route('pos.barcode-print.pdf', ['token' => $token]));
+        $pdfRes->assertStatus(200);
+        $this->assertStringStartsWith('%PDF-', $pdfRes->streamedContent());
+    }
+
+    public function test_barcode_name_inline_auto_save_and_print_fallback_with_branch_isolation(): void
+    {
+        $branchA = Branch::create(['name' => 'Cabang ShortName A', 'store_name' => 'Diego A', 'is_active' => true]);
+        $branchB = Branch::create(['name' => 'Cabang ShortName B', 'store_name' => 'Diego B', 'is_active' => true]);
+
+        foreach (['fo.access', 'fo.barcode_print.view'] as $perm) {
+            Permission::findOrCreate($perm, 'web');
+        }
+        $role = Role::firstOrCreate(['name' => 'owner', 'guard_name' => 'web']);
+        $role->syncPermissions(['fo.access', 'fo.barcode_print.view']);
+
+        $user = User::factory()->create(['is_active' => true]);
+        $user->assignRole($role);
+        $user->branches()->attach([$branchA->id, $branchB->id]);
+        $this->actingAs($user);
+
+        $product = Product::create([
+            'name' => 'Acoustic Guitar Pickup Fabulous Original',
+            'type' => 'physical',
+            'category' => 'Aksesoris',
+            'is_active' => true,
+        ]);
+        $variant = ProductVariant::create([
+            'product_id' => $product->id,
+            'name' => 'Hitam',
+            'sku' => 'DMS-P-7777',
+            'barcode' => '8991234567891',
+            'price' => 125000,
+            'cost_price' => 70000,
+            'hpp' => 70000,
+            'is_active' => true,
+        ]);
+        ProductBranchStock::create([
+            'product_variant_id' => $variant->id,
+            'branch_id' => $branchA->id,
+            'stock' => 5,
+            'hpp' => 70000,
+        ]);
+        ProductBranchPrice::create([
+            'product_variant_id' => $variant->id,
+            'branch_id' => $branchA->id,
+            'price' => 125000,
+            'cost_price' => 70000,
+            'hpp' => 70000,
+        ]);
+
+        // Cabang A: default kosong -> fallback ke nama lengkap produk + varian
+        session(['pos_active_branch_id' => $branchA->id]);
+        $component = Livewire::test(PosBarcodePrint::class)
+            ->call('addVariant', $variant->id);
+
+        $queue = $component->get('printQueue');
+        $this->assertSame('Acoustic Guitar Pickup Fabulous Original (Hitam)', $queue[$variant->id]['name']);
+        $this->assertSame('', $queue[$variant->id]['barcode_name']);
+
+        // Inline auto-save nama singkat barcode
+        $component->call('updateBarcodeName', $variant->id, 'PICKUP GITAR FAB')
+            ->assertDispatched('toast');
+
+        $this->assertSame('PICKUP GITAR FAB', $variant->fresh()->barcode_name);
+        $queueAfter = $component->get('printQueue');
+        $this->assertSame('PICKUP GITAR FAB', $queueAfter[$variant->id]['name']);
+        $this->assertSame('PICKUP GITAR FAB', $queueAfter[$variant->id]['barcode_name']);
+
+        $token = ProductHelper::storeBarcodePrintPayload(array_merge(
+            ProductHelper::resolveLayoutParams(['layout' => '3col']),
+            ['queue' => array_values($queueAfter)]
+        ));
+        $sheetRes = $this->actingAs($user)->get(route('pos.barcode-print.sheet', ['token' => $token]));
+        $sheetRes->assertStatus(200);
+        $sheetRes->assertSee('<div class="product-name">PICKUP GITAR FAB</div>', false);
+
+        // Kosongkan kembali -> DB jadi null dan otomatis fallback ke nama lengkap
+        $component->call('updateBarcodeName', $variant->id, '   ');
+        $this->assertNull($variant->fresh()->barcode_name);
+        $queueReset = $component->get('printQueue');
+        $this->assertSame('Acoustic Guitar Pickup Fabulous Original (Hitam)', $queueReset[$variant->id]['name']);
+
+        // Simpan ulang nama valid lalu uji isolasi cabang B
+        $component->call('updateBarcodeName', $variant->id, 'PICKUP FAB A');
+        $this->assertSame('PICKUP FAB A', $variant->fresh()->barcode_name);
+
+        session(['pos_active_branch_id' => $branchB->id]);
+        $this->expectException(\Illuminate\Auth\Access\AuthorizationException::class);
+        try {
+            app(\App\Actions\Product\UpdateProductVariantBarcodeName::class)
+                ->execute($variant, 'SABOTASE CABANG B', $branchB->id);
+        } finally {
+            $this->assertSame('PICKUP FAB A', $variant->fresh()->barcode_name);
+        }
+    }
+
+    public function test_2col_40x20_preset_resolves_saves_and_renders_sheet_and_pdf(): void
+    {
+        $resolved = ProductHelper::resolveLayoutParams(['layout' => '2col_40x20']);
+        $this->assertSame('2col_40x20', $resolved['layout']);
+        $this->assertSame(40, $resolved['label_width']);
+        $this->assertSame(20, $resolved['label_height']);
+        $this->assertSame(2, $resolved['columns']);
+        $this->assertSame(2, $resolved['gap_x']);
+        $this->assertSame(2, $resolved['gap_y']);
+        $this->assertSame(11, $resolved['font_size']);
+        $this->assertSame(42, $resolved['barcode_height']);
+
+        $user = $this->createAuthorizedUser();
+        $branchId = (int) session('pos_active_branch_id');
+        $this->actingAs($user);
+
+        Livewire::test(PosBarcodePrint::class)
+            ->assertSee('2 Kolom per Baris (Stiker 40 x 20 mm)')
+            ->set('paperLayout', '2col_40x20')
+            ->assertSet('labelWidth', 40)
+            ->assertSet('labelHeight', 20)
+            ->assertSet('columns', 2)
+            ->assertSet('gapX', 2)
+            ->assertSet('gapY', 2)
+            ->assertSet('fontSize', 11)
+            ->assertSet('barcodeHeight', 42)
+            ->call('saveFormatSettings')
+            ->assertHasNoErrors();
+
+        $saved = ReceiptSetting::where('branch_id', $branchId)->firstOrFail()->getBarcodeConfig();
+        $this->assertSame('2col_40x20', $saved['layout']);
+        $this->assertSame(40, (int) $saved['label_width']);
+        $this->assertSame(20, (int) $saved['label_height']);
+        $this->assertSame(2, (int) $saved['columns']);
+        $this->assertSame(2, (int) $saved['gap_x']);
+        $this->assertSame(2, (int) $saved['gap_y']);
+
+        $token = ProductHelper::storeBarcodePrintPayload(array_merge($saved, [
+            'show_store' => false,
+            'show_name' => true,
+            'show_price' => true,
+            'show_code' => true,
+            'show_sku' => true,
+            'queue' => [
+                [
+                    'variant_id' => 1,
+                    'name' => 'Gitar Yamaha F310',
+                    'sku' => 'DMS-P-0040',
+                    'barcode' => '8991234567891',
+                    'price' => 1750000,
+                    'qty' => 2,
+                ],
+            ],
+        ]));
+
+        $sheetRes = $this->actingAs($user)->get(route('pos.barcode-print.sheet', ['token' => $token]));
+        $sheetRes->assertStatus(200);
+        $sheetRes->assertSee('size: 82mm 20mm;', false);
+        $sheetRes->assertSee('width: 82mm;', false);
+        $sheetRes->assertSee('sku-vertical-cell', false);
+        $sheetRes->assertSee('<div class="sku-code sku-bold">DMS-P-0040</div>', false);
+        $sheetRes->assertSee('8991234567891');
+
+        $pdfRes = $this->actingAs($user)->get(route('pos.barcode-print.pdf', ['token' => $token]));
+        $pdfRes->assertStatus(200);
+        $this->assertStringStartsWith('%PDF-', $pdfRes->streamedContent());
+    }
+
+    public function test_regular_branch_discount_renders_strikethrough_price_without_sale_banner(): void
+    {
+        $user = $this->createAuthorizedUser();
+        $branchId = (int) session('pos_active_branch_id');
+        $this->actingAs($user);
+
+        $product = Product::create([
+            'name' => 'Alesis Nitro Mesh Kit',
+            'type' => 'physical',
+            'category' => 'Drum',
+            'is_active' => true,
+        ]);
+        $variant = ProductVariant::create([
+            'product_id' => $product->id,
+            'name' => 'Standard',
+            'sku' => 'DMS-P-1190',
+            'barcode' => '8995490841962',
+            'price' => 9500000,
+            'cost_price' => 6000000,
+            'hpp' => 6000000,
+            'is_active' => true,
+        ]);
+        ProductBranchStock::create([
+            'product_variant_id' => $variant->id,
+            'branch_id' => $branchId,
+            'stock' => 5,
+            'hpp' => 6000000,
+        ]);
+        ProductBranchPrice::create([
+            'product_variant_id' => $variant->id,
+            'branch_id' => $branchId,
+            'price' => 9500000,
+            'discount_value' => 20,
+            'discount_type' => 'percent',
+            'cost_price' => 6000000,
+            'hpp' => 6000000,
+        ]);
+
+        $component = Livewire::test(PosBarcodePrint::class)
+            ->set('paperLayout', '2col_40x20')
+            ->assertDontSee('Diskon / SALE')
+            ->assertDontSee('Test Cetak Label Diskon')
+            ->call('addVariant', $variant->id);
+
+        $queue = $component->get('printQueue');
+        $this->assertTrue($queue[$variant->id]['has_discount']);
+        $this->assertFalse($queue[$variant->id]['has_event_discount']);
+        $this->assertSame(7600000, $queue[$variant->id]['promo_price']);
+
+        $token = ProductHelper::storeBarcodePrintPayload(array_merge(
+            ProductHelper::resolveLayoutParams(['layout' => '2col_40x20']),
+            ['show_store' => true, 'queue' => array_values($queue)]
+        ));
+
+        $sheetRes = $this->actingAs($user)->get(route('pos.barcode-print.sheet', ['token' => $token]));
+        $sheetRes->assertStatus(200);
+        $sheetRes->assertDontSee('<div class="sales-banner">SALE</div>', false);
+        $sheetRes->assertDontSee('promo-card', false);
+        $sheetRes->assertSee('Diego Barcode A');
+        $sheetRes->assertSee('price-normal-strike', false);
+        $sheetRes->assertSee('Rp 9.500.000');
+        $sheetRes->assertSee('Rp 7.600.000');
+    }
+
+    public function test_2col_40x30_preset_resolves_saves_and_renders_sheet_and_pdf(): void
+    {
+        $resolved = ProductHelper::resolveLayoutParams(['layout' => '2col_40x30']);
+        $this->assertSame('2col_40x30', $resolved['layout']);
+        $this->assertSame(40, $resolved['label_width']);
+        $this->assertSame(30, $resolved['label_height']);
+        $this->assertSame(2, $resolved['columns']);
+        $this->assertSame(2, $resolved['gap_x']);
+        $this->assertSame(2, $resolved['gap_y']);
+        $this->assertSame(12, $resolved['font_size']);
+        $this->assertSame(55, $resolved['barcode_height']);
+
+        $user = $this->createAuthorizedUser();
+        $branchId = (int) session('pos_active_branch_id');
+        $this->actingAs($user);
+
+        Livewire::test(PosBarcodePrint::class)
+            ->assertSee('2 Kolom per Baris (Stiker 40 x 30 mm)')
+            ->set('paperLayout', '2col_40x30')
+            ->assertSet('labelWidth', 40)
+            ->assertSet('labelHeight', 30)
+            ->assertSet('columns', 2)
+            ->assertSet('gapX', 2)
+            ->assertSet('gapY', 2)
+            ->assertSet('fontSize', 12)
+            ->assertSet('barcodeHeight', 55)
+            ->call('saveFormatSettings')
+            ->assertHasNoErrors();
+
+        $saved = ReceiptSetting::where('branch_id', $branchId)->firstOrFail()->getBarcodeConfig();
+        $this->assertSame('2col_40x30', $saved['layout']);
+        $this->assertSame(40, (int) $saved['label_width']);
+        $this->assertSame(30, (int) $saved['label_height']);
+        $this->assertSame(2, (int) $saved['columns']);
+
+        $token = ProductHelper::storeBarcodePrintPayload(array_merge($saved, [
+            'show_store' => true,
+            'show_name' => true,
+            'show_price' => true,
+            'show_code' => true,
+            'show_sku' => true,
+            'queue' => [
+                [
+                    'variant_id' => 1,
+                    'name' => 'Gitar Yamaha F310',
+                    'sku' => 'DMS-P-0030',
+                    'barcode' => '8991234567891',
+                    'price' => 1750000,
+                    'qty' => 2,
+                ],
+            ],
+        ]));
+
+        $sheetRes = $this->actingAs($user)->get(route('pos.barcode-print.sheet', ['token' => $token]));
+        $sheetRes->assertStatus(200);
+        $sheetRes->assertSee('size: 82mm 30mm;', false);
+        $sheetRes->assertSee('width: 82mm;', false);
+        $sheetRes->assertSee('sku-vertical-cell', false);
+        $sheetRes->assertSee('<div class="sku-code sku-bold">DMS-P-0030</div>', false);
+        $sheetRes->assertSee('8991234567891');
 
         $pdfRes = $this->actingAs($user)->get(route('pos.barcode-print.pdf', ['token' => $token]));
         $pdfRes->assertStatus(200);

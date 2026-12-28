@@ -263,6 +263,8 @@ class ProductHelper
                 ->label('Format Kertas & Label')
                 ->options([
                     '3col' => '3 Kolom (33 x 15 mm)',
+                    '2col_40x20' => '2 Kolom (40 x 20 mm)',
+                    '2col_40x30' => '2 Kolom (40 x 30 mm)',
                     '2col' => '2 Kolom (40 x 22 mm)',
                     '1col' => '1 Kolom (50 x 30 mm)',
                     'custom' => 'Kustom',
@@ -270,30 +272,11 @@ class ProductHelper
                 ->default($cfg['layout'])
                 ->reactive()
                 ->afterStateUpdated(function ($state, $set) {
-                    if ($state === '3col') {
-                        $set('label_width', 33);
-                        $set('label_height', 15);
-                        $set('columns', 3);
-                        $set('gap_x', 3);
-                        $set('gap_y', 3);
-                        $set('font_size', 10);
-                        $set('barcode_height', 35);
-                    } elseif ($state === '2col') {
-                        $set('label_width', 40);
-                        $set('label_height', 22);
-                        $set('columns', 2);
-                        $set('gap_x', 4);
-                        $set('gap_y', 4);
-                        $set('font_size', 11);
-                        $set('barcode_height', 40);
-                    } elseif ($state === '1col') {
-                        $set('label_width', 50);
-                        $set('label_height', 30);
-                        $set('columns', 1);
-                        $set('gap_x', 0);
-                        $set('gap_y', 5);
-                        $set('font_size', 12);
-                        $set('barcode_height', 45);
+                    $preset = \App\Models\ReceiptSetting::barcodePresetDimensions((string) $state);
+                    if ($preset !== null) {
+                        foreach ($preset as $key => $value) {
+                            $set($key, $value);
+                        }
                     }
                 }),
 
@@ -396,6 +379,28 @@ class ProductHelper
                 'font_size'      => 12,
                 'barcode_height' => 45,
             ];
+        } elseif ($layout === '2col_40x20') {
+            $params = [
+                'layout'         => '2col_40x20',
+                'label_width'    => 40,
+                'label_height'   => 20,
+                'columns'        => 2,
+                'gap_x'          => 2,
+                'gap_y'          => 2,
+                'font_size'      => 11,
+                'barcode_height' => 42,
+            ];
+        } elseif ($layout === '2col_40x30') {
+            $params = [
+                'layout'         => '2col_40x30',
+                'label_width'    => 40,
+                'label_height'   => 30,
+                'columns'        => 2,
+                'gap_x'          => 2,
+                'gap_y'          => 2,
+                'font_size'      => 12,
+                'barcode_height' => 55,
+            ];
         } elseif ($layout === '2col') {
             $params = [
                 'layout'         => '2col',
@@ -474,20 +479,37 @@ class ProductHelper
         $labelHeight   = $params['label_height'];
         $columns       = $params['columns'];
         $totalWidthMm  = ($columns * $labelWidth) + (max(0, $columns - 1) * $params['gap_x']);
-        $isCompact     = ($labelHeight <= 20 || $labelWidth <= 36);
+        $isExtraTallCompact = ($labelWidth <= 42 && $labelHeight >= 25 && $labelHeight <= 31);
+        $isCompact     = ($labelHeight <= 20 || $labelWidth <= 36 || $isExtraTallCompact);
 
         $hasPromoItem = collect($queue)->contains(
-            static fn ($item): bool => ! empty($item['has_event_discount'])
+            static fn ($item): bool => (! empty($item['has_discount']) || ! empty($item['has_event_discount']))
                 && isset($item['promo_price'])
                 && (int) $item['promo_price'] < (int) ($item['price'] ?? 0)
         );
 
-        $pdfBarcodeWidthMm  = round($labelWidth * ($isCompact ? 0.84 : 0.88), 1);
-        $pdfBarcodeHeightMm = $isCompact
-            ? ($hasPromoItem ? 3.8 : 4.4)
-            : (($hasPromoItem || $params['layout'] === 'a4')
-                ? max(8, round($labelHeight * 0.25, 1))
-                : round($labelHeight * 0.36, 1));
+        $activeRows = ($params['show_store'] ? 1 : 0)
+            + ($params['show_name'] ? 1 : 0)
+            + ($params['show_code'] ? 1 : 0)
+            + ($params['show_sku'] ? 1 : 0)
+            + ($params['show_price'] ? ($hasPromoItem ? 2 : 1) : 0);
+
+        $pdfBarcodeWidthMm  = round($labelWidth * ($isCompact ? 0.86 : 0.88), 1);
+        $pdfBarcodeHeightMm = $isExtraTallCompact
+            ? (($activeRows <= 3 && ! $hasPromoItem)
+                ? 8.5
+                : (($activeRows === 4 && ! $hasPromoItem) ? 7.5 : 6.5))
+            : ($isCompact
+                ? ($labelHeight >= 18
+                    ? (($activeRows <= 3 && ! $hasPromoItem)
+                        ? 5.6
+                        : (($activeRows === 4 && ! $hasPromoItem) ? 4.8 : 4.2))
+                    : (($activeRows <= 3 && ! $hasPromoItem)
+                        ? 5.0
+                        : (($activeRows === 4 && ! $hasPromoItem) ? 4.2 : 3.6)))
+                : (($hasPromoItem || $params['layout'] === 'a4')
+                    ? max(10, round($labelHeight * 0.26, 1))
+                    : round($labelHeight * 0.36, 1)));
 
         $viewData = array_merge($params, [
             'queue'              => $queue,

@@ -496,31 +496,66 @@
                 <span class="font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Pratinjau Stiker Barcode</span>
                 <span class="font-semibold text-slate-600 dark:text-slate-300">{{ $barcode['label_width'] }}x{{ $barcode['label_height'] }}mm | {{ $barcode['columns'] }} Col</span>
             </div>
-            <div
-                class="bg-white border-2 border-slate-900 rounded-lg text-slate-900 text-center mx-auto space-y-1 shadow-md overflow-hidden transition-all duration-200"
-                style="width: {{ min($barcode['label_width'] * 4, 260) }}px; padding: 6px;"
-            >
-                @if ($barcode['show_store'])
-                    <div class="font-bold uppercase tracking-wider truncate" style="font-size: {{ max($barcode['font_size'] - 2, 7) }}px;">{{ $fallbackStoreName }}</div>
-                @endif
-                @if ($barcode['show_name'])
-                    <div class="font-bold truncate" style="font-size: {{ $barcode['font_size'] }}px;">Gitar Yamaha F310</div>
-                @endif
+            @php
+                $__isCompactPreview = ($barcode['label_height'] <= 20 || $barcode['label_width'] <= 36);
+            @endphp
+            @if ($__isCompactPreview)
+                <div
+                    class="bg-white border border-slate-300 rounded-md text-slate-900 text-center mx-auto shadow-sm overflow-hidden transition-all duration-200 flex items-center"
+                    style="width: 248px; padding: 6px 8px;"
+                >
+                    @if ($barcode['show_sku'] ?? true)
+                        <div class="flex items-center justify-center shrink-0 self-stretch" style="padding-right: 2px;">
+                            <div class="font-extrabold text-[11px] tracking-tight text-slate-900" style="writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; line-height: 1;">DMS-P-0001</div>
+                        </div>
+                    @endif
+                    <div class="flex-1 min-w-0">
+                        @if ($barcode['show_store'])
+                            <div class="font-bold uppercase tracking-tight truncate text-[10px] leading-tight">{{ $fallbackStoreName }}</div>
+                        @endif
+                        @if ($barcode['show_name'])
+                            <div class="font-semibold uppercase tracking-tight truncate text-[12px] leading-tight">Gitar Yamaha F310</div>
+                        @endif
 
-                <div class="w-full flex items-center justify-center my-1" style="height: {{ $barcode['barcode_height'] }}px;">
-                    {!! \App\Helpers\BarcodeHelper::generateCode128Svg('8991234567890', 220, $barcode['barcode_height']) !!}
+                        <div class="w-full flex items-center justify-center my-1" style="height: 46px;">
+                            {!! \App\Helpers\BarcodeHelper::generateCode128Svg('8991234567890', 240, 46, 3) !!}
+                        </div>
+
+                        @if ($barcode['show_code'])
+                            <div class="font-semibold tracking-tight text-[13px] leading-tight">8991234567890</div>
+                        @endif
+                        @if ($barcode['show_price'])
+                            <div class="font-black text-[15px] leading-tight mt-0.5">Rp 1.750.000</div>
+                        @endif
+                    </div>
                 </div>
+            @else
+                <div
+                    class="bg-white border-2 border-slate-900 rounded-lg text-slate-900 text-center mx-auto space-y-1 shadow-md overflow-hidden transition-all duration-200"
+                    style="width: {{ min($barcode['label_width'] * 4, 260) }}px; padding: 6px;"
+                >
+                    @if ($barcode['show_store'])
+                        <div class="font-bold uppercase tracking-wider truncate" style="font-size: {{ max($barcode['font_size'] - 2, 7) }}px;">{{ $fallbackStoreName }}</div>
+                    @endif
+                    @if ($barcode['show_name'])
+                        <div class="font-bold truncate" style="font-size: {{ $barcode['font_size'] }}px;">Gitar Yamaha F310</div>
+                    @endif
 
-                @if ($barcode['show_code'])
-                    <div class="font-mono tracking-widest" style="font-size: {{ max($barcode['font_size'] - 2, 7) }}px;">8991234567890</div>
-                @endif
-                @if ($barcode['show_sku'] ?? true)
-                    <div class="font-mono font-bold tracking-widest text-slate-700" style="font-size: {{ max($barcode['font_size'] - 2, 7) }}px;">DMS-P-0001</div>
-                @endif
-                @if ($barcode['show_price'])
-                    <div class="font-extrabold border-t border-slate-300 pt-0.5" style="font-size: {{ $barcode['font_size'] }}px;">Rp 1.750.000</div>
-                @endif
-            </div>
+                    <div class="w-full flex items-center justify-center my-1" style="height: {{ $barcode['barcode_height'] }}px;">
+                        {!! \App\Helpers\BarcodeHelper::generateCode128Svg('8991234567890', 220, $barcode['barcode_height']) !!}
+                    </div>
+
+                    @if ($barcode['show_code'])
+                        <div class="font-mono tracking-widest" style="font-size: {{ max($barcode['font_size'] - 2, 7) }}px;">8991234567890</div>
+                    @endif
+                    @if ($barcode['show_sku'] ?? true)
+                        <div class="font-mono font-bold tracking-widest text-slate-700" style="font-size: {{ max($barcode['font_size'] - 2, 7) }}px;">DMS-P-0001</div>
+                    @endif
+                    @if ($barcode['show_price'])
+                        <div class="font-extrabold border-t border-slate-300 pt-0.5" style="font-size: {{ $barcode['font_size'] }}px;">Rp 1.750.000</div>
+                    @endif
+                </div>
+            @endif
             <div class="text-center text-[10px] text-slate-500 dark:text-slate-400">
                 Preset: <span class="font-semibold">{{ \App\Models\ReceiptSetting::BARCODE_LAYOUT_OPTIONS[$barcode['layout']] ?? $barcode['layout'] }}</span>
                 • Jarak X/Y: {{ $barcode['gap_x'] }}/{{ $barcode['gap_y'] }} mm

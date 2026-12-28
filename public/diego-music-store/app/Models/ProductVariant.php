@@ -19,6 +19,7 @@ class ProductVariant extends Model
         'sku',
         'barcode',
         'name',
+        'barcode_name',
         'price',
         'discount_value',
         'discount_type',
@@ -59,6 +60,22 @@ class ProductVariant extends Model
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class);
+    }
+
+    /**
+     * Resolve display name printed on barcode labels, falling back to full product/variant name.
+     */
+    public function getBarcodeDisplayName(): string
+    {
+        $short = trim((string) ($this->barcode_name ?? ''));
+        if ($short !== '') {
+            return $short;
+        }
+
+        $productName = trim((string) ($this->product?->name ?? ''));
+        $variantName = trim((string) ($this->name ?? ''));
+
+        return $variantName !== '' ? "{$productName} ({$variantName})" : $productName;
     }
 
     /**

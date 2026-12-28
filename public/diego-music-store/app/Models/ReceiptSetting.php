@@ -27,6 +27,8 @@ class ReceiptSetting extends Model
 
     public const BARCODE_LAYOUT_OPTIONS = [
         '3col' => '3 Kolom per Baris (Stiker 33 x 15 mm)',
+        '2col_40x20' => '2 Kolom per Baris (Stiker 40 x 20 mm)',
+        '2col_40x30' => '2 Kolom per Baris (Stiker 40 x 30 mm)',
         '2col' => '2 Kolom per Baris (Stiker 40 x 22 mm)',
         '1col' => '1 Kolom / Label Thermal (50 x 30 mm)',
         'a4' => 'Kertas A4 (3 Kolom, Label 55 x 40 mm)',
@@ -95,6 +97,24 @@ class ReceiptSetting extends Model
                 'gap_y' => 3,
                 'font_size' => 10,
                 'barcode_height' => 35,
+            ],
+            '2col_40x20' => [
+                'label_width' => 40,
+                'label_height' => 20,
+                'columns' => 2,
+                'gap_x' => 2,
+                'gap_y' => 2,
+                'font_size' => 11,
+                'barcode_height' => 42,
+            ],
+            '2col_40x30' => [
+                'label_width' => 40,
+                'label_height' => 30,
+                'columns' => 2,
+                'gap_x' => 2,
+                'gap_y' => 2,
+                'font_size' => 12,
+                'barcode_height' => 55,
             ],
             '2col' => [
                 'label_width' => 40,

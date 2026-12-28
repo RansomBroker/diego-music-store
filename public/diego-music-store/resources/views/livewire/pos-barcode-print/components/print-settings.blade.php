@@ -9,11 +9,9 @@
             wire:model.live="paperLayout"
             class="w-full px-3 py-2 bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-900 dark:text-white"
         >
-            <option value="3col">3 Kolom per Baris (Stiker 33 x 15 mm)</option>
-            <option value="2col">2 Kolom per Baris (Stiker 40 x 22 mm)</option>
-            <option value="1col">1 Kolom / Label Thermal (50 x 30 mm)</option>
-            <option value="a4">Kertas A4 (3 Kolom, Label 55 x 40 mm)</option>
-            <option value="custom">⚙️ Manual / Custom Setting</option>
+            @foreach (\App\Models\ReceiptSetting::BARCODE_LAYOUT_OPTIONS as $blKey => $blLabel)
+                <option value="{{ $blKey }}">{{ $blKey === 'custom' ? '⚙️ ' : '' }}{{ $blLabel }}</option>
+            @endforeach
         </select>
     </div>
 
@@ -141,7 +139,17 @@
 
     <!-- Content Toggles -->
     <div class="space-y-2 pt-3 border-t border-slate-200 dark:border-slate-800">
-        <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Informasi Ditampilkan</label>
+        <div class="flex items-center justify-between gap-2 mb-1">
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300">Informasi Ditampilkan</label>
+            <button
+                type="button"
+                wire:click="applyRetailCompactPreset"
+                class="text-[10px] font-bold text-primary bg-primary/10 hover:bg-primary/20 px-2 py-0.5 rounded-full border border-primary/20 transition cursor-pointer"
+                title="Terapkan tata letak 33×15mm seperti stiker retail (Nama Produk + Barcode + Kode + Harga)"
+            >
+                Gaya Retail 33×15
+            </button>
+        </div>
         
         <div class="grid grid-cols-2 gap-2">
             <label class="flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-300 cursor-pointer">

@@ -47,6 +47,7 @@ class BarcodeHelperTest extends TestCase
         $svg = BarcodeHelper::generateCode128Svg('8991234567890', 220, 40, 10);
 
         $this->assertStringContainsString('viewBox="0 0 220 40"', $svg);
+        $this->assertStringContainsString('shape-rendering="crispEdges"', $svg);
         preg_match_all('/<rect x="([0-9.]+)" y="0" width="([0-9.]+)" height="40" fill="#000000" \/>/', $svg, $matches, PREG_SET_ORDER);
         $this->assertNotEmpty($matches);
 

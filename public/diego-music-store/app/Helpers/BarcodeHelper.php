@@ -149,7 +149,7 @@ class BarcodeHelper
         }
 
         return sprintf(
-            '<svg viewBox="0 0 %d %d" width="100%%" height="100%%" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none">%s</svg>',
+            '<svg viewBox="0 0 %d %d" width="100%%" height="100%%" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none" shape-rendering="crispEdges">%s</svg>',
             $width,
             $height,
             $rects

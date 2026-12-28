@@ -164,7 +164,7 @@ class ProductForm
                                         ]))
                                         ->extraAttributes(function () use ($pricingTiers) {
                                             $canViewCost = \App\Helpers\PermissionHelper::can(auth()->user(), 'inventory.view_cost');
-                                            $baseWidth = $canViewCost ? 1490 : 1100;
+                                            $baseWidth = $canViewCost ? 1682 : 1292;
                                             return [
                                                 'style' => 'min-width: ' . ($baseWidth + (140 * count($pricingTiers)) + 56) . 'px;'
                                             ];
@@ -191,6 +191,11 @@ class ProductForm
                                                     ->default(fn () => ProductHelper::generateUniqueBarcode())
                                                     ->hiddenLabel()
                                                     ->placeholder('Barcode'),
+
+                                                TextInput::make('barcode_name')
+                                                    ->maxLength(120)
+                                                    ->hiddenLabel()
+                                                    ->placeholder('Nama Singkat Barcode'),
 
                                                 TextInput::make('cost_price')
                                                     ->rupiah()
@@ -282,7 +287,7 @@ class ProductForm
                                         ])
                                         ->columns(1)
                                         ->extraAttributes([
-                                            'style' => 'min-width: ' . (1490 + (140 * count($pricingTiers)) + 56) . 'px;'
+                                            'style' => 'min-width: ' . (1682 + (140 * count($pricingTiers)) + 56) . 'px;'
                                         ]),
                                 ])
                                 ->visible(fn ($get): bool => (bool) $get('has_variants'))
@@ -306,6 +311,12 @@ class ProductForm
                                         TextInput::make('barcode')
                                             ->default(fn () => ProductHelper::generateUniqueBarcode())
                                             ->label('Barcode EAN/UPC'),
+
+                                        TextInput::make('barcode_name')
+                                            ->maxLength(120)
+                                            ->label('Nama Singkat Barcode')
+                                            ->placeholder('Opsional (kosong = pakai Nama Produk)')
+                                            ->helperText('Nama ringkas yang tampil saat cetak label barcode.'),
 
                                         TextInput::make('cost_price')
                                             ->rupiah()
@@ -410,6 +421,12 @@ class ProductForm
                                             ->default(fn () => ProductHelper::generateUniqueBarcode())
                                             ->label('Barcode EAN/UPC'),
 
+                                        TextInput::make('barcode_name')
+                                            ->maxLength(120)
+                                            ->label('Nama Singkat Barcode')
+                                            ->placeholder('Opsional (kosong = pakai Nama Produk)')
+                                            ->helperText('Nama ringkas yang tampil saat cetak label barcode.'),
+
                                         TextInput::make('cost_price')
                                             ->rupiah()
                                             ->label('Biaya/Modal Jasa')
@@ -496,6 +513,12 @@ class ProductForm
                                         TextInput::make('barcode')
                                             ->default(fn () => ProductHelper::generateUniqueBarcode())
                                             ->label('Barcode EAN/UPC'),
+
+                                        TextInput::make('barcode_name')
+                                            ->maxLength(120)
+                                            ->label('Nama Singkat Barcode')
+                                            ->placeholder('Opsional (kosong = pakai Nama Produk)')
+                                            ->helperText('Nama ringkas yang tampil saat cetak label barcode.'),
 
                                         TextInput::make('cost_price')
                                             ->rupiah()

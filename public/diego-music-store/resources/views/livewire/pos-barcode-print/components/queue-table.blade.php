@@ -57,15 +57,21 @@
             </thead>
             <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
                 @forelse ($filteredQueue as $variantId => $item)
-                    <x-pos.table.tr>
+                    <x-pos.table.tr wire:key="barcode-row-{{ $variantId }}">
                         <x-pos.table.td class="font-bold text-sm text-slate-900 dark:text-white">
+                            @php
+                                $hasDiscount = (!empty($item['has_discount']) || !empty($item['has_event_discount']))
+                                    && isset($item['promo_price'])
+                                    && (int) $item['promo_price'] < (int) ($item['price'] ?? 0);
+                                $isEventSale = $hasDiscount && !empty($item['has_event_discount']);
+                            @endphp
                             <div class="flex items-center gap-1.5 flex-wrap">
-                                <span>{{ $item['name'] }}</span>
-                                @if (!empty($item['has_event_discount']) && isset($item['promo_price']) && (int) $item['promo_price'] < (int) ($item['price'] ?? 0))
+                                <span>{{ $item['full_name'] ?? $item['name'] }}</span>
+                                @if ($isEventSale)
                                     <span class="text-[10px] font-black uppercase bg-red-600 text-white px-1.5 py-0.5 rounded leading-none">SALE</span>
                                 @endif
                             </div>
-                            @if (!empty($item['has_event_discount']) && isset($item['promo_price']) && (int) $item['promo_price'] < (int) ($item['price'] ?? 0))
+                            @if ($hasDiscount)
                                 <div class="flex items-center gap-1.5 mt-0.5">
                                     <span class="text-xs font-normal text-slate-400 line-through">Rp {{ number_format($item['price'], 0, ',', '.') }}</span>
                                     <span class="text-xs font-extrabold text-red-600 dark:text-red-400">Rp {{ number_format($item['promo_price'], 0, ',', '.') }}</span>
@@ -73,6 +79,21 @@
                             @else
                                 <div class="text-xs font-normal text-slate-400">Rp {{ number_format($item['price'], 0, ',', '.') }}</div>
                             @endif
+                            <div class="mt-1.5 flex items-center gap-1.5">
+                                <span class="text-[10px] font-bold uppercase text-slate-400 shrink-0">Nama Barcode:</span>
+                                <input
+                                    type="text"
+                                    maxlength="120"
+                                    value="{{ $item['barcode_name'] ?? '' }}"
+                                    placeholder="{{ $item['full_name'] ?? $item['name'] }}"
+                                    wire:change="updateBarcodeName({{ $variantId }}, $event.target.value)"
+                                    wire:keydown.enter.prevent="$event.target.blur()"
+                                    class="w-full max-w-xs px-2 py-1 text-xs font-medium bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-md text-slate-800 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-900 focus:border-primary focus:ring-1 focus:ring-primary outline-none transition"
+                                >
+                                @if (!empty($savedBarcodeNameIds[$variantId]))
+                                    <span class="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 shrink-0">✓ Tersimpan</span>
+                                @endif
+                            </div>
                         </x-pos.table.td>
                         <x-pos.table.td class=" text-xs text-slate-600 dark:text-slate-300">
                             <div class="space-y-0.5">

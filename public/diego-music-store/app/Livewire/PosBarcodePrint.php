@@ -5,6 +5,7 @@ namespace App\Livewire;
 use Livewire\Attributes\On;
 use Livewire\Component;
 use App\Actions\DiscountEvent\CalculateVariantEventDiscount;
+use App\Actions\Product\UpdateProductVariantBarcodeName;
 use App\Actions\Setting\UpdateBarcodePrintSettings;
 use App\Models\DiscountEvent;
 use App\Models\ProductVariant;
@@ -32,7 +33,8 @@ class PosBarcodePrint extends Component
     // Queue Search Filter
     public string $queueSearch = '';
 
-    public array $printQueue = []; // array of ['variant_id' => int, 'name' => string, 'sku' => string, 'barcode' => string, 'price' => float, 'qty' => int]
+    public array $printQueue = []; // array of ['variant_id' => int, 'name' => string, 'full_name' => string, 'barcode_name' => string, 'sku' => string, 'barcode' => string, 'price' => float, 'qty' => int]
+    public array $savedBarcodeNameIds = [];
 
     // Preset & Custom Layout Configuration
     public string $paperLayout = '3col'; // '3col', '2col', '1col', 'custom'
@@ -216,13 +218,19 @@ class PosBarcodePrint extends Component
             }
         }
 
+        $fullName = $variant->product->name . ($variant->name ? ' (' . $variant->name . ')' : '');
+        $barcodeName = trim((string) ($variant->barcode_name ?? ''));
+
         return [
             'variant_id'         => $variant->id,
-            'name'               => $variant->product->name . ($variant->name ? ' (' . $variant->name . ')' : ''),
+            'name'               => $barcodeName !== '' ? $barcodeName : $fullName,
+            'full_name'          => $fullName,
+            'barcode_name'       => $barcodeName,
             'sku'                => $variant->sku ?: '',
             'barcode'            => $variant->barcode ?: '',
             'price'              => $basePrice,
-            'has_event_discount' => $hasPromo,
+            'has_discount'       => $hasPromo,
+            'has_event_discount' => $hasEventDiscount,
             'promo_price'        => $promoPrice,
             'event_name'         => $eventName,
             'category'           => $variant->product->category ?? '',
@@ -290,6 +298,17 @@ class PosBarcodePrint extends Component
         $this->paperLayout = 'custom';
     }
 
+    public function applyRetailCompactPreset(): void
+    {
+        $this->paperLayout = '3col';
+        $this->updatedPaperLayout('3col');
+        $this->showStoreName = false;
+        $this->showProductName = true;
+        $this->showCode = true;
+        $this->showSku = false;
+        $this->showPrice = true;
+    }
+
     #[On('barcode-add-variant')]
     public function addVariant(int $variantId): void
     {
@@ -334,15 +353,47 @@ class PosBarcodePrint extends Component
         }
     }
 
+    public function updateBarcodeName(int $variantId, string $value, UpdateProductVariantBarcodeName $updateAction): void
+    {
+        $trimmed = trim($value);
+        if (mb_strlen($trimmed) > 120) {
+            $trimmed = mb_substr($trimmed, 0, 120);
+        }
+
+        $branchId = auth()->check() ? BranchHelper::getActiveBranchId() : null;
+        $variant = ProductVariant::with('product')->find($variantId);
+        if (! $variant) {
+            return;
+        }
+
+        $updated = $updateAction->execute($variant, $trimmed, $branchId);
+        $updated->loadMissing('product');
+
+        if (isset($this->printQueue[$variantId])) {
+            $this->printQueue[$variantId]['barcode_name'] = (string) ($updated->barcode_name ?? '');
+            $this->printQueue[$variantId]['name'] = $updated->getBarcodeDisplayName();
+        }
+
+        $this->savedBarcodeNameIds[$variantId] = true;
+
+        $this->dispatch(
+            'toast',
+            type: 'success',
+            title: 'Nama Barcode Tersimpan',
+            body: 'Perubahan nama singkat barcode otomatis disimpan.'
+        );
+    }
+
     public function removeVariant(int $variantId): void
     {
-        unset($this->printQueue[$variantId]);
+        unset($this->printQueue[$variantId], $this->savedBarcodeNameIds[$variantId]);
         $this->syncModalQueue();
     }
 
     public function clearQueue(): void
     {
         $this->printQueue = [];
+        $this->savedBarcodeNameIds = [];
         $this->queueSearch = '';
         $this->syncModalQueue();
     }
@@ -462,6 +513,8 @@ class PosBarcodePrint extends Component
             $qs = strtolower(trim($this->queueSearch));
             $filteredQueue = array_filter($this->printQueue, function ($item) use ($qs) {
                 return str_contains(strtolower($item['name']), $qs) ||
+                       str_contains(strtolower($item['full_name'] ?? ''), $qs) ||
+                       str_contains(strtolower($item['barcode_name'] ?? ''), $qs) ||
                        str_contains(strtolower($item['sku'] ?? ''), $qs) ||
                        str_contains(strtolower($item['barcode'] ?? ''), $qs);
             });

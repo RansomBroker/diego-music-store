@@ -340,6 +340,7 @@ class ProductsTable
                                     'name' => $variant->name,
                                     'sku' => $variant->sku,
                                     'barcode' => $variant->barcode,
+                                    'barcode_name' => $variant->barcode_name,
                                     'price' => $branchPricing['price'],
                                     'discount_value' => $branchPricing['discount_value'],
                                     'discount_type' => $branchPricing['discount_type'],
@@ -359,6 +360,7 @@ class ProductsTable
                                 $tierState = $firstVariant->hydrateBranchTierFormState($activeBranchId);
                                 $data['sku'] = $firstVariant->sku;
                                 $data['barcode'] = $firstVariant->barcode;
+                                $data['barcode_name'] = $firstVariant->barcode_name;
                                 $data['price'] = $branchPricing['price'];
                                 $data['discount_value'] = $branchPricing['discount_value'];
                                 $data['discount_type'] = $branchPricing['discount_type'];

@@ -320,6 +320,7 @@ class ImportProducts
         $mapFieldToCanonical = [
             'sku' => 'kode_barang',
             'name' => 'nama_stok',
+            'barcode_name' => 'nama_barcode',
             'category' => 'kategori_barang',
             'cost_price' => 'harga_beli',
             'netto' => 'netto',
@@ -424,6 +425,8 @@ class ImportProducts
     ): array {
         $sku = trim((string) ($row['kode_barang'] ?? $row['sku'] ?? ''));
         $name = trim((string) ($row['nama_stok'] ?? $row['name'] ?? ''));
+        $rawBarcodeName = trim((string) ($row['nama_barcode'] ?? $row['barcode_name'] ?? ''));
+        $barcodeName = $rawBarcodeName !== '' ? mb_substr($rawBarcodeName, 0, 120) : null;
 
         if ($sku === '' && $name === '') {
             return ['status' => 'skipped_blank', 'value' => 0];
@@ -523,9 +526,14 @@ class ImportProducts
                     'hpp' => $hpp > 0 ? $hpp : $variant->hpp,
                     'discount_value' => $discountValue,
                     'barcode' => $barcode,
+                    'barcode_name' => $barcodeName ?? $variant->barcode_name,
                 ]);
             } elseif (empty($product->category) && $category) {
                 $product->update(['category' => $category]);
+            }
+
+            if ($barcodeName !== null && ($matchedExistingByName || $existsInOtherBranch) && blank($variant->barcode_name)) {
+                $variant->update(['barcode_name' => $barcodeName]);
             }
 
             // Always persist isolated branch pricing for target branch
@@ -643,6 +651,7 @@ class ImportProducts
             'sku' => $sku,
             'barcode' => ProductHelper::generateUniqueBarcode(),
             'name' => null,
+            'barcode_name' => $barcodeName,
             'price' => $price,
             'cost_price' => $costPrice,
             'hpp' => $hpp,
@@ -775,6 +784,7 @@ class ImportProducts
         $canonicalToField = [
             'kode_barang' => 'sku',
             'nama_stok' => 'name',
+            'nama_barcode' => 'barcode_name',
             'kategori_barang' => 'category',
             'harga_beli' => 'cost_price',
             'netto' => 'netto',

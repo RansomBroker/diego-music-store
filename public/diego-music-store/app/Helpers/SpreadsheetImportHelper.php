@@ -63,6 +63,15 @@ class SpreadsheetImportHelper
         'item_name'         => 'nama_stok',
         'stock_name'        => 'nama_stok',
 
+        'nama_barcode'          => 'nama_barcode',
+        'namabarcode'           => 'nama_barcode',
+        'nama_singkat'          => 'nama_barcode',
+        'namasingkat'           => 'nama_barcode',
+        'nama_singkat_barcode'  => 'nama_barcode',
+        'nama_label'            => 'nama_barcode',
+        'barcode_name'          => 'nama_barcode',
+        'short_name'            => 'nama_barcode',
+
         'kategoribarang'    => 'kategori_barang',
         'kategori_produk'   => 'kategori_barang',
         'kategori_stok'     => 'kategori_barang',
@@ -640,6 +649,10 @@ class SpreadsheetImportHelper
 
         if (self::hasAnyToken($tokens, ['kategori', 'category', 'kelompok', 'grup', 'group', 'jenis'])) {
             return 'kategori_barang';
+        }
+
+        if (self::hasAnyToken($tokens, ['nama', 'name']) && self::hasAnyToken($tokens, ['barcode', 'singkat', 'label', 'pendek'])) {
+            return 'nama_barcode';
         }
 
         if (self::hasAnyToken($tokens, ['nama', 'name', 'uraian', 'deskripsi', 'artikel']) && ! self::hasAnyToken($tokens, ['kategori', 'supplier', 'vendor'])) {

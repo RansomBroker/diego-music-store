@@ -57,6 +57,9 @@ class CreateProduct
                             : ProductHelper::generateUniqueSku(),
                         'barcode' => $variantData['barcode'] ?? null,
                         'name' => $variantData['name'],
+                        'barcode_name' => filled($variantData['barcode_name'] ?? null)
+                            ? mb_substr(trim((string) $variantData['barcode_name']), 0, 120)
+                            : null,
                         'price' => $variantData['price'] ?? 0,
                         'discount_value' => $variantData['discount_value'] ?? 0,
                         'discount_type' => $variantData['discount_type'] ?? 'fixed',
@@ -106,6 +109,9 @@ class CreateProduct
                         : ProductHelper::generateUniqueSku(),
                     'barcode' => $data['barcode'] ?? null,
                     'name' => null, // Default variant
+                    'barcode_name' => filled($data['barcode_name'] ?? null)
+                        ? mb_substr(trim((string) $data['barcode_name']), 0, 120)
+                        : null,
                     'price' => $data['price'] ?? 0,
                     'discount_value' => $data['discount_value'] ?? 0,
                     'discount_type' => $data['discount_type'] ?? 'fixed',
