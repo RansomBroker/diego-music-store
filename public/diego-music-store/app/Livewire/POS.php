@@ -293,8 +293,12 @@ class POS extends Component
                             'category' => $v->product->category ?? null,
                             'emoji' => $v->product->isService() ? '🛠️' : ($v->product->isBundle() ? '📦' : '🎸'),
                             'notes' => $item->notes ?? '',
-                            'discount_value' => $item->isOperational() ? 100 : ($item->discount_amount / max(1, $item->quantity)),
-                            'discount_type' => $item->isOperational() ? 'percent' : 'percent',
+                            'discount_value' => $item->isOperational()
+                                ? 100
+                                : ($item->discount_amount > 0 ? (int) round($item->discount_amount / max(1, $item->quantity)) : 0),
+                            'discount_type' => $item->isOperational()
+                                ? 'percent'
+                                : ($item->discount_amount > 0 ? 'fixed' : 'percent'),
                             'default_discount_value' => $branchPricing['discount_value'] ?? 0,
                             'default_discount_type' => (!empty($branchPricing['discount_value']) && $branchPricing['discount_value'] > 0)
                                 ? ($branchPricing['discount_type'] ?? 'percent')
@@ -443,7 +447,7 @@ class POS extends Component
                     'category' => $v->product?->category ?? null,
                     'emoji' => $v->product?->isService() ? '🛠️' : ($v->product?->isBundle() ? '📦' : '🎸'),
                     'notes' => $item->notes ?? '',
-                    'discount_value' => $discountAmount,
+                    'discount_value' => $discountAmount > 0 ? (int) round($discountAmount / max(1, $qty)) : 0,
                     'discount_type' => 'fixed',
                     'discount_amount' => $discountAmount,
                     'tax_value' => 0,

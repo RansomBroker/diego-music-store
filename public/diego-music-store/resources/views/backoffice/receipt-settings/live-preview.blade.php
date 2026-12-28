@@ -508,7 +508,7 @@
                 @endif
 
                 <div class="w-full flex items-center justify-center my-1" style="height: {{ $barcode['barcode_height'] }}px;">
-                    {!! \App\Helpers\BarcodeHelper::generateCode128Svg('8991234567890', 180, $barcode['barcode_height']) !!}
+                    {!! \App\Helpers\BarcodeHelper::generateCode128Svg('8991234567890', 220, $barcode['barcode_height']) !!}
                 </div>
 
                 @if ($barcode['show_code'])
@@ -524,6 +524,7 @@
             <div class="text-center text-[10px] text-slate-500 dark:text-slate-400">
                 Preset: <span class="font-semibold">{{ \App\Models\ReceiptSetting::BARCODE_LAYOUT_OPTIONS[$barcode['layout']] ?? $barcode['layout'] }}</span>
                 • Jarak X/Y: {{ $barcode['gap_x'] }}/{{ $barcode['gap_y'] }} mm
+                • Cetak thermal Graphic 203 DPI • Tanpa bingkai luar
             </div>
         </div>
     </div>

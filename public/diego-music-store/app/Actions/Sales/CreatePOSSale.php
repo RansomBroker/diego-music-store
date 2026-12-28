@@ -97,20 +97,21 @@ class CreatePOSSale
                 } else {
                     $itemDiscount = intval($item['discount_amount'] ?? 0);
                     $eventApplied = ! empty($item['event_discount_applied']);
+                    $allowsManualDiscount = $variant->allowsManualDiscountForBranch($branchId);
 
-                    if (! $eventApplied && ! $variant->allowsManualDiscountForBranch($branchId)) {
+                    if (! $eventApplied && ! $allowsManualDiscount) {
                         $branchPricing = $variant->getBranchPricing($branchId);
                         $defaultDiscVal = (float) ($branchPricing['discount_value'] ?? 0);
                         $defaultDiscType = (string) ($branchPricing['discount_type'] ?? 'percent');
                         $expectedDefaultDiscount = $defaultDiscVal > 0
-                            ? ($defaultDiscType === 'percent' ? intval($gross * ($defaultDiscVal / 100)) : intval($defaultDiscVal))
+                            ? min($gross, $defaultDiscType === 'percent' ? intval($gross * ($defaultDiscVal / 100)) : intval($defaultDiscVal * $qty))
                             : 0;
                         if ($itemDiscount > $expectedDefaultDiscount) {
                             $hasRestrictedManualDiscount = true;
                         }
                     }
 
-                    if ($gross > 0 && $itemDiscount >= $gross) {
+                    if (! $allowsManualDiscount && $gross > 0 && $itemDiscount >= $gross) {
                         $hasFullDiscount = true;
                     }
                     $itemTotal = $gross - $itemDiscount;

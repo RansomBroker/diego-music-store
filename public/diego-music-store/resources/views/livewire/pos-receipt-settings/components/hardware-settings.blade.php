@@ -138,18 +138,40 @@
             alert('Silakan pilih printer label barcode terlebih dahulu.');
             return;
         }
-        const tsplCommands = this.getTestPayloads().barcode || '';
+        const payloads = this.getTestPayloads();
+        const tsplCommands = payloads.barcode || '';
+        const barcodeConfig = payloads.barcodeConfig || null;
         this.isTestingBarcode = true;
-        this.addLog(`Mengirim sample 1 label barcode sesuai format aktif ke printer [${this.selectedBarcodePrinter}]...`);
+        this.addLog(`Mengirim sample label barcode 203 DPI sesuai format aktif ke printer [${this.selectedBarcodePrinter}]...`);
         try {
-            const res = await fetch(`${this.getBaseUrl()}/api/print/barcode`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
+            let bodyPayload;
+            if (window.DiegoBarcodeRaster && barcodeConfig) {
+                const cols = Math.max(1, parseInt(barcodeConfig.columns || 1, 10));
+                const sampleRow = Array.from({ length: cols }, () => ({
+                    name: 'Gitar Yamaha F310',
+                    barcode: '8991234567890',
+                    sku: 'DMS-P-0001',
+                    price: 1750000,
+                    qty: 1,
+                }));
+                const raster = window.DiegoBarcodeRaster.buildTsplBase64(sampleRow, barcodeConfig);
+                bodyPayload = {
+                    printer: this.selectedBarcodePrinter,
+                    base64_data: raster.base64,
+                    title: 'Test Cetak Barcode'
+                };
+            } else {
+                bodyPayload = {
                     printer: this.selectedBarcodePrinter,
                     raw_commands: tsplCommands,
                     title: 'Test Cetak Barcode'
-                })
+                };
+            }
+
+            const res = await fetch(`${this.getBaseUrl()}/api/print/barcode`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(bodyPayload)
             });
             const data = await res.json();
             if (res.ok && data.status === 'success') {
@@ -235,12 +257,31 @@
 
     <!-- Safe JSON Test Print Payloads (synced with Desain & Format tab) -->
     @php
+        $barcodeCfg = $normalizedCategorySettings['barcode'] ?? \App\Models\ReceiptSetting::defaultBarcodeSettings();
         $testPayloads = [
             'receipt' => $testReceiptText ?? '',
             'barcode' => $testBarcodeTspl ?? '',
+            'barcodeConfig' => [
+                'width' => (int) ($barcodeCfg['label_width'] ?? 33),
+                'height' => (int) ($barcodeCfg['label_height'] ?? 15),
+                'columns' => (int) ($barcodeCfg['columns'] ?? 3),
+                'gapX' => (int) ($barcodeCfg['gap_x'] ?? 3),
+                'gapY' => (int) ($barcodeCfg['gap_y'] ?? 3),
+                'barcodeHeight' => (int) ($barcodeCfg['barcode_height'] ?? 35),
+                'fontSize' => (int) ($barcodeCfg['font_size'] ?? 10),
+                'offsetX' => (float) ($barcodeCfg['offset_x'] ?? 0),
+                'offsetY' => (float) ($barcodeCfg['offset_y'] ?? 0),
+                'showStore' => (bool) ($barcodeCfg['show_store'] ?? true),
+                'showName' => (bool) ($barcodeCfg['show_name'] ?? true),
+                'showCode' => (bool) ($barcodeCfg['show_code'] ?? true),
+                'showSku' => (bool) ($barcodeCfg['show_sku'] ?? true),
+                'showPrice' => (bool) ($barcodeCfg['show_price'] ?? true),
+                'storeName' => $branch?->store_name ?: ($branch?->name ?: 'Diego Music Store'),
+            ],
             'invoice' => $testInvoiceText ?? '',
         ];
     @endphp
+    <script src="{{ asset('js/barcode-tspl-raster.js') }}?v={{ filemtime(public_path('js/barcode-tspl-raster.js')) }}"></script>
     <script type="application/json" x-ref="testPayloads">@json($testPayloads)</script>
 
     <!-- Agent Connection Status Card -->

@@ -340,6 +340,7 @@ class ReceiptFormatterHelper
     /**
      * Format perintah TSPL label barcode uji coba (mendukung multi-kolom horizontal 1 baris)
      * mengikuti pengaturan Desain & Format kategori 'barcode'.
+     * Digunakan sebagai fallback native TSPL bila rasterizer grafik 203 DPI tidak tersedia.
      */
     public static function formatTestBarcodeTspl(?Branch $branch, array $barcodeCfg): string
     {
@@ -356,14 +357,14 @@ class ReceiptFormatterHelper
         $colHeightDots = $labelHeight * $dotsPerMm;
         $isCompact = ($labelHeight <= 20 || $labelWidth <= 36);
         $font = $isCompact ? '1' : '2';
-        $charWidth = $isCompact ? 12 : 16;
+        $charWidth = $isCompact ? 9 : 13;
         $glyphH = $isCompact ? 12 : 20;
-        $lineH = $isCompact ? 14 : 22;
-        $barGap = $isCompact ? 4 : 6;
-        $padX = 8;
+        $lineH = $isCompact ? 13 : 21;
+        $barGap = $isCompact ? 3 : 5;
+        $dividerH = $isCompact ? 4 : 6;
+        $padX = 6;
         $padBarX = 4;
         $maxChars = max(8, (int) floor(($colWidthDots - ($padX * 2)) / $charWidth));
-        $narrowBar = (!$isCompact && $colWidthDots >= 360) ? 2 : 1;
 
         $fitText = static function (string $text) use ($maxChars): string {
             $clean = trim(str_replace('"', "'", $text));
@@ -374,84 +375,96 @@ class ReceiptFormatterHelper
             return rtrim(mb_substr($clean, 0, max(1, $maxChars - 2))) . '..';
         };
 
-        $activeTextLines = ($cfg['show_store'] ? 1 : 0)
-            + ($cfg['show_name'] ? 1 : 0)
-            + ($cfg['show_code'] ? 1 : 0)
-            + ($cfg['show_price'] ? 1 : 0);
-        $availableBarH = $colHeightDots - ($activeTextLines * $lineH) - 10;
-        $barH = max(24, min((int) $cfg['barcode_height'], $availableBarH));
+        $showStore = (bool) ($cfg['show_store'] ?? true);
+        $showName = (bool) ($cfg['show_name'] ?? true);
+        $showCode = (bool) ($cfg['show_code'] ?? true);
+        $showSku = (bool) ($cfg['show_sku'] ?? true);
+        $showPrice = (bool) ($cfg['show_price'] ?? true);
 
         $storeName = trim((string) ($branch?->store_name ?: ($branch?->name ?: 'Diego Music Store')));
         $safeStore = $fitText($storeName);
         $safeProduct = $fitText('Gitar Yamaha F310');
         $code = '8991234567890';
+        $skuText = $fitText('DMS-P-0001');
         $priceText = $fitText('Rp 1.750.000');
 
-        $estimateBarcodeModules = static function (string $c): int {
-            $len = strlen($c);
-            if ($len >= 4 && ctype_digit($c)) {
-                return (int) (floor($len / 2) * 11 + ($len % 2 ? 22 : 0) + 35);
-            }
+        // Gunakan worst-case Code 128B modules agar printer firmware 128B pun tidak pernah kepotong.
+        $code128BModules = (11 * strlen($code)) + 35;
+        $minQzForWide = 24;
+        $narrowBar = (($code128BModules * 2) <= ($colWidthDots - ($minQzForWide * 2))) ? 2 : 1;
+        $barW = min($colWidthDots - ($padBarX * 2), $code128BModules * $narrowBar);
 
-            return (11 * $len) + 35;
-        };
+        $nonBarH = ($showStore ? $lineH : 0)
+            + ($showName ? $lineH : 0)
+            + (($showCode || $showSku || $showPrice) ? $barGap : 0)
+            + ($showCode ? $lineH : 0)
+            + ($showSku ? $lineH : 0)
+            + ($showPrice ? ($dividerH + $glyphH) : 0);
+        $availableBarH = max(20, $colHeightDots - $nonBarH - 6);
+        $barH = max(20, min((int) $cfg['barcode_height'], $availableBarH));
 
-        $rawModules = $estimateBarcodeModules($code);
-        $narrowBar = (($rawModules * 2) <= ($colWidthDots - 12)) ? 2 : 1;
-
-        $totalContentH = ($cfg['show_store'] ? $lineH : 0)
-            + ($cfg['show_name'] ? $lineH : 0)
-            + $barH
-            + (($cfg['show_code'] || $cfg['show_price']) ? $barGap : 0)
-            + ($cfg['show_code'] ? ($cfg['show_price'] ? $lineH : $glyphH) : 0)
-            + ($cfg['show_price'] ? $glyphH : 0);
+        $totalContentH = $nonBarH + $barH;
         $startY = max(2, (int) floor(($colHeightDots - $totalContentH) / 2));
 
-        $barW = min($colWidthDots - ($padBarX * 2), $rawModules * $narrowBar);
         $offsetXDots = (int) round(((float) ($cfg['offset_x'] ?? 0)) * $dotsPerMm);
         $offsetYDots = (int) round(((float) ($cfg['offset_y'] ?? 0)) * $dotsPerMm);
-        $centerTextX = static fn (int $originX, string $text): int => max(0, $originX + max($padX, (int) floor(($colWidthDots - (mb_strlen($text) * $charWidth)) / 2)) + $offsetXDots);
-        $centerBarX = static fn (int $originX): int => max(0, $originX + max($padBarX, (int) floor(($colWidthDots - $barW) / 2)) + $offsetXDots);
+        $shiftY = max(0, $startY + $offsetYDots);
+        $centerTextX = static fn (int $originX, string $text): int => max(
+            0,
+            $originX + max($padX, (int) floor(($colWidthDots - (mb_strlen($text) * $charWidth)) / 2)) + $offsetXDots
+        );
+        $centerBarX = static fn (int $originX): int => max(
+            0,
+            $originX + max($padBarX, (int) floor(($colWidthDots - $barW) / 2)) + $offsetXDots
+        );
 
         $lines = [
             "SIZE {$totalWidthMm} mm, {$labelHeight} mm",
             "GAP {$gapY} mm, 0 mm",
+            'REFERENCE 0,0',
             'DIRECTION 1',
             'CLS',
         ];
 
+        $dividerW = (int) round($colWidthDots * 0.84);
+
         for ($col = 0; $col < $columns; $col++) {
             $colOriginX = $col * ($labelWidth + $gapX) * $dotsPerMm;
-            $y = $startY;
+            $y = $shiftY;
 
-            if ($cfg['show_store']) {
+            if ($showStore) {
                 $tx = $centerTextX($colOriginX, $safeStore);
-                $ty = max(0, $y + $offsetYDots);
-                $lines[] = "TEXT {$tx},{$ty},\"{$font}\",0,1,1,\"{$safeStore}\"";
+                $lines[] = "TEXT {$tx},{$y},\"{$font}\",0,1,1,\"{$safeStore}\"";
                 $y += $lineH;
             }
-            if ($cfg['show_name']) {
+            if ($showName) {
                 $tx = $centerTextX($colOriginX, $safeProduct);
-                $ty = max(0, $y + $offsetYDots);
-                $lines[] = "TEXT {$tx},{$ty},\"{$font}\",0,1,1,\"{$safeProduct}\"";
+                $lines[] = "TEXT {$tx},{$y},\"{$font}\",0,1,1,\"{$safeProduct}\"";
                 $y += $lineH;
             }
 
             $bx = $centerBarX($colOriginX);
-            $by = max(0, $y + $offsetYDots);
-            $lines[] = "BARCODE {$bx},{$by},\"128\",{$barH},0,0,{$narrowBar},{$narrowBar},\"{$code}\"";
+            $lines[] = "BARCODE {$bx},{$y},\"128\",{$barH},0,0,{$narrowBar},{$narrowBar},\"{$code}\"";
             $y += $barH + $barGap;
 
-            if ($cfg['show_code']) {
+            if ($showCode) {
                 $tx = $centerTextX($colOriginX, $code);
-                $ty = max(0, $y + $offsetYDots);
-                $lines[] = "TEXT {$tx},{$ty},\"{$font}\",0,1,1,\"{$code}\"";
+                $lines[] = "TEXT {$tx},{$y},\"{$font}\",0,1,1,\"{$code}\"";
                 $y += $lineH;
             }
-            if ($cfg['show_price']) {
+            if ($showSku) {
+                $tx = $centerTextX($colOriginX, $skuText);
+                $lines[] = "TEXT {$tx},{$y},\"{$font}\",0,1,1,\"{$skuText}\"";
+                $y += $lineH;
+            }
+            if ($showPrice) {
+                $divX = max(0, $colOriginX + (int) floor(($colWidthDots - $dividerW) / 2) + $offsetXDots);
+                $divY = $y + (int) floor($dividerH / 2);
+                $lines[] = "BAR {$divX},{$divY},{$dividerW},1";
+                $y += $dividerH;
+
                 $tx = $centerTextX($colOriginX, $priceText);
-                $ty = max(0, $y + $offsetYDots);
-                $lines[] = "TEXT {$tx},{$ty},\"{$font}\",0,1,1,\"{$priceText}\"";
+                $lines[] = "TEXT {$tx},{$y},\"{$font}\",0,1,1,\"{$priceText}\"";
             }
         }
 

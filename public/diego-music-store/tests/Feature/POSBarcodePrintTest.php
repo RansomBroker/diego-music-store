@@ -402,7 +402,7 @@ class POSBarcodePrintTest extends TestCase
         $resNoSku = $this->actingAs($user)->get(route('pos.barcode-print.sheet', ['token' => $tokenNoSku]));
         $resNoSku->assertStatus(200);
         $resNoSku->assertSee('<div class="sku-code">8991234567890</div>', false);
-        $resNoSku->assertDontSee('<div class="sku-code">GTR-YMH-01</div>', false);
+        $resNoSku->assertDontSee('<div class="sku-code sku-bold">GTR-YMH-01</div>', false);
 
         // show_sku = true, show_code = false => SKU visible, barcode text hidden
         $tokenOnlySku = ProductHelper::storeBarcodePrintPayload(array_merge($basePayload, [
@@ -411,7 +411,59 @@ class POSBarcodePrintTest extends TestCase
         ]));
         $resOnlySku = $this->actingAs($user)->get(route('pos.barcode-print.sheet', ['token' => $tokenOnlySku]));
         $resOnlySku->assertStatus(200);
-        $resOnlySku->assertSee('<div class="sku-code">GTR-YMH-01</div>', false);
+        $resOnlySku->assertSee('<div class="sku-code sku-bold">GTR-YMH-01</div>', false);
         $resOnlySku->assertDontSee('<div class="sku-code">8991234567890</div>', false);
+    }
+
+    public function test_3col_33x15mm_sheet_and_pdf_render_exact_dimensions_offsets_and_no_print_border(): void
+    {
+        $user = $this->createAuthorizedUser();
+
+        $payload = [
+            'layout' => '3col',
+            'label_width' => 33,
+            'label_height' => 15,
+            'columns' => 3,
+            'gap_x' => 3,
+            'gap_y' => 3,
+            'font_size' => 10,
+            'barcode_height' => 35,
+            'offset_x' => 1.5,
+            'offset_y' => -0.5,
+            'show_store' => true,
+            'show_name' => true,
+            'show_price' => true,
+            'show_code' => true,
+            'show_sku' => true,
+            'queue' => [
+                [
+                    'variant_id' => 1,
+                    'name' => 'Gitar Yamaha F310',
+                    'sku' => 'DMS-P-0001',
+                    'barcode' => '8991234567890',
+                    'price' => 1750000,
+                    'qty' => 3,
+                ],
+            ],
+        ];
+
+        $token = ProductHelper::storeBarcodePrintPayload($payload);
+
+        $sheetRes = $this->actingAs($user)->get(route('pos.barcode-print.sheet', ['token' => $token]));
+        $sheetRes->assertStatus(200);
+        $sheetRes->assertSee('size: 105mm 15mm;', false);
+        $sheetRes->assertSee('margin: 0;', false);
+        $sheetRes->assertSee('width: 105mm;', false);
+        $sheetRes->assertSee('left: 1.5mm;', false);
+        $sheetRes->assertSee('top: -0.5mm;', false);
+        $sheetRes->assertSee('barcode-tspl-raster.js', false);
+        $sheetRes->assertSee('border: none;', false);
+        $sheetRes->assertSee('base64_data: raster.base64', false);
+        $sheetRes->assertSee('DMS-P-0001');
+        $sheetRes->assertSee('8991234567890');
+
+        $pdfRes = $this->actingAs($user)->get(route('pos.barcode-print.pdf', ['token' => $token]));
+        $pdfRes->assertStatus(200);
+        $this->assertStringStartsWith('%PDF-', $pdfRes->streamedContent());
     }
 }

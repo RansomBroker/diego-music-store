@@ -572,9 +572,9 @@ trait WithCartManagement
             }
 
             if ($type === 'percent') {
-                $item['discount_amount'] = intval($gross * ($value / 100));
+                $item['discount_amount'] = min($gross, intval($gross * ($value / 100)));
             } else {
-                $item['discount_amount'] = $value;
+                $item['discount_amount'] = min($gross, $value * $qty);
             }
         }
     }
@@ -633,6 +633,9 @@ trait WithCartManagement
             if (! empty($item['operational_type'])) {
                 continue;
             }
+            if (($item['allow_manual_discount'] ?? true) === true) {
+                continue;
+            }
             $gross = intval($item['price'] ?? 0) * intval($item['qty'] ?? 1);
             if ($gross > 0 && intval($item['discount_amount'] ?? 0) >= $gross) {
                 return true;
@@ -660,11 +663,12 @@ trait WithCartManagement
                 continue;
             }
 
-            $gross = intval($item['price'] ?? 0) * intval($item['qty'] ?? 1);
+            $qty = max(1, intval($item['qty'] ?? 1));
+            $gross = intval($item['price'] ?? 0) * $qty;
             $defaultVal = (float) ($item['default_discount_value'] ?? 0);
             $defaultType = (string) ($item['default_discount_type'] ?? 'percent');
             $expectedDefaultDiscount = $defaultVal > 0
-                ? ($defaultType === 'percent' ? intval($gross * ($defaultVal / 100)) : intval($defaultVal))
+                ? min($gross, $defaultType === 'percent' ? intval($gross * ($defaultVal / 100)) : intval($defaultVal * $qty))
                 : 0;
 
             if ($itemDiscount > $expectedDefaultDiscount) {

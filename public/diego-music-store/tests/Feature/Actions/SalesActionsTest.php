@@ -168,4 +168,88 @@ class SalesActionsTest extends TestCase
         $this->assertEquals($journal->items()->sum('debit'), $journal->items()->sum('credit'));
         $this->assertEquals($journal->items()->sum('debit'), $journal->items()->sum('credit'));
     }
+
+    public function test_fixed_item_discount_multiplies_by_quantity_in_quotation_and_invoice_actions(): void
+    {
+        // Sales Quotation: 10 x Rp 5.000 - (Rp 500 x 10) = Rp 45.000
+        $sq = app(CreateSalesQuotation::class)->execute([
+            'customer_id' => $this->customer->id,
+            'branch_id' => $this->branch->id,
+            'quotation_number' => 'SQ-DISC-UNIT-001',
+            'quotation_date' => '2026-07-27',
+            'discount_type' => 'fixed',
+            'discount_value' => 0,
+            'tax_rate' => 0,
+            'items' => [[
+                'product_variant_id' => $this->variant->id,
+                'quantity' => 10,
+                'price' => 5000,
+                'discount_type' => 'fixed',
+                'discount_value' => 500,
+            ]],
+        ]);
+
+        $sqItem = $sq->items()->firstOrFail();
+        $this->assertSame(5000, (int) $sqItem->discount_amount);
+        $this->assertSame(45000, (int) $sqItem->subtotal);
+        $this->assertSame(45000, (int) $sq->subtotal);
+        $this->assertSame(45000, (int) $sq->grand_total);
+
+        // Update Sales Quotation: qty changed to 4 -> discount = 2.000, subtotal = 18.000
+        $updatedSq = app(UpdateSalesQuotation::class)->execute($sq, [
+            'items' => [[
+                'product_variant_id' => $this->variant->id,
+                'quantity' => 4,
+                'price' => 5000,
+                'discount_type' => 'fixed',
+                'discount_value' => 500,
+            ]],
+        ]);
+        $updatedSqItem = $updatedSq->items()->firstOrFail();
+        $this->assertSame(2000, (int) $updatedSqItem->discount_amount);
+        $this->assertSame(18000, (int) $updatedSqItem->subtotal);
+        $this->assertSame(18000, (int) $updatedSq->grand_total);
+
+        // Sales Invoice: 10 x Rp 5.000 - (Rp 500 x 10) = Rp 45.000
+        $invoice = app(CreateSalesInvoice::class)->execute([
+            'customer_id' => $this->customer->id,
+            'branch_id' => $this->branch->id,
+            'invoice_number' => 'INV-DISC-UNIT-001',
+            'invoice_date' => '2026-07-27',
+            'payment_type' => 'Tunai',
+            'discount_type' => 'fixed',
+            'discount_value' => 0,
+            'tax_rate' => 0,
+            'shipping_cost' => 0,
+            'items' => [[
+                'product_variant_id' => $this->variant->id,
+                'quantity' => 10,
+                'price' => 5000,
+                'discount_type' => 'fixed',
+                'discount_value' => 500,
+            ]],
+        ]);
+        $invItem = $invoice->items()->firstOrFail();
+        $this->assertSame(5000, (int) $invItem->discount_amount);
+        $this->assertSame(45000, (int) $invItem->subtotal);
+        $this->assertSame(45000, (int) $invoice->grand_total);
+
+        // Update Sales Invoice: capping when fixed discount exceeds unit price (6.000 > 5.000)
+        $updatedInvoice = app(UpdateSalesInvoice::class)->execute($invoice, [
+            'discount_value' => 0,
+            'tax_rate' => 0,
+            'shipping_cost' => 0,
+            'items' => [[
+                'product_variant_id' => $this->variant->id,
+                'quantity' => 10,
+                'price' => 5000,
+                'discount_type' => 'fixed',
+                'discount_value' => 6000,
+            ]],
+        ]);
+        $updatedInvItem = $updatedInvoice->items()->firstOrFail();
+        $this->assertSame(50000, (int) $updatedInvItem->discount_amount);
+        $this->assertSame(0, (int) $updatedInvItem->subtotal);
+        $this->assertSame(0, (int) $updatedInvoice->grand_total);
+    }
 }

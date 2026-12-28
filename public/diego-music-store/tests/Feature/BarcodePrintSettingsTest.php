@@ -512,12 +512,15 @@ class BarcodePrintSettingsTest extends TestCase
 
         $this->assertStringContainsString('SIZE 93 mm, 25 mm', $tspl);
         $this->assertStringContainsString('GAP 4 mm, 0 mm', $tspl);
+        $this->assertStringContainsString('REFERENCE 0,0', $tspl);
         $this->assertSame(2, substr_count($tspl, 'BARCODE '));
-        $this->assertStringContainsString('BARCODE 57,', $tspl);
-        $this->assertStringContainsString('BARCODE 441,', $tspl);
-        $this->assertStringContainsString('"128",42,0,0,2,2,"8991234567890"', $tspl);
+        $this->assertStringContainsString('BARCODE 91,', $tspl);
+        $this->assertStringContainsString('BARCODE 475,', $tspl);
+        $this->assertStringContainsString('"128",42,0,0,1,1,"8991234567890"', $tspl);
         $this->assertStringNotContainsString('"Diego Alpha"', $tspl);
         $this->assertStringContainsString('"Gitar Yamaha F310"', $tspl);
+        $this->assertStringContainsString('"DMS-P-0001"', $tspl);
+        $this->assertStringContainsString('BAR ', $tspl);
         $this->assertStringContainsString('"Rp 1.750.000"', $tspl);
         $this->assertSame(2, substr_count($tspl, '"8991234567890"')); // 1 BARCODE per column, no separate TEXT line (show_code=false)
         $this->assertSame(1, substr_count($tspl, 'PRINT 1,1'));
@@ -535,14 +538,18 @@ class BarcodePrintSettingsTest extends TestCase
             'show_name' => true,
             'show_price' => true,
             'show_code' => true,
+            'show_sku' => true,
         ]);
 
         $this->assertStringContainsString('SIZE 105 mm, 15 mm', $tspl3Col);
         $this->assertStringContainsString('GAP 3 mm, 0 mm', $tspl3Col);
+        $this->assertStringContainsString('REFERENCE 0,0', $tspl3Col);
         $this->assertSame(3, substr_count($tspl3Col, 'BARCODE '));
-        $this->assertStringContainsString('BARCODE 9,41,"128",35,0,0,2,2,"8991234567890"', $tspl3Col);
-        $this->assertStringContainsString('BARCODE 297,41,"128",35,0,0,2,2,"8991234567890"', $tspl3Col);
-        $this->assertStringContainsString('BARCODE 585,41,"128",35,0,0,2,2,"8991234567890"', $tspl3Col);
+        $this->assertStringContainsString('BARCODE 43,33,"128",35,0,0,1,1,"8991234567890"', $tspl3Col);
+        $this->assertStringContainsString('BARCODE 331,33,"128",35,0,0,1,1,"8991234567890"', $tspl3Col);
+        $this->assertStringContainsString('BARCODE 619,33,"128",35,0,0,1,1,"8991234567890"', $tspl3Col);
+        $this->assertStringContainsString('"DMS-P-0001"', $tspl3Col);
+        $this->assertSame(3, substr_count($tspl3Col, 'BAR '));
         $this->assertSame(1, substr_count($tspl3Col, 'PRINT 1,1'));
 
         // Verify Offset X (+2.0mm = +16 dots) and Offset Y (-1.0mm = -8 dots)
@@ -561,11 +568,12 @@ class BarcodePrintSettingsTest extends TestCase
             'show_name' => true,
             'show_price' => true,
             'show_code' => true,
+            'show_sku' => true,
         ]);
 
-        $this->assertStringContainsString('BARCODE 25,33,', $tsplOffset);
-        $this->assertStringContainsString('BARCODE 313,33,', $tsplOffset);
-        $this->assertStringContainsString('BARCODE 601,33,', $tsplOffset);
+        $this->assertStringContainsString('BARCODE 59,26,', $tsplOffset);
+        $this->assertStringContainsString('BARCODE 347,26,', $tsplOffset);
+        $this->assertStringContainsString('BARCODE 635,26,', $tsplOffset);
 
         // Save offset via PosBarcodePrint without switching away from 3col preset
         $this->actingAs($this->owner);

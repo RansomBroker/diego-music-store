@@ -492,7 +492,9 @@ class PosSalesQuotations extends Component
             $dVal = $dType === 'percent'
                 ? (float) ($item['discount_value'] ?? 0)
                 : (float) FormatHelper::parseRupiah($item['discount_value'] ?? 0);
-            $dAmount = $dType === 'percent' ? ($lineSubtotal * ($dVal / 100)) : $dVal;
+            $dAmount = $dType === 'percent'
+                ? min($lineSubtotal, $lineSubtotal * ($dVal / 100))
+                : min($lineSubtotal, $dVal * $qty);
             $subtotal += max(0, $lineSubtotal - $dAmount);
         }
 

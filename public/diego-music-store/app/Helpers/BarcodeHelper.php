@@ -5,89 +5,144 @@ namespace App\Helpers;
 class BarcodeHelper
 {
     /**
-     * Code128 patterns (Code B subset)
+     * Standard ISO/IEC 15417 Code 128 bar/space width patterns (indices 0..106).
+     * 0..102: data/control symbols, 103: Start A, 104: Start B, 105: Start C, 106: Stop.
+     *
+     * @var array<int, string>
      */
-    private static array $code128Patterns = [
-        ' ' => '212222', '!' => '222122', '"' => '222221', '#' => '121223', '$' => '121322',
-        '%' => '131222', '&' => '122213', "'" => '122312', '(' => '132212', ')' => '221213',
-        '*' => '221312', '+' => '231212', ',' => '112232', '-' => '122132', '.' => '122231',
-        '/' => '113222', '0' => '123122', '1' => '123221', '2' => '223211', '3' => '221132',
-        '4' => '221231', '5' => '213212', '6' => '223112', '7' => '312131', '8' => '311222',
-        '9' => '321122', ':' => '321221', ';' => '312212', '<' => '322112', '=' => '322211',
-        '>' => '212123', '?' => '212321', '@' => '232121', 'A' => '111323', 'B' => '131123',
-        'C' => '131321', 'D' => '112313', 'E' => '132113', 'F' => '132311', 'G' => '211313',
-        'H' => '231113', 'I' => '231311', 'J' => '112133', 'K' => '112331', 'L' => '132131',
-        'M' => '113123', 'N' => '113321', 'O' => '133121', 'P' => '313111', 'Q' => '314111',
-        'R' => '321113', 'S' => '321311', 'T' => '331112', 'U' => '312113', 'V' => '312311',
-        'W' => '332111', 'X' => '314111', 'Y' => '221411', 'Z' => '431111', '[' => '111224',
-        '\\' => '111422', ']' => '121124', '^' => '121421', '_' => '141121', '`' => '141221',
-        'a' => '112214', 'b' => '112412', 'c' => '122114', 'd' => '122411', 'e' => '142112',
-        'f' => '142411', 'g' => '142112', 'h' => '142212', 'i' => '142311', 'j' => '141123',
-        'k' => '141321', 'l' => '143121', 'm' => '151121', 'n' => '151211', 'o' => '152111',
-        'p' => '151112', 'q' => '151211', 'r' => '152111', 's' => '151121', 't' => '151211',
-        'u' => '152111', 'v' => '151112', 'w' => '151211', 'x' => '152111', 'y' => '151121',
-        'z' => '151211', '{' => '152111', '|' => '151112', '}' => '151211', '~' => '152111',
+    private const CODE128_PATTERNS = [
+        '212222','222122','222221','121223','121322','131222','122213','122312','132212','221213', // 0-9
+        '221312','231212','112232','122132','122231','113222','123122','123221','223211','221132', // 10-19
+        '221231','213212','223112','312131','311222','321122','321221','312212','322112','322211', // 20-29
+        '212123','212321','232121','111323','131123','131321','112313','132113','132311','211313', // 30-39
+        '231113','231311','112133','112331','132131','113123','113321','133121','313121','211331', // 40-49
+        '231131','213113','213311','213131','311123','311321','331121','312113','312311','332111', // 50-59
+        '314111','221411','431111','111224','111422','121124','121421','141122','141221','112214', // 60-69
+        '112412','122114','122411','142112','142211','241211','221114','413111','241112','134111', // 70-79
+        '111242','121142','121241','114212','124112','124211','411212','421112','421211','212141', // 80-89
+        '214121','412121','111143','111341','131141','114113','114311','411113','411311','113141', // 90-99
+        '114131','311141','411131','211412','211214','211232','2331112',                            // 100-106
     ];
 
     /**
-     * Build Code128 (Code B subset) bar/space width pattern string.
+     * Expose the ISO/IEC 15417 Code 128 pattern table.
+     *
+     * @return array<int, string>
      */
-    private static function buildCode128Pattern(string $text): string
+    public static function getCode128Patterns(): array
     {
-        if (empty($text)) {
-            $text = '000000';
-        }
-
-        $startPattern = '211214'; // Start Code B
-        $stopPattern  = '2331112'; // Stop Code
-
-        $fullPattern = $startPattern;
-        $checkSum = 104; // Start B value
-
-        $len = strlen($text);
-        for ($i = 0; $i < $len; $i++) {
-            $char = $text[$i];
-            $pattern = self::$code128Patterns[$char] ?? self::$code128Patterns['?'];
-            $fullPattern .= $pattern;
-
-            $val = ord($char) - 32;
-            if ($val < 0 || $val > 95) {
-                $val = 31; // fallback
-            }
-            $checkSum += $val * ($i + 1);
-        }
-
-        $checkValue = $checkSum % 103;
-        $keys = array_keys(self::$code128Patterns);
-        $checkChar = $keys[$checkValue % count($keys)] ?? '?';
-        $fullPattern .= self::$code128Patterns[$checkChar] ?? '212321';
-        $fullPattern .= $stopPattern;
-
-        return $fullPattern;
+        return self::CODE128_PATTERNS;
     }
 
     /**
-     * Generate Code128 SVG string.
+     * Encode text into ISO/IEC 15417 Code 128 (supports automatic Code C/B optimization).
+     *
+     * @return array{pattern: string, modules: int, values: array<int, int>}
      */
-    public static function generateCode128Svg(string $text, int $width = 200, int $height = 50): string
+    public static function encodeCode128(string $text, bool $allowCodeC = true): array
     {
-        $fullPattern = self::buildCode128Pattern($text);
-
-        // Render SVG bars
-        $totalModules = 0;
-        $pLen = strlen($fullPattern);
-        for ($i = 0; $i < $pLen; $i++) {
-            $totalModules += intval($fullPattern[$i]);
+        if ($text === '') {
+            $text = '000000';
         }
 
-        $moduleWidth = $width / max(1, $totalModules);
-        $x = 0.0;
-        $rects = '';
+        $len = strlen($text);
+        $clean = '';
+        for ($i = 0; $i < $len; $i++) {
+            $ord = ord($text[$i]);
+            $clean .= ($ord >= 32 && $ord <= 126) ? $text[$i] : '?';
+        }
 
+        $countDigits = static function (string $str, int $pos): int {
+            $total = strlen($str);
+            $count = 0;
+            while ($pos + $count < $total) {
+                $ord = ord($str[$pos + $count]);
+                if ($ord < 48 || $ord > 57) {
+                    break;
+                }
+                $count++;
+            }
+
+            return $count;
+        };
+
+        $values = [];
+        $inCodeC = false;
+        $i = 0;
+
+        if ($allowCodeC && $countDigits($clean, 0) >= 4) {
+            $values[] = 105; // Start Code C
+            $inCodeC = true;
+        } else {
+            $values[] = 104; // Start Code B
+        }
+
+        while ($i < $len) {
+            if ($inCodeC) {
+                if ($countDigits($clean, $i) >= 2) {
+                    $values[] = (int) substr($clean, $i, 2);
+                    $i += 2;
+                } else {
+                    $values[] = 100; // Switch to Code B
+                    $inCodeC = false;
+                }
+            } else {
+                $digitRun = $allowCodeC ? $countDigits($clean, $i) : 0;
+                if ($digitRun >= 4 && ($i + $digitRun === $len || $digitRun >= 6)) {
+                    $values[] = 99; // Switch to Code C
+                    $inCodeC = true;
+                } else {
+                    $values[] = ord($clean[$i]) - 32;
+                    $i++;
+                }
+            }
+        }
+
+        $checkSum = $values[0];
+        $valCount = count($values);
+        for ($j = 1; $j < $valCount; $j++) {
+            $checkSum += $values[$j] * $j;
+        }
+        $checkValue = $checkSum % 103;
+        $values[] = $checkValue;
+        $values[] = 106; // Stop Code
+
+        $pattern = '';
+        foreach ($values as $val) {
+            $pattern .= self::CODE128_PATTERNS[$val] ?? self::CODE128_PATTERNS[31];
+        }
+
+        $modules = 0;
+        $pLen = strlen($pattern);
+        for ($k = 0; $k < $pLen; $k++) {
+            $modules += (int) $pattern[$k];
+        }
+
+        return [
+            'pattern' => $pattern,
+            'modules' => $modules,
+            'values' => $values,
+        ];
+    }
+
+    /**
+     * Generate Code128 SVG string with balanced left/right quiet zones.
+     */
+    public static function generateCode128Svg(string $text, int $width = 200, int $height = 50, int $quietZoneModules = 10): string
+    {
+        $encoded = self::encodeCode128($text, true);
+        $fullPattern = $encoded['pattern'];
+        $quietZoneModules = max(0, $quietZoneModules);
+        $totalModules = max(1, $encoded['modules'] + (2 * $quietZoneModules));
+
+        $moduleWidth = $width / $totalModules;
+        $x = $quietZoneModules * $moduleWidth;
+        $rects = sprintf('<rect x="0" y="0" width="%d" height="%d" fill="#ffffff" />', $width, $height);
+
+        $pLen = strlen($fullPattern);
         for ($i = 0; $i < $pLen; $i++) {
-            $modLen = intval($fullPattern[$i]) * $moduleWidth;
+            $modLen = (int) $fullPattern[$i] * $moduleWidth;
             if ($i % 2 === 0) {
-                // Black bar
                 $rects .= sprintf('<rect x="%.2f" y="0" width="%.2f" height="%d" fill="#000000" />', $x, $modLen, $height);
             }
             $x += $modLen;
@@ -102,29 +157,27 @@ class BarcodeHelper
     }
 
     /**
-     * Generate crisp 2-color Code128 PNG (base64 encoded) via GD for reliable DomPDF rendering.
+     * Generate crisp 2-color Code128 PNG (base64 encoded) via GD with quiet zones for reliable DomPDF rendering.
      */
-    public static function generateCode128PngBase64(string $text, int $scale = 3, int $height = 90): string
+    public static function generateCode128PngBase64(string $text, int $scale = 3, int $height = 90, int $quietZoneModules = 10): string
     {
-        $fullPattern = self::buildCode128Pattern($text);
+        $encoded = self::encodeCode128($text, true);
+        $fullPattern = $encoded['pattern'];
         $scale = max(1, $scale);
         $height = max(10, $height);
+        $quietZoneModules = max(0, $quietZoneModules);
 
-        $totalModules = 0;
-        $pLen = strlen($fullPattern);
-        for ($i = 0; $i < $pLen; $i++) {
-            $totalModules += intval($fullPattern[$i]);
-        }
-
+        $totalModules = max(1, $encoded['modules'] + (2 * $quietZoneModules));
         $imgWidth = max(1, $totalModules * $scale);
         $img = imagecreate($imgWidth, $height);
         $white = imagecolorallocate($img, 255, 255, 255);
         $black = imagecolorallocate($img, 0, 0, 0);
         imagefill($img, 0, 0, $white);
 
-        $x = 0;
+        $x = $quietZoneModules * $scale;
+        $pLen = strlen($fullPattern);
         for ($i = 0; $i < $pLen; $i++) {
-            $barWidth = intval($fullPattern[$i]) * $scale;
+            $barWidth = (int) $fullPattern[$i] * $scale;
             if ($i % 2 === 0 && $barWidth > 0) {
                 imagefilledrectangle($img, $x, 0, $x + $barWidth - 1, $height - 1, $black);
             }

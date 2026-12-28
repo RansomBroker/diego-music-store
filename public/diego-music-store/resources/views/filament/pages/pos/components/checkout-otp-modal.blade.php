@@ -11,7 +11,7 @@
 <x-pos.modal
     wire:model="showCheckoutOtpModal"
     title="{{ $isOpOnly ? 'Konfirmasi Pengeluaran Operasional' : 'Otorisasi PIN / OTP POS' }}"
-    subtitle="{{ $isOpOnly ? 'Pilih jenis operasional, lengkapi detail opsional, dan konfirmasi.' : 'Transaksi memerlukan otorisasi PIN/OTP (item operasional, diskon 100%, atau diskon manual pada produk yang memerlukan PIN).' }}"
+    subtitle="{{ $isOpOnly ? 'Pilih jenis operasional, lengkapi detail opsional, dan konfirmasi.' : 'Transaksi memerlukan otorisasi PIN/OTP (item operasional, diskon nota 100%, atau diskon manual pada produk yang memerlukan PIN).' }}"
     icon="ph-shield-check"
     maxWidth="md"
 >

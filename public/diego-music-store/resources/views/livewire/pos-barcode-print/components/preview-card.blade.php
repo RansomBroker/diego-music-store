@@ -24,7 +24,7 @@
             @endif
 
             <div class="w-full flex items-center justify-center my-1" style="height: {{ $barcodeHeight }}px;">
-                {!! \App\Helpers\BarcodeHelper::generateCode128Svg('8991234567890', 180, $barcodeHeight) !!}
+                {!! \App\Helpers\BarcodeHelper::generateCode128Svg('8991234567890', 220, $barcodeHeight) !!}
             </div>
 
             @if ($showSku)
@@ -48,7 +48,7 @@
             @endif
             
             <div class="w-full flex items-center justify-center my-1" style="height: {{ $barcodeHeight }}px;">
-                {!! \App\Helpers\BarcodeHelper::generateCode128Svg('8991234567890', 180, $barcodeHeight) !!}
+                {!! \App\Helpers\BarcodeHelper::generateCode128Svg('8991234567890', 220, $barcodeHeight) !!}
             </div>
 
             @if ($showCode)
@@ -62,4 +62,7 @@
             @endif
         @endif
     </div>
+    <p class="text-center text-[10px] text-slate-400">
+        Cetak thermal Graphic 203 DPI • Tanpa bingkai luar
+    </p>
 </div>

@@ -193,6 +193,56 @@ class POSLivewireTest extends TestCase
     }
 
     /** @test */
+    public function it_multiplies_fixed_item_discount_by_quantity_and_caps_at_gross_subtotal()
+    {
+        $product = Product::create([
+            'name' => 'Pick Gitar Satuan',
+            'type' => 'physical',
+            'is_active' => true,
+        ]);
+
+        $variant = ProductVariant::create([
+            'product_id' => $product->id,
+            'sku' => 'PCK-5K',
+            'name' => 'Standard',
+            'price' => 5000,
+            'cost_price' => 2500,
+            'hpp' => 2500,
+            'is_active' => true,
+        ]);
+
+        ProductBranchStock::create([
+            'product_variant_id' => $variant->id,
+            'branch_id' => $this->branch->id,
+            'stock' => 20,
+            'hpp' => 2500,
+        ]);
+
+        \App\Models\ProductBranchPrice::create([
+            'product_variant_id' => $variant->id,
+            'branch_id' => $this->branch->id,
+            'price' => 5000,
+            'cost_price' => 2500,
+            'hpp' => 2500,
+        ]);
+
+        Livewire::test('App\Livewire\POS')
+            ->call('addToCart', $variant->id)
+            ->call('setCartQty', $variant->id, 10)
+            ->call('toggleItemDiscountType', $variant->id) // switch default 'percent' -> 'fixed'
+            ->call('updateItemDiscountValue', $variant->id, 500)
+            ->assertSet('cart.' . $variant->id . '.discount_type', 'fixed')
+            ->assertSet('cart.' . $variant->id . '.discount_amount', 5000) // 500 x 10
+            ->assertSet('subtotal', 45000) // 50.000 - 5.000
+            ->call('setCartQty', $variant->id, 2)
+            ->assertSet('cart.' . $variant->id . '.discount_amount', 1000) // 500 x 2
+            ->assertSet('subtotal', 9000) // 10.000 - 1.000
+            ->call('updateItemDiscountValue', $variant->id, 6000) // exceeds unit price 5.000
+            ->assertSet('cart.' . $variant->id . '.discount_amount', 10000) // capped at gross 10.000
+            ->assertSet('subtotal', 0);
+    }
+
+    /** @test */
     public function it_updates_global_pricing_tier_when_item_tier_changes_and_vice_versa()
     {
         Livewire::test('App\Livewire\POS')

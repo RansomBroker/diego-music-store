@@ -124,14 +124,15 @@
                         <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
                             @foreach ($items as $idx => $item)
                                 @php
-                                    $lineBase = max(0, (int) ($item['quantity'] ?? 0)) * \App\Helpers\FormatHelper::parseRupiah($item['price'] ?? 0);
+                                    $lineQty = max(0, (int) ($item['quantity'] ?? 0));
+                                    $lineBase = $lineQty * \App\Helpers\FormatHelper::parseRupiah($item['price'] ?? 0);
                                     $lineDiscType = $item['discount_type'] ?? 'fixed';
                                     $lineDiscVal = $lineDiscType === 'percent'
                                         ? (float) ($item['discount_value'] ?? 0)
                                         : (float) \App\Helpers\FormatHelper::parseRupiah($item['discount_value'] ?? 0);
                                     $lineDiscAmt = $lineDiscType === 'percent'
-                                        ? (int) round($lineBase * ($lineDiscVal / 100))
-                                        : (int) round($lineDiscVal);
+                                        ? min($lineBase, (int) round($lineBase * ($lineDiscVal / 100)))
+                                        : min($lineBase, (int) round($lineDiscVal * $lineQty));
                                     $lineSubtotal = max(0, $lineBase - $lineDiscAmt);
                                 @endphp
                                 <tr wire:key="sq-item-{{ $idx }}">

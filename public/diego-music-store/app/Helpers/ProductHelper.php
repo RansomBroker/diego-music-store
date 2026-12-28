@@ -473,6 +473,8 @@ class ProductHelper
         $labelWidth    = $params['label_width'];
         $labelHeight   = $params['label_height'];
         $columns       = $params['columns'];
+        $totalWidthMm  = ($columns * $labelWidth) + (max(0, $columns - 1) * $params['gap_x']);
+        $isCompact     = ($labelHeight <= 20 || $labelWidth <= 36);
 
         $hasPromoItem = collect($queue)->contains(
             static fn ($item): bool => ! empty($item['has_event_discount'])
@@ -480,10 +482,12 @@ class ProductHelper
                 && (int) $item['promo_price'] < (int) ($item['price'] ?? 0)
         );
 
-        $pdfBarcodeWidthMm  = round($labelWidth * 0.88, 1);
-        $pdfBarcodeHeightMm = ($hasPromoItem || $params['layout'] === 'a4')
-            ? max(8, round($labelHeight * 0.25, 1))
-            : round($labelHeight * 0.38, 1);
+        $pdfBarcodeWidthMm  = round($labelWidth * ($isCompact ? 0.84 : 0.88), 1);
+        $pdfBarcodeHeightMm = $isCompact
+            ? ($hasPromoItem ? 3.8 : 4.4)
+            : (($hasPromoItem || $params['layout'] === 'a4')
+                ? max(8, round($labelHeight * 0.25, 1))
+                : round($labelHeight * 0.36, 1));
 
         $viewData = array_merge($params, [
             'queue'              => $queue,
@@ -493,10 +497,6 @@ class ProductHelper
             'pdfBarcodeWidthMm'  => $pdfBarcodeWidthMm,
             'pdfBarcodeHeightMm' => $pdfBarcodeHeightMm,
         ]);
-
-        $orientation = $params['layout'] === 'a4'
-            ? 'portrait'
-            : ($columns <= 1 ? 'landscape' : 'portrait');
 
         $fontDir = storage_path('fonts');
         if (! is_dir($fontDir)) {
@@ -511,9 +511,17 @@ class ProductHelper
                 'file://' => ['rules' => []],
                 'http://' => ['rules' => []],
                 'https://' => ['rules' => []],
-            ])
-            ->setPaper('a4', $orientation)
-            ->loadView('pos.barcode-print-sheet', $viewData);
+            ]);
+
+        if ($params['layout'] === 'a4') {
+            $pdf->setPaper('a4', 'portrait');
+        } else {
+            $paperWidthPt = round($totalWidthMm * 72 / 25.4, 2);
+            $paperHeightPt = round($labelHeight * 72 / 25.4, 2);
+            $pdf->setPaper([0, 0, $paperWidthPt, $paperHeightPt]);
+        }
+
+        $pdf->loadView('pos.barcode-print-sheet', $viewData);
 
         return response()->streamDownload(
             fn () => print($pdf->output()),

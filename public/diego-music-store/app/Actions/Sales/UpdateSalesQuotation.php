@@ -30,8 +30,8 @@ class UpdateSalesQuotation
 
                 $itemBaseSubtotal = $qty * $price;
                 $discAmount = ($discType === 'percent')
-                    ? (int) round(($itemBaseSubtotal * $discVal) / 100)
-                    : $discVal;
+                    ? min($itemBaseSubtotal, (int) round(($itemBaseSubtotal * $discVal) / 100))
+                    : min($itemBaseSubtotal, $discVal * $qty);
 
                 $subtotal += max(0, $itemBaseSubtotal - $discAmount);
             }
@@ -92,8 +92,8 @@ class UpdateSalesQuotation
 
                 $itemBaseSubtotal = $qty * $price;
                 $discAmount = ($discType === 'percent')
-                    ? (int) round(($itemBaseSubtotal * $discVal) / 100)
-                    : $discVal;
+                    ? min($itemBaseSubtotal, (int) round(($itemBaseSubtotal * $discVal) / 100))
+                    : min($itemBaseSubtotal, $discVal * $qty);
                 $itemSubtotal = max(0, $itemBaseSubtotal - $discAmount);
 
                 SalesQuotationItem::create([
