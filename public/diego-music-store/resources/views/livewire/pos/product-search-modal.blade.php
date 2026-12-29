@@ -409,7 +409,7 @@
                                                 @if ($product->category)
                                                     <span class="text-[9px] uppercase tracking-wider font-black text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded">{{ $product->category }}</span>
                                                 @endif
-                                                @php($displaySku = $variant->skuForBranch($branchId ? (int) $branchId : null))
+                                                @php $displaySku = $variant->skuForBranch($branchId ? (int) $branchId : null); @endphp
                                                 @if ($displaySku !== '')
                                                     <span class="text-[9px] uppercase tracking-wider font-black text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded"><i class="ph-bold ph-barcode mr-0.5"></i>{{ $displaySku }}</span>
                                                 @endif
@@ -570,7 +570,7 @@
                                                 @if ($product->category)
                                                     <span class="text-[9px] uppercase tracking-wider font-black text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded">{{ $product->category }}</span>
                                                 @endif
-                                                @php($displaySku = $variant->skuForBranch($branchId ? (int) $branchId : null))
+                                                @php $displaySku = $variant->skuForBranch($branchId ? (int) $branchId : null); @endphp
                                                 @if ($displaySku !== '')
                                                     <span class="text-[9px] uppercase tracking-wider font-black text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded"><i class="ph-bold ph-barcode mr-0.5"></i>{{ $displaySku }}</span>
                                                 @endif
