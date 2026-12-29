@@ -165,7 +165,7 @@ class ProductSearchModal extends Component
             ->join('products', 'products.id', '=', 'product_variants.product_id')
             ->with([
                 'product:id,name,type,category,is_active',
-                'branchStocks' => fn ($q) => $q->select('id', 'product_variant_id', 'branch_id', 'stock')
+                'branchStocks' => fn ($q) => $q->select('id', 'product_variant_id', 'branch_id', 'branch_sku', 'branch_product_name', 'stock')
                     ->when($branchId, fn ($sq) => $sq->where('branch_id', $branchId)),
                 'branchPrices' => fn ($q) => $q->when($branchId, fn ($sq) => $sq->where('branch_id', $branchId)),
                 'tierPrices' => fn ($q) => $q->select('id', 'product_variant_id', 'pricing_tier_id', 'price'),
@@ -190,11 +190,19 @@ class ProductSearchModal extends Component
 
         if (!empty($this->search)) {
             $likeSearch = '%' . trim($this->search) . '%';
-            $query->where(function ($q) use ($likeSearch) {
+            $query->where(function ($q) use ($likeSearch, $branchId) {
                 $q->where('product_variants.barcode', 'like', $likeSearch)
                     ->orWhere('product_variants.sku', 'like', $likeSearch)
                     ->orWhere('product_variants.name', 'like', $likeSearch)
-                    ->orWhere('products.name', 'like', $likeSearch);
+                    ->orWhere('products.name', 'like', $likeSearch)
+                    ->when($branchId, fn ($bq) => $bq->orWhereExists(function ($sub) use ($branchId, $likeSearch) {
+                        $sub->selectRaw('1')
+                            ->from('product_branch_stocks')
+                            ->whereColumn('product_branch_stocks.product_variant_id', 'product_variants.id')
+                            ->where('product_branch_stocks.branch_id', $branchId)
+                            ->where(fn ($bf) => $bf->where('product_branch_stocks.branch_sku', 'like', $likeSearch)
+                                ->orWhere('product_branch_stocks.branch_product_name', 'like', $likeSearch));
+                    }));
             });
         }
 

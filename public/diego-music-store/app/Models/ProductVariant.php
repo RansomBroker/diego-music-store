@@ -72,10 +72,40 @@ class ProductVariant extends Model
             return $short;
         }
 
-        $productName = trim((string) ($this->product?->name ?? ''));
+        return $this->displayNameWithVariant();
+    }
+
+    /**
+     * Resolve effective SKU for a specific branch (prioritizing branch_sku override over global sku).
+     */
+    public function skuForBranch(?int $branchId): string
+    {
+        $branchStock = $this->branchStockRecord($branchId);
+        if ($branchStock && filled($branchStock->branch_sku)) {
+            return (string) $branchStock->branch_sku;
+        }
+
+        return (string) ($this->sku ?? '');
+    }
+
+    /**
+     * Format product name with variant suffix when distinct and non-generic.
+     */
+    public function displayNameWithVariant(?string $overrideProductName = null): string
+    {
+        $productName = trim((string) ($overrideProductName ?: ($this->product?->name ?? '')));
         $variantName = trim((string) ($this->name ?? ''));
 
-        return $variantName !== '' ? "{$productName} ({$variantName})" : $productName;
+        if ($variantName === '' || strcasecmp($variantName, 'Default') === 0) {
+            return $productName;
+        }
+
+        $suffix = "({$variantName})";
+        if (str_ends_with(mb_strtolower($productName), mb_strtolower($suffix))) {
+            return $productName;
+        }
+
+        return $productName !== '' ? "{$productName} {$suffix}" : $variantName;
     }
 
     /**

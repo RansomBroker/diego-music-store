@@ -683,4 +683,17 @@ class ProductHelper
     {
         return self::calculateCatalogPricingSummary($product, $variant, $branchId)['copy_text'];
     }
+
+    /**
+     * Format variant option label for stock transfer dropdowns and displays.
+     */
+    public static function formatVariantTransferLabel(ProductVariant $variant, ?int $branchId = null): string
+    {
+        $branchStock = $variant->branchStockRecord($branchId);
+        $name = $variant->displayNameWithVariant($branchStock?->branch_product_name);
+        $sku = $variant->skuForBranch($branchId);
+        $barcode = filled($variant->barcode) ? " [{$variant->barcode}]" : '';
+
+        return "{$name} ({$sku}){$barcode}";
+    }
 }

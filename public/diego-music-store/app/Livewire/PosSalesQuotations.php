@@ -144,10 +144,10 @@ class PosSalesQuotations extends Component
         $this->tax_rate = $sq->tax_rate ?? 0;
         $this->notes = $sq->notes;
 
-        $this->items = $sq->items->map(function ($item): array {
+        $this->items = $sq->items->map(function ($item) use ($sq): array {
             $variant = $item->productVariant;
             $label = $variant
-                ? "[{$variant->sku}] " . ($variant->product?->name ?? '-') . ($variant->name ? " - {$variant->name}" : '')
+                ? "[{$variant->skuForBranch($sq->branch_id)}] " . ($variant->product?->name ?? '-') . ($variant->name ? " - {$variant->name}" : '')
                 : "Varian #{$item->product_variant_id}";
 
             return [
@@ -248,7 +248,7 @@ class PosSalesQuotations extends Component
             : 'fixed';
         $discountValue = $hasDefaultDiscount ? (int) round($rawDiscountValue) : 0;
 
-        $label = "[{$variant->sku}] " . ($variant->product?->name ?? '-') . ($variant->name ? " - {$variant->name}" : '');
+        $label = "[{$variant->skuForBranch($branchId)}] " . ($variant->product?->name ?? '-') . ($variant->name ? " - {$variant->name}" : '');
 
         $this->items[] = [
             'product_variant_id' => $variant->id,
@@ -558,18 +558,21 @@ class PosSalesQuotations extends Component
         // Product variants strictly scoped to active branch
         $searchedVariants = ProductVariant::with(['product', 'branchPrices' => fn ($q) => $q->where('branch_id', $branchId)])
             ->whereHas('branchStocks', fn ($bs) => $bs->where('branch_id', $branchId))
-            ->when(strlen(trim($this->product_search)) >= 1, function ($q): void {
+            ->when(strlen(trim($this->product_search)) >= 1, function ($q) use ($branchId): void {
                 $term = '%' . trim($this->product_search) . '%';
-                $q->where(function ($sub) use ($term): void {
+                $q->where(function ($sub) use ($term, $branchId): void {
                     $sub->where('sku', 'like', $term)
                         ->orWhere('name', 'like', $term)
-                        ->orWhereHas('product', fn ($pq) => $pq->where('name', 'like', $term));
+                        ->orWhereHas('product', fn ($pq) => $pq->where('name', 'like', $term))
+                        ->orWhereHas('branchStocks', fn ($bs) => $bs
+                            ->where('branch_id', $branchId)
+                            ->where('branch_sku', 'like', $term));
                 });
             })
             ->limit(15)
             ->get()
             ->map(function (ProductVariant $variant) use ($branchId): object {
-                $label = "[{$variant->sku}] " . ($variant->product?->name ?? '-') . ($variant->name ? " - {$variant->name}" : '');
+                $label = "[{$variant->skuForBranch($branchId)}] " . ($variant->product?->name ?? '-') . ($variant->name ? " - {$variant->name}" : '');
                 $branchPricing = $variant->getBranchPricing($branchId);
                 $rawDiscount = (float) ($branchPricing['discount_value'] ?? 0);
                 $discountLabel = null;

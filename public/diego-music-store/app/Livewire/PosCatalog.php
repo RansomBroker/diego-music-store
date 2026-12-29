@@ -55,18 +55,23 @@ class PosCatalog extends Component
                 $query->where('is_active', true)
                     ->whereHas('branchStocks', fn (Builder $bs) => $bs->where('branch_id', $branchId));
             })
-            ->when($this->search !== '', function (Builder $query) {
+            ->when($this->search !== '', function (Builder $query) use ($branchId) {
                 $term = '%' . trim($this->search) . '%';
-                $query->where(function (Builder $searchQuery) use ($term) {
+                $query->where(function (Builder $searchQuery) use ($term, $branchId) {
                     $searchQuery->where('name', 'like', $term)
                         ->orWhere('category', 'like', $term)
                         ->orWhere('brand', 'like', $term)
-                        ->orWhereHas('variants', function (Builder $variantQuery) use ($term) {
+                        ->orWhereHas('variants', function (Builder $variantQuery) use ($term, $branchId) {
                             $variantQuery->where('is_active', true)
-                                ->where(function (Builder $fields) use ($term) {
+                                ->where(function (Builder $fields) use ($term, $branchId) {
                                     $fields->where('name', 'like', $term)
                                         ->orWhere('sku', 'like', $term)
-                                        ->orWhere('barcode', 'like', $term);
+                                        ->orWhere('barcode', 'like', $term)
+                                        ->orWhereHas('branchStocks', fn (Builder $bs) => $bs
+                                            ->where('branch_id', $branchId)
+                                            ->where(fn (Builder $bf) => $bf
+                                                ->where('branch_sku', 'like', $term)
+                                                ->orWhere('branch_product_name', 'like', $term)));
                                 });
                         });
                 });

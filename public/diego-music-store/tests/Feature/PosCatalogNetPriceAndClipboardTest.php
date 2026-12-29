@@ -227,5 +227,54 @@ class PosCatalogNetPriceAndClipboardTest extends TestCase
             ->assertDontSee('Netto:')
             ->assertDontSee('2.000.000');
     }
+
+    public function test_pos_catalog_displays_and_searches_branch_sku_override_isolated_per_branch(): void
+    {
+        $product = Product::create([
+            'name' => 'COWBOY GWC 240 NA',
+            'type' => 'physical',
+            'unit_id' => $this->unit->id,
+            'is_active' => true,
+        ]);
+        $variant = ProductVariant::create([
+            'product_id' => $product->id,
+            'sku' => 'DMS-P-D0535',
+            'barcode' => '8995692048312',
+            'name' => null,
+            'price' => 925000,
+            'cost_price' => 683350,
+            'hpp' => 683350,
+            'is_active' => true,
+        ]);
+
+        // Branch A has overwritten branch_sku SG-1878; Branch B keeps default global SKU
+        ProductBranchStock::create([
+            'branch_id' => $this->branchA->id,
+            'product_variant_id' => $variant->id,
+            'branch_sku' => 'SG-1878',
+            'stock' => 2,
+            'hpp' => 683350,
+        ]);
+        ProductBranchStock::create([
+            'branch_id' => $this->branchB->id,
+            'product_variant_id' => $variant->id,
+            'branch_sku' => null,
+            'stock' => 1,
+            'hpp' => 683350,
+        ]);
+
+        $this->actingAs($this->staffA);
+        session(['pos_active_branch_id' => $this->branchA->id]);
+        Livewire::test(PosCatalog::class)
+            ->set('search', 'SG-1878')
+            ->assertSee('SG-1878')
+            ->assertDontSee('SKU: DMS-P-D0535');
+
+        $this->actingAs($this->staffB);
+        session(['pos_active_branch_id' => $this->branchB->id]);
+        Livewire::test(PosCatalog::class)
+            ->assertSee('SKU: DMS-P-D0535')
+            ->assertDontSee('SKU: SG-1878');
+    }
 }
 

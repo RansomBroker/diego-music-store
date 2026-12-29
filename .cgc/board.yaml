@@ -18,7 +18,7 @@ columns:
 - id: done
   label: Done
   description: Selesai & terverifikasi
-next_task_number: 56
+next_task_number: 57
 tasks:
 - id: TASK-001
   prd_id: PRD-001-sensor-harga-menyeluruh-front-office-sesuai-pric
@@ -1428,5 +1428,32 @@ tasks:
   checklist_total_count: 9
   checklist_done_count: 9
   revisions_count: 1
-updated_at: '2026-12-28T09:03:06.917964+00:00'
+- id: TASK-056
+  prd_id: PRD-056-fix-transfer-stok-varian-rule-5-multi-item-colli
+  epic_id: ''
+  title: 'Fix Transfer Stok: Varian, Rule 5, Multi-Item Collision, Branch SKU POS
+    & Batalkan Penerimaan UI'
+  summary: 'Perbaiki bug berantai pada Transfer Antar Cabang (kasus TRF-202612-00004):
+    nama varian tidak muncul di dropdown/detail, Rule 5 salah mencocokkan produk beda
+    model/varian, tidak ada proteksi tabrakan target ProductBranchStock multi-item,
+    lay'
+  status: testing
+  priority: high
+  task_type: bug
+  assignee: ''
+  claimed_by: ''
+  claimed_at: ''
+  entities:
+  - StockTransfer
+  - StockTransferItem
+  - ProductBranchStock
+  - ProductVariant
+  created_at: '2026-12-29T08:24:21.747130+00:00'
+  updated_at: '2026-12-29T08:49:18.288881+00:00'
+  affected_pages_count: 23
+  evidence_count: 8
+  checklist_total_count: 3
+  checklist_done_count: 3
+  revisions_count: 1
+updated_at: '2026-12-29T08:49:18.290499+00:00'
 schema_version: 2

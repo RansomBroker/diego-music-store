@@ -82,6 +82,30 @@ class CompleteStockTransfer
                 $preAnalyses[$item->id] = $analyzer->execute($transfer, $item);
             }
 
+            // 3a-guard. Cegah 2+ item dalam 1 transfer menimpa ProductBranchStock tujuan yang sama.
+            $claimedDestBranchStocks = [];
+            foreach ($transfer->items as $checkItem) {
+                $checkAnalysis = $preAnalyses[$checkItem->id] ?? null;
+                $checkInput = $receivedItems[$checkItem->id] ?? null;
+                $checkResolution = $checkInput['resolution'] ?? null;
+
+                if (
+                    $checkAnalysis
+                    && in_array($checkResolution, ['overwrite_incoming_sku', 'overwrite_branch_sku'], true)
+                    && ! empty($checkAnalysis['branch_stock_id'])
+                ) {
+                    $targetBsId = (int) $checkAnalysis['branch_stock_id'];
+                    if (isset($claimedDestBranchStocks[$targetBsId])) {
+                        throw new Exception(
+                            "Konflik target produk penerima: item [{$checkAnalysis['source_sku']}] {$checkAnalysis['source_name']} "
+                            . "tidak dapat menimpa produk tujuan yang sama ({$checkAnalysis['branch_name']} / {$checkAnalysis['branch_sku']}) "
+                            . "dengan item lain dalam transfer ini. Pilih 'Pisahkan (Buat Barang Baru)' untuk item yang berbeda."
+                        );
+                    }
+                    $claimedDestBranchStocks[$targetBsId] = $checkItem->id;
+                }
+            }
+
             // 3b. Proses Resolusi SKU, Temuan Selisih Qty, & Stock Movements
             foreach ($transfer->items as $item) {
                 $variant = $item->productVariant;

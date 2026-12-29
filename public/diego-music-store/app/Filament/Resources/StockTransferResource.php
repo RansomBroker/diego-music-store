@@ -8,11 +8,14 @@ use App\Actions\StockTransfer\ApproveStockTransfer;
 use App\Actions\StockTransfer\CancelStockTransfer;
 use App\Actions\StockTransfer\CompleteStockTransfer;
 use App\Actions\StockTransfer\DeleteStockTransfer;
+use App\Actions\StockTransfer\ReopenStockTransferToInTransit;
 use App\Actions\StockTransfer\RevertStockTransferEffects;
 use App\Actions\StockTransfer\SubmitStockTransfer;
 use App\Filament\Resources\StockTransferResource\Pages;
 use App\Helpers\BranchHelper;
 use App\Helpers\PermissionHelper;
+use App\Helpers\PosOtpHelper;
+use App\Helpers\ProductHelper;
 use App\Models\Branch;
 use App\Models\ProductBranchStock;
 use App\Models\ProductVariant;
@@ -126,34 +129,41 @@ class StockTransferResource extends Resource
                                     ->placeholder('Ketik nama produk, SKU, atau barcode...')
                                     ->getSearchResultsUsing(function (string $search, Get $get): array {
                                         $fromBranchId = $get('../../from_branch_id') ?: (auth()->check() ? BranchHelper::getActiveBranchId() : null);
+                                        $tokens = array_values(array_filter(preg_split('/\s+/', trim($search)) ?: []));
 
-                                        return ProductVariant::with('product')
+                                        return ProductVariant::with([
+                                            'product',
+                                            'branchStocks' => fn ($bs) => $fromBranchId ? $bs->where('branch_id', $fromBranchId) : $bs,
+                                        ])
                                             ->where('is_active', true)
                                             ->when($fromBranchId, fn ($q) => $q->whereHas('branchStocks', fn ($bs) => $bs->where('branch_id', $fromBranchId)))
-                                            ->where(function ($q) use ($search, $fromBranchId) {
-                                                $q->where('sku', 'like', "%{$search}%")
-                                                    ->orWhere('barcode', 'like', "%{$search}%")
-                                                    ->orWhereHas('product', fn ($p) => $p->where('name', 'like', "%{$search}%"))
-                                                    ->when($fromBranchId, fn ($q2) => $q2->orWhereHas('branchStocks', fn ($bs) => $bs
-                                                        ->where('branch_id', $fromBranchId)
-                                                        ->where(fn ($sub) => $sub->where('branch_sku', 'like', "%{$search}%")
-                                                            ->orWhere('branch_product_name', 'like', "%{$search}%"))));
+                                            ->when($tokens !== [], function ($q) use ($tokens, $fromBranchId) {
+                                                foreach ($tokens as $tok) {
+                                                    $q->where(function ($sub) use ($tok, $fromBranchId) {
+                                                        $sub->where('sku', 'like', "%{$tok}%")
+                                                            ->orWhere('barcode', 'like', "%{$tok}%")
+                                                            ->orWhere('name', 'like', "%{$tok}%")
+                                                            ->orWhereHas('product', fn ($p) => $p->where('name', 'like', "%{$tok}%"))
+                                                            ->when($fromBranchId, fn ($q2) => $q2->orWhereHas('branchStocks', fn ($bs) => $bs
+                                                                ->where('branch_id', $fromBranchId)
+                                                                ->where(fn ($b) => $b->where('branch_sku', 'like', "%{$tok}%")
+                                                                    ->orWhere('branch_product_name', 'like', "%{$tok}%"))));
+                                                    });
+                                                }
                                             })
                                             ->limit(50)
                                             ->get()
-                                            ->mapWithKeys(function ($variant) {
-                                                $barcode = $variant->barcode ? " [{$variant->barcode}]" : '';
-                                                return [$variant->id => "{$variant->product->name} ({$variant->sku}){$barcode}"];
-                                            })
+                                            ->mapWithKeys(fn ($variant) => [$variant->id => ProductHelper::formatVariantTransferLabel($variant, $fromBranchId ? (int) $fromBranchId : null)])
                                             ->all();
                                     })
-                                    ->getOptionLabelUsing(function ($value): ?string {
-                                        $variant = ProductVariant::with('product')->find($value);
-                                        if (! $variant) {
-                                            return null;
-                                        }
-                                        $barcode = $variant->barcode ? " [{$variant->barcode}]" : '';
-                                        return "{$variant->product?->name} ({$variant->sku}){$barcode}";
+                                    ->getOptionLabelUsing(function ($value, Get $get): ?string {
+                                        $fromBranchId = $get('../../from_branch_id') ?: (auth()->check() ? BranchHelper::getActiveBranchId() : null);
+                                        $variant = ProductVariant::with([
+                                            'product',
+                                            'branchStocks' => fn ($bs) => $fromBranchId ? $bs->where('branch_id', $fromBranchId) : $bs,
+                                        ])->find($value);
+
+                                        return $variant ? ProductHelper::formatVariantTransferLabel($variant, $fromBranchId ? (int) $fromBranchId : null) : null;
                                     })
                                     ->required()
                                     ->reactive()
@@ -421,6 +431,36 @@ class StockTransferResource extends Resource
                     ->button()
                     ->size('xs'),
 
+                Action::make('batalkan_penerimaan')
+                    ->label('Batalkan Penerimaan')
+                    ->icon('heroicon-o-arrow-uturn-left')
+                    ->color(fn (StockTransfer $record): string => ReopenStockTransferToInTransit::hasConsumedInboundStock($record) ? 'gray' : 'warning')
+                    ->button()
+                    ->size('xs')
+                    ->visible(fn (StockTransfer $record): bool => $record->status === 'COMPLETED' && (static::isOriginBranch($record) || static::isDestinationBranch($record)) && static::canEdit($record))
+                    ->disabled(fn (StockTransfer $record): bool => ReopenStockTransferToInTransit::hasConsumedInboundStock($record))
+                    ->tooltip(fn (StockTransfer $record): ?string => ReopenStockTransferToInTransit::hasConsumedInboundStock($record) ? 'Tidak dapat dibatalkan: barang dari transfer ini sudah terjual atau terpakai di cabang tujuan.' : null)
+                    ->requiresConfirmation()
+                    ->modalHeading('Batalkan Penerimaan & Kembalikan ke In Transit')
+                    ->modalDescription('Stok kedua cabang, layer FIFO, SKU cabang yang tertimpa, dan jurnal akuntansi transfer ini akan dikembalikan ke kondisi sebelum diterima. Status akan kembali ke IN TRANSIT agar dapat diterima ulang. Lanjutkan?')
+                    ->form(fn (): array => PosOtpHelper::requiresOtp(auth()->user()) ? [
+                        TextInput::make('otp_code')
+                            ->label('PIN / OTP Owner (6 Digit)')
+                            ->placeholder('Masukkan 6 digit kode PIN/OTP')
+                            ->helperText('Minta kode PIN/OTP 6 digit aktif dari Owner di Dashboard Backoffice.')
+                            ->maxLength(6)
+                            ->required(),
+                    ] : [])
+                    ->action(function (StockTransfer $record, array $data) {
+                        abort_unless((static::isOriginBranch($record) || static::isDestinationBranch($record)) && static::canEdit($record), 403);
+                        try {
+                            app(ReopenStockTransferToInTransit::class)->execute($record, $data['otp_code'] ?? null, auth()->user());
+                            Notification::make()->title('Penerimaan Dibatalkan')->body('Status kembali IN TRANSIT. Cabang tujuan dapat menerima barang ulang.')->success()->send();
+                        } catch (\Exception $e) {
+                            Notification::make()->title('Gagal Membatalkan Penerimaan')->body($e->getMessage())->danger()->send();
+                        }
+                    }),
+
                 Action::make('print_delivery_note')
                     ->label('Surat Jalan')
                     ->icon('heroicon-o-printer')
@@ -491,6 +531,7 @@ class StockTransferResource extends Resource
                         abort_unless(static::isOriginBranch($record) && static::canEdit($record), 403);
                         if ($record->status === 'COMPLETED') {
                             app(RevertStockTransferEffects::class)->execute($record);
+                            ReopenStockTransferToInTransit::resetItemReceivingFields($record);
                         }
                     })
                     ->after(function (StockTransfer $record): void {
@@ -611,8 +652,12 @@ class StockTransferResource extends Resource
                                 RepeatableEntry::make('items')
                                     ->label('Daftar Produk yang Ditransfer')
                                     ->schema([
-                                        TextEntry::make('productVariant.product.name')->label('Produk'),
-                                        TextEntry::make('productVariant.sku')->label('SKU'),
+                                        TextEntry::make('productVariant.product.name')
+                                            ->label('Produk')
+                                            ->getStateUsing(fn ($record): string => $record->productVariant ? $record->productVariant->displayNameWithVariant() : '-'),
+                                        TextEntry::make('productVariant.sku')
+                                            ->label('SKU')
+                                            ->getStateUsing(fn ($record): string => $record->productVariant ? ($record->productVariant->skuForBranch($record->stockTransfer?->from_branch_id) ?: '-') : '-'),
                                         TextEntry::make('qty')->label('Qty Dikirim')->numeric(),
                                         TextEntry::make('qty_received')->label('Qty Diterima')->numeric()->placeholder('-'),
                                         TextEntry::make('discrepancy_note')
@@ -746,35 +791,9 @@ class StockTransferResource extends Resource
             ->modalHeading('Terima Barang Transfer Antar Cabang')
             ->modalSubmitActionLabel('Konfirmasi Terima Barang')
             ->modalCancelActionLabel('Batal')
-            ->fillForm(function (StockTransfer $record): array {
-                $record->loadMissing(['fromBranch', 'toBranch', 'items.productVariant.product']);
-                $analyzer = app(AnalyzeStockTransferItemSkuConflict::class);
-
-                $items = [];
-                foreach ($record->items as $item) {
-                    $analysis = $analyzer->execute($record, $item);
-                    $items[] = [
-                        'item_id' => $item->id,
-                        'product_name' => $analysis['source_name'],
-                        'sku' => $analysis['source_sku'],
-                        'qty_sent' => (int) $item->qty,
-                        'qty_received' => null, // Wajib diisi manual oleh penerima
-                        'sku_rule' => $analysis['rule'],
-                        'rule_label' => $analysis['label'],
-                        'rule_description' => $analysis['description'],
-                        'branch_name' => $analysis['branch_name'],
-                        'branch_sku' => $analysis['branch_sku'],
-                        'allow_sync' => $analysis['allow_sync'],
-                        'allow_separate' => $analysis['allow_separate'],
-                        'allow_overwrite_incoming_sku' => $analysis['allow_overwrite_incoming_sku'] ?? false,
-                        'allow_overwrite_branch_sku' => $analysis['allow_overwrite_branch_sku'] ?? false,
-                        'requires_action' => $analysis['requires_action'],
-                        'resolution' => null,
-                    ];
-                }
-
-                return ['items' => $items];
-            })
+            ->fillForm(fn (StockTransfer $record): array => [
+                'items' => app(AnalyzeStockTransferItemSkuConflict::class)->buildReceiveFormItems($record),
+            ])
             ->form(fn (StockTransfer $record): array => [
                 Placeholder::make('receive_header')
                     ->hiddenLabel()
@@ -799,6 +818,7 @@ class StockTransferResource extends Resource
                         Hidden::make('allow_overwrite_incoming_sku'),
                         Hidden::make('allow_overwrite_branch_sku'),
                         Hidden::make('requires_action'),
+                        Hidden::make('has_duplicate_target'),
 
                         TextInput::make('product_name')
                             ->label(fn (Get $get): string => $get('requires_action') ? 'Nama Barang (Bisa Diedit)' : 'Nama Barang')
@@ -884,6 +904,7 @@ class StockTransferResource extends Resource
                                 'description' => $get('rule_description'),
                                 'branchName' => $get('branch_name'),
                                 'branchSku' => $get('branch_sku'),
+                                'hasDuplicateTarget' => (bool) $get('has_duplicate_target'),
                             ]))
                             ->columnSpanFull(),
                     ])

@@ -131,11 +131,42 @@ class StockTransferModalAndEditDeleteTest extends TestCase
         $this->assertEquals(4, $destStock->stock);
         $this->assertEquals(2, JournalEntry::where('reference_type', StockTransfer::class)->where('reference_id', $transfer->id)->count());
 
-        // 2. Edit & Delete actions remain visible even when status is COMPLETED
+        // 2. Edit, Delete & Batalkan Penerimaan actions remain visible & enabled when status is COMPLETED and stock untouched
         Livewire::test(ListStockTransfers::class)
             ->assertTableActionVisible('edit', $transfer)
             ->assertTableActionVisible('delete', $transfer)
-            ->assertTableActionVisible('view', $transfer);
+            ->assertTableActionVisible('view', $transfer)
+            ->assertTableActionVisible('batalkan_penerimaan', $transfer)
+            ->assertTableActionEnabled('batalkan_penerimaan', $transfer);
+
+        // Destination branch also sees Batalkan Penerimaan enabled on untouched COMPLETED transfer
+        session(['pos_active_branch_id' => $toBranch->id]);
+        Livewire::test(ListStockTransfers::class)
+            ->assertTableActionVisible('batalkan_penerimaan', $transfer)
+            ->assertTableActionEnabled('batalkan_penerimaan', $transfer);
+
+        // Hard gate: once transferred stock is consumed/sold, Batalkan Penerimaan button is DISABLED
+        $inboundLayer = \App\Models\InventoryFifoLayer::where('source_type', StockTransfer::class)
+            ->where('source_id', $transfer->id)
+            ->firstOrFail();
+        $inboundLayer->decrement('qty_remaining', 1);
+        $destStock->decrement('stock', 1);
+
+        Livewire::test(ListStockTransfers::class)
+            ->assertTableActionVisible('batalkan_penerimaan', $transfer)
+            ->assertTableActionDisabled('batalkan_penerimaan', $transfer);
+
+        // Restore layer & stock so subsequent delete assertion succeeds cleanly
+        $inboundLayer->increment('qty_remaining', 1);
+        $destStock->increment('stock', 1);
+
+        // Variant label helper includes variant name, branch SKU, and barcode
+        $variant->update(['name' => 'NA', 'barcode' => '8999715792848']);
+        $originStock->update(['branch_sku' => 'SG-1876', 'branch_product_name' => 'COWBOY GW 240']);
+        $label = \App\Helpers\ProductHelper::formatVariantTransferLabel($variant->fresh(['product', 'branchStocks']), $fromBranch->id);
+        $this->assertSame('COWBOY GW 240 (NA) (SG-1876) [8999715792848]', $label);
+
+        session(['pos_active_branch_id' => $fromBranch->id]);
 
         // 3. Deleting a COMPLETED transfer cleanly reverts stocks, movements, and both journals
         app(DeleteStockTransfer::class)->execute($transfer);

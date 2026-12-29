@@ -1,0 +1,36 @@
+task_id: TASK-056
+title: 'UAT TASK-056 (Video Data Real): Fix TRF-202612-00004 via Batalkan Penerimaan
+  → Terima Ulang → Katalog POS'
+summary: 'Video UAT lengkap memakai data real produksi TRF-202612-00004 (owner/password)
+  di lokal: cek varian dropdown, Batalkan Penerimaan, Terima Ulang (Rule 3 & Rule
+  5), jurnal berpasangan, Katalog POS, dan Laporan Daftar Stok.'
+script_file: .cgc/uat/TASK-056.mjs
+command: ''
+cwd: ''
+base_url: http://diego.localhost
+retention_policy: keep_all
+flow_steps:
+- 'Scene 1: Login Backoffice (owner/password) & inspeksi TRF-202612-00004 (list +
+  tab Barang sebelum perbaikan)'
+- 'Scene 2: Verifikasi dropdown Produk di modal Buat Transfer menampilkan nama varian
+  (NA) & (NS) untuk GW 240'
+- 'Scene 3: Klik Batalkan Penerimaan pada TRF-202612-00004 & verifikasi status kembali
+  IN_TRANSIT + stok/FIFO/jurnal/branch_sku pulih'
+- 'Scene 4: Pindah ke cabang DIEGO MUSIC STORE PONTIANAK & klik Terima Barang ulang
+  (Rule 3 Auto Copy untuk GW 240 NA/NS, Rule 5 Timpa SKU SG-1878 untuk GWC 240 NA)'
+- 'Scene 5: Cek tab Barang & Accounting (jurnal berpasangan balanced) setelah selesai'
+- 'Scene 6: Verifikasi Katalog POS & Laporan Daftar Stok di Pontianak menampilkan
+  & mencari SG-1878 (stok 2) serta GW 240 NA & NS (masing-masing stok 2)'
+coa_checks:
+- 'TRF-202612-00004 status IN_TRANSIT setelah Batalkan Penerimaan, 0 JournalEntry
+  & 0 InventoryFifoLayer transfer #4, product_branch_stocks.id=3340 stok=0 & branch_sku=null
+  & branch_product_name=null'
+- Stok asal SOFT GUITAR STORE pulih +2 per item (5998=5, 5999=5, 6000=12) saat dibatalkan,
+  lalu kembali (3, 3, 10) saat diterima ulang
+- 'Setelah Terima Barang ulang: 3 varian terpisah di Pontianak (5998=2, 5999=2, 3340=2
+  dengan branch_sku=SG-1878)'
+- 3 InventoryFifoLayer masuk cabang 1 di 3 varian berbeda (5998, 5999, 3340) masing-masing
+  qty=2 @ 683.350
+- 2 JournalEntry balanced (SOFT GUITAR STORE debit=credit=4.100.100 & DIEGO MUSIC
+  STORE PONTIANAK debit=credit=4.100.100)
+updated_at: '2026-12-29T08:36:32.236088+00:00'

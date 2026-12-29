@@ -37,7 +37,7 @@ class GenerateStockListReport
 
         if ($search) {
             $s = trim($search);
-            $query->where(function ($q) use ($s) {
+            $query->where(function ($q) use ($s, $branchId) {
                 $q->where('sku', 'LIKE', "%{$s}%")
                   ->orWhere('barcode', 'LIKE', "%{$s}%")
                   ->orWhere('name', 'LIKE', "%{$s}%")
@@ -45,7 +45,10 @@ class GenerateStockListReport
                       $pq->where('name', 'LIKE', "%{$s}%")
                         ->orWhere('category', 'LIKE', "%{$s}%")
                         ->orWhere('brand', 'LIKE', "%{$s}%");
-                  });
+                  })
+                  ->when($branchId, fn ($bq) => $bq->orWhereHas('branchStocks', fn ($bs) => $bs
+                      ->where('branch_id', $branchId)
+                      ->where('branch_sku', 'LIKE', "%{$s}%")));
             });
         }
 
@@ -157,7 +160,7 @@ class GenerateStockListReport
 
             $rows[] = [
                 'id'                => $variant->id,
-                'sku'               => $variant->sku ?: '-',
+                'sku'               => $variant->skuForBranch($branchId) ?: '-',
                 'barcode'           => $variant->barcode ?: '-',
                 'product_name'      => $product->name,
                 'variant_name'      => $variant->name ?: 'Standard',

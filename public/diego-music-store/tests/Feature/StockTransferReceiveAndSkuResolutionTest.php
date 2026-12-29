@@ -507,5 +507,311 @@ class StockTransferReceiveAndSkuResolutionTest extends TestCase
             ]);
         }
     }
+
+    public function test_trf_00004_scenario_distinguishes_gw_vs_gwc_and_na_vs_ns_without_false_positive_or_duplicate_variant_suffix(): void
+    {
+        $cabangKetiga = Branch::create([
+            'name' => 'CABANG KETIGA ISOLASI',
+            'code' => 'DMS-K3',
+            'sku_prefix' => 'DMS-K3',
+            'inventory_account_id' => $this->cabang->inventory_account_id,
+            'interbranch_receivable_account_id' => $this->cabang->interbranch_receivable_account_id,
+            'interbranch_payable_account_id' => $this->cabang->interbranch_payable_account_id,
+            'is_active' => true,
+        ]);
+
+        // Origin (Soft Guitar): COWBOY GW 240 (NA, NS) & COWBOY GWC 240 (NA)
+        $prodGw = Product::create(['name' => 'COWBOY GW 240 ', 'type' => 'physical', 'is_active' => true]);
+        $varGwNa = ProductVariant::create(['product_id' => $prodGw->id, 'sku' => 'SG-1876', 'barcode' => '8999715792848', 'name' => 'NA', 'price' => 925000, 'cost_price' => 683350, 'hpp' => 683350, 'is_active' => true]);
+        $varGwNs = ProductVariant::create(['product_id' => $prodGw->id, 'sku' => 'SG-1877', 'barcode' => '8992931426900', 'name' => 'NS', 'price' => 925000, 'cost_price' => 683350, 'hpp' => 683350, 'is_active' => true]);
+
+        $prodGwc = Product::create(['name' => 'COWBOY GWC 240', 'type' => 'physical', 'is_active' => true]);
+        $varGwcNa = ProductVariant::create(['product_id' => $prodGwc->id, 'sku' => 'SG-1878', 'barcode' => '8999002078570', 'name' => 'NA', 'price' => 925000, 'cost_price' => 683350, 'hpp' => 683350, 'is_active' => true]);
+
+        ProductBranchStock::create(['branch_id' => $this->pusat->id, 'product_variant_id' => $varGwNa->id, 'branch_sku' => 'SG-1876', 'branch_product_name' => 'COWBOY GW 240 ', 'stock' => 5, 'hpp' => 683350]);
+        ProductBranchStock::create(['branch_id' => $this->pusat->id, 'product_variant_id' => $varGwNs->id, 'branch_sku' => 'SG-1877', 'branch_product_name' => 'COWBOY GW 240 ', 'stock' => 5, 'hpp' => 683350]);
+        ProductBranchStock::create(['branch_id' => $this->pusat->id, 'product_variant_id' => $varGwcNa->id, 'branch_sku' => 'SG-1878', 'branch_product_name' => 'COWBOY GWC 240 NA', 'stock' => 10, 'hpp' => 683350]);
+
+        // Destination (Pontianak): only GWC 240 NA/NS and GWC 240 EQ NA exist
+        $prodDestGwcNa = Product::create(['name' => 'COWBOY GWC 240 NA', 'type' => 'physical', 'is_active' => true]);
+        $varDestGwcNa = ProductVariant::create(['product_id' => $prodDestGwcNa->id, 'sku' => 'DMS-P-D0535', 'barcode' => '8995692048312', 'name' => null, 'price' => 925000, 'cost_price' => 683350, 'hpp' => 683350, 'is_active' => true]);
+        $prodDestGwcNs = Product::create(['name' => 'COWBOY GWC 240 NS', 'type' => 'physical', 'is_active' => true]);
+        $varDestGwcNs = ProductVariant::create(['product_id' => $prodDestGwcNs->id, 'sku' => 'DMS-P-D0536', 'name' => null, 'price' => 925000, 'cost_price' => 683350, 'hpp' => 683350, 'is_active' => true]);
+        $prodDestGwcEqNa = Product::create(['name' => 'COWBOY GWC 240 EQ NA', 'type' => 'physical', 'is_active' => true]);
+        $varDestGwcEqNa = ProductVariant::create(['product_id' => $prodDestGwcEqNa->id, 'sku' => 'DMS-P-D0529', 'name' => null, 'price' => 995000, 'cost_price' => 695000, 'hpp' => 695000, 'is_active' => true]);
+
+        ProductBranchStock::create(['branch_id' => $this->cabang->id, 'product_variant_id' => $varDestGwcNa->id, 'stock' => 0, 'hpp' => 683350]);
+        ProductBranchStock::create(['branch_id' => $this->cabang->id, 'product_variant_id' => $varDestGwcNs->id, 'stock' => 0, 'hpp' => 683350]);
+        ProductBranchStock::create(['branch_id' => $this->cabang->id, 'product_variant_id' => $varDestGwcEqNa->id, 'stock' => 0, 'hpp' => 695000]);
+
+        $transfer = StockTransfer::create([
+            'transfer_number' => 'TRF-202612-00004',
+            'from_branch_id' => $this->pusat->id,
+            'to_branch_id' => $this->cabang->id,
+            'transfer_date' => now()->toDateString(),
+            'status' => 'IN_TRANSIT',
+            'total_qty' => 6,
+            'total_cost' => 4100100,
+        ]);
+        $i1 = StockTransferItem::create(['stock_transfer_id' => $transfer->id, 'product_variant_id' => $varGwNa->id, 'qty' => 2, 'unit_cost' => 683350, 'total_cost' => 1366700]);
+        $i2 = StockTransferItem::create(['stock_transfer_id' => $transfer->id, 'product_variant_id' => $varGwNs->id, 'qty' => 2, 'unit_cost' => 683350, 'total_cost' => 1366700]);
+        $i3 = StockTransferItem::create(['stock_transfer_id' => $transfer->id, 'product_variant_id' => $varGwcNa->id, 'qty' => 2, 'unit_cost' => 683350, 'total_cost' => 1366700]);
+
+        $analyzer = app(AnalyzeStockTransferItemSkuConflict::class);
+        $a1 = $analyzer->execute($transfer, $i1);
+        $a2 = $analyzer->execute($transfer, $i2);
+        $a3 = $analyzer->execute($transfer, $i3);
+
+        $this->assertSame(AnalyzeStockTransferItemSkuConflict::RULE_3_AUTO_COPY, $a1['rule']);
+        $this->assertSame('COWBOY GW 240 (NA)', $a1['source_name']);
+        $this->assertSame(AnalyzeStockTransferItemSkuConflict::RULE_3_AUTO_COPY, $a2['rule']);
+        $this->assertSame('COWBOY GW 240 (NS)', $a2['source_name']);
+        $this->assertSame(AnalyzeStockTransferItemSkuConflict::RULE_5_DUPLICATE_NAME, $a3['rule']);
+        $this->assertSame('COWBOY GWC 240 NA', $a3['source_name']);
+        $this->assertSame($varDestGwcNa->id, $a3['branch_variant_id']);
+
+        // Complete cleanly: GW 240 NA/NS auto-copied, GWC 240 NA overwrites branch_sku on DMS-P-D0535
+        app(CompleteStockTransfer::class)->execute($transfer, [
+            $i1->id => ['qty_received' => 2],
+            $i2->id => ['qty_received' => 2],
+            $i3->id => ['qty_received' => 2, 'resolution' => 'overwrite_incoming_sku'],
+        ], $this->user->id);
+
+        $this->assertSame(2, (int) ProductBranchStock::where('branch_id', $this->cabang->id)->where('product_variant_id', $varGwNa->id)->value('stock'));
+        $this->assertSame(2, (int) ProductBranchStock::where('branch_id', $this->cabang->id)->where('product_variant_id', $varGwNs->id)->value('stock'));
+        $destGwcStock = ProductBranchStock::where('branch_id', $this->cabang->id)->where('product_variant_id', $varDestGwcNa->id)->firstOrFail();
+        $this->assertSame(2, (int) $destGwcStock->stock);
+        $this->assertSame('SG-1878', $destGwcStock->branch_sku);
+        $this->assertSame('SG-1878', $varDestGwcNa->fresh()->skuForBranch($this->cabang->id));
+        // Third branch remains isolated and falls back to global SKU
+        $this->assertSame('DMS-P-D0535', $varDestGwcNa->fresh()->skuForBranch($cabangKetiga->id));
+    }
+
+    public function test_multi_item_overwrite_targeting_same_destination_branch_stock_is_blocked_and_rolled_back(): void
+    {
+        $p1 = Product::create(['name' => 'Gitar Acoustic Test', 'type' => 'physical', 'is_active' => true]);
+        $v1 = ProductVariant::create(['product_id' => $p1->id, 'sku' => 'SG-C1', 'name' => 'Default', 'price' => 500000, 'cost_price' => 300000, 'hpp' => 300000, 'is_active' => true]);
+        $p2 = Product::create(['name' => 'Gitar Acoustic Test', 'type' => 'physical', 'is_active' => true]);
+        $v2 = ProductVariant::create(['product_id' => $p2->id, 'sku' => 'SG-C2', 'name' => 'Default', 'price' => 500000, 'cost_price' => 300000, 'hpp' => 300000, 'is_active' => true]);
+
+        $pDest = Product::create(['name' => 'Gitar Acoustic Test', 'type' => 'physical', 'is_active' => true]);
+        $vDest = ProductVariant::create(['product_id' => $pDest->id, 'sku' => 'DMS-C0', 'name' => 'Default', 'price' => 500000, 'cost_price' => 300000, 'hpp' => 300000, 'is_active' => true]);
+
+        ProductBranchStock::create(['branch_id' => $this->pusat->id, 'product_variant_id' => $v1->id, 'branch_sku' => 'SG-C1', 'stock' => 5, 'hpp' => 300000]);
+        ProductBranchStock::create(['branch_id' => $this->pusat->id, 'product_variant_id' => $v2->id, 'branch_sku' => 'SG-C2', 'stock' => 5, 'hpp' => 300000]);
+        $destStock = ProductBranchStock::create(['branch_id' => $this->cabang->id, 'product_variant_id' => $vDest->id, 'stock' => 0, 'hpp' => 300000]);
+
+        $transfer = StockTransfer::create([
+            'transfer_number' => 'TRF-COLLIDE-001',
+            'from_branch_id' => $this->pusat->id,
+            'to_branch_id' => $this->cabang->id,
+            'transfer_date' => now()->toDateString(),
+            'status' => 'IN_TRANSIT',
+            'total_qty' => 4,
+            'total_cost' => 1200000,
+        ]);
+        $i1 = StockTransferItem::create(['stock_transfer_id' => $transfer->id, 'product_variant_id' => $v1->id, 'qty' => 2, 'unit_cost' => 300000, 'total_cost' => 600000]);
+        $i2 = StockTransferItem::create(['stock_transfer_id' => $transfer->id, 'product_variant_id' => $v2->id, 'qty' => 2, 'unit_cost' => 300000, 'total_cost' => 600000]);
+
+        $formItems = app(AnalyzeStockTransferItemSkuConflict::class)->buildReceiveFormItems($transfer);
+        $this->assertTrue($formItems[0]['has_duplicate_target']);
+        $this->assertTrue($formItems[1]['has_duplicate_target']);
+
+        try {
+            app(CompleteStockTransfer::class)->execute($transfer, [
+                $i1->id => ['qty_received' => 2, 'resolution' => 'overwrite_incoming_sku'],
+                $i2->id => ['qty_received' => 2, 'resolution' => 'overwrite_incoming_sku'],
+            ], $this->user->id);
+            $this->fail('Expected collision exception was not thrown.');
+        } catch (\Exception $e) {
+            $this->assertStringContainsString('Konflik target produk penerima', $e->getMessage());
+        }
+
+        // Clean rollback
+        $this->assertSame('IN_TRANSIT', $transfer->fresh()->status);
+        $this->assertSame(0, (int) $destStock->fresh()->stock);
+        $this->assertNull($destStock->fresh()->branch_sku);
+        $this->assertSame(5, (int) ProductBranchStock::where('branch_id', $this->pusat->id)->where('product_variant_id', $v1->id)->value('stock'));
+        $this->assertSame(5, (int) ProductBranchStock::where('branch_id', $this->pusat->id)->where('product_variant_id', $v2->id)->value('stock'));
+    }
+
+    public function test_reopen_stock_transfer_to_in_transit_restores_stock_fifo_journals_and_overwritten_branch_sku(): void
+    {
+        $prodOrigin = Product::create(['name' => 'COWBOY GWC 240', 'type' => 'physical', 'is_active' => true]);
+        $varOrigin = ProductVariant::create(['product_id' => $prodOrigin->id, 'sku' => 'SG-1878', 'name' => 'NA', 'price' => 925000, 'cost_price' => 683350, 'hpp' => 683350, 'is_active' => true]);
+        $prodDest = Product::create(['name' => 'COWBOY GWC 240 NA', 'type' => 'physical', 'is_active' => true]);
+        $varDest = ProductVariant::create(['product_id' => $prodDest->id, 'sku' => 'DMS-P-D0535', 'name' => null, 'price' => 925000, 'cost_price' => 683350, 'hpp' => 683350, 'is_active' => true]);
+
+        $originStock = ProductBranchStock::create(['branch_id' => $this->pusat->id, 'product_variant_id' => $varOrigin->id, 'branch_sku' => 'SG-1878', 'branch_product_name' => 'COWBOY GWC 240 NA', 'stock' => 10, 'hpp' => 683350]);
+        $destStock = ProductBranchStock::create(['branch_id' => $this->cabang->id, 'product_variant_id' => $varDest->id, 'branch_sku' => null, 'branch_product_name' => null, 'stock' => 0, 'hpp' => 683350]);
+
+        $transfer = StockTransfer::create([
+            'transfer_number' => 'TRF-REOPEN-001',
+            'from_branch_id' => $this->pusat->id,
+            'to_branch_id' => $this->cabang->id,
+            'transfer_date' => now()->toDateString(),
+            'status' => 'IN_TRANSIT',
+            'total_qty' => 2,
+            'total_cost' => 1366700,
+        ]);
+        $item = StockTransferItem::create(['stock_transfer_id' => $transfer->id, 'product_variant_id' => $varOrigin->id, 'qty' => 2, 'unit_cost' => 683350, 'total_cost' => 1366700]);
+
+        app(CompleteStockTransfer::class)->execute($transfer, [
+            $item->id => ['qty_received' => 2, 'resolution' => 'overwrite_incoming_sku'],
+        ], $this->user->id);
+
+        $this->assertSame('COMPLETED', $transfer->fresh()->status);
+        $this->assertSame(8, (int) $originStock->fresh()->stock);
+        $this->assertSame(2, (int) $destStock->fresh()->stock);
+        $this->assertSame('SG-1878', $destStock->fresh()->branch_sku);
+
+        // Reopen back to IN_TRANSIT (Owner bypasses PIN/OTP)
+        $ownerRole = \Spatie\Permission\Models\Role::firstOrCreate(['name' => 'owner', 'guard_name' => 'web']);
+        $this->user->assignRole($ownerRole);
+        app(\App\Actions\StockTransfer\ReopenStockTransferToInTransit::class)->execute($transfer->fresh());
+
+        $transfer->refresh();
+        $item->refresh();
+        $destStock->refresh();
+        $originStock->refresh();
+
+        $this->assertSame('IN_TRANSIT', $transfer->status);
+        $this->assertNull($transfer->completed_at);
+        $this->assertNull($transfer->received_by);
+        $this->assertNull($transfer->journal_entry_id);
+        $this->assertNull($item->qty_received);
+        $this->assertNull($item->sku_resolution_action);
+        $this->assertNull($item->resolved_branch_sku);
+        $this->assertNull($item->resolved_destination_variant_id);
+        $this->assertSame(10, (int) $originStock->stock);
+        $this->assertSame(0, (int) $destStock->stock);
+        $this->assertNull($destStock->branch_sku);
+        $this->assertNull($destStock->branch_product_name);
+        $this->assertSame('DMS-P-D0535', $varDest->fresh()->skuForBranch($this->cabang->id));
+        $this->assertSame(0, \App\Models\JournalEntry::where('reference_type', StockTransfer::class)->where('reference_id', $transfer->id)->count());
+        $this->assertSame(0, \App\Models\InventoryFifoLayer::where('source_type', StockTransfer::class)->where('source_id', $transfer->id)->count());
+    }
+
+    public function test_reopen_stock_transfer_hard_gate_blocks_even_owner_when_item_sold_or_consumed(): void
+    {
+        $ownerRole = \Spatie\Permission\Models\Role::firstOrCreate(['name' => 'owner', 'guard_name' => 'web']);
+        $this->user->assignRole($ownerRole);
+
+        $thirdBranch = Branch::create([
+            'name' => 'CABANG C HARD GATE',
+            'code' => 'DMS-HG',
+            'sku_prefix' => 'DMS-HG',
+            'inventory_account_id' => $this->cabang->inventory_account_id,
+            'interbranch_receivable_account_id' => $this->cabang->interbranch_receivable_account_id,
+            'interbranch_payable_account_id' => $this->cabang->interbranch_payable_account_id,
+            'is_active' => true,
+        ]);
+
+        $variant = $this->makeVariant('Gitar Hard Gate', 'DMS-HG-001', 500000);
+        $originStock = ProductBranchStock::create(['branch_id' => $this->pusat->id, 'product_variant_id' => $variant->id, 'branch_sku' => 'DMS-HG-001', 'stock' => 10, 'hpp' => 500000]);
+        ProductBranchStock::create(['branch_id' => $thirdBranch->id, 'product_variant_id' => $variant->id, 'branch_sku' => 'DMS-HG-001', 'stock' => 4, 'hpp' => 500000]);
+
+        $transfer = StockTransfer::create([
+            'transfer_number' => 'TRF-HG-001',
+            'from_branch_id' => $this->pusat->id,
+            'to_branch_id' => $this->cabang->id,
+            'transfer_date' => now()->toDateString(),
+            'status' => 'IN_TRANSIT',
+            'total_qty' => 2,
+            'total_cost' => 1000000,
+        ]);
+        $item = StockTransferItem::create(['stock_transfer_id' => $transfer->id, 'product_variant_id' => $variant->id, 'qty' => 2, 'unit_cost' => 500000, 'total_cost' => 1000000]);
+
+        app(CompleteStockTransfer::class)->execute($transfer, [
+            $item->id => ['qty_received' => 2],
+        ], $this->user->id);
+
+        $transfer->refresh();
+        $this->assertFalse(\App\Actions\StockTransfer\ReopenStockTransferToInTransit::hasConsumedInboundStock($transfer));
+
+        // Simulate a sale consuming 1 unit in destination branch
+        $layer = \App\Models\InventoryFifoLayer::where('source_type', StockTransfer::class)
+            ->where('source_id', $transfer->id)
+            ->firstOrFail();
+        $layer->decrement('qty_remaining', 1);
+
+        $destStock = ProductBranchStock::where('branch_id', $this->cabang->id)->where('product_variant_id', $variant->id)->firstOrFail();
+        $destStock->decrement('stock', 1);
+
+        $this->assertTrue(\App\Actions\StockTransfer\ReopenStockTransferToInTransit::hasConsumedInboundStock($transfer));
+
+        try {
+            app(\App\Actions\StockTransfer\ReopenStockTransferToInTransit::class)->execute($transfer, null, $this->user);
+            $this->fail('Expected hard-gate exception when transferred stock is already sold/consumed.');
+        } catch (\Exception $e) {
+            $this->assertStringContainsString('sudah terjual atau terpakai', $e->getMessage());
+        }
+
+        // State untouched & third branch isolated
+        $this->assertSame('COMPLETED', $transfer->fresh()->status);
+        $this->assertSame(8, (int) $originStock->fresh()->stock);
+        $this->assertSame(1, (int) $destStock->fresh()->stock);
+        $this->assertSame(4, (int) ProductBranchStock::where('branch_id', $thirdBranch->id)->where('product_variant_id', $variant->id)->value('stock'));
+    }
+
+    public function test_reopen_stock_transfer_requires_owner_otp_for_non_owner_and_logs_usage(): void
+    {
+        $ownerRole = \Spatie\Permission\Models\Role::firstOrCreate(['name' => 'owner', 'guard_name' => 'web']);
+        $staffRole = \Spatie\Permission\Models\Role::firstOrCreate(['name' => 'admin_gudang', 'guard_name' => 'web']);
+        $owner = User::factory()->create(['is_active' => true]);
+        $owner->assignRole($ownerRole);
+        $staff = User::factory()->create(['is_active' => true]);
+        $staff->assignRole($staffRole);
+
+        $variant = $this->makeVariant('Gitar OTP Gate', 'DMS-OTP-001', 400000);
+        ProductBranchStock::create(['branch_id' => $this->pusat->id, 'product_variant_id' => $variant->id, 'branch_sku' => 'DMS-OTP-001', 'stock' => 5, 'hpp' => 400000]);
+
+        $transfer = StockTransfer::create([
+            'transfer_number' => 'TRF-OTP-001',
+            'from_branch_id' => $this->pusat->id,
+            'to_branch_id' => $this->cabang->id,
+            'transfer_date' => now()->toDateString(),
+            'status' => 'IN_TRANSIT',
+            'total_qty' => 1,
+            'total_cost' => 400000,
+        ]);
+        $item = StockTransferItem::create(['stock_transfer_id' => $transfer->id, 'product_variant_id' => $variant->id, 'qty' => 1, 'unit_cost' => 400000, 'total_cost' => 400000]);
+
+        app(CompleteStockTransfer::class)->execute($transfer, [
+            $item->id => ['qty_received' => 1],
+        ], $owner->id);
+
+        $transfer->refresh();
+
+        // Missing OTP rejected for non-owner
+        try {
+            app(\App\Actions\StockTransfer\ReopenStockTransferToInTransit::class)->execute($transfer, null, $staff);
+            $this->fail('Expected missing OTP exception for non-owner.');
+        } catch (\InvalidArgumentException $e) {
+            $this->assertStringContainsString('PIN/OTP', $e->getMessage());
+        }
+
+        // Wrong OTP rejected for non-owner
+        $otp = app(\App\Actions\PosOtp\GeneratePosActionOtp::class)->execute($owner, forceRefresh: true);
+        $wrongCode = $otp->code === '000000' ? '111111' : '000000';
+        try {
+            app(\App\Actions\StockTransfer\ReopenStockTransferToInTransit::class)->execute($transfer, $wrongCode, $staff);
+            $this->fail('Expected invalid OTP exception for non-owner.');
+        } catch (\InvalidArgumentException $e) {
+            $this->assertStringContainsString('tidak valid', $e->getMessage());
+        }
+
+        $this->assertSame('COMPLETED', $transfer->fresh()->status);
+
+        // Valid 6-digit Owner OTP succeeds & writes audit log
+        app(\App\Actions\StockTransfer\ReopenStockTransferToInTransit::class)->execute($transfer->fresh(), $otp->code, $staff);
+        $this->assertSame('IN_TRANSIT', $transfer->fresh()->status);
+        $this->assertDatabaseHas('pos_action_otp_logs', [
+            'pos_action_otp_id' => $otp->id,
+            'user_id' => $staff->id,
+            'action' => 'reopen_stock_transfer',
+            'invoice_number' => 'TRF-OTP-001',
+        ]);
+    }
 }
 

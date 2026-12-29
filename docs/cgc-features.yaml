@@ -365,6 +365,7 @@ features:
       - app/Actions/StockTransfer/ApproveStockTransfer.php
       - app/Actions/StockTransfer/AnalyzeStockTransferItemSkuConflict.php
       - app/Actions/StockTransfer/ResolveStockTransferSkuConflict.php
+      - app/Actions/StockTransfer/ReopenStockTransferToInTransit.php
       - app/Actions/StockTransfer/CompleteStockTransfer.php
       - app/Actions/StockTransfer/RevertStockTransferEffects.php
       - app/Actions/StockTransfer/DeleteStockTransfer.php

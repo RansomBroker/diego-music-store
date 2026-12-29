@@ -14,6 +14,54 @@ class AnalyzeStockTransferItemSkuConflict
     public const RULE_4_EXACT = 'rule_4_exact';
     public const RULE_5_DUPLICATE_NAME = 'rule_5_duplicate_name';
 
+    /**
+     * Build pre-analyzed form rows for the StockTransfer receive modal, including duplicate-target detection.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function buildReceiveFormItems(StockTransfer $transfer): array
+    {
+        $transfer->loadMissing(['fromBranch', 'toBranch', 'items.productVariant.product']);
+        $analyses = [];
+        $targetCounts = [];
+
+        foreach ($transfer->items as $item) {
+            $analysis = $this->execute($transfer, $item);
+            $analyses[$item->id] = $analysis;
+            if (! empty($analysis['branch_stock_id'])) {
+                $bsId = (int) $analysis['branch_stock_id'];
+                $targetCounts[$bsId] = ($targetCounts[$bsId] ?? 0) + 1;
+            }
+        }
+
+        $items = [];
+        foreach ($transfer->items as $item) {
+            $analysis = $analyses[$item->id];
+            $bsId = (int) ($analysis['branch_stock_id'] ?? 0);
+            $items[] = [
+                'item_id' => $item->id,
+                'product_name' => $analysis['source_name'],
+                'sku' => $analysis['source_sku'],
+                'qty_sent' => (int) $item->qty,
+                'qty_received' => null,
+                'sku_rule' => $analysis['rule'],
+                'rule_label' => $analysis['label'],
+                'rule_description' => $analysis['description'],
+                'branch_name' => $analysis['branch_name'],
+                'branch_sku' => $analysis['branch_sku'],
+                'allow_sync' => $analysis['allow_sync'],
+                'allow_separate' => $analysis['allow_separate'],
+                'allow_overwrite_incoming_sku' => $analysis['allow_overwrite_incoming_sku'] ?? false,
+                'allow_overwrite_branch_sku' => $analysis['allow_overwrite_branch_sku'] ?? false,
+                'requires_action' => $analysis['requires_action'],
+                'has_duplicate_target' => $bsId > 0 && ($targetCounts[$bsId] ?? 0) > 1,
+                'resolution' => null,
+            ];
+        }
+
+        return $items;
+    }
+
     public function execute(StockTransfer $transfer, StockTransferItem $item): array
     {
         $item->loadMissing('productVariant.product');
@@ -30,7 +78,8 @@ class AnalyzeStockTransferItemSkuConflict
 
         $sourceSku = strtoupper(trim((string) ($originStock?->branch_sku ?: $variant?->sku ?? '')));
         $sourceName = trim((string) ($originStock?->branch_product_name ?: $variant?->product?->name ?? ''));
-        $sourceFullName = $sourceName . ($variant?->name && $variant->name !== 'Default' ? " ({$variant->name})" : '');
+        $sourceFullName = $this->appendVariantIfDistinct($sourceName, $variant?->name, parentheses: true);
+        $sourceComparableName = $this->appendVariantIfDistinct($sourceName, $variant?->name, parentheses: false);
 
         // 1. Cari stok di cabang penerima yang memakai SKU sama (prioritas branch_sku, lalu productVariant.sku)
         $matchingBranchStock = ProductBranchStock::with('productVariant.product')
@@ -57,10 +106,11 @@ class AnalyzeStockTransferItemSkuConflict
 
         // 2. Jika SKU tidak ditemukan, cek Aturan 5: Nama Barang Sama/Mirip di cabang penerima tapi SKU Berbeda!
         if (! $matchingBranchStock) {
-            $duplicateNameStock = $this->findDuplicateByName($toBranchId, $sourceName, $sourceSku);
+            $duplicateNameStock = $this->findDuplicateByName($toBranchId, $sourceComparableName, $sourceSku);
             if ($duplicateNameStock) {
                 $dupSku = strtoupper(trim((string) ($duplicateNameStock->branch_sku ?: $duplicateNameStock->productVariant?->sku ?: '')));
-                $dupName = trim((string) ($duplicateNameStock->branch_product_name ?: $duplicateNameStock->productVariant?->product?->name ?: ''));
+                $dupBaseName = trim((string) ($duplicateNameStock->branch_product_name ?: $duplicateNameStock->productVariant?->product?->name ?: ''));
+                $dupName = $this->appendVariantIfDistinct($dupBaseName, $duplicateNameStock->productVariant?->name, parentheses: true);
 
                 return [
                     'rule' => self::RULE_5_DUPLICATE_NAME,
@@ -169,9 +219,9 @@ class AnalyzeStockTransferItemSkuConflict
         ];
     }
 
-    private function findDuplicateByName(int $toBranchId, string $sourceName, string $sourceSku): ?ProductBranchStock
+    private function findDuplicateByName(int $toBranchId, string $sourceComparableName, string $sourceSku): ?ProductBranchStock
     {
-        if (trim($sourceName) === '') {
+        if (trim($sourceComparableName) === '') {
             return null;
         }
 
@@ -181,18 +231,23 @@ class AnalyzeStockTransferItemSkuConflict
 
         $bestMatch = null;
         $bestScore = 0.0;
-        $normSource = $this->normalizeName($sourceName);
+        $normSource = $this->normalizeComparableName($sourceComparableName);
 
         foreach ($candidates as $bs) {
             $candSku = strtoupper(trim((string) ($bs->branch_sku ?: $bs->productVariant?->sku ?: '')));
             if ($candSku === $sourceSku) {
                 continue;
             }
-            $candName = trim((string) ($bs->branch_product_name ?: $bs->productVariant?->product?->name ?: ''));
-            if ($candName === '' || $this->hasConflictingNumbers($sourceName, $candName)) {
+            $candBaseName = trim((string) ($bs->branch_product_name ?: $bs->productVariant?->product?->name ?: ''));
+            $candComparableName = $this->appendVariantIfDistinct($candBaseName, $bs->productVariant?->name, parentheses: false);
+            if (
+                $candComparableName === ''
+                || $this->hasConflictingNumbers($sourceComparableName, $candComparableName)
+                || $this->hasConflictingModelOrVariantTokens($sourceComparableName, $candComparableName)
+            ) {
                 continue;
             }
-            $normCand = $this->normalizeName($candName);
+            $normCand = $this->normalizeComparableName($candComparableName);
             if ($normCand === $normSource) {
                 return $bs;
             }
@@ -204,6 +259,87 @@ class AnalyzeStockTransferItemSkuConflict
         }
 
         return $bestMatch;
+    }
+
+    private function appendVariantIfDistinct(string $baseName, ?string $variantName, bool $parentheses): string
+    {
+        $base = trim($baseName);
+        $variant = trim((string) ($variantName ?? ''));
+
+        if ($variant === '' || in_array(mb_strtolower($variant), ['default', 'standard', 'standar', 'regular', 'reguler'], true)) {
+            return $base;
+        }
+
+        if ($base !== '' && preg_match('/(?:^|[\s\-\(\[])' . preg_quote($variant, '/') . '(?:$|[\s\-\)\]])/i', $base) === 1) {
+            return $base;
+        }
+
+        if ($base === '') {
+            return $variant;
+        }
+
+        return $parentheses ? "{$base} ({$variant})" : "{$base} {$variant}";
+    }
+
+    private function normalizeComparableName(string $name): string
+    {
+        $tokens = $this->tokenizeForComparison($name);
+
+        return implode('', $tokens);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function tokenizeForComparison(string $name): array
+    {
+        $lower = mb_strtolower($name);
+        $merged = preg_replace('/\b([a-z]{1,3})[\s\-]+(\d+[a-z]?)\b/i', '$1$2', $lower) ?? $lower;
+        $parts = preg_split('/[^a-z0-9]+/i', $merged) ?: [];
+
+        $tokens = [];
+        foreach ($parts as $part) {
+            if ($part === '') {
+                continue;
+            }
+            if (ctype_digit($part)) {
+                $part = ltrim($part, '0') ?: '0';
+            }
+            $tokens[] = $part;
+        }
+
+        $tokens = array_values(array_unique($tokens));
+        sort($tokens);
+
+        return $tokens;
+    }
+
+    private function hasConflictingModelOrVariantTokens(string $nameA, string $nameB): bool
+    {
+        $tokensA = $this->tokenizeForComparison($nameA);
+        $tokensB = $this->tokenizeForComparison($nameB);
+
+        $alphaNumA = array_values(array_filter(
+            $tokensA,
+            static fn (string $tok): bool => preg_match('/[a-z]/', $tok) === 1 && preg_match('/\d/', $tok) === 1
+        ));
+        $alphaNumB = array_values(array_filter(
+            $tokensB,
+            static fn (string $tok): bool => preg_match('/[a-z]/', $tok) === 1 && preg_match('/\d/', $tok) === 1
+        ));
+
+        if ($alphaNumA !== [] && $alphaNumB !== [] && $alphaNumA !== $alphaNumB) {
+            return true;
+        }
+
+        $diff = array_merge(array_diff($tokensA, $tokensB), array_diff($tokensB, $tokensA));
+        foreach ($diff as $tok) {
+            if (mb_strlen($tok) >= 1 && mb_strlen($tok) <= 3) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function normalizeName(string $name): string

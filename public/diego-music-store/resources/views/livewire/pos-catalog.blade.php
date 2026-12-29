@@ -85,7 +85,7 @@
                                             </td>
                                             <td class="px-4 py-3">
                                                 <div class="text-slate-800 dark:text-slate-200">{{ $variant->name ?: 'Default' }}</div>
-                                                <div class="mt-1 text-xs text-slate-500">SKU: {{ $variant->sku ?: '—' }}</div>
+                                                <div class="mt-1 text-xs text-slate-500">SKU: {{ $variant->skuForBranch($branch->id) ?: '—' }}</div>
                                                 @if ($variant->barcode)
                                                     <div class="text-xs text-slate-500">Barcode: {{ $variant->barcode }}</div>
                                                 @endif

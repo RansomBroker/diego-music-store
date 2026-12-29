@@ -40,5 +40,11 @@
     @else
         <span class="opacity-90">{{ $description }}</span>
     @endif
+
+    @if (! empty($hasDuplicateTarget))
+        <span class="inline-flex items-center px-1.5 py-0.5 rounded font-bold bg-rose-100 text-rose-800 dark:bg-rose-900/60 dark:text-rose-200">
+            Perhatian: lebih dari 1 item mengarah ke produk tujuan yang sama. Hanya 1 item boleh menimpa; item berbeda wajib pilih Pisahkan (Buat Barang Baru).
+        </span>
+    @endif
 </div>
 

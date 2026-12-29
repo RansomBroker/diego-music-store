@@ -50,25 +50,66 @@ class RevertStockTransferEffects
                 $qtySent = (int) $item->qty;
                 $qtyReceived = $item->qty_received !== null ? (int) $item->qty_received : $qtySent;
 
-                if ($qtySent > 0 && $transfer->from_branch_id) {
+                $originStock = null;
+                if ($transfer->from_branch_id) {
                     $originStock = ProductBranchStock::where('branch_id', $transfer->from_branch_id)
                         ->where('product_variant_id', $variantId)
                         ->first();
 
-                    if ($originStock) {
+                    if ($qtySent > 0 && $originStock) {
                         $originStock->increment('stock', $qtySent);
                     }
                 }
 
                 $destVariantId = (int) ($item->resolved_destination_variant_id ?: $variantId);
-                if ($qtyReceived > 0 && $transfer->to_branch_id) {
+                $destStock = null;
+                if ($transfer->to_branch_id) {
                     $destStock = ProductBranchStock::where('branch_id', $transfer->to_branch_id)
                         ->where('product_variant_id', $destVariantId)
                         ->first();
 
-                    if ($destStock) {
+                    if ($qtyReceived > 0 && $destStock) {
                         $destStock->decrement('stock', $qtyReceived);
                     }
+                }
+
+                $resolvedBranchSku = strtoupper(trim((string) ($item->resolved_branch_sku ?? '')));
+                $oldSkuFromNote = null;
+                if (filled($item->resolution_note) && preg_match('/:\s*([A-Za-z0-9\-_]+)\s*→/u', (string) $item->resolution_note, $matches) === 1) {
+                    $oldSkuFromNote = strtoupper(trim($matches[1]));
+                }
+
+                if (
+                    $item->sku_resolution_action === 'overwritten_incoming_sku'
+                    && $destStock
+                    && $resolvedBranchSku !== ''
+                    && strtoupper(trim((string) ($destStock->branch_sku ?? ''))) === $resolvedBranchSku
+                ) {
+                    $destVariant = $destStock->productVariant()->with('product')->first();
+                    $variantGlobalSku = strtoupper(trim((string) ($destVariant?->sku ?? '')));
+                    $restoredSku = ($oldSkuFromNote !== null && $oldSkuFromNote !== '' && $oldSkuFromNote !== $variantGlobalSku)
+                        ? $oldSkuFromNote
+                        : null;
+
+                    $updates = ['branch_sku' => $restoredSku];
+                    if ($destVariant?->product?->name) {
+                        $updates['branch_product_name'] = null;
+                    }
+                    $destStock->update($updates);
+                }
+
+                if (
+                    $item->sku_resolution_action === 'overwritten_branch_sku'
+                    && $originStock
+                    && $resolvedBranchSku !== ''
+                    && strtoupper(trim((string) ($originStock->branch_sku ?? ''))) === $resolvedBranchSku
+                ) {
+                    $originVariantSku = strtoupper(trim((string) ($item->productVariant?->sku ?? '')));
+                    $restoredOriginSku = ($oldSkuFromNote !== null && $oldSkuFromNote !== '' && $oldSkuFromNote !== $originVariantSku)
+                        ? $oldSkuFromNote
+                        : null;
+
+                    $originStock->update(['branch_sku' => $restoredOriginSku]);
                 }
             }
 

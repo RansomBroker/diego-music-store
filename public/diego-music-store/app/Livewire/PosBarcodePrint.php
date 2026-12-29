@@ -226,7 +226,7 @@ class PosBarcodePrint extends Component
             'name'               => $barcodeName !== '' ? $barcodeName : $fullName,
             'full_name'          => $fullName,
             'barcode_name'       => $barcodeName,
-            'sku'                => $variant->sku ?: '',
+            'sku'                => $variant->skuForBranch($activeBranchId),
             'barcode'            => $variant->barcode ?: '',
             'price'              => $basePrice,
             'has_discount'       => $hasPromo,
