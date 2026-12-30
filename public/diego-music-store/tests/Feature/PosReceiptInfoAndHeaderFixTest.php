@@ -543,6 +543,80 @@ class PosReceiptInfoAndHeaderFixTest extends TestCase
         \Illuminate\Support\Facades\Storage::disk('public')->delete($tmpLogoPath);
     }
 
+    public function test_thermal_raw_text_respects_safe_line_width_and_print_css_avoids_clipping(): void
+    {
+        $this->actingAs($this->staffA);
+        session(['pos_active_branch_id' => $this->branchA->id]);
+
+        $session = CashSession::create([
+            'branch_id' => $this->branchA->id,
+            'user_id' => $this->staffA->id,
+            'opening_cash' => 100000,
+            'opened_at' => now(),
+            'status' => 'open',
+        ]);
+
+        $sale = app(CreatePOSSale::class)->execute([
+            'branch_id' => $this->branchA->id,
+            'cash_session_id' => $session->id,
+            'payment_method' => 'Cash',
+            'paid_amount' => 250000,
+            'change_amount' => 0,
+            'items' => [
+                ['variant_id' => $this->variantA->id, 'qty' => 1, 'price' => 250000],
+            ],
+        ]);
+        $sale->load(['branch', 'customer', 'salesRep', 'creator', 'cashSession.user', 'payments.paymentMethod.parent', 'items.variant.product']);
+
+        // 80mm safe line width <= 42 chars
+        $setting80 = ReceiptSetting::create([
+            'branch_id' => $this->branchA->id,
+            'paper_width' => '80mm',
+            'category_settings' => ReceiptSetting::defaultCategorySettings('80mm'),
+        ]);
+        $raw80 = ReceiptFormatterHelper::formatThermalText($sale, $setting80);
+        foreach (explode("\n", $raw80) as $line) {
+            $this->assertLessThanOrEqual(42, mb_strlen($line), "Line exceeds 42 chars on 80mm: {$line}");
+        }
+
+        // 58mm safe line width <= 32 chars
+        $cats58 = ReceiptSetting::defaultCategorySettings('58mm');
+        $setting80->update(['paper_width' => '58mm', 'category_settings' => $cats58]);
+        $raw58 = ReceiptFormatterHelper::formatThermalText($sale, $setting80->fresh());
+        foreach (explode("\n", $raw58) as $line) {
+            $this->assertLessThanOrEqual(32, mb_strlen($line), "Line exceeds 32 chars on 58mm: {$line}");
+        }
+
+        // Restore 80mm for print CSS checks
+        $setting80->update(['paper_width' => '80mm', 'category_settings' => ReceiptSetting::defaultCategorySettings('80mm')]);
+
+        $strukHtml = $this->get(route('pos.receipt', $sale))->assertOk()->getContent();
+        $this->assertMatchesRegularExpression('/@media\s+print\s*\{.*max-width:\s*70mm;/s', $strukHtml);
+        $this->assertDoesNotMatchRegularExpression('/@media\s+print\s*\{.*74mm/s', $strukHtml);
+        $this->assertStringContainsString('margin: 0;', $strukHtml);
+
+        $draftPayload = base64_encode(json_encode([
+            'invoice_number' => 'DRAFT-CSS-001',
+            'branch_id' => $this->branchA->id,
+            'customer_name' => 'Umum / Walk-in',
+            'cart' => [
+                ['variant_id' => $this->variantA->id, 'qty' => 1, 'price' => 250000, 'discount_amount' => 0],
+            ],
+            'discount_amount' => 0,
+            'tax_amount' => 0,
+            'grand_total' => 250000,
+        ]));
+        $billHtml = $this->get('/pos/receipt-draft?format=bill&data=' . urlencode($draftPayload))->assertOk()->getContent();
+        $this->assertMatchesRegularExpression('/@media\s+print\s*\{.*max-width:\s*70mm;/s', $billHtml);
+        $this->assertDoesNotMatchRegularExpression('/@media\s+print\s*\{.*74mm/s', $billHtml);
+        $this->assertStringContainsString('margin: 0;', $billHtml);
+
+        $invoiceHtml = $this->get(route('pos.receipt', ['sale' => $sale->id, 'format' => 'invoice']))->assertOk()->getContent();
+        $this->assertStringContainsString('table-layout: fixed;', $invoiceHtml);
+        $this->assertStringContainsString('width: 40%;', $invoiceHtml);
+        $this->assertStringContainsString('width: 16%;', $invoiceHtml);
+    }
+
     public function test_receipt_logo_helper_trims_whitespace_padding_and_isolates_per_branch(): void
     {
         $disk = \Illuminate\Support\Facades\Storage::disk('public');

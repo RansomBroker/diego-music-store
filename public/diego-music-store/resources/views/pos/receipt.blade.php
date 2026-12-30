@@ -35,6 +35,12 @@
         'A4', 'Letter' => '12.5px',
         default => '11px',
     };
+    $isThermal = in_array($paperWidth, ['58mm', '80mm'], true);
+    $printMaxWidth = match ($paperWidth) {
+        '58mm' => '46mm',
+        '80mm' => '70mm',
+        default => '100%',
+    };
 @endphp
 <!DOCTYPE html>
 <html lang="id">
@@ -45,7 +51,7 @@
     <style>
         @page {
             size: {{ $pageSize }};
-            margin: {{ $pageMargin }};
+            margin: {{ $isThermal ? '0' : $pageMargin }};
         }
         * {
             box-sizing: border-box;
@@ -118,6 +124,10 @@
             align-items: baseline;
             gap: 6px;
         }
+        .row > :first-child {
+            min-width: 0;
+            overflow-wrap: anywhere;
+        }
         .row + .row {
             margin-top: 1px;
         }
@@ -146,11 +156,12 @@
             color: #334155;
         }
         @media print {
-            body {
-                padding: 0;
+            html, body {
+                width: 100%;
+                max-width: {{ $printMaxWidth }};
                 margin: 0 auto;
-                width: {{ $maxWidth }};
-                max-width: {{ $maxWidth }};
+                padding: {{ $isThermal ? '1mm 2mm' : '0' }};
+                overflow-x: hidden;
             }
             .no-print {
                 display: none !important;

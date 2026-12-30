@@ -106,13 +106,26 @@
                             // Fetch clean thermal plain-text representation formatted from Master Data Struk & Tagihan
                             const receiptRes = await fetch(`${url}/raw-text`);
                             const bodyText = receiptRes.ok ? await receiptRes.text() : '';
+                            const normalizedText = bodyText.replace(/\s+$/, '') + '\n\n\n\n';
+                            const escPrefix = new Uint8Array([0x1b, 0x40, 0x1b, 0x61, 0x00, 0x1b, 0x21, 0x00]);
+                            const escBody = new TextEncoder().encode(normalizedText);
+                            const escSuffix = new Uint8Array([0x1d, 0x56, 0x41, 0x10]);
+                            const escPayload = new Uint8Array(escPrefix.length + escBody.length + escSuffix.length);
+                            escPayload.set(escPrefix, 0);
+                            escPayload.set(escBody, escPrefix.length);
+                            escPayload.set(escSuffix, escPrefix.length + escBody.length);
+                            let escBinary = '';
+                            for (let i = 0; i < escPayload.length; i++) {
+                                escBinary += String.fromCharCode(escPayload[i]);
+                            }
+                            const base64Data = btoa(escBinary);
 
                             const printRes = await fetch(`${agentUrl}/api/print/receipt`, {
                                 method: 'POST',
                                 headers: { 'Content-Type': 'application/json' },
                                 body: JSON.stringify({
                                     printer: targetPrinter,
-                                    raw_text: bodyText.trim(),
+                                    base64_data: base64Data,
                                     title: 'Struk #' + saleId,
                                     cut: true
                                 })

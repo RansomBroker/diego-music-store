@@ -418,18 +418,21 @@ class ReportHelper
             ->get();
 
         $inTypes = ['in', 'inflow', 'cash_in'];
-        $outTypes = ['out', 'outflow', 'cash_out', 'expense', 'transfer'];
+        $outTypes = ['out', 'outflow', 'cash_out', 'expense'];
+        $transferTypes = ['transfer'];
 
         $totalInflow = (float) $transactions->whereIn('type', $inTypes)->sum('amount');
         $totalOutflow = (float) $transactions->whereIn('type', $outTypes)->sum('amount');
+        $totalTransfer = (float) $transactions->whereIn('type', $transferTypes)->sum('amount');
         $netCashFlow = $totalInflow - $totalOutflow;
 
         return [
-            'transactions'  => $transactions,
-            'total_inflow'  => $totalInflow,
-            'total_outflow' => $totalOutflow,
-            'net_cash_flow' => $netCashFlow,
-            'total_count'   => $transactions->count(),
+            'transactions'   => $transactions,
+            'total_inflow'   => $totalInflow,
+            'total_outflow'  => $totalOutflow,
+            'total_transfer' => $totalTransfer,
+            'net_cash_flow'  => $netCashFlow,
+            'total_count'    => $transactions->count(),
         ];
     }
 

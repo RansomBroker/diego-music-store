@@ -105,8 +105,9 @@ class DailyCashReportHelperTest extends TestCase
 
         $this->assertEquals(3, $report['total_count']);
         $this->assertEquals(300000.0, $report['total_inflow']);
-        $this->assertEquals(200000.0, $report['total_outflow']); // 125.000 + 75.000
-        $this->assertEquals(100000.0, $report['net_cash_flow']); // 300.000 - 200.000
+        $this->assertEquals(125000.0, $report['total_outflow']); // pure outflow only (excludes transfer)
+        $this->assertEquals(75000.0, $report['total_transfer']); // Setor Kas separated
+        $this->assertEquals(175000.0, $report['net_cash_flow']); // 300.000 - 125.000
 
         // Verifikasi juga Owner Dashboard Total Pengeluaran & Pengeluaran Harian
         $ownerData = app(GetOwnerDashboardData::class)->execute([
@@ -258,6 +259,119 @@ class DailyCashReportHelperTest extends TestCase
             ->pluck('id')
             ->all();
         $this->assertSame([$foTxA->id], $scopeIdsA);
+    }
+
+    public function test_pos_reports_daily_cash_displays_separated_setor_kas_and_isolates_branches(): void
+    {
+        $branchA = Branch::create(['name' => 'Cabang Setor A', 'code' => 'STA', 'is_active' => true]);
+        $branchB = Branch::create(['name' => 'Cabang Setor B', 'code' => 'STB', 'is_active' => true]);
+
+        \Spatie\Permission\Models\Permission::findOrCreate('fo.access', 'web');
+        \Spatie\Permission\Models\Permission::findOrCreate('fo.reports.daily_cash', 'web');
+        $role = \Spatie\Permission\Models\Role::firstOrCreate(['name' => 'owner', 'guard_name' => 'web']);
+        $role->givePermissionTo(['fo.access', 'fo.reports.daily_cash']);
+
+        $user = User::factory()->create(['is_active' => true]);
+        $user->assignRole($role);
+        $user->branches()->attach([$branchA->id, $branchB->id]);
+
+        $sessionA = CashSession::create([
+            'user_id' => $user->id,
+            'branch_id' => $branchA->id,
+            'opened_at' => now(),
+            'opening_cash' => 500000,
+            'status' => 'open',
+        ]);
+        $sessionB = CashSession::create([
+            'user_id' => $user->id,
+            'branch_id' => $branchB->id,
+            'opened_at' => now(),
+            'opening_cash' => 500000,
+            'status' => 'open',
+        ]);
+
+        $kasA = Account::create(['branch_id' => $branchA->id, 'code' => '111101002', 'name' => 'KAS Kecil A', 'classification' => 'asset', 'is_active' => true, 'is_header' => false]);
+        $bankA = Account::create(['branch_id' => $branchA->id, 'code' => '111201001', 'name' => 'BANK BCA A', 'classification' => 'asset', 'account_subtype' => 'bank', 'is_active' => true, 'is_header' => false]);
+        $expA = Account::create(['branch_id' => $branchA->id, 'code' => '611101001', 'name' => 'BEBAN OPERASIONAL A', 'classification' => 'expense', 'is_active' => true, 'is_header' => false]);
+
+        $kasB = Account::create(['branch_id' => $branchB->id, 'code' => '111101002', 'name' => 'KAS Kecil B', 'classification' => 'asset', 'is_active' => true, 'is_header' => false]);
+        $bankB = Account::create(['branch_id' => $branchB->id, 'code' => '111201001', 'name' => 'BANK BCA B', 'classification' => 'asset', 'account_subtype' => 'bank', 'is_active' => true, 'is_header' => false]);
+        $expB = Account::create(['branch_id' => $branchB->id, 'code' => '611101001', 'name' => 'BEBAN OPERASIONAL B', 'classification' => 'expense', 'is_active' => true, 'is_header' => false]);
+
+        $today = now()->toDateString();
+
+        // Branch A: out 35.000, transfer (Setor Kas) 50.000
+        CashTransaction::create([
+            'transaction_no' => 'CSH-STA-OUT',
+            'branch_id' => $branchA->id,
+            'cash_session_id' => $sessionA->id,
+            'type' => 'out',
+            'transaction_date' => $today,
+            'source_account_id' => $kasA->id,
+            'destination_account_id' => $expA->id,
+            'amount' => 35000,
+            'status' => 'posted',
+            'created_by' => $user->id,
+        ]);
+        CashTransaction::create([
+            'transaction_no' => 'CSH-STA-TRF',
+            'branch_id' => $branchA->id,
+            'cash_session_id' => $sessionA->id,
+            'type' => 'transfer',
+            'transaction_date' => $today,
+            'source_account_id' => $kasA->id,
+            'destination_account_id' => $bankA->id,
+            'amount' => 50000,
+            'status' => 'posted',
+            'created_by' => $user->id,
+        ]);
+
+        // Branch B: out 90.000, transfer (Setor Kas) 200.000
+        CashTransaction::create([
+            'transaction_no' => 'CSH-STB-OUT',
+            'branch_id' => $branchB->id,
+            'cash_session_id' => $sessionB->id,
+            'type' => 'out',
+            'transaction_date' => $today,
+            'source_account_id' => $kasB->id,
+            'destination_account_id' => $expB->id,
+            'amount' => 90000,
+            'status' => 'posted',
+            'created_by' => $user->id,
+        ]);
+        CashTransaction::create([
+            'transaction_no' => 'CSH-STB-TRF',
+            'branch_id' => $branchB->id,
+            'cash_session_id' => $sessionB->id,
+            'type' => 'transfer',
+            'transaction_date' => $today,
+            'source_account_id' => $kasB->id,
+            'destination_account_id' => $bankB->id,
+            'amount' => 200000,
+            'status' => 'posted',
+            'created_by' => $user->id,
+        ]);
+
+        $reportA = ReportHelper::getDailyCashReport($today, $today, $branchA->id);
+        $reportB = ReportHelper::getDailyCashReport($today, $today, $branchB->id);
+
+        $this->assertSame(35000.0, $reportA['total_outflow']);
+        $this->assertSame(50000.0, $reportA['total_transfer']);
+        $this->assertSame(-35000.0, $reportA['net_cash_flow']);
+
+        $this->assertSame(90000.0, $reportB['total_outflow']);
+        $this->assertSame(200000.0, $reportB['total_transfer']);
+        $this->assertSame(-90000.0, $reportB['net_cash_flow']);
+
+        $this->actingAs($user);
+        session(['pos_active_branch_id' => $branchA->id]);
+
+        \Livewire\Livewire::test(\App\Livewire\PosReportsDailyCash::class)
+            ->assertSee('Total Setor Kas (Mutasi)')
+            ->assertSee('Rp 35.000')
+            ->assertSee('Rp 50.000')
+            ->assertDontSee('Rp 85.000')
+            ->assertDontSee('Rp 200.000');
     }
 }
 

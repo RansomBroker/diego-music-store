@@ -35,6 +35,12 @@
         'A4', 'Letter' => '12.5px',
         default => '11px',
     };
+    $isBillThermal = in_array($paperWidth, ['58mm', '80mm'], true);
+    $billPrintMaxWidth = match ($paperWidth) {
+        '58mm' => '46mm',
+        '80mm' => '70mm',
+        default => '100%',
+    };
     $invoicePageSize = match ($paperWidth) {
         'Letter' => 'letter portrait',
         'A4' => 'A4 portrait',
@@ -83,7 +89,7 @@
         @if ($format === 'bill')
             @page {
                 size: {{ $billPageSize }};
-                margin: {{ $billPageMargin }};
+                margin: {{ $isBillThermal ? '0' : $billPageMargin }};
             }
             * { box-sizing: border-box; }
             body {
@@ -108,6 +114,7 @@
             .divider { border-top: 1px dashed #0f172a; margin: 4px 0; }
             .double-divider { border-top: 1px dashed #0f172a; margin: 4px 0; }
             .grid { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
+            .grid > :first-child { min-width: 0; overflow-wrap: anywhere; }
             .grid + .grid { margin-top: 1px; }
             .item-row { margin-bottom: 3px; }
             .footer { margin-top: 6px; text-align: center; font-size: 9.5px; line-height: 1.25; color: #334155; }
@@ -169,9 +176,10 @@
             }
             table.large-table {
                 width: 100%;
+                table-layout: fixed;
                 border-collapse: collapse;
                 margin-bottom: 10px;
-                font-size: 9.5px;
+                font-size: 9px;
             }
             table.large-table thead { display: table-header-group; }
             table.large-table tbody tr { break-inside: avoid; page-break-inside: avoid; }
@@ -179,7 +187,7 @@
                 background: #f1f5f9;
                 border: 1px solid #94a3b8;
                 padding: 4px 5px;
-                font-size: 9px;
+                font-size: 8.5px;
                 text-transform: uppercase;
                 letter-spacing: 0.02em;
             }
@@ -187,6 +195,8 @@
                 border: 1px solid #cbd5e1;
                 padding: 4px 5px;
                 vertical-align: top;
+                word-wrap: break-word;
+                overflow-wrap: anywhere;
             }
             .invoice-closing {
                 break-inside: avoid;
@@ -200,7 +210,8 @@
                 margin-top: 6px;
             }
             .invoice-summary-table {
-                width: 220px;
+                width: 45%;
+                max-width: 220px;
                 border-collapse: collapse;
                 font-size: 9.5px;
             }
@@ -390,22 +401,26 @@
             }
         @endif
         @media print {
-            @if ($format === 'invoice')
-                @page { size: {{ $invoicePageSize }}; margin: {{ $invoicePageMargin }}; }
-            @elseif ($format !== 'bill')
-                @page { size: A4 portrait; margin: 10mm; }
-            @endif
-            body {
-                background: #ffffff;
-                padding: 0;
-                @if ($format === 'bill')
-                    width: {{ $billMaxWidth }};
-                    max-width: {{ $billMaxWidth }};
+            @if ($format === 'bill')
+                html, body {
+                    background: #ffffff;
+                    width: 100%;
+                    max-width: {{ $billPrintMaxWidth }};
                     margin: 0 auto;
-                @endif
-            }
+                    padding: {{ $isBillThermal ? '1mm 2mm' : '0' }};
+                    overflow-x: hidden;
+                }
+            @else
+                html, body {
+                    background: #ffffff;
+                    width: 100%;
+                    margin: 0;
+                    padding: 0;
+                }
+            @endif
             .large-container {
                 width: 100%;
+                max-width: 100%;
                 min-height: auto;
                 border: none;
                 box-shadow: none;
@@ -624,12 +639,12 @@
             <table class="large-table">
                 <thead>
                     <tr>
-                        <th style="width: 28px;" class="text-center">No.</th>
-                        <th>Deskripsi Produk</th>
-                        <th style="width: 36px;" class="text-center">Qty</th>
-                        <th style="width: 78px;" class="text-right">Harga</th>
-                        <th style="width: 66px;" class="text-right">Diskon</th>
-                        <th style="width: 82px;" class="text-right">Total</th>
+                        <th style="width: 6%;" class="text-center">No.</th>
+                        <th style="width: 40%;">Deskripsi Produk</th>
+                        <th style="width: 8%;" class="text-center">Qty</th>
+                        <th style="width: 16%;" class="text-right">Harga</th>
+                        <th style="width: 14%;" class="text-right">Diskon</th>
+                        <th style="width: 16%;" class="text-right">Total</th>
                     </tr>
                 </thead>
                 <tbody>

@@ -75,10 +75,14 @@
             <td style="border: 1px solid #000; padding: 5px;" class=" text-right">Rp {{ number_format($reportData['total_outflow'] ?? 0, 0, ',', '.') }}</td>
         </tr>
         <tr>
+            <td style="border: 1px solid #000; padding: 5px; font-weight: bold; background: #f3f4f6;">Total Setor Kas (Mutasi)</td>
+            <td style="border: 1px solid #000; padding: 5px; font-weight: bold;" class=" text-right">Rp {{ number_format($reportData['total_transfer'] ?? 0, 0, ',', '.') }}</td>
             <td style="border: 1px solid #000; padding: 5px; font-weight: bold; background: #f3f4f6;">Arus Kas Bersih</td>
             <td style="border: 1px solid #000; padding: 5px; font-weight: bold;" class=" text-right">Rp {{ number_format($reportData['net_cash_flow'] ?? 0, 0, ',', '.') }}</td>
+        </tr>
+        <tr>
             <td style="border: 1px solid #000; padding: 5px; font-weight: bold; background: #f3f4f6;">Total Mutasi Transaksi</td>
-            <td style="border: 1px solid #000; padding: 5px;" class=" text-right">{{ $reportData['total_count'] ?? 0 }} Transaksi</td>
+            <td colspan="3" style="border: 1px solid #000; padding: 5px;" class=" text-right">{{ $reportData['total_count'] ?? 0 }} Transaksi</td>
         </tr>
     </table>
 

@@ -232,7 +232,11 @@ class ReceiptFormatterHelper
         $strukCfg = $setting
             ? $setting->getCategoryConfig('struk')
             : ReceiptSetting::defaultCategorySettings($setting?->paper_width ?: '80mm')['struk'];
-        $width = (($strukCfg['paper_width'] ?? $setting?->paper_width) === '58mm') ? 32 : 48;
+        $paperWidth = (string) ($strukCfg['paper_width'] ?? $setting?->paper_width ?? '80mm');
+        $width = self::resolveLineWidth($paperWidth);
+        $showCashier = (bool) ($strukCfg['show_cashier'] ?? ($setting?->show_cashier ?? true));
+        $showCustomer = (bool) ($strukCfg['show_customer'] ?? ($setting?->show_customer ?? true));
+        $showTax = (bool) ($strukCfg['show_tax_details'] ?? ($setting?->show_tax_details ?? true));
 
         $lines = [];
         $doubleDivider = str_repeat('=', $width);
@@ -268,11 +272,11 @@ class ReceiptFormatterHelper
         $lines[] = self::leftRight('No. Faktur', (string) $sale->invoice_number, $width);
         $lines[] = self::leftRight('Tanggal', ($sale->created_at ?? now())->format('d/m/Y H:i'), $width);
 
-        if ($setting?->show_cashier ?? true) {
+        if ($showCashier) {
             $lines[] = self::leftRight('Kasir', (string) ($sale->receipt_cashier_name ?: '-'), $width);
         }
 
-        if (($setting?->show_customer ?? true) && $sale->customer && filled($sale->customer->name)) {
+        if ($showCustomer && $sale->customer && filled($sale->customer->name)) {
             $lines[] = self::leftRight('Pelanggan', (string) $sale->customer->name, $width);
         }
 
@@ -309,7 +313,7 @@ class ReceiptFormatterHelper
 
         $lines[] = $singleDivider;
         $hasGlobalDiscount = (int) $sale->discount_amount > 0;
-        $hasDisplayedTax = ($setting?->show_tax_details ?? true) && (int) $sale->tax_amount > 0;
+        $hasDisplayedTax = $showTax && (int) $sale->tax_amount > 0;
         $lines[] = self::leftRight('Subtotal', 'Rp ' . number_format((int) $sale->subtotal, 0, ',', '.'), $width);
 
         if ($hasGlobalDiscount) {
@@ -686,7 +690,7 @@ class ReceiptFormatterHelper
     {
         return match ($paperWidth) {
             '58mm' => 32,
-            '80mm' => 48,
+            '80mm' => 42,
             'A5' => 64,
             default => 72,
         };

@@ -274,12 +274,38 @@ class PrintAgentHandler(BaseHTTPRequestHandler):
                 import base64
                 raw_bytes = base64.b64decode(base64_data)
             else:
-                # Text string with automatic cut
-                raw_bytes = raw_text.encode('utf-8', errors='ignore')
+                # ESC @ (init), left align, Font A normal + trailing feeds before cut
+                clean_text = raw_text.rstrip() + "\n\n\n\n"
+                raw_bytes = b"\x1b\x40\x1b\x61\x00\x1b\x21\x00" + clean_text.encode('utf-8', errors='ignore')
                 if payload.get("cut", True):
-                    raw_bytes += b"\n\n\n\x1d\x56\x41\x10"
+                    raw_bytes += b"\x1d\x56\x41\x10"
 
             success, msg = send_to_printer(printer_name, raw_bytes, payload.get("title", "Struk Transaksi"))
+            self._respond_json(200 if success else 500, {
+                "status": "success" if success else "error",
+                "message": msg,
+                "printer": printer_name
+            })
+
+        elif path == "/api/print/invoice":
+            printer_name = payload.get("printer")
+            raw_text = payload.get("raw_text", "")
+            base64_data = payload.get("base64_data", "")
+
+            if not printer_name:
+                self._respond_json(400, {"status": "error", "message": "Printer name is required."})
+                return
+
+            if base64_data:
+                import base64
+                raw_bytes = base64.b64decode(base64_data)
+            else:
+                clean_text = raw_text.rstrip() + "\n"
+                raw_bytes = b"\x1b\x40" + clean_text.encode('utf-8', errors='ignore')
+                if payload.get("form_feed", True):
+                    raw_bytes += b"\x0c"
+
+            success, msg = send_to_printer(printer_name, raw_bytes, payload.get("title", "Cetak Kwitansi / Invoice"))
             self._respond_json(200 if success else 500, {
                 "status": "success" if success else "error",
                 "message": msg,
