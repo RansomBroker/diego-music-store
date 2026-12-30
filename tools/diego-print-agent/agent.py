@@ -8,6 +8,10 @@ Runs on 127.0.0.1:18920
 import os
 import sys
 import json
+import base64
+import shutil
+import tempfile
+import threading
 import subprocess
 import platform
 from datetime import datetime
@@ -149,6 +153,163 @@ def send_to_printer(printer_name, raw_bytes, doc_name="Diego Print"):
         return print_raw_cups(printer_name, raw_bytes)
     else:
         return True, f"Mock print simulated for {printer_name} ({len(raw_bytes)} bytes)."
+
+def _schedule_temp_cleanup(file_path, delay_seconds=30):
+    """Delete a temporary file asynchronously after a delay."""
+    def _cleanup():
+        try:
+            if os.path.exists(file_path):
+                os.remove(file_path)
+        except Exception:
+            pass
+
+    timer = threading.Timer(delay_seconds, _cleanup)
+    timer.daemon = True
+    timer.start()
+
+def _normalize_pdf_media(paper_size):
+    size_key = str(paper_size or "A5").strip().lower()
+    if size_key == "a4":
+        return "A4"
+    if size_key == "letter":
+        return "Letter"
+    return "A5"
+
+def print_pdf_cups(printer_name, pdf_bytes, paper_size="A5", doc_name="Diego Invoice PDF"):
+    """Print a PDF document directly through CUPS on Linux/macOS."""
+    tmp_path = None
+    try:
+        try:
+            status_res = subprocess.run(['lpstat', '-p', printer_name], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=3)
+            if status_res.returncode == 0 and 'disabled' in status_res.stdout.lower():
+                return False, f"Printer '{printer_name}' sedang berstatus disabled/paused di CUPS. Jalankan 'cupsenable {printer_name}' atau Resume Printer di CUPS."
+        except Exception:
+            pass
+
+        with tempfile.NamedTemporaryFile(delete=False, suffix=".pdf") as tmp:
+            tmp.write(pdf_bytes)
+            tmp_path = tmp.name
+
+        media = _normalize_pdf_media(paper_size)
+        cmd = [
+            'lp',
+            '-d', printer_name,
+            '-t', doc_name,
+            '-o', f'media={media}',
+            '-o', 'fit-to-page',
+            tmp_path,
+        ]
+        result = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=15)
+        if result.returncode == 0:
+            return True, f"PDF ({media}) berhasil dikirim ke CUPS [{printer_name}]."
+        err_msg = (result.stderr or result.stdout or '').strip()
+        return False, f"CUPS PDF Error: {err_msg}"
+    except Exception as e:
+        return False, f"Linux/macOS PDF Print Error: {str(e)}"
+    finally:
+        if tmp_path and os.path.exists(tmp_path):
+            try:
+                os.remove(tmp_path)
+            except Exception:
+                pass
+
+def _find_windows_exe(names, extra_paths):
+    for name in names:
+        found = shutil.which(name)
+        if found and os.path.exists(found):
+            return found
+    for path in extra_paths:
+        if path and os.path.exists(path):
+            return path
+    return None
+
+def print_pdf_windows(printer_name, pdf_bytes, paper_size="A5", doc_name="Diego Invoice PDF"):
+    """Print a PDF document silently on Windows using SumatraPDF, Acrobat, or ShellExecute."""
+    tmp_path = None
+    defer_cleanup = False
+    try:
+        with tempfile.NamedTemporaryFile(delete=False, suffix=".pdf") as tmp:
+            tmp.write(pdf_bytes)
+            tmp_path = tmp.name
+
+        media = _normalize_pdf_media(paper_size)
+        local_app = os.environ.get("LOCALAPPDATA", "")
+        prog_files = os.environ.get("ProgramFiles", r"C:\Program Files")
+        prog_files_x86 = os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")
+
+        # 1. SumatraPDF (preferred: truly silent and synchronous)
+        sumatra = _find_windows_exe(
+            ["SumatraPDF.exe", "SumatraPDF"],
+            [
+                os.path.join(prog_files, "SumatraPDF", "SumatraPDF.exe"),
+                os.path.join(prog_files_x86, "SumatraPDF", "SumatraPDF.exe"),
+                os.path.join(local_app, "SumatraPDF", "SumatraPDF.exe") if local_app else "",
+            ],
+        )
+        if sumatra:
+            cmd = [
+                sumatra,
+                '-print-to', printer_name,
+                '-silent',
+                '-print-settings', 'portrait,fit',
+                tmp_path,
+            ]
+            result = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=20)
+            if result.returncode == 0:
+                return True, f"PDF ({media}) berhasil dicetak via SumatraPDF ke [{printer_name}]."
+            return False, f"SumatraPDF Error: {(result.stderr or result.stdout or '').strip()}"
+
+        # 2. Adobe Acrobat Reader / Acrobat
+        acrobat = _find_windows_exe(
+            ["AcroRd32.exe", "Acrobat.exe"],
+            [
+                os.path.join(prog_files, "Adobe", "Acrobat DC", "Acrobat", "Acrobat.exe"),
+                os.path.join(prog_files_x86, "Adobe", "Acrobat Reader DC", "Reader", "AcroRd32.exe"),
+                os.path.join(prog_files, "Adobe", "Acrobat Reader DC", "Reader", "AcroRd32.exe"),
+            ],
+        )
+        if acrobat:
+            subprocess.Popen([acrobat, '/t', tmp_path, printer_name])
+            defer_cleanup = True
+            _schedule_temp_cleanup(tmp_path, 30)
+            return True, f"PDF ({media}) dikirim ke Acrobat Reader untuk dicetak ke [{printer_name}]."
+
+        # 3. win32api.ShellExecute printto
+        try:
+            import win32api
+            win32api.ShellExecute(0, "printto", tmp_path, f'"{printer_name}"', ".", 0)
+            defer_cleanup = True
+            _schedule_temp_cleanup(tmp_path, 30)
+            return True, f"PDF ({media}) dikirim via Windows ShellExecute ke [{printer_name}]."
+        except Exception:
+            pass
+
+        # 4. Fallback: PowerShell Start-Process -Verb PrintTo
+        safe_path = tmp_path.replace("'", "''")
+        safe_printer = str(printer_name).replace("'", "''")
+        ps_cmd = f"Start-Process -FilePath '{safe_path}' -Verb PrintTo -ArgumentList '{safe_printer}'"
+        subprocess.run(['powershell', '-NoProfile', '-Command', ps_cmd], check=False, timeout=15)
+        defer_cleanup = True
+        _schedule_temp_cleanup(tmp_path, 30)
+        return True, f"PDF ({media}) dikirim via PowerShell PrintTo ke [{printer_name}]."
+    except Exception as e:
+        return False, f"Windows PDF Print Error: {str(e)}"
+    finally:
+        if tmp_path and not defer_cleanup and os.path.exists(tmp_path):
+            try:
+                os.remove(tmp_path)
+            except Exception:
+                pass
+
+def send_pdf_to_printer(printer_name, pdf_bytes, paper_size="A5", doc_name="Diego Invoice PDF"):
+    """Dispatch PDF print job to the appropriate OS handler."""
+    system = platform.system()
+    if system == "Windows":
+        return print_pdf_windows(printer_name, pdf_bytes, paper_size, doc_name)
+    elif system in ["Linux", "Darwin"]:
+        return print_pdf_cups(printer_name, pdf_bytes, paper_size, doc_name)
+    else:
+        return True, f"Mock PDF print simulated for {printer_name} ({len(pdf_bytes)} bytes, {paper_size})."
 
 class PrintAgentHandler(BaseHTTPRequestHandler):
     def _send_cors_headers(self):
@@ -297,6 +458,7 @@ class PrintAgentHandler(BaseHTTPRequestHandler):
 
         elif path == "/api/print/invoice":
             printer_name = payload.get("printer")
+            pdf_base64 = payload.get("pdf_base64", "")
             raw_text = payload.get("raw_text", "")
             base64_data = payload.get("base64_data", "")
 
@@ -304,8 +466,30 @@ class PrintAgentHandler(BaseHTTPRequestHandler):
                 self._respond_json(400, {"status": "error", "message": "Printer name is required."})
                 return
 
+            if pdf_base64:
+                try:
+                    pdf_bytes = base64.b64decode(pdf_base64)
+                except Exception:
+                    self._respond_json(400, {"status": "error", "message": "Data pdf_base64 tidak valid."})
+                    return
+
+                if not pdf_bytes.startswith(b"%PDF-"):
+                    self._respond_json(400, {"status": "error", "message": "Payload bukan file PDF yang valid."})
+                    return
+
+                paper_size = payload.get("paper_size", "A5")
+                title = payload.get("title", "Invoice")
+                success, msg = send_pdf_to_printer(printer_name, pdf_bytes, paper_size, title)
+                self._respond_json(200 if success else 500, {
+                    "status": "success" if success else "error",
+                    "message": msg,
+                    "printer": printer_name,
+                    "mode": "pdf",
+                    "paper_size": _normalize_pdf_media(paper_size)
+                })
+                return
+
             if base64_data:
-                import base64
                 raw_bytes = base64.b64decode(base64_data)
             else:
                 clean_text = raw_text.rstrip() + "\n"

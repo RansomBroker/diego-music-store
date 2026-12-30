@@ -2,6 +2,7 @@
 
 namespace App\Actions\Sales;
 
+use App\Models\Branch;
 use App\Models\ReceiptSetting;
 use App\Models\Sale;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -42,12 +43,56 @@ class GenerateSaleDocumentPdf
             ]);
             $this->applyPaperSize($pdf, $paperWidth, $sale->items->count(), 'struk');
 
-            return $this->streamPdf($pdf, "Struk-{$safeInvoice}.pdf");
+            return $this->streamPdf($pdf, "Struk-{$safeInvoice}.pdf", $paperWidth);
         }
 
         $draft = $this->buildDraftFromSale($sale);
 
         return $this->renderDraftPdf($draft, $normalizedFormat, $setting, false, $sale->status);
+    }
+
+    public function executeForTestInvoice(Branch $branch, ?ReceiptSetting $setting = null): Response
+    {
+        $setting ??= ReceiptSetting::where('branch_id', $branch->id)->first();
+        $invCfg = $setting
+            ? $setting->getCategoryConfig('invoice')
+            : ReceiptSetting::defaultCategorySettings('A5')['invoice'];
+        $showTax = (bool) ($invCfg['show_tax_details'] ?? true);
+
+        $subtotal = 1750000;
+        $taxAmount = $showTax ? (int) round($subtotal * 0.11) : 0;
+        $grandTotal = $subtotal + $taxAmount;
+
+        $sampleItem = (object) [
+            'quantity' => 1,
+            'unit_price' => $subtotal,
+            'discount_amount' => 0,
+            'total_price' => $subtotal,
+            'notes' => 'Contoh cetak invoice PDF via Diego Print Agent',
+            'variant' => (object) [
+                'name' => 'Natural',
+                'product' => (object) [
+                    'name' => 'Gitar Yamaha F310',
+                ],
+            ],
+        ];
+
+        $draft = (object) [
+            'invoice_number' => 'INV-TEST-0001',
+            'created_at' => now(),
+            'branch' => $branch,
+            'customer_name' => 'Pelanggan Uji Coba',
+            'cashier_name' => Auth::user()?->name ?? 'Kasir Demo',
+            'salesRep' => Auth::user() ?? (object) ['name' => 'Sales Demo'],
+            'items' => [$sampleItem],
+            'subtotal' => $subtotal,
+            'discount_amount' => 0,
+            'tax_amount' => $taxAmount,
+            'grand_total' => $grandTotal,
+            'payment_method' => 'Cash',
+        ];
+
+        return $this->renderDraftPdf($draft, 'invoice', $setting, false, 'completed');
     }
 
     public function executeForDraft(object $draft, string $format = 'bill'): Response
@@ -115,7 +160,7 @@ class GenerateSaleDocumentPdf
         };
         $safeInvoice = $this->sanitizeFilenamePart((string) ($draft->invoice_number ?? 'DOK'));
 
-        return $this->streamPdf($pdf, "{$prefix}-{$safeInvoice}.pdf");
+        return $this->streamPdf($pdf, "{$prefix}-{$safeInvoice}.pdf", $paperWidth);
     }
 
     public function executeOperationalForSale(Sale $sale): Response
@@ -148,11 +193,12 @@ class GenerateSaleDocumentPdf
             ]);
 
         $paperWidth = (string) ($catCfg['paper_width'] ?? 'A5');
-        $this->applyPaperSize($pdf, in_array($paperWidth, ['A4', 'A5', 'Letter'], true) ? $paperWidth : 'A5', $items->count(), 'invoice');
+        $resolvedPaperWidth = in_array($paperWidth, ['A4', 'A5', 'Letter'], true) ? $paperWidth : 'A5';
+        $this->applyPaperSize($pdf, $resolvedPaperWidth, $items->count(), 'invoice');
 
         $safeInvoice = $this->sanitizeFilenamePart((string) $sale->invoice_number);
 
-        return $this->streamPdf($pdf, "Operasional-{$safeInvoice}.pdf");
+        return $this->streamPdf($pdf, "Operasional-{$safeInvoice}.pdf", $resolvedPaperWidth);
     }
 
     private function applyPaperSize($pdf, string $paperWidth, int $itemCount, string $format): void
@@ -202,12 +248,17 @@ class GenerateSaleDocumentPdf
         return $clean !== '' ? $clean : 'document';
     }
 
-    private function streamPdf($pdf, string $filename): Response
+    private function streamPdf($pdf, string $filename, ?string $paperWidth = null): Response
     {
+        $headers = ['Content-Type' => 'application/pdf'];
+        if ($paperWidth !== null && $paperWidth !== '') {
+            $headers['X-Document-Paper-Size'] = $paperWidth;
+        }
+
         return response()->streamDownload(
             static fn () => print($pdf->output()),
             $filename,
-            ['Content-Type' => 'application/pdf']
+            $headers
         );
     }
 }

@@ -252,28 +252,55 @@
             alert('Silakan pilih printer kwitansi / invoice terlebih dahulu.');
             return;
         }
-        const rawText = this.getTestPayloads().invoice || '';
+        const payloads = this.getTestPayloads();
+        const invoicePdfUrl = payloads.invoicePdfUrl || '';
+        const fallbackPaperSize = payloads.invoicePaperSize || 'A5';
         this.isTestingInvoice = true;
-        this.addLog(`Mengirim sample kwitansi / invoice sesuai desain aktif ke printer [${this.selectedInvoicePrinter}]...`);
+        this.addLog(`Menyiapkan PDF sample invoice (${fallbackPaperSize}) untuk printer [${this.selectedInvoicePrinter}]...`);
         try {
+            if (!invoicePdfUrl) {
+                throw new Error('URL PDF uji coba invoice tidak tersedia.');
+            }
+
+            const pdfRes = await fetch(invoicePdfUrl, {
+                headers: { 'Accept': 'application/pdf' }
+            });
+            if (!pdfRes.ok) {
+                throw new Error(`Gagal memuat PDF sample invoice (HTTP ${pdfRes.status}).`);
+            }
+
+            const paperSize = pdfRes.headers.get('X-Document-Paper-Size') || fallbackPaperSize;
+            const buffer = await pdfRes.arrayBuffer();
+            const pdfBase64 = window.DiegoReceiptEscPos?.arrayBufferToBase64
+                ? window.DiegoReceiptEscPos.arrayBufferToBase64(buffer)
+                : (() => {
+                    const bytes = new Uint8Array(buffer);
+                    let binary = '';
+                    for (let i = 0; i < bytes.length; i += 0x8000) {
+                        binary += String.fromCharCode.apply(null, bytes.subarray(i, Math.min(i + 0x8000, bytes.length)));
+                    }
+                    return btoa(binary);
+                })();
+
+            this.addLog(`Mengirim PDF invoice (${paperSize}, ${Math.round(buffer.byteLength / 1024)} KB) ke [${this.selectedInvoicePrinter}]...`);
             const res = await fetch(`${this.getBaseUrl()}/api/print/invoice`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     printer: this.selectedInvoicePrinter,
-                    raw_text: rawText,
-                    title: 'Test Cetak Kwitansi / Invoice',
-                    form_feed: true
+                    pdf_base64: pdfBase64,
+                    paper_size: paperSize,
+                    title: 'Test Cetak Invoice PDF'
                 })
             });
             const data = await res.json();
             if (res.ok && data.status === 'success') {
-                this.addLog(`✅ SUKSES: Kwitansi / invoice uji coba tercetak di [${this.selectedInvoicePrinter}].`);
+                this.addLog(`✅ SUKSES: Invoice PDF (${paperSize}) berhasil dikirim ke [${this.selectedInvoicePrinter}].`);
             } else {
                 this.addLog(`❌ GAGAL: ${data.message || 'Terjadi kesalahan'}`);
             }
         } catch (e) {
-            this.addLog(`❌ Error koneksi: ${e.message}`);
+            this.addLog(`❌ Error: ${e.message}`);
         } finally {
             this.isTestingInvoice = false;
         }
@@ -319,6 +346,8 @@
                 'storeName' => $branch?->store_name ?: ($branch?->name ?: 'Diego Music Store'),
             ],
             'invoice' => $testInvoiceText ?? '',
+            'invoicePdfUrl' => route('pos.receipt-settings.test-invoice-pdf'),
+            'invoicePaperSize' => (string) ($normalizedCategorySettings['invoice']['paper_width'] ?? 'A5'),
         ];
     @endphp
     <script src="{{ asset('js/barcode-tspl-raster.js') }}?v={{ filemtime(public_path('js/barcode-tspl-raster.js')) }}"></script>

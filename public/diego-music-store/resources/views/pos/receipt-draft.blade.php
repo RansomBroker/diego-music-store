@@ -446,10 +446,94 @@
             : route('pos.receipt-draft.pdf', request()->only(['data', 'format']));
     @endphp
     <div class="no-print" style="margin-bottom: 20px; text-align: center; max-width: 800px; margin-left: auto; margin-right: auto; background: white; padding: 15px; border-radius: 12px; border: 1px solid #e2e8f0; box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1);">
+        @if ($format === 'invoice')
+            <button type="button" id="btn-direct-print-invoice" onclick="directPrintInvoicePdf()" style="padding: 10px 20px; font-weight: bold; background: #059669; color: white; border: none; border-radius: 8px; cursor: pointer; margin-right: 12px; font-family: sans-serif;">&#9889; DIRECT PRINT VIA AGENT</button>
+        @endif
         <button onclick="window.print()" style="padding: 10px 20px; font-weight: bold; background: #3b82f6; color: white; border: none; border-radius: 8px; cursor: pointer; transition: background 0.2s; font-family: sans-serif;">CETAK DOKUMEN</button>
         <a href="{{ $pdfUrl }}" style="display: inline-block; padding: 10px 20px; font-weight: bold; background: #dc2626; color: white; border: none; border-radius: 8px; cursor: pointer; margin-left: 12px; text-decoration: none; font-family: sans-serif;">SIMPAN PDF</a>
         <button onclick="window.close()" style="padding: 10px 20px; font-weight: bold; background: #edf2f7; color: #4a5568; border: none; border-radius: 8px; cursor: pointer; margin-left: 12px; font-family: sans-serif;">TUTUP HALAMAN</button>
     </div>
+    @if ($format === 'invoice')
+        <script src="{{ asset('js/receipt-escpos-raster.js') }}?v={{ filemtime(public_path('js/receipt-escpos-raster.js')) }}"></script>
+        <script>
+            async function directPrintInvoicePdf() {
+                const btn = document.getElementById('btn-direct-print-invoice');
+                const originalText = btn ? btn.textContent : '';
+                if (btn) {
+                    btn.disabled = true;
+                    btn.textContent = 'Mengirim PDF...';
+                }
+                try {
+                    const agentUrl = (localStorage.getItem('diego_pos_agent_url') || 'http://127.0.0.1:18920').replace(/\/+$/, '');
+                    let targetPrinter = localStorage.getItem('diego_pos_invoice_printer');
+
+                    const statusRes = await fetch(`${agentUrl}/api/status`, { signal: AbortSignal.timeout(1500) });
+                    if (!statusRes.ok) {
+                        throw new Error('Agent offline');
+                    }
+
+                    if (!targetPrinter) {
+                        const pRes = await fetch(`${agentUrl}/api/printers`);
+                        const pData = await pRes.json();
+                        if (pData.status === 'success' && Array.isArray(pData.printers) && pData.printers.length > 0) {
+                            const nonThermal = pData.printers.filter(p => !/pos|58|80|barcode|tsc|zebra|xprinter|ttp|bp-eco/i.test(p));
+                            targetPrinter = nonThermal.find(p => /brother|canon|epson|hp|laser|deskjet|inkjet|office/i.test(p))
+                                || nonThermal[0]
+                                || '';
+                            if (targetPrinter) {
+                                localStorage.setItem('diego_pos_invoice_printer', targetPrinter);
+                            }
+                        }
+                    }
+
+                    if (!targetPrinter) {
+                        throw new Error('Printer invoice belum dipilih');
+                    }
+
+                    const pdfRes = await fetch(@json($pdfUrl), { headers: { 'Accept': 'application/pdf' } });
+                    if (!pdfRes.ok) {
+                        throw new Error('Gagal mengunduh PDF invoice');
+                    }
+
+                    const paperSize = pdfRes.headers.get('X-Document-Paper-Size') || @json($paperWidth);
+                    const buffer = await pdfRes.arrayBuffer();
+                    const pdfBase64 = window.DiegoReceiptEscPos.arrayBufferToBase64(buffer);
+
+                    const printRes = await fetch(`${agentUrl}/api/print/invoice`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            printer: targetPrinter,
+                            pdf_base64: pdfBase64,
+                            paper_size: paperSize,
+                            title: @json('Invoice #' . ($draft->invoice_number ?? 'DOK')),
+                        })
+                    });
+
+                    if (!printRes.ok) {
+                        const errData = await printRes.json().catch(() => ({}));
+                        throw new Error(errData.message || 'Gagal mengirim ke printer');
+                    }
+
+                    if (btn) btn.textContent = 'Terkirim ke ' + targetPrinter;
+                    setTimeout(() => {
+                        if (btn) {
+                            btn.disabled = false;
+                            btn.textContent = originalText;
+                        }
+                    }, 2000);
+                    return;
+                } catch (err) {
+                    console.warn('Direct print invoice PDF fallback to window.print():', err);
+                    if (btn) {
+                        btn.disabled = false;
+                        btn.textContent = originalText;
+                    }
+                    window.print();
+                }
+            }
+        </script>
+    @endif
 
     @if ($format === 'bill')
         @php

@@ -254,6 +254,7 @@ class POSReceiptPrintAndPdfTest extends TestCase
         $this->assertStringContainsString('display: table-header-group', $invoiceHtml);
 
         $pdfRes = $this->get(route('pos.receipt.pdf', ['sale' => $saleC->id, 'format' => 'invoice']))->assertOk();
+        $this->assertSame('A5', $pdfRes->headers->get('X-Document-Paper-Size'));
         $pdfBytes = $pdfRes->streamedContent();
         $this->assertStringStartsWith('%PDF-', $pdfBytes);
         // DomPDF writes A5 portrait MediaBox ~ [0 0 419.53 595.28]
@@ -268,5 +269,42 @@ class POSReceiptPrintAndPdfTest extends TestCase
         session(['pos_active_branch_id' => $this->branchA->id]);
         $htmlA = $this->get(route('pos.receipt', ['sale' => $this->saleA->id, 'format' => 'invoice']))->assertOk()->getContent();
         $this->assertStringContainsString('size: A4 portrait', $htmlA);
+    }
+
+    public function test_can_download_sample_test_invoice_pdf_with_paper_size_header_and_branch_isolation(): void
+    {
+        // Branch A configured as A5
+        $settingA = ReceiptSetting::where('branch_id', $this->branchA->id)->firstOrFail();
+        $catsA = ReceiptSetting::normalizeCategorySettings($settingA->category_settings, $settingA->paper_width, $settingA->legacyDefaultsArray());
+        $catsA['invoice']['paper_width'] = 'A5';
+        $settingA->update(['category_settings' => $catsA]);
+
+        // Branch B configured as A4
+        $catsB = ReceiptSetting::defaultCategorySettings('80mm');
+        $catsB['invoice']['paper_width'] = 'A4';
+        ReceiptSetting::create([
+            'branch_id' => $this->branchB->id,
+            'store_display_name' => 'Diego Beta Custom',
+            'paper_width' => '80mm',
+            'category_settings' => $catsB,
+        ]);
+
+        // Branch A -> A5 PDF
+        session(['pos_active_branch_id' => $this->branchA->id]);
+        $resA = $this->get(route('pos.receipt-settings.test-invoice-pdf'))->assertOk();
+        $this->assertStringContainsString('application/pdf', (string) $resA->headers->get('content-type'));
+        $this->assertSame('A5', $resA->headers->get('X-Document-Paper-Size'));
+        $bytesA = $resA->streamedContent();
+        $this->assertStringStartsWith('%PDF-', $bytesA);
+        $this->assertMatchesRegularExpression('/\/MediaBox\s*\[\s*0(\.0+)?\s+0(\.0+)?\s+419\.\d+\s+595\.\d+\s*\]/', $bytesA);
+
+        // Branch B -> A4 PDF (isolated from Branch A)
+        session(['pos_active_branch_id' => $this->branchB->id]);
+        $resB = $this->get(route('pos.receipt-settings.test-invoice-pdf'))->assertOk();
+        $this->assertStringContainsString('application/pdf', (string) $resB->headers->get('content-type'));
+        $this->assertSame('A4', $resB->headers->get('X-Document-Paper-Size'));
+        $bytesB = $resB->streamedContent();
+        $this->assertStringStartsWith('%PDF-', $bytesB);
+        $this->assertMatchesRegularExpression('/\/MediaBox\s*\[\s*0(\.0+)?\s+0(\.0+)?\s+595\.\d+\s+841\.\d+\s*\]/', $bytesB);
     }
 }

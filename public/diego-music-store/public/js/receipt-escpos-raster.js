@@ -31,6 +31,11 @@
         return btoa(binary);
     }
 
+    function arrayBufferToBase64(buffer) {
+        if (!buffer) return '';
+        return bytesToBase64(buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer));
+    }
+
     function loadImageWithTimeout(url, timeoutMs) {
         return new Promise((resolve, reject) => {
             const img = new Image();
@@ -212,6 +217,7 @@
 
     root.DiegoReceiptEscPos = {
         buildReceiptBase64,
+        arrayBufferToBase64,
     };
 })(typeof window !== 'undefined' ? window : globalThis);
 

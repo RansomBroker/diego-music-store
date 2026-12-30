@@ -208,6 +208,9 @@ Route::middleware('auth.pos')->group(function () {
     Route::get('/pos/branch-performance', App\Livewire\PosBranchPerformance::class)
         ->middleware('feature.permission:fo.branch_performance.view')
         ->name('pos.branch-performance');
+    Route::get('/pos/receipt-settings/test-invoice-pdf', [App\Http\Controllers\POS\POSReceiptController::class, 'testInvoicePdf'])
+        ->middleware('feature.permission:fo.receipt_settings.view|fo.pos.print')
+        ->name('pos.receipt-settings.test-invoice-pdf');
     Route::get('/pos/receipt-settings', App\Livewire\PosReceiptSettings::class)
         ->middleware('feature.permission:fo.receipt_settings.view')
         ->name('pos.receipt-settings');

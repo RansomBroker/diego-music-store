@@ -191,6 +191,89 @@
             window.open(url, '_blank');
         });
 
+        window.addEventListener('print-invoice', async event => {
+            const detail = event.detail || {};
+            const saleId = detail.saleId;
+            const previewUrl = detail.previewUrl || (`{{ url('/pos/receipt') }}/${saleId}?format=invoice`);
+            const pdfUrl = detail.pdfUrl || (`{{ url('/pos/receipt') }}/${saleId}/pdf?format=invoice`);
+
+            const savedDirect = localStorage.getItem('diego_pos_direct_print_enabled');
+            const directPrint = savedDirect !== null ? savedDirect === 'true' : true;
+            let targetPrinter = localStorage.getItem('diego_pos_invoice_printer');
+            const agentUrl = (localStorage.getItem('diego_pos_agent_url') || 'http://127.0.0.1:18920').replace(/\/+$/, '');
+
+            if (directPrint) {
+                try {
+                    const checkRes = await fetch(`${agentUrl}/api/status`, { signal: AbortSignal.timeout(1200) });
+                    if (checkRes.ok) {
+                        if (!targetPrinter) {
+                            try {
+                                const pRes = await fetch(`${agentUrl}/api/printers`);
+                                const pData = await pRes.json();
+                                if (pData.status === 'success' && Array.isArray(pData.printers) && pData.printers.length > 0) {
+                                    const nonThermal = pData.printers.filter(p => !/pos|58|80|barcode|tsc|zebra|xprinter|ttp|bp-eco/i.test(p));
+                                    targetPrinter = nonThermal.find(p => /brother|canon|epson|hp|laser|deskjet|inkjet|office/i.test(p))
+                                        || nonThermal[0]
+                                        || '';
+                                    if (targetPrinter) {
+                                        localStorage.setItem('diego_pos_invoice_printer', targetPrinter);
+                                    }
+                                }
+                            } catch (_) {}
+                        }
+
+                        if (targetPrinter) {
+                            const pdfRes = await fetch(pdfUrl, {
+                                headers: { 'Accept': 'application/pdf' }
+                            });
+                            if (pdfRes.ok) {
+                                const paperSize = pdfRes.headers.get('X-Document-Paper-Size') || 'A5';
+                                const buffer = await pdfRes.arrayBuffer();
+                                const pdfBase64 = window.DiegoReceiptEscPos?.arrayBufferToBase64
+                                    ? window.DiegoReceiptEscPos.arrayBufferToBase64(buffer)
+                                    : (() => {
+                                        const bytes = new Uint8Array(buffer);
+                                        let binary = '';
+                                        for (let i = 0; i < bytes.length; i += 0x8000) {
+                                            binary += String.fromCharCode.apply(null, bytes.subarray(i, Math.min(i + 0x8000, bytes.length)));
+                                        }
+                                        return btoa(binary);
+                                    })();
+
+                                const printRes = await fetch(`${agentUrl}/api/print/invoice`, {
+                                    method: 'POST',
+                                    headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({
+                                        printer: targetPrinter,
+                                        pdf_base64: pdfBase64,
+                                        paper_size: paperSize,
+                                        title: `Invoice #${saleId}`,
+                                    })
+                                });
+
+                                if (printRes.ok) {
+                                    if (window.dispatchEvent) {
+                                        window.dispatchEvent(new CustomEvent('toast', {
+                                            detail: {
+                                                type: 'success',
+                                                title: 'Invoice Tercetak Langsung',
+                                                message: `Invoice PDF (${paperSize}) berhasil dikirim ke [${targetPrinter}].`
+                                            }
+                                        }));
+                                    }
+                                    return;
+                                }
+                            }
+                        }
+                    }
+                } catch (e) {
+                    console.warn('Direct print invoice agent unreachable, falling back to browser preview:', e);
+                }
+            }
+
+            window.open(previewUrl, '_blank');
+        });
+
         window.addEventListener('open-draft-bill', event => {
             window.open(event.detail.url, '_blank');
         });

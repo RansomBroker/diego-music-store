@@ -247,6 +247,24 @@ class POSReceiptController extends Controller
     }
 
     /**
+     * Download PDF for a sample test invoice matching the active branch ReceiptSetting.
+     */
+    public function testInvoicePdf(GenerateSaleDocumentPdf $pdfGenerator)
+    {
+        if (! Auth::check()) {
+            abort(403, 'Unauthorized.');
+        }
+
+        abort_unless(\App\Helpers\PermissionHelper::canAccessFrontofficeFeature(Auth::user(), ['fo.receipt_settings.view', 'fo.pos.print']), 403);
+
+        $activeBranchId = \App\Helpers\BranchHelper::getActiveBranchId();
+        $branch = \App\Models\Branch::findOrFail($activeBranchId);
+        $setting = ReceiptSetting::where('branch_id', $branch->id)->first();
+
+        return $pdfGenerator->executeForTestInvoice($branch, $setting);
+    }
+
+    /**
      * Show the printable service ticket receipt (1 QR Code tracking, without prices).
      */
     public function showServiceTicket(ServiceOrder $serviceOrder)
