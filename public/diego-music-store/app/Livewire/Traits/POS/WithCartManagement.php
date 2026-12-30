@@ -721,21 +721,95 @@ trait WithCartManagement
     public function getGrandTotalProperty()
     {
         $tax = $this->taxAmount;
-        $total = ($this->subtotal - $this->discountAmount) + $tax;
+        $total = ($this->subtotal - $this->discountAmount - $this->pointDiscountAmount) + $tax;
         return max(0, $total);
     }
 
-    public function getPointDiscountAmountProperty()
+    public function getLoyaltySettingProperty(): \App\Models\LoyaltySetting
     {
-        if (!$this->usePoints || !$this->selectedCustomerId || $this->customerPoints <= 0) {
+        return \App\Models\LoyaltySetting::forBranch($this->selectedBranchId ? (int) $this->selectedBranchId : null);
+    }
+
+    public function getEligibleLoyaltySpendProperty(): int
+    {
+        return max(0, (int) $this->subtotal - (int) $this->discountAmount);
+    }
+
+    public function getCanRedeemPointsProperty(): bool
+    {
+        if ($this->operationalMode || ! $this->selectedCustomerId || ! $this->isLoyaltyMember || (int) $this->customerPoints <= 0) {
+            return false;
+        }
+
+        $setting = $this->loyaltySetting;
+        if (! $setting->is_enabled) {
+            return false;
+        }
+
+        return $this->eligibleLoyaltySpend >= (int) $setting->min_spend_to_redeem;
+    }
+
+    public function getMaxRedeemablePointsProperty(): int
+    {
+        if (! $this->canRedeemPoints) {
             return 0;
         }
 
-        $tax = $this->taxAmount;
-        $maxApplicablePoints = floor((($this->subtotal - $this->discountAmount) + $tax) / self::POINT_VALUATION);
-        $pointsToUse = min($this->customerPoints, $maxApplicablePoints);
+        $pointValue = max(1, (int) $this->loyaltySetting->point_value_rupiah);
+        $maxByBill = intdiv($this->eligibleLoyaltySpend, $pointValue);
 
-        return $pointsToUse * self::POINT_VALUATION;
+        return max(0, min((int) $this->customerPoints, $maxByBill));
+    }
+
+    public function getEffectiveRedeemPointsProperty(): int
+    {
+        if (! $this->canRedeemPoints) {
+            return 0;
+        }
+
+        return max(0, min((int) $this->redeemPoints, $this->maxRedeemablePoints));
+    }
+
+    public function getPointDiscountAmountProperty(): int
+    {
+        $points = $this->effectiveRedeemPoints;
+        if ($points <= 0) {
+            return 0;
+        }
+
+        return $this->loyaltySetting->calculateRedemptionDiscount($points);
+    }
+
+    public function getEstimatedEarnedPointsProperty(): int
+    {
+        if ($this->operationalMode || ! $this->selectedCustomerId || ! $this->isLoyaltyMember) {
+            return 0;
+        }
+
+        return $this->loyaltySetting->calculateEarnedPoints((int) $this->grandTotal);
+    }
+
+    public function updatedRedeemPoints($value): void
+    {
+        $normalized = max(0, (int) $value);
+        $max = $this->maxRedeemablePoints;
+        $this->redeemPoints = $max > 0 ? min($normalized, $max) : 0;
+        $this->usePoints = $this->redeemPoints > 0;
+        $this->clearComputedCartTotals();
+    }
+
+    public function applyMaxRedeemPoints(): void
+    {
+        $this->redeemPoints = $this->maxRedeemablePoints;
+        $this->usePoints = $this->redeemPoints > 0;
+        $this->clearComputedCartTotals();
+    }
+
+    public function clearRedeemPoints(): void
+    {
+        $this->redeemPoints = 0;
+        $this->usePoints = false;
+        $this->clearComputedCartTotals();
     }
     
     protected function clearComputedCartTotals(): void
@@ -745,7 +819,13 @@ trait WithCartManagement
             $this->discountAmount,
             $this->taxAmount,
             $this->grandTotal,
+            $this->loyaltySetting,
+            $this->eligibleLoyaltySpend,
+            $this->canRedeemPoints,
+            $this->maxRedeemablePoints,
+            $this->effectiveRedeemPoints,
             $this->pointDiscountAmount,
+            $this->estimatedEarnedPoints,
             $this->cartVariants,
             $this->heldTransactionsCount,
             $this->heldTransactions,
@@ -774,6 +854,7 @@ trait WithCartManagement
         $this->enableTax = false;
         $this->taxPercent = 11;
         $this->usePoints = false;
+        $this->redeemPoints = 0;
         $this->selectedSalesRepId = Auth::id();
         $this->selectedSalesRepName = Auth::user() ? Auth::user()->name : '';
         $this->salesSearch = '';

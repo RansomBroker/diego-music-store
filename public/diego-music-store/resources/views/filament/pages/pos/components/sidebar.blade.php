@@ -98,7 +98,8 @@
     $canMenuOperationalTypes = \App\Helpers\PermissionHelper::canAccessFrontofficeFeature($navUser, 'fo.operational_types.view');
     $canMenuPaymentMethods   = \App\Helpers\PermissionHelper::canAccessFrontofficeFeature($navUser, 'fo.payment_methods.view');
     $canMenuVouchers         = \App\Helpers\PermissionHelper::canAccessFrontofficeFeature($navUser, 'fo.vouchers.view');
-    $hasMasterGroup          = $canMenuCustomers || $canMenuCustomerLabels || $canMenuUsers || $canMenuUnits || $canMenuSaleCategories || $canMenuOperationalTypes || $canMenuPaymentMethods || $canMenuVouchers;
+    $canMenuLoyalty          = \App\Helpers\PermissionHelper::canAccessFrontofficeFeature($navUser, 'fo.loyalty.view');
+    $hasMasterGroup          = $canMenuCustomers || $canMenuCustomerLabels || $canMenuUsers || $canMenuUnits || $canMenuSaleCategories || $canMenuOperationalTypes || $canMenuPaymentMethods || $canMenuVouchers || $canMenuLoyalty;
 
     $canMenuPrivileges       = \App\Helpers\PermissionHelper::canAccessFrontofficeFeature($navUser, 'fo.privileges.view');
     $canMenuStoreProfile     = \App\Helpers\PermissionHelper::canAccessFrontofficeFeature($navUser, 'fo.store_profile.view');
@@ -763,6 +764,13 @@
                            @click="if (window.innerWidth < 768) closeMobile()"
                            class="block py-2 px-3 rounded-xl transition-colors {{ request()->routeIs('pos.vouchers') ? 'text-primary dark:text-blue-400 font-bold bg-primary-light/50 dark:bg-blue-950/50' : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white font-medium hover:bg-slate-100/80 dark:hover:bg-slate-800/80' }}">
                             Data Voucher Promo
+                        </a>
+                        @endif
+                        @if($canMenuLoyalty)
+                        <a href="{{ route('pos.loyalty') }}"
+                           @click="if (window.innerWidth < 768) closeMobile()"
+                           class="block py-2 px-3 rounded-xl transition-colors {{ request()->routeIs('pos.loyalty') ? 'text-primary dark:text-blue-400 font-bold bg-primary-light/50 dark:bg-blue-950/50' : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white font-medium hover:bg-slate-100/80 dark:hover:bg-slate-800/80' }}">
+                            Program Loyalti
                         </a>
                         @endif
                     </div>

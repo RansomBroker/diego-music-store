@@ -119,13 +119,13 @@ class SupplierPaymentFormTest extends TestCase
             ->set('data.supplier_id', $this->supplier->id)
             // Check the checkbox
             ->set('data.items.0.is_selected', true)
-            // Payment amount should equal outstanding amount
-            ->assertSet('data.items.0.amount_paid', 4000000)
+            // Payment amount should equal formatted outstanding amount (RupiahStateCast)
+            ->assertSet('data.items.0.amount_paid', '4.000.000')
             
             // Uncheck the checkbox
             ->set('data.items.0.is_selected', false)
             // Payment amount should reset to 0
-            ->assertSet('data.items.0.amount_paid', 0);
+            ->assertSet('data.items.0.amount_paid', '0');
     }
 
     /** @test */
@@ -141,6 +141,20 @@ class SupplierPaymentFormTest extends TestCase
             // Set payment back to 0
             ->set('data.items.0.amount_paid', 0)
             // Checkbox should automatically turn off
-            ->assertSet('data.items.0.is_selected', false);
+            ->assertSet('data.items.0.is_selected', false)
+            ->assertSet('data.items.0.is_full_payment', false);
+    }
+
+    /** @test */
+    public function checking_lunaskan_checkbox_fills_amount_due_and_syncs_selection()
+    {
+        Livewire::test(CreateSupplierPayment::class)
+            ->set('data.supplier_id', $this->supplier->id)
+            ->set('data.items.0.is_full_payment', true)
+            ->assertSet('data.items.0.is_selected', true)
+            ->assertSet('data.items.0.amount_paid', '4.000.000')
+            ->set('data.items.0.is_full_payment', false)
+            ->assertSet('data.items.0.is_selected', false)
+            ->assertSet('data.items.0.amount_paid', '0');
     }
 }

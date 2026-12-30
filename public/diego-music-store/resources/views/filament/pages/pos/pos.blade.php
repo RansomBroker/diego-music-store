@@ -75,7 +75,15 @@
         :taxPercent="$taxPercent"
         :usePoints="$usePoints"
         :customerPoints="$customerPoints"
+        :redeemPoints="$this->effectiveRedeemPoints"
+        :maxRedeemablePoints="$this->maxRedeemablePoints"
+        :canRedeemPoints="$this->canRedeemPoints"
         :pointDiscountAmount="$this->pointDiscountAmount"
+        :estimatedEarnedPoints="$this->estimatedEarnedPoints"
+        :loyaltySetting="$this->loyaltySetting"
+        :customerLoyaltyIsExpired="$customerLoyaltyIsExpired"
+        :customerLoyaltyExpiresAt="$customerLoyaltyExpiresAt"
+        :selectedBranchId="$selectedBranchId"
         :heldTransactions="$this->heldTransactions"
         :heldTransactionsCount="$this->heldTransactionsCount"
         :lastSaleId="$lastSaleId"
@@ -112,6 +120,7 @@
     <!-- Payment Detail Modal -->
     @if ($showPaymentModal)
         <livewire:pos.payment-modal 
+            :branch-id="$selectedBranchId"
             :grand-total="$this->grandTotal"
             :subtotal="$this->subtotal"
             :discount-amount="$this->discountAmount"
@@ -120,6 +129,7 @@
             :tax-amount="$this->taxAmount"
             :point-discount-amount="$this->pointDiscountAmount"
             :use-points="$usePoints"
+            :redeem-points="$this->effectiveRedeemPoints"
             :customer-phone="$customerPhone"
             :censor-prices="$this->shouldCensorPrices"
         />

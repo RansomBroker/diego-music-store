@@ -86,32 +86,9 @@
                 </div>
             </div>
 
-            {{-- Kolom Kanan: Program Loyalty --}}
+            {{-- Kolom Kanan: Pengaturan Penjualan --}}
             <div class="space-y-4">
-                <h4 class="text-xs font-bold text-slate-450 dark:text-slate-500 uppercase tracking-wider">Program Loyalty</h4>
-
-                <!-- Toggle Loyalty Member -->
-                <x-pos.form.toggle
-                    label="Loyalty Member"
-                    sublabel="Berikan keuntungan akumulasi poin"
-                    model="is_loyalty_member"
-                />
-
-                <!-- Poin Belanja -->
-                <div>
-                    <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">Poin Belanja</label>
-                    <div class="relative">
-                        <i class="ph ph-star absolute left-3 top-1/2 -translate-y-1/2 text-amber-400 text-base"></i>
-                        <input
-                            type="number"
-                            wire:model="loyalty_points"
-                            min="0"
-                            class="w-full pl-9 pr-3 py-2 bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg text-sm text-slate-900 dark:text-white focus:border-primary dark:focus:border-blue-500 focus:ring-1 focus:ring-primary dark:focus:ring-blue-500 focus:outline-none transition-colors"
-                            placeholder="0"
-                        >
-                    </div>
-                    @error('loyalty_points') <span class="text-xs text-rose-500 mt-1 block">{{ $message }}</span> @enderror
-                </div>
+                <h4 class="text-xs font-bold text-slate-450 dark:text-slate-500 uppercase tracking-wider">Pengaturan Penjualan</h4>
 
                 <!-- Tingkat Harga Default -->
                 <div>
@@ -140,16 +117,6 @@
                         @endforeach
                     </select>
                     @error('sale_category_id') <span class="text-xs text-rose-500 mt-1 block">{{ $message }}</span> @enderror
-                </div>
-
-                <!-- Info Box -->
-                <div class="p-3.5 bg-blue-50/50 dark:bg-blue-950/20 border border-blue-100 dark:border-blue-900/30 rounded-xl transition-colors">
-                    <div class="flex items-start gap-2.5">
-                        <i class="ph-fill ph-info text-blue-500 dark:text-blue-400 text-base mt-0.5 flex-shrink-0"></i>
-                        <p class="text-[11px] text-blue-700 dark:text-blue-400 leading-normal">
-                            Pelanggan yang didaftarkan sebagai member loyalitas akan secara otomatis mengumpulkan poin dari setiap transaksi retail.
-                        </p>
-                    </div>
                 </div>
             </div>
         </div>

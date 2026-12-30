@@ -20,7 +20,12 @@ class Sale extends Model
         'invoice_date',
         'subtotal',
         'discount_amount',
+        'loyalty_points_earned',
+        'loyalty_points_redeemed',
+        'loyalty_discount_amount',
+        'loyalty_points_balance_after',
         'tax_amount',
+        'rounding_amount',
         'grand_total',
         'paid_amount',
         'change_amount',
@@ -41,7 +46,12 @@ class Sale extends Model
         'invoice_date' => 'date',
         'subtotal' => 'integer',
         'discount_amount' => 'integer',
+        'loyalty_points_earned' => 'integer',
+        'loyalty_points_redeemed' => 'integer',
+        'loyalty_discount_amount' => 'integer',
+        'loyalty_points_balance_after' => 'integer',
         'tax_amount' => 'integer',
+        'rounding_amount' => 'integer',
         'grand_total' => 'integer',
         'paid_amount' => 'integer',
         'change_amount' => 'integer',
@@ -127,6 +137,11 @@ class Sale extends Model
     public function pricingTier(): BelongsTo
     {
         return $this->belongsTo(PricingTier::class, 'pricing_tier_id');
+    }
+
+    public function loyaltyTransactions(): HasMany
+    {
+        return $this->hasMany(LoyaltyPointTransaction::class);
     }
 
     public function getSaleCategoryDisplayAttribute(): string

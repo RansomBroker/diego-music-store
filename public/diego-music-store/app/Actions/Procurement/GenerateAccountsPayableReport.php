@@ -18,6 +18,7 @@ class GenerateAccountsPayableReport
      * @param  string  $overdueFilter ('all', 'current', 'overdue')
      * @param  string  $mode ('detail_invoice', 'summary_supplier', 'aging')
      * @param  string|null  $search
+     * @param  string  $entityType ('all', 'supplier', 'vendor')
      * @return array
      */
     public function execute(
@@ -26,11 +27,21 @@ class GenerateAccountsPayableReport
         ?int $supplierId = null,
         string $overdueFilter = 'all',
         string $mode = 'detail_invoice',
-        ?string $search = null
+        ?string $search = null,
+        string $entityType = 'all'
     ): array {
         $asOfDate = $asOfDate ?: now()->format('Y-m-d');
         $branch   = $branchId ? Branch::find($branchId) : null;
         $supplier = $supplierId ? Supplier::find($supplierId) : null;
+        $entityType = strtolower(trim($entityType));
+        if (! in_array($entityType, ['all', 'supplier', 'vendor'], true)) {
+            $entityType = 'all';
+        }
+        $entityTypeLabel = match ($entityType) {
+            'supplier' => 'Supplier',
+            'vendor'   => 'Vendor',
+            default    => 'Semua (Supplier & Vendor)',
+        };
 
         $query = PurchaseTransaction::with(['supplier', 'branch', 'supplierPaymentItems.supplierPayment', 'purchaseReturns'])
             ->where('status', 'posted')
@@ -43,6 +54,14 @@ class GenerateAccountsPayableReport
 
         if ($supplierId) {
             $query->where('supplier_id', $supplierId);
+        }
+
+        if ($entityType === 'vendor') {
+            $query->whereHas('supplier', fn ($sq) => $sq->whereRaw('UPPER(status) = ?', [Supplier::STATUS_VENDOR]));
+        } elseif ($entityType === 'supplier') {
+            $query->whereHas('supplier', fn ($sq) => $sq->where(function ($w) {
+                $w->whereNull('status')->orWhereRaw('UPPER(status) != ?', [Supplier::STATUS_VENDOR]);
+            }));
         }
 
         if ($search) {
@@ -160,22 +179,27 @@ class GenerateAccountsPayableReport
             $totalPaid += $paid;
             $totalUnpaid += $unpaid;
 
+            $supplierStatus = $pt->supplier?->isVendor()
+                ? Supplier::STATUS_VENDOR
+                : Supplier::STATUS_SUPPLIER;
+
             $invData = [
-                'id'             => $pt->id,
-                'transaction_no' => $pt->transaction_no,
-                'invoice_number' => $pt->invoice_number ?: '-',
-                'purchase_type'  => $pt->purchase_type,
-                'date'           => Carbon::parse($pt->transaction_date)->format('Y-m-d'),
-                'due_date'       => $dueDateFormatted,
-                'supplier_id'    => $pt->supplier_id,
-                'supplier_name'  => $pt->supplier?->name ?? 'Umum',
-                'supplier_phone' => $pt->supplier?->phone ?? '-',
-                'grand_total'    => $grand,
-                'paid_amount'    => $paid,
-                'unpaid_amount'  => $unpaid,
-                'is_overdue'     => $isOverdue,
-                'overdue_days'   => $overdueDays,
-                'bucket'         => $bucketKey,
+                'id'              => $pt->id,
+                'transaction_no'  => $pt->transaction_no,
+                'invoice_number'  => $pt->invoice_number ?: '-',
+                'purchase_type'   => $pt->purchase_type,
+                'date'            => Carbon::parse($pt->transaction_date)->format('Y-m-d'),
+                'due_date'        => $dueDateFormatted,
+                'supplier_id'     => $pt->supplier_id,
+                'supplier_name'   => $pt->supplier?->name ?? 'Umum',
+                'supplier_status' => $supplierStatus,
+                'supplier_phone'  => $pt->supplier?->phone ?? '-',
+                'grand_total'     => $grand,
+                'paid_amount'     => $paid,
+                'unpaid_amount'   => $unpaid,
+                'is_overdue'      => $isOverdue,
+                'overdue_days'    => $overdueDays,
+                'bucket'          => $bucketKey,
             ];
 
             $invoices[] = $invData;
@@ -184,18 +208,19 @@ class GenerateAccountsPayableReport
             $supId = $pt->supplier_id;
             if (!isset($supplierSummaries[$supId])) {
                 $supplierSummaries[$supId] = [
-                    'supplier_id'    => $supId,
-                    'supplier_name'  => $pt->supplier?->name ?? 'Umum',
-                    'supplier_phone' => $pt->supplier?->phone ?? '-',
-                    'count_invoices' => 0,
-                    'grand_total'    => 0.0,
-                    'paid_amount'    => 0.0,
-                    'unpaid_amount'  => 0.0,
-                    'current'        => 0.0,
-                    'aging_1_30'     => 0.0,
-                    'aging_31_60'    => 0.0,
-                    'aging_61_90'    => 0.0,
-                    'aging_90_plus'  => 0.0,
+                    'supplier_id'     => $supId,
+                    'supplier_name'   => $pt->supplier?->name ?? 'Umum',
+                    'supplier_status' => $supplierStatus,
+                    'supplier_phone'  => $pt->supplier?->phone ?? '-',
+                    'count_invoices'  => 0,
+                    'grand_total'     => 0.0,
+                    'paid_amount'     => 0.0,
+                    'unpaid_amount'   => 0.0,
+                    'current'         => 0.0,
+                    'aging_1_30'      => 0.0,
+                    'aging_31_60'     => 0.0,
+                    'aging_61_90'     => 0.0,
+                    'aging_90_plus'   => 0.0,
                 ];
             }
 
@@ -220,6 +245,14 @@ class GenerateAccountsPayableReport
 
         if ($supplierId) {
             $shippingQuery->where('shipping_vendor_id', $supplierId);
+        }
+
+        if ($entityType === 'vendor') {
+            $shippingQuery->whereHas('shippingVendor', fn ($sq) => $sq->whereRaw('UPPER(status) = ?', [Supplier::STATUS_VENDOR]));
+        } elseif ($entityType === 'supplier') {
+            $shippingQuery->whereHas('shippingVendor', fn ($sq) => $sq->where(function ($w) {
+                $w->whereNull('status')->orWhereRaw('UPPER(status) != ?', [Supplier::STATUS_VENDOR]);
+            }));
         }
 
         if ($search) {
@@ -294,6 +327,9 @@ class GenerateAccountsPayableReport
 
             $vendorId = (int) $pt->shipping_vendor_id;
             $vendorName = $pt->shippingVendor?->name ?? ($pt->shipping_carrier_name ?: 'Vendor Ekspedisi');
+            $vendorStatus = $pt->shippingVendor
+                ? ($pt->shippingVendor->isVendor() ? Supplier::STATUS_VENDOR : Supplier::STATUS_SUPPLIER)
+                : Supplier::STATUS_VENDOR;
             $vendorPhone = $pt->shippingVendor?->phone ?? '-';
 
             $receiptLabel = filled($pt->shipping_receipt_no)
@@ -306,33 +342,35 @@ class GenerateAccountsPayableReport
                 'invoice_number'      => $receiptLabel,
                 'shipping_receipt_no' => $pt->shipping_receipt_no,
                 'purchase_type'       => 'Ongkir Pihak Ke-3',
-                'date'           => Carbon::parse($pt->transaction_date)->format('Y-m-d'),
-                'due_date'       => $dueDateFormatted,
-                'supplier_id'    => $vendorId,
-                'supplier_name'  => $vendorName,
-                'supplier_phone' => $vendorPhone,
-                'grand_total'    => $grand,
-                'paid_amount'    => $paid,
-                'unpaid_amount'  => $unpaid,
-                'is_overdue'     => $isOverdue,
-                'overdue_days'   => $overdueDays,
-                'bucket'         => $bucketKey,
+                'date'                => Carbon::parse($pt->transaction_date)->format('Y-m-d'),
+                'due_date'            => $dueDateFormatted,
+                'supplier_id'         => $vendorId,
+                'supplier_name'       => $vendorName,
+                'supplier_status'     => $vendorStatus,
+                'supplier_phone'      => $vendorPhone,
+                'grand_total'         => $grand,
+                'paid_amount'         => $paid,
+                'unpaid_amount'       => $unpaid,
+                'is_overdue'          => $isOverdue,
+                'overdue_days'        => $overdueDays,
+                'bucket'              => $bucketKey,
             ];
 
             if (!isset($supplierSummaries[$vendorId])) {
                 $supplierSummaries[$vendorId] = [
-                    'supplier_id'    => $vendorId,
-                    'supplier_name'  => $vendorName,
-                    'supplier_phone' => $vendorPhone,
-                    'count_invoices' => 0,
-                    'grand_total'    => 0.0,
-                    'paid_amount'    => 0.0,
-                    'unpaid_amount'  => 0.0,
-                    'current'        => 0.0,
-                    'aging_1_30'     => 0.0,
-                    'aging_31_60'    => 0.0,
-                    'aging_61_90'    => 0.0,
-                    'aging_90_plus'  => 0.0,
+                    'supplier_id'     => $vendorId,
+                    'supplier_name'   => $vendorName,
+                    'supplier_status' => $vendorStatus,
+                    'supplier_phone'  => $vendorPhone,
+                    'count_invoices'  => 0,
+                    'grand_total'     => 0.0,
+                    'paid_amount'     => 0.0,
+                    'unpaid_amount'   => 0.0,
+                    'current'         => 0.0,
+                    'aging_1_30'      => 0.0,
+                    'aging_31_60'     => 0.0,
+                    'aging_61_90'     => 0.0,
+                    'aging_90_plus'   => 0.0,
                 ];
             }
 
@@ -353,7 +391,9 @@ class GenerateAccountsPayableReport
             'branch_id'          => $branchId,
             'branch_name'        => $branch ? $branch->name : 'Semua Cabang',
             'supplier_id'        => $supplierId,
-            'supplier_name'      => $supplier ? $supplier->name : 'Semua Supplier',
+            'supplier_name'      => $supplier ? $supplier->name : 'Semua Supplier / Vendor',
+            'entity_type'        => $entityType,
+            'entity_type_label'  => $entityTypeLabel,
             'overdue_filter'     => $overdueFilter,
             'mode'               => $mode,
             'search'             => $search,

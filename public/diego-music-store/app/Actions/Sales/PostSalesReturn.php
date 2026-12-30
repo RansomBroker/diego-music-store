@@ -3,6 +3,7 @@
 namespace App\Actions\Sales;
 
 use App\Actions\Inventory\RecordFifoLayer;
+use App\Actions\Loyalty\ClawbackReturnLoyaltyPoints;
 use App\Models\InventoryFifoLayer;
 use App\Models\SalesReturn;
 use App\Models\ProductBranchStock;
@@ -238,6 +239,8 @@ class PostSalesReturn
             $salesReturn->update([
                 'status' => 'posted',
             ]);
+
+            app(ClawbackReturnLoyaltyPoints::class)->execute($salesReturn->fresh(['sale']));
 
             return $salesReturn;
         });

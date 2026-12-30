@@ -18,7 +18,15 @@
     'taxPercent' => 11,
     'usePoints' => false,
     'customerPoints' => 0,
+    'redeemPoints' => 0,
+    'maxRedeemablePoints' => 0,
+    'canRedeemPoints' => false,
     'pointDiscountAmount' => 0,
+    'estimatedEarnedPoints' => 0,
+    'loyaltySetting' => null,
+    'customerLoyaltyIsExpired' => false,
+    'customerLoyaltyExpiresAt' => null,
+    'selectedBranchId' => null,
     'heldTransactions' => [],
     'heldTransactionsCount' => null,
     'lastSaleId' => null,
@@ -724,8 +732,15 @@
                             @if ($selectedCustomerId)
                                 <div wire:key="customer-selected" class="relative">
                                     <i class="ph ph-user-plus text-slate-600 dark:text-slate-355 absolute left-2.5 top-1/2 -translate-y-1/2 text-sm font-bold"></i>
-                                    <div class="w-full pl-8 pr-7 py-1.5 bg-white dark:bg-slate-800 border border-slate-400 dark:border-slate-600 rounded-lg font-bold text-xs text-slate-900 dark:text-white flex items-center justify-between shadow-sm">
-                                        <span class="truncate">{{ $selectedCustomerName }}</span>
+                                    <div class="w-full pl-8 pr-7 py-1.5 bg-white dark:bg-slate-800 border border-slate-400 dark:border-slate-600 rounded-lg font-bold text-xs text-slate-900 dark:text-white flex items-center justify-between gap-1.5 shadow-sm">
+                                        <div class="flex items-center gap-1.5 min-w-0">
+                                            <span class="truncate">{{ $selectedCustomerName }}</span>
+                                            @if ($isLoyaltyMember)
+                                                <span class="flex-shrink-0 inline-flex items-center px-1.5 py-0.5 rounded-md text-[9px] font-black uppercase bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 border border-amber-200 dark:border-amber-700/60">
+                                                    (Member)
+                                                </span>
+                                            @endif
+                                        </div>
                                         <button type="button" wire:click="clearCustomer" @click.stop="isOpen = false" class="text-slate-400 hover:text-red-500 transition-colors flex-shrink-0 ml-1">
                                             <i class="ph-bold ph-x text-sm sm:text-base"></i>
                                         </button>
@@ -752,9 +767,17 @@
                                     <div class="max-h-60 overflow-y-auto no-scrollbar">
                                     @if (count($customers) > 0)
                                         @foreach ($customers as $c)
-                                            <button type="button" wire:click="selectCustomer({{ $c->id }}, @js($c->name), {{ $c->is_loyalty_member ? 'true' : 'false' }})" @click="isOpen = false" class="w-full px-4 py-3 text-left text-sm hover:bg-slate-50 dark:hover:bg-slate-700 border-b border-slate-100 dark:border-slate-700 last:border-0 flex items-center justify-between">
+                                            @php
+                                                $cIsActiveMember = $c->isActiveLoyaltyMemberForBranch($selectedBranchId ? (int) $selectedBranchId : null);
+                                            @endphp
+                                            <button type="button" wire:click="selectCustomer({{ $c->id }}, @js($c->name), {{ $cIsActiveMember ? 'true' : 'false' }})" @click="isOpen = false" class="w-full px-4 py-3 text-left text-sm hover:bg-slate-50 dark:hover:bg-slate-700 border-b border-slate-100 dark:border-slate-700 last:border-0 flex items-center justify-between">
                                                 <div>
-                                                    <div class="font-bold text-slate-800 dark:text-slate-100">{{ $c->name }}</div>
+                                                    <div class="font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
+                                                        <span>{{ $c->name }}</span>
+                                                        @if ($cIsActiveMember)
+                                                            <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-black uppercase bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">(Member)</span>
+                                                        @endif
+                                                    </div>
                                                     <div class="text-xs text-slate-500 dark:text-slate-400">{{ $c->phone }}</div>
                                                 </div>
                                             </button>
@@ -938,29 +961,62 @@
                         </div>
                     @endif
 
-                    @if (! $operationalMode && $selectedCustomerId && $customerPoints > 0)
-                        <div class="flex items-center justify-between text-xs sm:text-sm gap-2">
-                            <div class="flex items-center gap-2">
-                                <label for="usePoints" class="inline-flex items-center cursor-pointer select-none">
-                                    <div class="relative">
-                                        <input type="checkbox" id="usePoints" wire:model.live="usePoints" class="sr-only peer">
-                                        <div class="w-8 h-4.5 bg-slate-200 dark:bg-slate-700 rounded-full peer peer-focus:ring-0 peer-checked:after:translate-x-3.5 peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 dark:after:border-slate-600 after:border after:rounded-full after:h-3.5 after:w-3.5 after:transition-all dark:border-slate-600 peer-checked:bg-primary transition-colors"></div>
-                                    </div>
-                                    <span class="ms-2 text-xs sm:text-sm font-black text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
-                                        <i class="ph-fill ph-coins text-amber-500 text-base"></i>
-                                        Poin ({{ $customerPoints }})
-                                    </span>
-                                </label>
+                    @if (! $operationalMode && $selectedCustomerId && $isLoyaltyMember && ($loyaltySetting?->is_enabled ?? true))
+                        <div class="rounded-lg border border-amber-200 dark:border-amber-800/60 bg-amber-50/70 dark:bg-amber-950/20 p-2.5 space-y-1.5">
+                            <div class="flex items-center justify-between text-xs gap-2">
+                                <span class="font-black text-amber-900 dark:text-amber-200 flex items-center gap-1.5">
+                                    <i class="ph-fill ph-coins text-amber-500 text-base"></i>
+                                    Poin Loyalti ({{ number_format((int) $customerPoints, 0, ',', '.') }})
+                                </span>
+                                <span class="font-black text-green-600 dark:text-green-400 whitespace-nowrap">
+                                    @if ($censorPrices)
+                                        ****
+                                    @elseif ($pointDiscountAmount > 0)
+                                        - Rp {{ number_format($pointDiscountAmount, 0, ',', '.') }}
+                                    @else
+                                        Rp 0
+                                    @endif
+                                </span>
                             </div>
-                            <span class="font-black text-green-600 dark:text-green-400 whitespace-nowrap">
-                                @if ($censorPrices)
-                                    ****
-                                @elseif ($usePoints)
-                                    - Rp {{ number_format($pointDiscountAmount, 0, ',', '.') }}
-                                @else
-                                    Rp 0
+
+                            <div class="flex items-center justify-between text-[10px] text-amber-800/80 dark:text-amber-300/80">
+                                <span>1 poin = Rp {{ number_format((int) ($loyaltySetting?->point_value_rupiah ?? 1000), 0, ',', '.') }}</span>
+                                @if ($estimatedEarnedPoints > 0)
+                                    <span class="font-bold text-emerald-700 dark:text-emerald-400">Estimasi +{{ number_format($estimatedEarnedPoints, 0, ',', '.') }} poin</span>
                                 @endif
-                            </span>
+                            </div>
+
+                            @if ((int) $customerPoints <= 0)
+                                <div class="text-[10px] text-slate-500 dark:text-slate-400">
+                                    Saldo poin belum tersedia untuk ditukar.
+                                </div>
+                            @elseif (! $canRedeemPoints)
+                                <div class="text-[10px] font-semibold text-amber-700 dark:text-amber-300">
+                                    Minimal belanja Rp {{ number_format((int) ($loyaltySetting?->min_spend_to_redeem ?? 0), 0, ',', '.') }} untuk tukar poin.
+                                </div>
+                            @else
+                                <div class="flex items-center gap-1.5 pt-0.5">
+                                    <div class="relative flex-1">
+                                        <input
+                                            type="number"
+                                            id="redeemPoints"
+                                            wire:model.live.debounce.300ms="redeemPoints"
+                                            min="0"
+                                            max="{{ $maxRedeemablePoints }}"
+                                            placeholder="Jml poin (maks {{ $maxRedeemablePoints }})"
+                                            class="w-full px-2.5 py-1 bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-700 rounded-md text-xs font-black text-slate-900 dark:text-white focus:ring-1 focus:ring-amber-500 focus:border-amber-500 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                                        >
+                                    </div>
+                                    <button type="button" wire:click="applyMaxRedeemPoints" class="px-2 py-1 rounded-md bg-amber-500 hover:bg-amber-600 text-white text-[10px] font-black uppercase tracking-wide whitespace-nowrap transition-colors">
+                                        Maks ({{ $maxRedeemablePoints }})
+                                    </button>
+                                    @if ((int) $redeemPoints > 0)
+                                        <button type="button" wire:click="clearRedeemPoints" title="Reset poin" class="px-1.5 py-1 rounded-md bg-slate-200 hover:bg-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 text-[10px] font-bold transition-colors">
+                                            <i class="ph-bold ph-x"></i>
+                                        </button>
+                                    @endif
+                                </div>
+                            @endif
                         </div>
                     @endif
 

@@ -3,6 +3,7 @@
 namespace App\Actions\Sales;
 
 use App\Actions\Inventory\RestoreFifoAllocations;
+use App\Actions\Loyalty\RevertSaleLoyaltyPoints;
 use App\Helpers\BranchHelper;
 use App\Helpers\PermissionHelper;
 use App\Models\Customer;
@@ -98,6 +99,9 @@ class DeletePOSSale
 
             // 5. Hapus log komisi sales terkait (jika ada)
             SalesCommissionLog::where('sale_id', $sale->id)->delete();
+
+            // 5b. Kembalikan poin yang ditukar & tarik poin yang didapat
+            app(RevertSaleLoyaltyPoints::class)->execute($sale, \App\Models\LoyaltyPointTransaction::TYPE_SALE_VOID_REVERSAL);
 
             // 6. Hapus item transaksi, pembayaran & header transaksi (hard delete)
             $sale->payments()->delete();

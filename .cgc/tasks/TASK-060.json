@@ -1,0 +1,706 @@
+{
+  "id": "TASK-060",
+  "affected_pages": [
+    {
+      "surface": "Action/Service: EnsureBranchCoaAccounts",
+      "surface_type": "action_service",
+      "path": "app/Actions/Branch/EnsureBranchCoaAccounts.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "domain_contract",
+      "matched_entities": [
+        "Account",
+        "JournalEntry",
+        "JournalItem"
+      ],
+      "access_types": [
+        "CONTRACT_REQUIRED",
+        "READS",
+        "WRITES"
+      ],
+      "matched_fields": [
+        "account_id",
+        "account_subtype",
+        "branch_id",
+        "classification",
+        "code",
+        "is_active",
+        "is_header",
+        "journal_entry_id"
+      ],
+      "lines": [
+        64,
+        65,
+        103,
+        107,
+        298
+      ],
+      "pinned": true,
+      "via": "GR-ACCOUNTING-COA-DYNAMIC"
+    },
+    {
+      "surface": "AccountHelper",
+      "surface_type": "php_module",
+      "path": "app/Helpers/AccountHelper.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "domain_contract",
+      "matched_entities": [
+        "Account"
+      ],
+      "access_types": [
+        "CONTRACT_REQUIRED",
+        "READS",
+        "WRITES"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "classification",
+        "code",
+        "is_active",
+        "is_header",
+        "name"
+      ],
+      "lines": [
+        59,
+        85,
+        94,
+        106,
+        124
+      ],
+      "pinned": true,
+      "via": "GR-ACCOUNTING-COA-DYNAMIC"
+    },
+    {
+      "surface": "Contract (Resolusi Akun COA Dinamis (Tanpa Hardcode Nama/ID Akun) & Jurnal Terisolasi Cabang): Account",
+      "surface_type": "domain_contract",
+      "path": "app/Models/Account.php",
+      "stack": "guardrail",
+      "confidence": "high",
+      "match_level": "domain_contract",
+      "matched_entities": [],
+      "access_types": [
+        "CONTRACT_REQUIRED"
+      ],
+      "pinned": true,
+      "via": "GR-ACCOUNTING-COA-DYNAMIC"
+    },
+    {
+      "surface": "Contract (Template Dokumen Cetak & PDF Wajib Ikut ReceiptSetting): ReceiptSetting",
+      "surface_type": "domain_contract",
+      "path": "app/Models/ReceiptSetting.php",
+      "stack": "guardrail",
+      "confidence": "high",
+      "match_level": "domain_contract",
+      "matched_entities": [],
+      "access_types": [
+        "CONTRACT_REQUIRED"
+      ],
+      "pinned": true,
+      "via": "GR-AUTO-PRINT-TEMPLATE"
+    },
+    {
+      "surface": "Livewire: POS",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/POS.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Sale",
+        "SaleCategory",
+        "SalesQueueMember",
+        "SalesQuotation"
+      ],
+      "access_types": [
+        "LISTENS_EVENT",
+        "READS"
+      ],
+      "matched_fields": [
+        "activeCategory",
+        "activeSessionInfo",
+        "addToCart",
+        "autoSaveDraft",
+        "availableCategories",
+        "branchStocks",
+        "branch_id",
+        "branches"
+      ],
+      "lines": [
+        215,
+        261,
+        507,
+        1278,
+        1344
+      ]
+    },
+    {
+      "surface": "Livewire: POSCashSession",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/POSCashSession.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Account",
+        "Sale"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "grand_total"
+      ],
+      "lines": [
+        204,
+        504
+      ]
+    },
+    {
+      "surface": "Livewire: PosBranchPerformance",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/PosBranchPerformance.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "ProductBranchStock",
+        "Sale",
+        "SaleItem"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "cogs_total",
+        "grand_total",
+        "quantity",
+        "sale_id",
+        "stock"
+      ],
+      "lines": [
+        75,
+        87,
+        113,
+        131,
+        148
+      ]
+    },
+    {
+      "surface": "Livewire: PosCustomerPayments",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/PosCustomerPayments.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Account",
+        "JournalEntry",
+        "JournalItem",
+        "Sale"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "account_id",
+        "branch_id",
+        "classification",
+        "code",
+        "credit",
+        "date",
+        "debit",
+        "description"
+      ],
+      "lines": [
+        64,
+        164,
+        255,
+        296,
+        335
+      ]
+    },
+    {
+      "surface": "Livewire: PosSupplierPayments",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/PosSupplierPayments.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Account",
+        "Sale"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "classification",
+        "code",
+        "grand_total",
+        "is_active",
+        "is_header",
+        "name"
+      ],
+      "lines": [
+        70,
+        125,
+        147,
+        243,
+        346
+      ]
+    },
+    {
+      "surface": "Livewire: WithPaymentHandling",
+      "surface_type": "livewire_component",
+      "path": "app/Livewire/Traits/POS/WithPaymentHandling.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Sale",
+        "SalesDutyLog",
+        "SalesQueueMember"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "cash_session_id",
+        "closing_amount",
+        "grand_total",
+        "is_active",
+        "notes",
+        "sale_id",
+        "status"
+      ],
+      "lines": [
+        282,
+        341,
+        358
+      ]
+    },
+    {
+      "surface": "Blade View: filament.components.purchase-return-partial-form",
+      "surface_type": "blade_view",
+      "path": "resources/views/filament/components/purchase-return-partial-form.blade.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Account"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "grand_total"
+      ],
+      "via": "app/Filament/Resources/PurchaseReturns/Pages/ListPurchaseReturns.php"
+    },
+    {
+      "surface": "Blade View: filament.components.sales-return-partial-form",
+      "surface_type": "blade_view",
+      "path": "resources/views/filament/components/sales-return-partial-form.blade.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Sale"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "grand_total"
+      ],
+      "via": "app/Filament/Resources/SalesReturns/Pages/ListSalesReturns.php"
+    },
+    {
+      "surface": "Blade View: livewire.pos-cash-session.components.transactions-modal",
+      "surface_type": "blade_view",
+      "path": "resources/views/livewire/pos-cash-session/components/transactions-modal.blade.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Sale"
+      ],
+      "access_types": [
+        "DISPLAYS"
+      ],
+      "matched_fields": [
+        "grand_total"
+      ],
+      "lines": [
+        45,
+        48,
+        51,
+        54,
+        58
+      ]
+    },
+    {
+      "surface": "Blade View: livewire.pos-reports.components.tab-sales",
+      "surface_type": "blade_view",
+      "path": "resources/views/livewire/pos-reports/components/tab-sales.blade.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Sale"
+      ],
+      "access_types": [
+        "DISPLAYS"
+      ],
+      "matched_fields": [
+        "grand_total"
+      ],
+      "lines": [
+        86,
+        87,
+        90,
+        93
+      ]
+    },
+    {
+      "surface": "Blade View: livewire.pos-transactions.components.transactions-table",
+      "surface_type": "blade_view",
+      "path": "resources/views/livewire/pos-transactions/components/transactions-table.blade.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Sale"
+      ],
+      "access_types": [
+        "DISPLAYS"
+      ],
+      "matched_fields": [
+        "grand_total"
+      ],
+      "lines": [
+        24,
+        26,
+        27,
+        31,
+        32
+      ]
+    },
+    {
+      "surface": "Blade View: pos.receipt-draft",
+      "surface_type": "blade_view",
+      "path": "resources/views/pos/receipt-draft.blade.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Branch",
+        "Sale"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "grand_total"
+      ],
+      "via": "app/Http/Controllers/POS/POSReceiptController.php"
+    },
+    {
+      "surface": "Blade View: pos.receipt-pdf",
+      "surface_type": "blade_view",
+      "path": "resources/views/pos/receipt-pdf.blade.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Sale"
+      ],
+      "access_types": [
+        "DISPLAYS"
+      ],
+      "matched_fields": [
+        "grand_total"
+      ],
+      "lines": [
+        6,
+        7,
+        10,
+        11,
+        12
+      ]
+    },
+    {
+      "surface": "Blade View: pos.receipt",
+      "surface_type": "blade_view",
+      "path": "resources/views/pos/receipt.blade.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Sale"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "grand_total"
+      ],
+      "via": "app/Http/Controllers/POS/POSReceiptController.php"
+    },
+    {
+      "surface": "Export/Report: SendWhatsAppReceipt",
+      "surface_type": "export_report",
+      "path": "app/Actions/Notification/SendWhatsAppReceipt.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Sale"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "grand_total"
+      ],
+      "lines": [
+        17,
+        21,
+        101
+      ]
+    },
+    {
+      "surface": "Export/Report: GenerateSaleDocumentPdf",
+      "surface_type": "export_report",
+      "path": "app/Actions/Sales/GenerateSaleDocumentPdf.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Sale"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "grand_total"
+      ],
+      "lines": [
+        14,
+        111,
+        166
+      ]
+    },
+    {
+      "surface": "Export/Report: ReceiptFormatterHelper",
+      "surface_type": "export_report",
+      "path": "app/Helpers/ReceiptFormatterHelper.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Sale"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "grand_total"
+      ],
+      "lines": [
+        271
+      ]
+    },
+    {
+      "surface": "Export/Report: ReportHelper",
+      "surface_type": "export_report",
+      "path": "app/Helpers/ReportHelper.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "JournalEntry",
+        "Sale",
+        "SaleCategory",
+        "SaleItem"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "cogs_total",
+        "created_by",
+        "date",
+        "description",
+        "discount_amount",
+        "entry_no",
+        "grand_total"
+      ],
+      "lines": [
+        81,
+        141,
+        150,
+        207,
+        317
+      ]
+    },
+    {
+      "surface": "Export/Report: POSReceiptController",
+      "surface_type": "export_report",
+      "path": "app/Http/Controllers/POS/POSReceiptController.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Sale"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "grand_total"
+      ],
+      "lines": [
+        18,
+        46,
+        63,
+        103,
+        122
+      ]
+    },
+    {
+      "surface": "Action/Service: CalculateSaleCommission",
+      "surface_type": "action_service",
+      "path": "app/Actions/Commission/CalculateSaleCommission.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "direct_field_usage",
+      "matched_entities": [
+        "Sale",
+        "SalesCommissionLog"
+      ],
+      "access_types": [
+        "READS",
+        "WRITES"
+      ],
+      "matched_fields": [
+        "commission_amount",
+        "commission_scheme_id",
+        "date",
+        "employee_id",
+        "grand_total",
+        "notes",
+        "sale_amount",
+        "sale_id"
+      ],
+      "lines": [
+        16,
+        20,
+        23,
+        27,
+        81
+      ]
+    }
+  ],
+  "test_evidence": [
+    {
+      "changed_files": [
+        "database/migrations/2026_12_31_054500_add_cash_rounding_columns_to_sales_and_branches_table.php",
+        "app/Helpers/CashRoundingHelper.php",
+        "app/Models/Sale.php",
+        "app/Models/Branch.php",
+        "app/Actions/Branch/CreateBranch.php",
+        "app/Actions/Sales/CreatePOSSale.php",
+        "app/Actions/Sales/UpdatePOSSale.php",
+        "app/Livewire/Pos/PaymentModal.php",
+        "resources/views/livewire/pos/payment-modal.blade.php",
+        "resources/views/filament/pages/pos/pos.blade.php",
+        "app/Livewire/Traits/POS/WithPaymentHandling.php",
+        "resources/views/pos/receipt.blade.php",
+        "resources/views/pos/receipt-pdf.blade.php",
+        "app/Helpers/ReceiptFormatterHelper.php",
+        "tests/Feature/PosCashRoundingTest.php",
+        "docs/cgc-features.yaml"
+      ],
+      "test_summary": "PosCashRoundingTest: 6/6 passed (50 assertions). LoyaltyPointProgramTest: 12/12 passed. PosTransactionOtpAndDeleteTest: 7/7 passed. Blade view:cache && view:clear sukses (cek log task-528).",
+      "impact_verified": [
+        {
+          "note": "Kontrol Round Up / Round Down / Off dan kelipatan Rp 100 / 500 / 1.000 khusus 100% Cash; non-cash & split otomatis 0.",
+          "path": "app/Livewire/Pos/PaymentModal.php",
+          "surface": "POS PaymentModal & Checkout",
+          "verified": true
+        },
+        {
+          "note": "Jurnal balanced: Round Up kredit 631101002 PENDAPATAN LAIN LAIN, Round Down debit 631101005 Selisih Pembayaran.",
+          "path": "app/Actions/Sales/CreatePOSSale.php",
+          "surface": "CreatePOSSale & UpdatePOSSale Journal",
+          "verified": true
+        },
+        {
+          "note": "Baris Pembulatan tampil hanya bila rounding_amount != 0 tepat di atas TOTAL.",
+          "path": "resources/views/pos/receipt.blade.php",
+          "surface": "Struk HTML, PDF & Thermal ESC/POS",
+          "verified": true
+        }
+      ],
+      "submitted_at": "2026-12-30T22:50:13.482417+00:00"
+    }
+  ],
+  "checklist": [
+    {
+      "text": "[Guardrail GR-ACCOUNTING-COA-DYNAMIC] Resolusi Akun COA Dinamis (Tanpa Hardcode Nama/ID Akun) & Jurnal Terisolasi Cabang: Dilarang keras lookup akun COA berdasarkan nama string mentah (Account::where('name', ...)) atau hardcode account_id angka. Wajib resolve akun per branch_id berurutan via: (1) FK/setting entitas (Branch/PaymentMethod/Product/Supplier/EnsureBranchCoaAccounts), (2) AccountHelper::findByCode($code, $branchId), atau (3) classification/account_subtype dengan is_header=false. Setiap jurnal wajib balanced (debit == credit), ter-scope branch_id, dan menghormati MonthlyClosing.",
+      "done": true
+    },
+    {
+      "text": "[Guardrail GR-AUTO-MULTI-BRANCH] Isolasi Ketat Multi-Cabang (Query, Dropdown, Setting & Cache): Setiap query daftar, dropdown pilihan produk/kategori/tier (termasuk PO, Pembelian, Transfer, & POS), validasi unique/exists, cache key, dan provisioning cabang baru wajib ter-scope ke branch_id cabang aktif/terpilih. Wajib sertakan test 2 cabang (Cabang A vs Cabang B).",
+      "done": true
+    },
+    {
+      "text": "[Guardrail GR-AUTO-PRINT-TEMPLATE] Template Dokumen Cetak & PDF Wajib Ikut ReceiptSetting: Semua dokumen cetak/PDF (Struk POS, Invoice, Tagihan, Surat Penawaran / Sales Quotation, Kwitansi) wajib membaca konfigurasi header, footer, logo, info bank, dan kategori dari ReceiptSetting per branch_id — dilarang membuat template header/footer hardcode terpisah.",
+      "done": true
+    },
+    {
+      "text": "Buat PRD & set in_progress",
+      "done": true
+    },
+    {
+      "text": "Migrasi sales.rounding_amount & branches cash rounding defaults",
+      "done": true
+    },
+    {
+      "text": "Buat CashRoundingHelper & update Sale, Branch, CreateBranch",
+      "done": true
+    },
+    {
+      "text": "Integrasi CreatePOSSale & UpdatePOSSale + jurnal 631101002 / 631101005",
+      "done": true
+    },
+    {
+      "text": "Integrasi PaymentModal, payment-modal.blade.php, pos.blade.php, WithPaymentHandling",
+      "done": true
+    },
+    {
+      "text": "Update struk HTML, PDF & thermal ESC/POS",
+      "done": true
+    },
+    {
+      "text": "Tulis & jalankan PosCashRoundingTest + regresi + view:cache",
+      "done": true
+    },
+    {
+      "text": "Update cgc-features.yaml, graph & submit evidence",
+      "done": true
+    }
+  ],
+  "revisions": []
+}

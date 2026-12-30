@@ -8,6 +8,7 @@ Peta komponen arsitektur Diego Music Store (ERP, POS & Accounting). Jaga file in
 ## Core Domains & Action Modules (`app/Actions/`)
 - `Pos/`: Transaksi kasir, held transactions, pembayaran multi-metode, voucher, & integrasi stok.
 - `DiscountEvent/`: Event diskon global dinamis per cabang berbasis minimal margin keuntungan netto & batas Up To %.
+- `Loyalty/`: Program loyalti poin multi-cabang terisolasi (konversi poin, masa aktif per customer, tukar sebagian, histori transaksi, & jurnal `411301001`).
 - `PosOtp/`: Generator & verifikasi OTP 6 digit (1 menit) di Backoffice untuk otorisasi edit & hapus transaksi POS non-owner.
 - `SalesQueue/`: Antrian giliran melayani sales (round-robin), on-duty tracking, & laporan performa.
 - `Accounting/`: General ledger, pembuatan journal entry otomatis/terjadwal, COA, & monthly closing.
@@ -22,7 +23,7 @@ Peta komponen arsitektur Diego Music Store (ERP, POS & Accounting). Jaga file in
 - `Privilege/` & `Helpers/PermissionHelper`: Manajemen role, sinkronisasi hak akses panel Front Office (`fo.*`) & Backoffice (`bo.*`), serta helper otorisasi allow-list.
 
 ## Key Models (`app/Models/`)
-- Sales & POS: `Sale`, `SaleItem`, `PosHeldTransaction`, `PaymentMethod`, `Voucher`, `SalesQueueMember`, `SalesDutyLog`
+- Sales & POS: `Sale`, `SaleItem`, `PosHeldTransaction`, `PaymentMethod`, `Voucher`, `LoyaltySetting`, `CustomerBranchLoyalty`, `LoyaltyPointTransaction`, `SalesQueueMember`, `SalesDutyLog`
 - Accounting: `Account`, `AccountClassification`, `JournalEntry`, `JournalItem`, `MonthlyClosing`
 - Inventory: `Product`, `ProductVariant`, `ProductBranchStock`, `InventoryFifoLayer`, `StockMovementFifoAllocation`, `SkuSequence`, `StockMovement`, `StockTransfer`
 - Purchasing: `PurchaseOrder`, `PurchaseTransaction`, `DeliveryOrder`, `SupplierPayment`

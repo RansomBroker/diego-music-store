@@ -204,7 +204,7 @@ class POSReceiptController extends Controller
             'subtotal' => collect($items)->sum(fn ($i) => ($i->unit_price * $i->quantity) - $i->discount_amount),
             'discount_amount' => intval($data['discount_amount'] ?? 0) + intval($data['point_discount_amount'] ?? 0),
             'tax_amount' => intval($data['tax_amount'] ?? 0),
-            'grand_total' => intval($data['grand_total'] ?? 0),
+            'grand_total' => max(0, intval($data['grand_total'] ?? 0)),
             'payment_method' => 'PREVIEW TAGIHAN',
         ];
 

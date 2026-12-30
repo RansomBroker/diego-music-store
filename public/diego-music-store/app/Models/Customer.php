@@ -63,6 +63,50 @@ class Customer extends Model
     }
 
     /**
+     * Get branch-isolated loyalty memberships for this customer.
+     */
+    public function branchLoyalties()
+    {
+        return $this->hasMany(CustomerBranchLoyalty::class);
+    }
+
+    /**
+     * Get loyalty point transaction history for this customer.
+     */
+    public function loyaltyTransactions()
+    {
+        return $this->hasMany(LoyaltyPointTransaction::class);
+    }
+
+    /**
+     * Resolve loyalty membership record for a specific branch.
+     */
+    public function loyaltyForBranch(?int $branchId): ?CustomerBranchLoyalty
+    {
+        if (! $branchId || $branchId <= 0) {
+            return null;
+        }
+
+        if ($this->relationLoaded('branchLoyalties')) {
+            return $this->branchLoyalties->firstWhere('branch_id', (int) $branchId);
+        }
+
+        return $this->branchLoyalties()->where('branch_id', (int) $branchId)->first();
+    }
+
+    public function isActiveLoyaltyMemberForBranch(?int $branchId): bool
+    {
+        return $this->loyaltyForBranch($branchId)?->isCurrentlyActive() ?? false;
+    }
+
+    public function loyaltyPointsForBranch(?int $branchId): int
+    {
+        $membership = $this->loyaltyForBranch($branchId);
+
+        return $membership ? max(0, (int) $membership->points_balance) : 0;
+    }
+
+    /**
      * Calculate total outstanding piutang dynamically across all unpaid sales.
      */
     public function getTotalPiutangAttribute(): float

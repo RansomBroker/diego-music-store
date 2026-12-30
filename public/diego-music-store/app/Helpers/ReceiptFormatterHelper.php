@@ -355,6 +355,7 @@ class ReceiptFormatterHelper
 
         $lines[] = $singleDivider;
         $hasGlobalDiscount = (int) $sale->discount_amount > 0;
+        $hasPointDiscount = (int) ($sale->loyalty_discount_amount ?? 0) > 0;
         $hasDisplayedTax = $showTax && (int) $sale->tax_amount > 0;
         $lines[] = self::leftRight('Subtotal', 'Rp ' . number_format((int) $sale->subtotal, 0, ',', '.'), $width);
 
@@ -362,8 +363,20 @@ class ReceiptFormatterHelper
             $lines[] = self::leftRight('Diskon', '-Rp ' . number_format((int) $sale->discount_amount, 0, ',', '.'), $width);
         }
 
+        if ($hasPointDiscount) {
+            $lines[] = self::leftRight(
+                'Potongan Poin (' . number_format((int) $sale->loyalty_points_redeemed, 0, ',', '.') . ')',
+                '-Rp ' . number_format((int) $sale->loyalty_discount_amount, 0, ',', '.'),
+                $width
+            );
+        }
+
         if ($hasDisplayedTax) {
             $lines[] = self::leftRight('PPN', 'Rp ' . number_format((int) $sale->tax_amount, 0, ',', '.'), $width);
+        }
+
+        if ((int) ($sale->rounding_amount ?? 0) !== 0) {
+            $lines[] = self::leftRight('Pembulatan', CashRoundingHelper::formatSigned((int) $sale->rounding_amount), $width);
         }
 
         $lines[] = self::leftRight('TOTAL', 'Rp ' . number_format((int) $sale->grand_total, 0, ',', '.'), $width);
@@ -389,13 +402,30 @@ class ReceiptFormatterHelper
             $lines[] = self::leftRight('Kembalian', 'Rp ' . number_format($changeAmount, 0, ',', '.'), $width);
         }
 
-        $totalSavings = $totalItemDiscount + (int) $sale->discount_amount;
+        $totalSavings = $totalItemDiscount + (int) $sale->discount_amount + (int) ($sale->loyalty_discount_amount ?? 0);
         if ($totalSavings > 0) {
             $lines[] = self::leftRight('Anda Hemat', 'Rp ' . number_format($totalSavings, 0, ',', '.'), $width);
         }
 
         if (! empty($sale->receipt_sales_rep_name)) {
             $lines[] = self::leftRight('Sales', (string) $sale->receipt_sales_rep_name, $width);
+        }
+
+        $loyaltyEarned = (int) ($sale->loyalty_points_earned ?? 0);
+        $loyaltyRedeemed = (int) ($sale->loyalty_points_redeemed ?? 0);
+        $hasLoyaltyInfo = $loyaltyEarned > 0 || $loyaltyRedeemed > 0 || $sale->loyalty_points_balance_after !== null;
+        if ($hasLoyaltyInfo) {
+            $loyaltyBalanceAfter = $sale->loyalty_points_balance_after !== null
+                ? (int) $sale->loyalty_points_balance_after
+                : ($sale->customer?->loyaltyPointsForBranch((int) $sale->branch_id) ?? 0);
+            $lines[] = $singleDivider;
+            if ($loyaltyRedeemed > 0) {
+                $lines[] = self::leftRight('Poin Ditukar', '-' . number_format($loyaltyRedeemed, 0, ',', '.') . ' Poin', $width);
+            }
+            if ($loyaltyEarned > 0) {
+                $lines[] = self::leftRight('Poin Didapat', '+' . number_format($loyaltyEarned, 0, ',', '.') . ' Poin', $width);
+            }
+            $lines[] = self::leftRight('Total Poin', number_format($loyaltyBalanceAfter, 0, ',', '.') . ' Poin', $width);
         }
 
         $lines[] = $singleDivider;

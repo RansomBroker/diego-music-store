@@ -105,6 +105,7 @@
         <div class="report-meta">
             Per Tanggal: <strong>{{ \Illuminate\Support\Carbon::parse($data['as_of_date'])->format('d/m/Y') }}</strong>
             &bull; Cabang: <strong>{{ $data['branch_name'] }}</strong>
+            &bull; Tipe: <strong>{{ $data['entity_type_label'] ?? 'Semua (Supplier & Vendor)' }}</strong>
             &bull; Supplier: <strong>{{ $data['supplier_name'] }}</strong>
             &bull; Dicetak Pada: {{ now()->format('d/m/Y H:i') }}
         </div>
@@ -125,7 +126,7 @@
             <tbody>
                 @forelse($data['suppliers'] as $sup)
                     <tr>
-                        <td class="font-bold">{{ $sup['supplier_name'] }}</td>
+                        <td class="font-bold">{{ $sup['supplier_name'] }} <span style="font-weight: normal; font-size: 8px; color: #6b7280;">({{ ($sup['supplier_status'] ?? 'SUPPLIER') === 'VENDOR' ? 'Vendor' : 'Supplier' }})</span></td>
                         <td class="">{{ $sup['supplier_phone'] }}</td>
                         <td class="text-center  font-bold">{{ number_format($sup['count_invoices'], 0, ',', '.') }}</td>
                         <td class="text-right "><x-financial-amount :amount="$sup['grand_total']" :rupiah="false" :zero-as-dash="false" :pdf="true" /></td>
@@ -155,7 +156,7 @@
             <tbody>
                 @forelse($data['suppliers'] as $sup)
                     <tr>
-                        <td class="font-bold">{{ $sup['supplier_name'] }}</td>
+                        <td class="font-bold">{{ $sup['supplier_name'] }} <span style="font-weight: normal; font-size: 8px; color: #6b7280;">({{ ($sup['supplier_status'] ?? 'SUPPLIER') === 'VENDOR' ? 'Vendor' : 'Supplier' }})</span></td>
                         <td class="text-right ">{{ $sup['current'] > 0 ? number_format($sup['current'], 0, ',', '.') : '-' }}</td>
                         <td class="text-right ">{{ $sup['aging_1_30'] > 0 ? number_format($sup['aging_1_30'], 0, ',', '.') : '-' }}</td>
                         <td class="text-right ">{{ $sup['aging_31_60'] > 0 ? number_format($sup['aging_31_60'], 0, ',', '.') : '-' }}</td>
@@ -189,8 +190,8 @@
                     <tr>
                         <td class=" font-bold">{{ $inv['transaction_no'] }}</td>
                         <td class="">{{ \Illuminate\Support\Carbon::parse($inv['date'])->format('d/m/Y') }}</td>
-                        <td class="">{{ \Illuminate\Support\Carbon::parse($inv['due_date'])->format('d/m/Y') }}</td>
-                        <td class="font-bold">{{ $inv['supplier_name'] }}</td>
+                        <td class="">{{ $inv['due_date'] !== '-' ? \Illuminate\Support\Carbon::parse($inv['due_date'])->format('d/m/Y') : '-' }}</td>
+                        <td class="font-bold">{{ $inv['supplier_name'] }} <span style="font-weight: normal; font-size: 8px; color: #6b7280;">({{ ($inv['supplier_status'] ?? 'SUPPLIER') === 'VENDOR' ? 'Vendor' : 'Supplier' }})</span></td>
                         <td>{{ $inv['is_overdue'] ? ('Jatuh Tempo (' . $inv['overdue_days'] . ' hr)') : 'Lancar' }}</td>
                         <td class="text-right "><x-financial-amount :amount="$inv['grand_total']" :rupiah="false" :zero-as-dash="false" :pdf="true" /></td>
                         <td class="text-right "><x-financial-amount :amount="$inv['paid_amount']" :rupiah="false" :zero-as-dash="false" :pdf="true" /></td>

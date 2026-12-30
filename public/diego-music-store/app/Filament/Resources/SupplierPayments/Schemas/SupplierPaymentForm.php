@@ -50,7 +50,16 @@ class SupplierPaymentForm
                                         $set('account_id', null);
                                         $supplierId = $get('supplier_id');
                                         if ($supplierId && $state) {
-                                            $set('items', self::buildUnpaidItems((int) $supplierId, (int) $state));
+                                            $allowedOptions = self::getUnpaidSupplierOptions((int) $state);
+                                            if (array_key_exists((int) $supplierId, $allowedOptions)) {
+                                                $set('items', self::buildUnpaidItems((int) $supplierId, (int) $state));
+                                            } else {
+                                                $set('supplier_id', null);
+                                                $set('items', []);
+                                            }
+                                        } else {
+                                            $set('supplier_id', null);
+                                            $set('items', []);
                                         }
                                     })
                                     ->disabled(fn ($record) => $record !== null && $record->status !== 'draft'),
@@ -63,7 +72,11 @@ class SupplierPaymentForm
 
                                 Select::make('supplier_id')
                                     ->label('Supplier / Vendor')
-                                    ->relationship('supplier', 'name')
+                                    ->options(fn ($get, $record): array => self::getUnpaidSupplierOptions(
+                                        (int) ($get('branch_id') ?: BranchHelper::getActiveBranchId()),
+                                        $record?->supplier_id ? (int) $record->supplier_id : null
+                                    ))
+                                    ->placeholder('Pilih Supplier / Vendor berhutang...')
                                     ->required()
                                     ->searchable()
                                     ->preload()
@@ -133,11 +146,12 @@ class SupplierPaymentForm
                                                 ->hiddenLabel()
                                                 ->content(fn () => view('backoffice.supplier-payments.items-table-header'))
                                                 ->extraAttributes([
-                                                    'style' => 'min-width: 1230px;'
+                                                    'style' => 'min-width: 1336px;'
                                                 ]),
 
                                             Repeater::make('items')
                                                 ->hiddenLabel()
+                                                ->defaultItems(0)
                                                 ->reorderable(false)
                                                 ->addable(false)
                                                 ->deletable(false)
@@ -147,10 +161,17 @@ class SupplierPaymentForm
                                                             ->hiddenLabel()
                                                             ->live()
                                                             ->afterStateUpdated(function ($state, callable $set, $get) {
+                                                                $due = intval($get('amount_due') ?? 0);
                                                                 if ($state) {
-                                                                    $set('amount_paid', $get('amount_due'));
+                                                                    $set('amount_paid', $due);
+                                                                    $set('is_full_payment', $due > 0);
+                                                                    if (($get('item_type') ?? null) === \App\Models\SupplierPaymentItem::TYPE_SHIPPING && $due > 0) {
+                                                                        $set('is_final_settlement', true);
+                                                                    }
                                                                 } else {
                                                                     $set('amount_paid', 0);
+                                                                    $set('is_full_payment', false);
+                                                                    $set('is_final_settlement', false);
                                                                 }
                                                             })
                                                             ->disabled(fn ($record) => $record !== null && $record->status !== 'draft'),
@@ -213,6 +234,7 @@ class SupplierPaymentForm
                                                                 if (($get('item_type') ?? null) === \App\Models\SupplierPaymentItem::TYPE_SHIPPING && $val >= $due && $due > 0) {
                                                                     $set('is_final_settlement', true);
                                                                 }
+                                                                $set('is_full_payment', $due > 0 && $val === $due);
                                                             }),
 
                                                         Group::make([
@@ -258,6 +280,27 @@ class SupplierPaymentForm
                                                                 }),
                                                         ]),
 
+                                                        Checkbox::make('is_full_payment')
+                                                            ->hiddenLabel()
+                                                            ->dehydrated(false)
+                                                            ->live()
+                                                            ->extraFieldWrapperAttributes(['class' => 'flex justify-center'])
+                                                            ->afterStateUpdated(function ($state, callable $set, $get): void {
+                                                                $due = intval($get('amount_due') ?? 0);
+                                                                if ($state && $due > 0) {
+                                                                    $set('is_selected', true);
+                                                                    $set('amount_paid', $due);
+                                                                    if (($get('item_type') ?? null) === \App\Models\SupplierPaymentItem::TYPE_SHIPPING) {
+                                                                        $set('is_final_settlement', true);
+                                                                    }
+                                                                } else {
+                                                                    $set('is_selected', false);
+                                                                    $set('amount_paid', 0);
+                                                                    $set('is_final_settlement', false);
+                                                                }
+                                                            })
+                                                            ->disabled(fn ($record) => $record !== null && $record->status !== 'draft'),
+
                                                         Hidden::make('purchase_transaction_id'),
                                                         Hidden::make('item_type')->default(\App\Models\SupplierPaymentItem::TYPE_PURCHASE),
                                                         Hidden::make('transaction_no'),
@@ -275,7 +318,7 @@ class SupplierPaymentForm
                                                 ])
                                                 ->columnSpanFull()
                                                 ->extraAttributes([
-                                                    'style' => 'min-width: 1230px;'
+                                                    'style' => 'min-width: 1336px;'
                                                 ])
                                                 ->disabled(fn ($record) => $record !== null && $record->status !== 'draft'),
                                         ])
@@ -331,6 +374,66 @@ class SupplierPaymentForm
     }
 
     /**
+     * Get Supplier / Vendor dropdown options containing only parties with unpaid balance > 0 in the branch.
+     *
+     * @return array<int, string>
+     */
+    public static function getUnpaidSupplierOptions(?int $branchId = null, ?int $includeSupplierId = null): array
+    {
+        $ids = [];
+
+        // 1. Standard unpaid purchase invoices (Kredit / Konsinyasi)
+        $purchaseQuery = PurchaseTransaction::with(['supplierPaymentItems.supplierPayment', 'purchaseReturns'])
+            ->whereIn('purchase_type', [PurchaseTransaction::TYPE_KREDIT, PurchaseTransaction::TYPE_KONSINYASI])
+            ->where('status', 'posted');
+
+        if ($branchId) {
+            $purchaseQuery->where('branch_id', $branchId);
+        }
+
+        foreach ($purchaseQuery->get() as $pt) {
+            if ($pt->supplier_id && $pt->getRemainingUnpaidAmount() > 0) {
+                $ids[] = (int) $pt->supplier_id;
+            }
+        }
+
+        // 2. Unpaid third-party shipping vendor payables
+        $shippingQuery = PurchaseTransaction::with(['supplierPaymentItems.supplierPayment'])
+            ->where('shipping_borne_by', 'third_party')
+            ->whereNotNull('shipping_vendor_id')
+            ->where('shipping_cost', '>', 0)
+            ->where('status', 'posted');
+
+        if ($branchId) {
+            $shippingQuery->where('branch_id', $branchId);
+        }
+
+        foreach ($shippingQuery->get() as $pt) {
+            if ($pt->shipping_vendor_id && $pt->getRemainingShippingUnpaidAmount() > 0) {
+                $ids[] = (int) $pt->shipping_vendor_id;
+            }
+        }
+
+        if ($includeSupplierId && $includeSupplierId > 0) {
+            $ids[] = $includeSupplierId;
+        }
+
+        $ids = array_values(array_unique($ids));
+        if ($ids === []) {
+            return [];
+        }
+
+        return Supplier::query()
+            ->whereIn('id', $ids)
+            ->orderBy('name')
+            ->get(['id', 'name', 'status'])
+            ->mapWithKeys(fn (Supplier $s): array => [
+                $s->id => $s->name . ' (' . ($s->isVendor() ? 'Vendor' : 'Supplier') . ')',
+            ])
+            ->all();
+    }
+
+    /**
      * Build unpaid purchase + third-party shipping payable rows for a given supplier/vendor.
      *
      * @param  array<int, string>  $excludeKeys  Composite keys "{type}:{pt_id}" already included
@@ -372,6 +475,7 @@ class SupplierPaymentForm
                 'grand_total' => $pt->grand_total,
                 'amount_due' => $remaining,
                 'amount_paid' => 0,
+                'is_full_payment' => false,
             ];
         }
 
@@ -410,6 +514,7 @@ class SupplierPaymentForm
                 'amount_due' => $remainingShipping,
                 'amount_paid' => 0,
                 'is_final_settlement' => false,
+                'is_full_payment' => false,
             ];
         }
 
@@ -434,6 +539,7 @@ class SupplierPaymentForm
 
             $type = $item->item_type ?: \App\Models\SupplierPaymentItem::TYPE_PURCHASE;
             $isShipping = $type === \App\Models\SupplierPaymentItem::TYPE_SHIPPING;
+            $remaining = $isShipping ? $pt->getRemainingShippingUnpaidAmount() : $pt->getRemainingUnpaidAmount();
 
             $items[] = [
                 'is_selected' => true,
@@ -445,9 +551,10 @@ class SupplierPaymentForm
                 'transaction_date' => $pt->transaction_date->format('Y-m-d'),
                 'due_date' => $pt->due_date?->format('Y-m-d'),
                 'grand_total' => $isShipping ? (int) $pt->shipping_cost : (int) $pt->grand_total,
-                'amount_due' => $isShipping ? $pt->getRemainingShippingUnpaidAmount() : $pt->getRemainingUnpaidAmount(),
+                'amount_due' => $remaining,
                 'amount_paid' => (int) $item->amount_paid,
                 'is_final_settlement' => (bool) $item->is_final_settlement,
+                'is_full_payment' => $remaining > 0 && (int) $item->amount_paid === (int) $remaining,
             ];
             $keys[] = $type . ':' . $item->purchase_transaction_id;
         }

@@ -3,6 +3,8 @@
 namespace App\Livewire\Pos;
 
 use Livewire\Component;
+use App\Helpers\CashRoundingHelper;
+use App\Models\Branch;
 use App\Models\PaymentMethod;
 use App\Models\Voucher;
 use Filament\Notifications\Notification;
@@ -10,7 +12,10 @@ use Filament\Notifications\Notification;
 class PaymentModal extends Component
 {
     // Props passed from parent
+    public ?int $branchId = null;
     public $grandTotal = 0;
+    public string $roundingDirection = CashRoundingHelper::DEFAULT_DIRECTION;
+    public int $roundingUnit = CashRoundingHelper::DEFAULT_UNIT;
     public $subtotal = 0;
     public $discountAmount = 0;
     public $discountType = 'percent';
@@ -18,6 +23,7 @@ class PaymentModal extends Component
     public $taxAmount = 0;
     public $pointDiscountAmount = 0;
     public $usePoints = false;
+    public int $redeemPoints = 0;
     public $customerPhone = '';
     public bool $censorPrices = false;
     
@@ -43,14 +49,66 @@ class PaymentModal extends Component
 
     public function mount()
     {
-        $this->amountCash = $this->grandTotal;
+        if ($this->branchId) {
+            $branch = Branch::query()->select(['id', 'cash_rounding_direction', 'cash_rounding_unit'])->find($this->branchId);
+            if ($branch) {
+                $this->roundingDirection = CashRoundingHelper::normalizeDirection($branch->cash_rounding_direction);
+                $this->roundingUnit = CashRoundingHelper::normalizeUnit($branch->cash_rounding_unit);
+            }
+        }
+
+        $effectiveTotal = $this->effectiveGrandTotal;
+        $this->amountCash = $effectiveTotal;
         $this->paymentAmounts = [
-            'cash' => $this->grandTotal
+            'cash' => $effectiveTotal,
         ];
 
         foreach ($this->selectedPaymentMethods as $methodCode) {
             $this->applyDefaultSubMethod($methodCode);
         }
+    }
+
+    public function getIsPureCashProperty(): bool
+    {
+        return CashRoundingHelper::isPureCashPayment($this->selectedPaymentMethods);
+    }
+
+    public function getRoundingAmountProperty(): int
+    {
+        if (! $this->isPureCash) {
+            return 0;
+        }
+
+        return CashRoundingHelper::calculate((int) $this->grandTotal, $this->roundingDirection, $this->roundingUnit);
+    }
+
+    public function getEffectiveGrandTotalProperty(): int
+    {
+        return max(0, (int) $this->grandTotal + $this->roundingAmount);
+    }
+
+    public function setRoundingDirection(string $direction): void
+    {
+        $this->roundingDirection = CashRoundingHelper::normalizeDirection($direction);
+        $this->syncPureCashAmountToEffectiveTotal();
+    }
+
+    public function setRoundingUnit(int $unit): void
+    {
+        $this->roundingUnit = CashRoundingHelper::normalizeUnit($unit);
+        $this->syncPureCashAmountToEffectiveTotal();
+    }
+
+    protected function syncPureCashAmountToEffectiveTotal(): void
+    {
+        if (! $this->isPureCash) {
+            return;
+        }
+
+        $effectiveTotal = $this->effectiveGrandTotal;
+        $this->amountCash = $effectiveTotal;
+        $this->paymentAmounts['cash'] = $effectiveTotal;
+        $this->distributePaymentAmounts();
     }
 
     public function getPaymentMethodsProperty()
@@ -162,7 +220,7 @@ class PaymentModal extends Component
 
         $carriedAmount = $currentPrimary
             ? $this->getMethodAmount($currentPrimary)
-            : max(0, (int) $this->grandTotal - (int) ($this->paymentAmounts['voucher'] ?? 0));
+            : max(0, $this->effectiveGrandTotal - (int) ($this->paymentAmounts['voucher'] ?? 0));
 
         if ($currentPrimary) {
             $this->clearMethodState($currentPrimary);
@@ -172,7 +230,7 @@ class PaymentModal extends Component
         $this->rebuildSelectedMethods($nonVoucher);
 
         if (count($nonVoucher) === 1) {
-            $carriedAmount = max(0, (int) $this->grandTotal - (int) ($this->paymentAmounts['voucher'] ?? 0));
+            $carriedAmount = max(0, $this->effectiveGrandTotal - (int) ($this->paymentAmounts['voucher'] ?? 0));
         }
 
         $this->setMethodAmount($method, $carriedAmount);
@@ -265,7 +323,7 @@ class PaymentModal extends Component
         $primary = $remaining[0] ?? 'cash';
         $this->rebuildSelectedMethods([$primary]);
 
-        $fullAmount = max(0, (int) $this->grandTotal - (int) ($this->paymentAmounts['voucher'] ?? 0));
+        $fullAmount = max(0, $this->effectiveGrandTotal - (int) ($this->paymentAmounts['voucher'] ?? 0));
         $this->setMethodAmount($primary, $fullAmount);
         $this->distributePaymentAmounts();
     }
@@ -346,7 +404,7 @@ class PaymentModal extends Component
                 $otherSum += $this->getMethodAmount($otherMethod);
             }
         }
-        $exact = max(0, (int) $this->grandTotal - $otherSum);
+        $exact = max(0, $this->effectiveGrandTotal - $otherSum);
         $this->setQuickAmount($method, $exact);
     }
 
@@ -389,7 +447,7 @@ class PaymentModal extends Component
             $otherMethods = array_values(array_filter($this->selectedPaymentMethods, fn($m) => $m !== $changedMethod));
             $otherMethod = $otherMethods[0];
             
-            $remaining = max(0, $this->grandTotal - $parsedValue);
+            $remaining = max(0, $this->effectiveGrandTotal - $parsedValue);
             
             $this->paymentAmounts[$otherMethod] = $remaining;
             if ($otherMethod === 'cash') $this->amountCash = $remaining;
@@ -460,11 +518,12 @@ class PaymentModal extends Component
             $totalPaid += intval($this->paymentAmounts[$method] ?? ($method === 'cash' ? $this->amountCash : ($method === 'debit' ? $this->amountDebit : ($method === 'credit' ? $this->amountCredit : 0))));
         }
 
+        $effectiveTotal = $this->effectiveGrandTotal;
         $hasCredit = in_array('credit', $this->selectedPaymentMethods);
 
         if (!$hasCredit) {
             if (in_array('cash', $this->selectedPaymentMethods)) {
-                if ($totalPaid < $this->grandTotal) {
+                if ($totalPaid < $effectiveTotal) {
                     Notification::make()
                         ->title('Jumlah Bayar Kurang')
                         ->body('Total pembayaran kurang dari total tagihan.')
@@ -473,10 +532,10 @@ class PaymentModal extends Component
                     return;
                 }
             } else {
-                if ($totalPaid != $this->grandTotal) {
+                if ($totalPaid != $effectiveTotal) {
                     Notification::make()
                         ->title('Jumlah Bayar Tidak Pas')
-                        ->body('Pembayaran non-tunai harus pas dengan total tagihan: ' . number_format($this->grandTotal, 0, ',', '.'))
+                        ->body('Pembayaran non-tunai harus pas dengan total tagihan: ' . number_format($effectiveTotal, 0, ',', '.'))
                         ->danger()
                         ->send();
                     return;
@@ -485,8 +544,8 @@ class PaymentModal extends Component
         } else {
             // Auto-fill or adjust credit amount with remaining balance if less than grand total
             $currentCredit = intval($this->paymentAmounts['credit'] ?? $this->amountCredit);
-            if ($totalPaid < $this->grandTotal) {
-                $deficit = $this->grandTotal - $totalPaid;
+            if ($totalPaid < $effectiveTotal) {
+                $deficit = $effectiveTotal - $totalPaid;
                 $newCredit = $currentCredit + $deficit;
                 $this->paymentAmounts['credit'] = $newCredit;
                 $this->amountCredit = $newCredit;
@@ -519,6 +578,9 @@ class PaymentModal extends Component
             'notes' => $this->notes,
             'customerPhone' => $this->customerPhone,
             'appliedVoucherId' => $this->appliedVoucher ? $this->appliedVoucher->id : null,
+            'roundingDirection' => $this->isPureCash ? $this->roundingDirection : 'none',
+            'roundingUnit' => $this->roundingUnit,
+            'roundingAmount' => $this->roundingAmount,
         ];
 
         $this->dispatch('execute-checkout', paymentData: $paymentData, sendWhatsApp: $sendWhatsApp);

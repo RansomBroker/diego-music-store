@@ -269,8 +269,9 @@
     <!-- Ringkasan Total -->
     @php
         $hasGlobalDiscount = (int) $sale->discount_amount > 0;
+        $hasPointDiscount = (int) ($sale->loyalty_discount_amount ?? 0) > 0;
         $hasDisplayedTax = $strukShowTax && (int) $sale->tax_amount > 0;
-        $totalSavings = $totalItemDiscount + (int) $sale->discount_amount;
+        $totalSavings = $totalItemDiscount + (int) $sale->discount_amount + (int) ($sale->loyalty_discount_amount ?? 0);
     @endphp
     <div class="section-strong">
         <div class="row">
@@ -283,10 +284,22 @@
                 <span class="nowrap">-Rp {{ number_format($sale->discount_amount, 0, ',', '.') }}</span>
             </div>
         @endif
+        @if ($hasPointDiscount)
+            <div class="row">
+                <span>Potongan Poin ({{ number_format((int) $sale->loyalty_points_redeemed, 0, ',', '.') }}):</span>
+                <span class="nowrap">-Rp {{ number_format((int) $sale->loyalty_discount_amount, 0, ',', '.') }}</span>
+            </div>
+        @endif
         @if ($hasDisplayedTax)
             <div class="row">
                 <span>PPN (11%):</span>
                 <span class="nowrap">Rp {{ number_format($sale->tax_amount, 0, ',', '.') }}</span>
+            </div>
+        @endif
+        @if ((int) ($sale->rounding_amount ?? 0) !== 0)
+            <div class="row">
+                <span>Pembulatan:</span>
+                <span class="nowrap">{{ \App\Helpers\CashRoundingHelper::formatSigned((int) $sale->rounding_amount) }}</span>
             </div>
         @endif
         <div class="total-row">
@@ -340,6 +353,35 @@
             <div class="row">
                 <span>Sales:</span>
                 <span class="text-right">{{ $sale->receipt_sales_rep_name }}</span>
+            </div>
+        @endif
+
+        @php
+            $loyaltyEarned = (int) ($sale->loyalty_points_earned ?? 0);
+            $loyaltyRedeemed = (int) ($sale->loyalty_points_redeemed ?? 0);
+            $hasLoyaltyInfo = $loyaltyEarned > 0 || $loyaltyRedeemed > 0 || $sale->loyalty_points_balance_after !== null;
+            $loyaltyBalanceAfter = $sale->loyalty_points_balance_after !== null
+                ? (int) $sale->loyalty_points_balance_after
+                : ($sale->customer?->loyaltyPointsForBranch((int) $sale->branch_id) ?? 0);
+        @endphp
+        @if ($hasLoyaltyInfo)
+            <div style="margin-top: 3px; padding-top: 3px; border-top: 1px dashed #94a3b8;">
+                @if ($loyaltyRedeemed > 0)
+                    <div class="row">
+                        <span>Poin Ditukar:</span>
+                        <span class="nowrap">-{{ number_format($loyaltyRedeemed, 0, ',', '.') }} Poin</span>
+                    </div>
+                @endif
+                @if ($loyaltyEarned > 0)
+                    <div class="row">
+                        <span>Poin Didapat:</span>
+                        <span class="nowrap">+{{ number_format($loyaltyEarned, 0, ',', '.') }} Poin</span>
+                    </div>
+                @endif
+                <div class="row bold">
+                    <span>Total Poin:</span>
+                    <span class="nowrap">{{ number_format($loyaltyBalanceAfter, 0, ',', '.') }} Poin</span>
+                </div>
             </div>
         @endif
 

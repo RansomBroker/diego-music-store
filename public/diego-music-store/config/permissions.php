@@ -311,6 +311,14 @@ return [
                                 'fo.vouchers.delete' => 'Hapus',
                             ],
                         ],
+                        'fo_loyalty' => [
+                            'label' => 'Program Loyalti',
+                            'permissions' => [
+                                'fo.loyalty.view' => 'Tampil & Lihat Program Loyalti',
+                                'fo.loyalty.settings' => 'Ubah Pengaturan Program Loyalti',
+                                'fo.loyalty.manage' => 'Kelola Member & Penyesuaian Poin',
+                            ],
+                        ],
                     ],
                 ],
                 'fo_utility' => [
@@ -452,6 +460,14 @@ return [
                                 'bo.discount_events.create' => 'Tambah',
                                 'bo.discount_events.edit' => 'Ubah',
                                 'bo.discount_events.delete' => 'Hapus',
+                            ],
+                        ],
+                        'bo_loyalty' => [
+                            'label' => 'Program Loyalti',
+                            'permissions' => [
+                                'bo.loyalty.view' => 'Tampil & Lihat Program Loyalti',
+                                'bo.loyalty.settings' => 'Ubah Pengaturan Program Loyalti',
+                                'bo.loyalty.manage' => 'Kelola Member & Penyesuaian Poin',
                             ],
                         ],
                         'bo_receipt_settings' => [

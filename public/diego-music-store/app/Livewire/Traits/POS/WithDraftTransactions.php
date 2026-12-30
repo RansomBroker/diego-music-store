@@ -107,22 +107,31 @@ trait WithDraftTransactions
 
         $this->cart = $held->cart_data;
         $this->selectedCustomerId = $held->customer_id;
+        $branchId = $this->resolveHeldTransactionBranchId();
         $this->selectedCustomerName = $held->customer_name ?? 'Umum / Walk-in';
         if ($held->customer_id) {
-            $heldCust = Customer::find($held->customer_id);
+            $heldCust = Customer::with(['branchLoyalties' => fn ($q) => $q->where('branch_id', $branchId)])->find($held->customer_id);
             $this->customerPhone = $heldCust?->phone ?? '';
+            $membership = $heldCust?->loyaltyForBranch($branchId);
+            $this->isLoyaltyMember = $membership?->isCurrentlyActive() ?? false;
+            $this->customerLoyaltyIsExpired = $membership?->isExpired() ?? false;
+            $this->customerLoyaltyExpiresAt = $membership?->expires_at?->format('d/m/Y');
+            $this->customerPoints = $this->isLoyaltyMember ? max(0, (int) $membership->points_balance) : 0;
         } else {
             $this->customerPhone = '';
+            $this->isLoyaltyMember = false;
+            $this->customerLoyaltyIsExpired = false;
+            $this->customerLoyaltyExpiresAt = null;
+            $this->customerPoints = 0;
         }
-        $this->isLoyaltyMember = $held->is_loyalty;
-        $branchId = $this->resolveHeldTransactionBranchId();
         if ($held->pricing_tier_id) {
             $this->selectedPricingTierId = PricingTier::resolveIdForBranch((int) $held->pricing_tier_id, $branchId) ?? $held->pricing_tier_id;
         } else {
             $cartTiers = collect($this->cart ?? [])->pluck('pricing_tier_id')->filter()->unique();
             $this->selectedPricingTierId = $cartTiers->count() > 1 ? 'custom' : $this->getDefaultRetailPricingTierId();
         }
-        $this->usePoints = $held->use_points;
+        $this->redeemPoints = max(0, (int) ($held->redeem_points ?? 0));
+        $this->usePoints = $this->redeemPoints > 0 || (bool) $held->use_points;
         $this->discountValue = $held->discount_value;
         $this->discountType = $held->discount_type ?? 'percent';
 
@@ -235,6 +244,7 @@ trait WithDraftTransactions
             'tax_amount' => $this->taxAmount,
             'grand_total' => $this->grandTotal,
             'use_points' => $this->usePoints,
+            'redeem_points' => $this->effectiveRedeemPoints,
             'point_discount_amount' => $this->pointDiscountAmount,
         ]));
 
@@ -286,6 +296,7 @@ trait WithDraftTransactions
             $this->discountValue,
             $this->discountType,
             $this->usePoints,
+            $this->redeemPoints,
             $this->selectedPricingTierId,
         ]));
 
@@ -317,6 +328,7 @@ trait WithDraftTransactions
             'discount_type' => $this->discountType,
             'discount_value' => $this->discountValue,
             'use_points' => $this->usePoints,
+            'redeem_points' => (int) $this->redeemPoints,
             'is_loyalty' => $this->isLoyaltyMember,
             'pricing_tier_id' => is_numeric($this->selectedPricingTierId) ? (int) $this->selectedPricingTierId : null,
         ]);

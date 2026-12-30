@@ -33,7 +33,7 @@
     <div class="bg-slate-50 dark:bg-slate-900 p-5 rounded-2xl mb-6 border border-slate-100 dark:border-slate-800">
         <div class="text-center mb-4">
             <span class="text-xs text-slate-500 dark:text-slate-400 uppercase font-bold tracking-wider block mb-1">Total Tagihan</span>
-            <span class="text-3xl font-black text-primary dark:text-blue-400">{{ $censorPrices ? '****' : \App\Helpers\FormatHelper::rupiah($grandTotal) }}</span>
+            <span class="text-3xl font-black text-primary dark:text-blue-400">{{ $censorPrices ? '****' : \App\Helpers\FormatHelper::rupiah($this->effectiveGrandTotal) }}</span>
         </div>
         
         <div class="border-t border-slate-200/50 dark:border-slate-700/60 pt-3 space-y-2 text-xs">
@@ -54,7 +54,7 @@
 
             @if ($usePoints && $pointDiscountAmount > 0)
                 <div class="flex items-center justify-between text-green-600 dark:text-green-400 font-semibold">
-                    <span class="flex items-center gap-1"><i class="ph-bold ph-coins"></i> Potongan Poin</span>
+                    <span class="flex items-center gap-1"><i class="ph-bold ph-coins"></i> Potongan Poin @if ($redeemPoints > 0)({{ number_format($redeemPoints, 0, ',', '.') }} Poin)@endif</span>
                     <span>{{ $censorPrices ? '****' : '- ' . \App\Helpers\FormatHelper::rupiah($pointDiscountAmount) }}</span>
                 </div>
             @endif
@@ -63,6 +63,16 @@
                 <div class="flex items-center justify-between text-slate-500 dark:text-slate-400 font-medium">
                     <span>PPN (11%)</span>
                     <span>{{ $censorPrices ? '****' : \App\Helpers\FormatHelper::rupiah($taxAmount) }}</span>
+                </div>
+            @endif
+
+            @if ($this->isPureCash && $this->roundingAmount !== 0)
+                <div class="flex items-center justify-between font-semibold {{ $this->roundingAmount > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400' }}">
+                    <span class="flex items-center gap-1">
+                        <i class="ph-bold ph-arrows-vertical"></i>
+                        Pembulatan Cash ({{ \App\Helpers\CashRoundingHelper::directionLabel($roundingDirection) }})
+                    </span>
+                    <span>{{ $censorPrices ? '****' : \App\Helpers\CashRoundingHelper::formatSigned($this->roundingAmount) }}</span>
                 </div>
             @endif
         </div>
@@ -349,7 +359,7 @@
                                 $otherSumForCash += intval($paymentAmounts[$otherMethod] ?? ($otherMethod === 'debit' ? $amountDebit : ($otherMethod === 'credit' ? $amountCredit : 0)));
                             }
                         }
-                        $exactCashAmount = max(0, (int) $grandTotal - $otherSumForCash);
+                        $exactCashAmount = max(0, $this->effectiveGrandTotal - $otherSumForCash);
                     @endphp
                     <div class="relative">
                         <span class="absolute left-4 top-1/2 -translate-y-1/2 font-bold text-slate-400 dark:text-slate-500 text-sm z-10">Rp</span>
@@ -359,6 +369,38 @@
                             class="w-full pl-10 pr-4 py-2.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl outline-none font-bold text-base focus:ring-2 focus:ring-primary-light dark:focus:ring-blue-955 text-slate-800 dark:text-slate-100" 
                             placeholder="0" />
                     </div>
+                    @if ($this->isPureCash)
+                        <div class="mt-2.5 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/70 space-y-2" wire:key="cash-rounding-controls">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <span class="text-[11px] font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider">Pembulatan Cash</span>
+                                <span class="text-[11px] font-bold {{ $this->roundingAmount > 0 ? 'text-amber-600 dark:text-amber-400' : ($this->roundingAmount < 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400') }}">
+                                    {{ $this->roundingAmount === 0 ? 'Sudah bulat' : \App\Helpers\CashRoundingHelper::formatSigned($this->roundingAmount) }}
+                                </span>
+                            </div>
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <div class="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 overflow-hidden text-[11px] font-bold">
+                                    <button type="button" wire:click="setRoundingDirection('up')" class="px-2.5 py-1 cursor-pointer transition-colors {{ $roundingDirection === 'up' ? 'bg-primary text-white' : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800' }}">
+                                        Round Up
+                                    </button>
+                                    <button type="button" wire:click="setRoundingDirection('down')" class="px-2.5 py-1 border-l border-slate-200 dark:border-slate-700 cursor-pointer transition-colors {{ $roundingDirection === 'down' ? 'bg-primary text-white' : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800' }}">
+                                        Round Down
+                                    </button>
+                                    <button type="button" wire:click="setRoundingDirection('none')" class="px-2.5 py-1 border-l border-slate-200 dark:border-slate-700 cursor-pointer transition-colors {{ $roundingDirection === 'none' ? 'bg-slate-700 text-white' : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800' }}">
+                                        Off
+                                    </button>
+                                </div>
+                                @if ($roundingDirection !== 'none')
+                                    <div class="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 overflow-hidden text-[11px] font-bold">
+                                        @foreach (\App\Helpers\CashRoundingHelper::ALLOWED_UNITS as $unitOpt)
+                                            <button type="button" wire:click="setRoundingUnit({{ $unitOpt }})" class="px-2 py-1 {{ ! $loop->first ? 'border-l border-slate-200 dark:border-slate-700' : '' }} cursor-pointer transition-colors {{ (int) $roundingUnit === $unitOpt ? 'bg-amber-500 text-white' : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800' }}">
+                                                Rp {{ number_format($unitOpt, 0, ',', '.') }}
+                                            </button>
+                                        @endforeach
+                                    </div>
+                                @endif
+                            </div>
+                        </div>
+                    @endif
                     @if (! empty($quickAmounts))
                         <div class="flex flex-wrap gap-1.5 mt-2.5" wire:key="cash-quick-amounts">
                             <button
@@ -434,7 +476,7 @@
             $totalPaid += intval($paymentAmounts[$method] ?? ($method === 'cash' ? $amountCash : ($method === 'debit' ? $amountDebit : ($method === 'credit' ? $amountCredit : 0))));
         }
         
-        $change = max(0, $totalPaid - $grandTotal);
+        $change = max(0, $totalPaid - $this->effectiveGrandTotal);
     @endphp
 
     <!-- Voucher Input Section -->

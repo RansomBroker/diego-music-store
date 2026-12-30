@@ -13,22 +13,32 @@ use Illuminate\Validation\Rule;
 
 trait WithCustomerManagement
 {
-    public function selectCustomer($id, $name, $isLoyalty)
+    public function selectCustomer($id, $name, $isLoyalty = false)
     {
         $this->selectedCustomerId = $id;
         $this->selectedCustomerName = $name;
-        $this->isLoyaltyMember = $isLoyalty;
         $this->customerSearch = ''; // Clear search
         $this->discountValue = 0;
         $this->discountType = 'fixed';
         $this->usePoints = false;
+        $this->redeemPoints = 0;
 
-        // Automatically set pricing tier and sale category if registered for this customer
-        $customer = Customer::with('saleCategory')->find($id);
+        $branchId = $this->selectedBranchId ? (int) $this->selectedBranchId : null;
+
+        // Automatically set pricing tier, sale category, and branch-isolated loyalty state
+        $customer = Customer::with([
+            'saleCategory',
+            'branchLoyalties' => fn ($q) => $q->when($branchId, fn ($sub) => $sub->where('branch_id', $branchId)),
+        ])->find($id);
+
         if ($customer) {
-            $this->customerPoints = $customer->loyalty_points;
+            $membership = $customer->loyaltyForBranch($branchId);
+            $this->isLoyaltyMember = $membership?->isCurrentlyActive() ?? false;
+            $this->customerLoyaltyIsExpired = $membership?->isExpired() ?? false;
+            $this->customerLoyaltyExpiresAt = $membership?->expires_at?->format('d/m/Y');
+            $this->customerPoints = $this->isLoyaltyMember ? max(0, (int) $membership->points_balance) : 0;
             $this->customerPhone = $customer->phone ?? '';
-            $branchId = $this->selectedBranchId ? (int) $this->selectedBranchId : null;
+
             if ($customer->pricing_tier_id) {
                 $this->selectedPricingTierId = PricingTier::resolveIdForBranch((int) $customer->pricing_tier_id, $branchId)
                     ?? $this->getDefaultRetailPricingTierId();
@@ -43,10 +53,14 @@ trait WithCustomerManagement
                 $this->updatedSaleCategory();
             }
         } else {
+            $this->isLoyaltyMember = false;
+            $this->customerLoyaltyIsExpired = false;
+            $this->customerLoyaltyExpiresAt = null;
             $this->customerPoints = 0;
             $this->selectedPricingTierId = $this->getDefaultRetailPricingTierId();
         }
         $this->updatedSelectedPricingTierId($this->selectedPricingTierId);
+        $this->clearComputedCartTotals();
     }
 
     public function clearCustomer()
@@ -55,9 +69,12 @@ trait WithCustomerManagement
         $this->selectedCustomerName = 'Umum / Walk-in';
         $this->customerPhone = '';
         $this->isLoyaltyMember = false;
+        $this->customerLoyaltyIsExpired = false;
+        $this->customerLoyaltyExpiresAt = null;
         $this->discountValue = 0;
         $this->discountType = 'fixed';
         $this->customerPoints = 0;
+        $this->redeemPoints = 0;
         $this->usePoints = false;
 
         $this->selectedPricingTierId = $this->getDefaultRetailPricingTierId();
@@ -65,6 +82,7 @@ trait WithCustomerManagement
 
         $this->saleCategory = $this->getDefaultSaleCategoryName();
         $this->updatedSaleCategory();
+        $this->clearComputedCartTotals();
     }
 
     public function openCreateCustomerModal()
@@ -77,7 +95,7 @@ trait WithCustomerManagement
         
         $this->newCustomerPricingTierId = $this->getDefaultRetailPricingTierId();
         $this->newCustomerSaleCategoryId = $this->saleCategories->firstWhere('name', $this->saleCategory)?->id;
-        $this->newCustomerIsLoyaltyMember = true;
+        $this->newCustomerIsLoyaltyMember = false;
         $this->resetValidation();
         
         $this->showCreateCustomerModal = true;
@@ -127,7 +145,7 @@ trait WithCustomerManagement
             'address' => $this->newCustomerAddress,
             'pricing_tier_id' => $this->newCustomerPricingTierId,
             'sale_category_id' => $this->newCustomerSaleCategoryId,
-            'is_loyalty_member' => true,
+            'is_loyalty_member' => false,
             'loyalty_points' => 0,
         ]);
 
@@ -137,8 +155,9 @@ trait WithCustomerManagement
             ->success()
             ->send();
 
+        cache()->forget('pos_default_customers_branch_' . ($branchId ?? 0) . '_' . $this->customerLimit);
         cache()->forget('pos_default_customers_' . $this->customerLimit);
-        $this->selectCustomer($customer->id, $customer->name, $customer->is_loyalty_member);
+        $this->selectCustomer($customer->id, $customer->name, false);
         $this->showCreateCustomerModal = false;
     }
 }

@@ -46,6 +46,9 @@ class POS extends Component
     public $isLoyaltyMember = false;
     public $usePoints = false;
     public $customerPoints = 0;
+    public int $redeemPoints = 0;
+    public ?string $customerLoyaltyExpiresAt = null;
+    public bool $customerLoyaltyIsExpired = false;
     const POINT_VALUATION = 1000;
 
     // Create Customer Modal State
@@ -230,14 +233,26 @@ class POS extends Component
                         $this->selectedCustomerId = $sale->customer_id;
                         $this->selectedCustomerName = $sale->customer->name;
                         $this->customerPhone = $sale->customer->phone ?? '';
-                        $this->isLoyaltyMember = (bool)$sale->customer->is_loyalty_member;
-                        $this->customerPoints = (int)$sale->customer->loyalty_points;
+                        $membership = $sale->customer->loyaltyForBranch((int) $this->selectedBranchId);
+                        $this->isLoyaltyMember = $membership?->isCurrentlyActive() ?? false;
+                        $this->customerLoyaltyIsExpired = $membership?->isExpired() ?? false;
+                        $this->customerLoyaltyExpiresAt = $membership?->expires_at?->format('d/m/Y');
+                        $basePoints = $membership ? (int) $membership->points_balance : 0;
+                        $this->customerPoints = $this->isLoyaltyMember
+                            ? max(0, $basePoints + (int) $sale->loyalty_points_redeemed - (int) $sale->loyalty_points_earned)
+                            : 0;
+                        $this->redeemPoints = (int) $sale->loyalty_points_redeemed;
+                        $this->usePoints = $this->redeemPoints > 0;
                     } else {
                         $this->selectedCustomerId = null;
                         $this->selectedCustomerName = 'Umum / Walk-in';
                         $this->customerPhone = '';
                         $this->isLoyaltyMember = false;
+                        $this->customerLoyaltyIsExpired = false;
+                        $this->customerLoyaltyExpiresAt = null;
                         $this->customerPoints = 0;
+                        $this->redeemPoints = 0;
+                        $this->usePoints = false;
                     }
                     
                     $this->selectedSalesRepId = $sale->sales_rep_id;
@@ -396,15 +411,22 @@ class POS extends Component
             $this->selectedCustomerId = $so->customer_id;
             $this->selectedCustomerName = $so->customer->name;
             $this->customerPhone = $so->customer->phone ?? ($so->customer_phone ?? '');
-            $this->isLoyaltyMember = (bool) $so->customer->is_loyalty_member;
-            $this->customerPoints = (int) $so->customer->loyalty_points;
+            $membership = $so->customer->loyaltyForBranch((int) $this->selectedBranchId);
+            $this->isLoyaltyMember = $membership?->isCurrentlyActive() ?? false;
+            $this->customerLoyaltyIsExpired = $membership?->isExpired() ?? false;
+            $this->customerLoyaltyExpiresAt = $membership?->expires_at?->format('d/m/Y');
+            $this->customerPoints = $this->isLoyaltyMember ? (int) $membership->points_balance : 0;
         } else {
             $this->selectedCustomerId = null;
             $this->selectedCustomerName = filled($so->customer_name) ? $so->customer_name : 'Umum / Walk-in';
             $this->customerPhone = $so->customer_phone ?? '';
             $this->isLoyaltyMember = false;
+            $this->customerLoyaltyIsExpired = false;
+            $this->customerLoyaltyExpiresAt = null;
             $this->customerPoints = 0;
         }
+        $this->redeemPoints = 0;
+        $this->usePoints = false;
 
         $this->notes = "Ref Service: {$so->ticket_code} — {$so->device_name}";
         $this->cart = [];
@@ -515,8 +537,11 @@ class POS extends Component
             $this->selectedCustomerId = $sq->customer_id;
             $this->selectedCustomerName = $sq->customer->name;
             $this->customerPhone = $sq->customer->phone ?? '';
-            $this->isLoyaltyMember = (bool) $sq->customer->is_loyalty_member;
-            $this->customerPoints = (int) $sq->customer->loyalty_points;
+            $membership = $sq->customer->loyaltyForBranch((int) $this->selectedBranchId);
+            $this->isLoyaltyMember = $membership?->isCurrentlyActive() ?? false;
+            $this->customerLoyaltyIsExpired = $membership?->isExpired() ?? false;
+            $this->customerLoyaltyExpiresAt = $membership?->expires_at?->format('d/m/Y');
+            $this->customerPoints = $this->isLoyaltyMember ? (int) $membership->points_balance : 0;
             $this->sourceProspectName = '';
         } else {
             $prospect = trim((string) ($sq->customer_name ?? ''));
@@ -524,9 +549,13 @@ class POS extends Component
             $this->selectedCustomerName = $prospect !== '' ? $prospect : 'Umum / Walk-in';
             $this->customerPhone = '';
             $this->isLoyaltyMember = false;
+            $this->customerLoyaltyIsExpired = false;
+            $this->customerLoyaltyExpiresAt = null;
             $this->customerPoints = 0;
             $this->sourceProspectName = $prospect;
         }
+        $this->redeemPoints = 0;
+        $this->usePoints = false;
 
         $this->discountType = ($sq->discount_type === 'percent') ? 'percent' : 'fixed';
         $this->discountValue = $sq->discount_value ?? 0;
@@ -840,9 +869,14 @@ class POS extends Component
     // Get matching customers for live search dropdown
     public function getCustomersProperty()
     {
+        $branchId = $this->selectedBranchId ? (int) $this->selectedBranchId : null;
+
         if (empty($this->customerSearch)) {
-            return cache()->remember('pos_default_customers_' . $this->customerLimit, 300, function () {
+            $cacheKey = 'pos_default_customers_branch_' . ($branchId ?? 0) . '_' . $this->customerLimit;
+
+            return cache()->remember($cacheKey, 120, function () use ($branchId) {
                 return Customer::select(['id', 'name', 'phone', 'is_loyalty_member'])
+                    ->with(['branchLoyalties' => fn ($q) => $q->when($branchId, fn ($sub) => $sub->where('branch_id', $branchId))])
                     ->orderBy('name')
                     ->limit($this->customerLimit)
                     ->get();
@@ -851,6 +885,7 @@ class POS extends Component
 
         $search = '%' . trim($this->customerSearch) . '%';
         return Customer::select(['id', 'name', 'phone', 'is_loyalty_member'])
+            ->with(['branchLoyalties' => fn ($q) => $q->when($branchId, fn ($sub) => $sub->where('branch_id', $branchId))])
             ->where(function ($q) use ($search) {
                 $q->where('name', 'like', $search)
                   ->orWhere('phone', 'like', $search);

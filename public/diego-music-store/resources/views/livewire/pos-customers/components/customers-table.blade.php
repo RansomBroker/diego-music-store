@@ -86,15 +86,42 @@
                             <span class="text-slate-350 dark:text-slate-600 text-xs">—</span>
                         @endif
                     </x-pos.table.td>
+                    @php
+                        $branchLoyalty = $customer->loyaltyForBranch(isset($activeBranchId) ? (int) $activeBranchId : \App\Helpers\BranchHelper::getActiveBranchId());
+                        $branchLoyaltyStatus = $branchLoyalty?->statusLabel() ?? 'Umum';
+                        $branchLoyaltyPoints = $branchLoyalty ? max(0, (int) $branchLoyalty->points_balance) : 0;
+                    @endphp
                     <!-- Poin -->
                     <x-pos.table.td class="whitespace-nowrap font-semibold text-slate-900 dark:text-slate-200">
-                        {{ number_format($customer->loyalty_points) }}
+                        {{ number_format($branchLoyaltyPoints) }}
                     </x-pos.table.td>
-                    <!-- Member Badge -->
+                    <!-- Member Badge + Quick Toggle -->
                     <x-pos.table.td class="whitespace-nowrap">
-                        @if ($customer->is_loyalty_member)
+                        @php
+                            $canToggleMember = \App\Helpers\PermissionHelper::can(auth()->user(), ['fo.customers.edit', 'fo.loyalty.manage', 'bo.loyalty.manage']);
+                        @endphp
+                        @if ($canToggleMember)
+                            <button
+                                type="button"
+                                wire:click="toggleLoyaltyMember({{ $customer->id }})"
+                                title="{{ $branchLoyaltyStatus === 'Aktif' ? 'Klik untuk nonaktifkan Member di cabang ini' : 'Klik untuk tandai sebagai Member di cabang ini' }}"
+                                class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold border transition-colors {{ $branchLoyaltyStatus === 'Aktif' ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-755 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900/40 hover:bg-emerald-100' : ($branchLoyaltyStatus === 'Kadaluarsa' ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 border-rose-200 dark:border-rose-900/40 hover:bg-rose-100' : 'bg-slate-100 dark:bg-slate-800 text-slate-650 dark:text-slate-400 border-slate-200 dark:border-slate-700/60 hover:bg-amber-50 hover:text-amber-700 hover:border-amber-200') }}"
+                            >
+                                @if ($branchLoyaltyStatus === 'Aktif')
+                                    <i class="ph-fill ph-star text-[10px]"></i> Member
+                                @elseif ($branchLoyaltyStatus === 'Kadaluarsa')
+                                    Expired
+                                @else
+                                    Umum
+                                @endif
+                            </button>
+                        @elseif ($branchLoyaltyStatus === 'Aktif')
                             <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-755 dark:text-emerald-400 border border-emerald-100 dark:border-emerald-900/40">
                                 <i class="ph-fill ph-star text-[10px]"></i> Member
+                            </span>
+                        @elseif ($branchLoyaltyStatus === 'Kadaluarsa')
+                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-900/40">
+                                Expired
                             </span>
                         @else
                             <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-650 dark:text-slate-400 border border-slate-200 dark:border-slate-700/60">

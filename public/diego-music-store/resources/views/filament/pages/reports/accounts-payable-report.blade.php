@@ -15,7 +15,7 @@
             <div class="text-xl font-extrabold  text-gray-900 dark:text-white mt-1">
                 {{ number_format($data['total_invoices'], 0, ',', '.') }} Faktur
             </div>
-            <span class="text-xs text-gray-400">Total Supplier: {{ count($data['suppliers']) }} Supplier</span>
+            <span class="text-xs text-gray-400">Total Pihak: {{ count($data['suppliers']) }}</span>
         </div>
 
         <div class="p-4 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl shadow-sm">
@@ -62,7 +62,7 @@
 
         <x-slot name="headerEnd">
             <span class="text-xs  text-gray-500 dark:text-gray-400">
-                Per Tanggal: <strong>{{ \Illuminate\Support\Carbon::parse($data['as_of_date'])->format('d/m/Y') }}</strong> &bull; Cabang: <strong>{{ $data['branch_name'] }}</strong>
+                Per Tanggal: <strong>{{ \Illuminate\Support\Carbon::parse($data['as_of_date'])->format('d/m/Y') }}</strong> &bull; Cabang: <strong>{{ $data['branch_name'] }}</strong> &bull; Tipe: <strong>{{ $data['entity_type_label'] ?? 'Semua (Supplier & Vendor)' }}</strong>
             </span>
         </x-slot>
 
@@ -83,7 +83,14 @@
                     <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
                         @forelse($data['suppliers'] as $sup)
                             <tr class="hover:bg-gray-50/80 dark:hover:bg-white/5 text-gray-700 dark:text-gray-300">
-                                <td class="py-2.5 px-4 font-extrabold text-xs text-gray-900 dark:text-white whitespace-nowrap">{{ $sup['supplier_name'] }}</td>
+                                <td class="py-2.5 px-4 font-extrabold text-xs text-gray-900 dark:text-white whitespace-nowrap">
+                                    <div class="flex items-center gap-1.5">
+                                        <span>{{ $sup['supplier_name'] }}</span>
+                                        <x-filament::badge :color="($sup['supplier_status'] ?? 'SUPPLIER') === 'VENDOR' ? 'warning' : 'info'" size="sm">
+                                            {{ ($sup['supplier_status'] ?? 'SUPPLIER') === 'VENDOR' ? 'Vendor' : 'Supplier' }}
+                                        </x-filament::badge>
+                                    </div>
+                                </td>
                                 <td class="py-2.5 px-4  text-xs text-gray-500 whitespace-nowrap">{{ $sup['supplier_phone'] }}</td>
                                 <td class="py-2.5 px-4 text-center  font-bold whitespace-nowrap">{{ number_format($sup['count_invoices'], 0, ',', '.') }} Faktur</td>
                                 <td class="py-2.5 px-4 text-right  text-xs whitespace-nowrap"><x-financial-amount :amount="$sup['grand_total']" /></td>
@@ -114,7 +121,14 @@
                     <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
                         @forelse($data['suppliers'] as $sup)
                             <tr class="hover:bg-gray-50/80 dark:hover:bg-white/5 text-gray-700 dark:text-gray-300">
-                                <td class="py-2.5 px-4 font-extrabold text-xs text-gray-900 dark:text-white whitespace-nowrap">{{ $sup['supplier_name'] }}</td>
+                                <td class="py-2.5 px-4 font-extrabold text-xs text-gray-900 dark:text-white whitespace-nowrap">
+                                    <div class="flex items-center gap-1.5">
+                                        <span>{{ $sup['supplier_name'] }}</span>
+                                        <x-filament::badge :color="($sup['supplier_status'] ?? 'SUPPLIER') === 'VENDOR' ? 'warning' : 'info'" size="sm">
+                                            {{ ($sup['supplier_status'] ?? 'SUPPLIER') === 'VENDOR' ? 'Vendor' : 'Supplier' }}
+                                        </x-filament::badge>
+                                    </div>
+                                </td>
                                 <td class="py-2.5 px-4 text-right  text-xs whitespace-nowrap">{{ $sup['current'] > 0 ? \App\Helpers\FinancialReportHelper::formatRupiah($sup['current']) : '-' }}</td>
                                 <td class="py-2.5 px-4 text-right  text-xs whitespace-nowrap">{{ $sup['aging_1_30'] > 0 ? \App\Helpers\FinancialReportHelper::formatRupiah($sup['aging_1_30']) : '-' }}</td>
                                 <td class="py-2.5 px-4 text-right  text-xs whitespace-nowrap">{{ $sup['aging_31_60'] > 0 ? \App\Helpers\FinancialReportHelper::formatRupiah($sup['aging_31_60']) : '-' }}</td>
@@ -156,10 +170,15 @@
                                     {{ \Illuminate\Support\Carbon::parse($inv['date'])->format('d/m/Y') }}
                                 </td>
                                 <td class="py-2.5 px-4  text-xs text-gray-500 whitespace-nowrap">
-                                    {{ \Illuminate\Support\Carbon::parse($inv['due_date'])->format('d/m/Y') }}
+                                    {{ $inv['due_date'] !== '-' ? \Illuminate\Support\Carbon::parse($inv['due_date'])->format('d/m/Y') : '-' }}
                                 </td>
                                 <td class="py-2.5 px-4 text-xs font-semibold text-gray-900 dark:text-white whitespace-nowrap">
-                                    {{ $inv['supplier_name'] }}
+                                    <div class="flex items-center gap-1.5">
+                                        <span>{{ $inv['supplier_name'] }}</span>
+                                        <x-filament::badge :color="($inv['supplier_status'] ?? 'SUPPLIER') === 'VENDOR' ? 'warning' : 'info'" size="sm">
+                                            {{ ($inv['supplier_status'] ?? 'SUPPLIER') === 'VENDOR' ? 'Vendor' : 'Supplier' }}
+                                        </x-filament::badge>
+                                    </div>
                                 </td>
                                 <td class="py-2.5 px-4 text-xs text-center whitespace-nowrap">
                                     <x-filament::badge :color="$inv['is_overdue'] ? 'danger' : 'success'" class="whitespace-nowrap inline-flex">

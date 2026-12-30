@@ -21,6 +21,7 @@ class PosHeldTransaction extends Model
         'discount_type',
         'discount_value',
         'use_points',
+        'redeem_points',
         'is_loyalty',
         'pricing_tier_id'
     ];
@@ -28,6 +29,7 @@ class PosHeldTransaction extends Model
     protected $casts = [
         'cart_data' => 'array',
         'use_points' => 'boolean',
+        'redeem_points' => 'integer',
         'is_loyalty' => 'boolean',
         'discount_amount' => 'integer',
         'discount_value' => 'integer'

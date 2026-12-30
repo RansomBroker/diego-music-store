@@ -55,17 +55,8 @@ class CustomerForm
                     ])
                     ->columnSpan(1),
 
-                Section::make('Program Loyalty')
+                Section::make('Pengaturan Penjualan')
                     ->schema([
-                        Toggle::make('is_loyalty_member')
-                            ->label('Loyalty Member')
-                            ->default(false),
-
-                        TextInput::make('loyalty_points')
-                            ->numeric()
-                            ->default(0)
-                            ->label('Poin Belanja'),
-
                         Select::make('pricing_tier_id')
                             ->options(function (): array {
                                 $branchId = null;

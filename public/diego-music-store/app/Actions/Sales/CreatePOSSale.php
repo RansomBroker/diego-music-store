@@ -3,6 +3,9 @@
 namespace App\Actions\Sales;
 
 use App\Actions\Inventory\ConsumeFifoLayers;
+use App\Actions\Loyalty\ApplySaleLoyaltyPoints;
+use App\Actions\Loyalty\ValidateAndPrepareRedemption;
+use App\Helpers\CashRoundingHelper;
 use App\Models\Account;
 use App\Models\CashSession;
 use App\Models\Customer;
@@ -142,6 +145,13 @@ class CreatePOSSale
             }
 
             $isOperationalOnly = $operationalCount > 0 && $operationalCount === count($processedItems);
+            $requestedRedeemPoints = intval($data['loyalty_points_redeemed'] ?? 0);
+            $loyaltyPointsRedeemed = 0;
+            $loyaltyDiscountAmount = 0;
+            $roundingAmount = 0;
+            $preRoundingGrandTotal = 0;
+            $paymentsPayload = is_array($data['payments'] ?? null) ? $data['payments'] : [];
+
             if ($isOperationalOnly) {
                 $discountAmount = 0;
                 $taxAmount = 0;
@@ -149,8 +159,32 @@ class CreatePOSSale
                 $grandTotal = 0;
                 $paymentMethod = 'Operasional';
             } else {
-                $grandTotal = max(0, $subtotal - $discountAmount + $taxAmount);
-                if ($subtotal > 0 && $grandTotal <= 0) {
+                if ($requestedRedeemPoints > 0) {
+                    $redemption = app(ValidateAndPrepareRedemption::class)->execute(
+                        branchId: $branchId,
+                        customerId: $customerId ? (int) $customerId : null,
+                        requestedPoints: $requestedRedeemPoints,
+                        subtotalAfterRegularDiscount: max(0, $subtotal - $discountAmount),
+                    );
+                    $loyaltyPointsRedeemed = (int) $redemption['points_redeemed'];
+                    $loyaltyDiscountAmount = (int) $redemption['discount_amount'];
+                }
+
+                $preRoundingGrandTotal = max(0, $subtotal - $discountAmount - $loyaltyDiscountAmount + $taxAmount);
+
+                if (CashRoundingHelper::isPureCashPaymentsPayload($paymentsPayload, (string) $paymentMethod)) {
+                    if (array_key_exists('rounding_direction', $data)) {
+                        $roundingDirection = CashRoundingHelper::normalizeDirection($data['rounding_direction']);
+                        $roundingUnit = CashRoundingHelper::normalizeUnit(isset($data['rounding_unit']) ? (int) $data['rounding_unit'] : CashRoundingHelper::DEFAULT_UNIT);
+                        $roundingAmount = CashRoundingHelper::calculate($preRoundingGrandTotal, $roundingDirection, $roundingUnit);
+                    } elseif (array_key_exists('rounding_amount', $data)) {
+                        $rawRounding = intval($data['rounding_amount']);
+                        $roundingAmount = ($preRoundingGrandTotal + $rawRounding) < 0 ? -$preRoundingGrandTotal : $rawRounding;
+                    }
+                }
+
+                $grandTotal = max(0, $preRoundingGrandTotal + $roundingAmount);
+                if ($subtotal > 0 && ($subtotal - $discountAmount) <= 0) {
                     $hasFullDiscount = true;
                 }
             }
@@ -228,7 +262,10 @@ class CreatePOSSale
                 'invoice_date' => $data['invoice_date'] ?? now()->toDateString(),
                 'subtotal' => $subtotal,
                 'discount_amount' => $discountAmount,
+                'loyalty_points_redeemed' => $loyaltyPointsRedeemed,
+                'loyalty_discount_amount' => $loyaltyDiscountAmount,
                 'tax_amount' => $taxAmount,
+                'rounding_amount' => $roundingAmount,
                 'grand_total' => $grandTotal,
                 'paid_amount' => $isOperationalOnly ? 0 : intval($data['paid_amount'] ?? $defaultPaid),
                 'change_amount' => $isOperationalOnly ? 0 : max(0, intval($data['change_amount'] ?? 0)),
@@ -249,6 +286,10 @@ class CreatePOSSale
                     ? 'operational_checkout'
                     : ($hasFullDiscount ? 'full_discount_checkout' : 'manual_discount_checkout');
                 app(\App\Actions\PosOtp\VerifyPosCheckoutOtp::class)->logUsage($verifiedOtp, $otpAction, $sale, Auth::user());
+            }
+
+            if (! $isOperationalOnly) {
+                app(ApplySaleLoyaltyPoints::class)->execute($sale, $loyaltyPointsRedeemed, $loyaltyDiscountAmount);
             }
 
             if ($saleQuotation) {
@@ -427,9 +468,40 @@ class CreatePOSSale
                         ]);
                     }
 
-                    // 5b. Credit: Sales Revenue & Output VAT (PPN Keluaran)
+                    // 5b. Debit: Sales Discount (Loyalty) & Round Down Expense; Credit: Sales Revenue, Output VAT & Round Up Income
+                    if ($loyaltyDiscountAmount > 0) {
+                        $salesDiscountAccId = $resolveAccount('411301001', 'POTONGAN PENJUALAN', 'Revenue');
+                        JournalItem::create([
+                            'journal_entry_id' => $journalEntry->id,
+                            'account_id' => $salesDiscountAccId,
+                            'debit' => $loyaltyDiscountAmount,
+                            'credit' => 0,
+                            'notes' => "Potongan Penjualan (Tukar {$loyaltyPointsRedeemed} Poin Loyalti) - {$invoiceNumber}",
+                        ]);
+                    }
+
+                    if ($roundingAmount < 0) {
+                        $roundingExpenseAccId = $resolveAccount('631101005', 'Selisih Pembayaran', 'Expense');
+                        JournalItem::create([
+                            'journal_entry_id' => $journalEntry->id,
+                            'account_id' => $roundingExpenseAccId,
+                            'debit' => abs($roundingAmount),
+                            'credit' => 0,
+                            'notes' => "Pembulatan Cash (Round Down) - {$invoiceNumber}",
+                        ]);
+                    } elseif ($roundingAmount > 0) {
+                        $roundingIncomeAccId = $resolveAccount('631101002', 'PENDAPATAN LAIN LAIN', 'Revenue');
+                        JournalItem::create([
+                            'journal_entry_id' => $journalEntry->id,
+                            'account_id' => $roundingIncomeAccId,
+                            'debit' => 0,
+                            'credit' => $roundingAmount,
+                            'notes' => "Pembulatan Cash (Round Up) - {$invoiceNumber}",
+                        ]);
+                    }
+
                     $salesAccId = $resolveAccount('411101001', 'PENJUALAN', 'Revenue');
-                    $netSales = max(0, $grandTotal - $taxAmount);
+                    $netSales = max(0, $preRoundingGrandTotal - $taxAmount) + $loyaltyDiscountAmount;
 
                     if ($netSales > 0) {
                         JournalItem::create([

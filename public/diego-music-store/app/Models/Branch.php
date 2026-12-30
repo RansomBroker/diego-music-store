@@ -61,6 +61,8 @@ class Branch extends Model
         'is_whatsapp_enabled',
         'is_active',
         'monthly_off_days_quota',
+        'cash_rounding_direction',
+        'cash_rounding_unit',
         'inventory_account_id',
         'interbranch_receivable_account_id',
         'interbranch_payable_account_id',
@@ -74,6 +76,7 @@ class Branch extends Model
         'is_whatsapp_enabled' => 'boolean',
         'is_active' => 'boolean',
         'monthly_off_days_quota' => 'integer',
+        'cash_rounding_unit' => 'integer',
     ];
 
     protected static function booted(): void
@@ -260,5 +263,21 @@ class Branch extends Model
     public function receiptSetting(): HasOne
     {
         return $this->hasOne(ReceiptSetting::class);
+    }
+
+    /**
+     * Get the loyalty program configuration for this branch.
+     */
+    public function loyaltySetting(): HasOne
+    {
+        return $this->hasOne(LoyaltySetting::class);
+    }
+
+    /**
+     * Get customer loyalty memberships belonging to this branch.
+     */
+    public function customerLoyalties(): HasMany
+    {
+        return $this->hasMany(CustomerBranchLoyalty::class);
     }
 }

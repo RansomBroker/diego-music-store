@@ -50,6 +50,7 @@ class PosCustomers extends Component
     public ?int   $sale_category_id  = null;
     public bool   $is_loyalty_member = false;
     public int    $loyalty_points    = 0;
+    public ?string $loyalty_expires_at = null;
 
     // ── State Konfirmasi Hapus ───────────────────────────────────────────
     public bool $showDeleteModal = false;
@@ -107,8 +108,12 @@ class PosCustomers extends Component
     {
         abort_unless(PermissionHelper::can(auth()->user(), 'fo.customers.create'), 403);
         $this->reset(['name','phone','email','address','date_of_birth',
-                       'customer_label_id','pricing_tier_id','sale_category_id','is_loyalty_member','loyalty_points',
+                       'customer_label_id','pricing_tier_id','sale_category_id','is_loyalty_member','loyalty_points','loyalty_expires_at',
                        'editingId','isEditing']);
+        $activeBranchId = BranchHelper::getActiveBranchId();
+        $this->loyalty_expires_at = $activeBranchId
+            ? \App\Models\LoyaltySetting::forBranch((int) $activeBranchId)->resolveDefaultExpiresAt()?->toDateString()
+            : null;
         $this->showModal = true;
     }
 
@@ -129,8 +134,10 @@ class PosCustomers extends Component
         $activeBranchId = BranchHelper::getActiveBranchId();
         $this->pricing_tier_id    = PricingTier::resolveIdForBranch($customer->pricing_tier_id, $activeBranchId) ?? $customer->pricing_tier_id;
         $this->sale_category_id   = SaleCategory::resolveIdForBranch($customer->sale_category_id, $activeBranchId) ?? $customer->sale_category_id;
-        $this->is_loyalty_member  = (bool) $customer->is_loyalty_member;
-        $this->loyalty_points     = (int) $customer->loyalty_points;
+        $membership               = $customer->loyaltyForBranch($activeBranchId);
+        $this->is_loyalty_member  = $membership?->isCurrentlyActive() ?? false;
+        $this->loyalty_points     = $membership ? max(0, (int) $membership->points_balance) : 0;
+        $this->loyalty_expires_at = $membership?->expires_at?->format('Y-m-d');
 
         $this->showModal = true;
     }
@@ -150,25 +157,22 @@ class PosCustomers extends Component
                 'nullable',
                 \Illuminate\Validation\Rule::exists('sale_categories', 'id')->when($activeBranchId, fn ($r) => $r->where('branch_id', $activeBranchId)),
             ],
-            'loyalty_points'   => 'integer|min:0',
         ], [
             'name.required'   => 'Nama pelanggan wajib diisi.',
             'phone.unique'    => 'Nomor telepon sudah digunakan pelanggan lain.',
             'email.email'     => 'Format email tidak valid.',
-            'loyalty_points.min' => 'Poin tidak boleh negatif.',
         ]);
 
         $data = [
-            'name'              => $this->name,
-            'phone'             => $this->phone ?: null,
-            'email'             => $this->email ?: null,
-            'address'           => $this->address ?: null,
-            'date_of_birth'     => $this->date_of_birth ?: null,
-            'customer_label_id' => $this->customer_label_id,
-            'pricing_tier_id'   => $this->pricing_tier_id,
-            'sale_category_id'  => $this->sale_category_id ?: null,
-            'is_loyalty_member' => $this->is_loyalty_member,
-            'loyalty_points'    => $this->loyalty_points,
+            'branch_id'          => $activeBranchId,
+            'name'               => $this->name,
+            'phone'              => $this->phone ?: null,
+            'email'              => $this->email ?: null,
+            'address'            => $this->address ?: null,
+            'date_of_birth'      => $this->date_of_birth ?: null,
+            'customer_label_id'  => $this->customer_label_id,
+            'pricing_tier_id'    => $this->pricing_tier_id,
+            'sale_category_id'   => $this->sale_category_id ?: null,
         ];
 
         if ($this->isEditing) {
@@ -188,7 +192,30 @@ class PosCustomers extends Component
         }
 
         $this->showModal = false;
+        cache()->forget('pos_default_customers_branch_' . ($activeBranchId ?? 0) . '_20');
         $this->resetPage();
+    }
+
+    public function toggleLoyaltyMember(int $id): void
+    {
+        abort_unless(PermissionHelper::can(auth()->user(), ['fo.customers.edit', 'fo.loyalty.manage', 'bo.loyalty.manage']), 403);
+        $activeBranchId = BranchHelper::getActiveBranchId();
+        $customer = Customer::findOrFail($id);
+        $current = $customer->loyaltyForBranch($activeBranchId);
+        $willBeMember = ! ($current?->isCurrentlyActive() ?? false);
+
+        app(UpdateCustomer::class)->execute($customer, [
+            'branch_id' => $activeBranchId,
+            'is_loyalty_member' => $willBeMember,
+        ]);
+
+        cache()->forget('pos_default_customers_branch_' . ($activeBranchId ?? 0) . '_20');
+
+        $message = $willBeMember
+            ? "{$customer->name} berhasil ditandai sebagai Member aktif di cabang ini."
+            : "Status Member {$customer->name} di cabang ini dinonaktifkan.";
+        Notification::make()->title($willBeMember ? 'Member Diaktifkan' : 'Member Dinonaktifkan')->body($message)->success()->send();
+        $this->dispatch('toast', ['type' => 'success', 'message' => $message]);
     }
 
     // ── Konfirmasi Hapus ─────────────────────────────────────────────────
@@ -453,7 +480,14 @@ class PosCustomers extends Component
     // ── Render ───────────────────────────────────────────────────────────
     public function render()
     {
-        $customers = Customer::with(['label', 'pricingTier', 'saleCategory'])
+        $userBranchId = \App\Helpers\BranchHelper::getActiveBranchId();
+
+        $customers = Customer::with([
+                'label',
+                'pricingTier',
+                'saleCategory',
+                'branchLoyalties' => fn ($q) => $q->when($userBranchId, fn ($sub) => $sub->where('branch_id', (int) $userBranchId)),
+            ])
             ->when($this->search, fn ($q) =>
                 $q->where('name', 'like', "%{$this->search}%")
                   ->orWhere('phone', 'like', "%{$this->search}%")
@@ -463,7 +497,6 @@ class PosCustomers extends Component
             ->paginate($this->perPage > 0 ? $this->perPage : 1000);
 
         // Logo untuk sidebar
-        $userBranchId    = \App\Helpers\BranchHelper::getActiveBranchId();
         $branch          = $userBranchId ? \App\Models\Branch::find($userBranchId) : null;
         $selectedLogoUrl = ($branch && !empty($branch->logo_path))
             ? \Illuminate\Support\Facades\Storage::url($branch->logo_path)
@@ -471,6 +504,7 @@ class PosCustomers extends Component
 
         return view('livewire.pos-customers', [
             'customers'       => $customers,
+            'activeBranchId'  => $userBranchId,
             'labels'          => CustomerLabel::orderBy('name')->get(),
             'pricingTiers'    => PricingTier::forBranch($userBranchId)->orderBy('name')->get(),
             'saleCategories'  => SaleCategory::forBranch($userBranchId)->orderBy('name')->get(),

@@ -2,6 +2,7 @@
 
 namespace App\Actions\Sales;
 
+use App\Actions\Loyalty\AwardPendingSaleLoyaltyPoints;
 use App\Helpers\AccountHelper;
 use App\Models\Account;
 use App\Models\Customer;
@@ -123,6 +124,11 @@ class SettleCustomerReceivable
                 } catch (\Throwable $e) {
                     Log::warning('Could not decrement customer outstanding_debt: ' . $e->getMessage());
                 }
+            }
+
+            // Award loyalty points once a credit/piutang sale is fully settled
+            if ($isFullyPaid) {
+                app(AwardPendingSaleLoyaltyPoints::class)->execute($sale->fresh());
             }
 
             return [

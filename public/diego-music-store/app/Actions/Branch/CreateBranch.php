@@ -6,6 +6,7 @@ use App\Actions\OperationalType\ResolveOrCreateOperationalExpenseAccount;
 use App\Models\Account;
 use App\Models\Branch;
 use App\Models\DiscountEvent;
+use App\Models\LoyaltySetting;
 use App\Models\OperationalType;
 use App\Models\PricingTier;
 use App\Models\SaleCategory;
@@ -52,6 +53,14 @@ class CreateBranch
                 'manager_id'     => $data['manager_id'] ?? null,
                 'is_active'      => $data['is_active'] ?? true,
                 'monthly_off_days_quota' => $data['monthly_off_days_quota'] ?? 4,
+                'cash_rounding_direction' => \App\Helpers\CashRoundingHelper::normalizeDirection(
+                    $data['cash_rounding_direction'] ?? Branch::query()->orderBy('id')->value('cash_rounding_direction')
+                ),
+                'cash_rounding_unit' => \App\Helpers\CashRoundingHelper::normalizeUnit(
+                    isset($data['cash_rounding_unit'])
+                        ? (int) $data['cash_rounding_unit']
+                        : (int) (Branch::query()->orderBy('id')->value('cash_rounding_unit') ?? \App\Helpers\CashRoundingHelper::DEFAULT_UNIT)
+                ),
                 'inventory_account_id' => $data['inventory_account_id'] ?? null,
                 'interbranch_receivable_account_id' => $data['interbranch_receivable_account_id'] ?? null,
                 'interbranch_payable_account_id' => $data['interbranch_payable_account_id'] ?? null,
@@ -225,6 +234,30 @@ class CreateBranch
                 );
             }
             DiscountEvent::forgetBranchCache((int) $branch->id);
+
+            // 4e. Clone branch-isolated LoyaltySetting
+            $templateLoyaltyBranchId = Branch::query()
+                ->where('id', '!=', $branch->id)
+                ->whereHas('loyaltySetting')
+                ->orderBy('id')
+                ->value('id');
+
+            $templateLoyalty = $templateLoyaltyBranchId
+                ? LoyaltySetting::query()->where('branch_id', $templateLoyaltyBranchId)->first()
+                : null;
+
+            LoyaltySetting::firstOrCreate(
+                ['branch_id' => $branch->id],
+                [
+                    'is_enabled' => $templateLoyalty ? (bool) $templateLoyalty->is_enabled : true,
+                    'earn_spend_amount' => $templateLoyalty ? (int) $templateLoyalty->earn_spend_amount : LoyaltySetting::DEFAULT_EARN_SPEND_AMOUNT,
+                    'earn_points' => $templateLoyalty ? (int) $templateLoyalty->earn_points : LoyaltySetting::DEFAULT_EARN_POINTS,
+                    'point_value_rupiah' => $templateLoyalty ? (int) $templateLoyalty->point_value_rupiah : LoyaltySetting::DEFAULT_POINT_VALUE_RUPIAH,
+                    'min_spend_to_redeem' => $templateLoyalty ? (int) $templateLoyalty->min_spend_to_redeem : LoyaltySetting::DEFAULT_MIN_SPEND_TO_REDEEM,
+                    'default_membership_days' => $templateLoyalty ? $templateLoyalty->default_membership_days : LoyaltySetting::DEFAULT_MEMBERSHIP_DAYS,
+                ]
+            );
+            LoyaltySetting::forgetBranchCache((int) $branch->id);
 
             if (! empty($data['regenerate_skus_on_save'])) {
                 $skuRegenerationResult = app(RegenerateBranchProductSkus::class)->execute(

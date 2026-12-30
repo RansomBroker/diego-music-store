@@ -62,6 +62,12 @@ features:
       - laporan manajemen operasional
       - invoice operasional
       - diskon manual pos
+      - rounding
+      - pembulatan
+      - pembulatan cash
+      - round up
+      - round down
+      - cash rounding
     entry_points:
       - app/Livewire/POS.php
       - app/Livewire/PosReportsOperational.php
@@ -72,6 +78,7 @@ features:
       - app/Actions/SaleCategory/CreateSaleCategory.php
       - app/Actions/SaleCategory/UpdateSaleCategory.php
       - app/Helpers/PriceCensorHelper.php
+      - app/Helpers/CashRoundingHelper.php
       - app/Actions/Sales/CreatePOSSale.php
       - app/Actions/Sales/UpdatePOSSale.php
       - app/Actions/Sales/DeletePOSSale.php
@@ -212,6 +219,7 @@ features:
       - app/Models/PricingTier.php
       - app/Helpers/PricingTierHelper.php
       - app/Helpers/PriceCensorHelper.php
+      - app/Helpers/CashRoundingHelper.php
 
   - id: sales-b2b-receivables
     name: "Penjualan B2B, Invoice, Retur & Piutang"
@@ -613,6 +621,11 @@ features:
       - saldo pelanggan
       - poin
       - loyalty
+      - loyalti
+      - member
+      - tukar poin
+      - riwayat poin
+      - histori poin
       - voucher
       - promo
       - diskon
@@ -622,13 +635,26 @@ features:
       - app/Actions/Customer/UpdateCustomer.php
       - app/Actions/CustomerDeposit/CreateCustomerDeposit.php
       - app/Actions/CustomerDeposit/SettleCustomerDeposit.php
+      - app/Actions/Loyalty/UpdateLoyaltySetting.php
+      - app/Actions/Loyalty/ActivateCustomerLoyalty.php
+      - app/Actions/Loyalty/AdjustCustomerLoyaltyPoints.php
+      - app/Actions/Loyalty/ValidateAndPrepareRedemption.php
+      - app/Actions/Loyalty/ApplySaleLoyaltyPoints.php
+      - app/Actions/Loyalty/AwardPendingSaleLoyaltyPoints.php
+      - app/Actions/Loyalty/RevertSaleLoyaltyPoints.php
+      - app/Actions/Loyalty/ClawbackReturnLoyaltyPoints.php
       - app/Actions/Voucher/CreateVoucher.php
       - app/Livewire/PosCustomers.php
       - app/Livewire/PosCustomerDeposits.php
+      - app/Livewire/PosLoyaltyProgram.php
       - app/Livewire/PosVouchers.php
+      - app/Filament/Pages/Settings/LoyaltyProgramPage.php
       - app/Filament/Resources/Customers/
       - app/Filament/Resources/CustomerLabels/
       - app/Models/Customer.php
+      - app/Models/CustomerBranchLoyalty.php
+      - app/Models/LoyaltyPointTransaction.php
+      - app/Models/LoyaltySetting.php
       - app/Models/CustomerDeposit.php
       - app/Models/Voucher.php
 
@@ -698,6 +724,7 @@ features:
       - app/Helpers/OwnerDashboardHelper.php
       - app/Helpers/ReportHelper.php
       - app/Helpers/PriceCensorHelper.php
+      - app/Helpers/CashRoundingHelper.php
       - app/Livewire/FrontOfficeDashboard.php
       - app/Livewire/OwnerDashboardWidgets.php
       - app/Livewire/PosReports.php

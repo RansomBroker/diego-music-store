@@ -11,6 +11,7 @@ use App\Models\PosHeldTransaction;
 use App\Models\Voucher;
 use App\Actions\Sales\CreatePOSSale;
 use App\Actions\Sales\UpdatePOSSale;
+use App\Helpers\CashRoundingHelper;
 use App\Helpers\PermissionHelper;
 use Filament\Notifications\Notification;
 use Illuminate\Support\Facades\Auth;
@@ -167,10 +168,21 @@ trait WithPaymentHandling
         }
 
         $hasCredit = in_array('credit', $selectedPaymentMethods);
+        $isPureCash = ! $isOperationalOnly && CashRoundingHelper::isPureCashPayment($selectedPaymentMethods);
+        $roundingDirection = $isPureCash
+            ? CashRoundingHelper::normalizeDirection($paymentData['roundingDirection'] ?? CashRoundingHelper::DEFAULT_DIRECTION)
+            : 'none';
+        $roundingUnit = CashRoundingHelper::normalizeUnit(
+            isset($paymentData['roundingUnit']) ? (int) $paymentData['roundingUnit'] : CashRoundingHelper::DEFAULT_UNIT
+        );
+        $roundingAmount = $isPureCash
+            ? CashRoundingHelper::calculate((int) $this->grandTotal, $roundingDirection, $roundingUnit)
+            : 0;
+        $effectiveGrandTotal = max(0, (int) $this->grandTotal + $roundingAmount);
 
         if (! $isOperationalOnly && ! $hasCredit) {
             if (in_array('cash', $selectedPaymentMethods)) {
-                if ($totalPaid < $this->grandTotal) {
+                if ($totalPaid < $effectiveGrandTotal) {
                     Notification::make()
                         ->title('Jumlah Bayar Kurang')
                         ->body('Total pembayaran kurang dari total tagihan.')
@@ -179,10 +191,10 @@ trait WithPaymentHandling
                     return;
                 }
             } else {
-                if ($totalPaid != $this->grandTotal) {
+                if ($totalPaid != $effectiveGrandTotal) {
                     Notification::make()
                         ->title('Jumlah Bayar Tidak Pas')
-                        ->body('Pembayaran non-tunai harus pas dengan total tagihan: ' . number_format($this->grandTotal, 0, ',', '.'))
+                        ->body('Pembayaran non-tunai harus pas dengan total tagihan: ' . number_format($effectiveGrandTotal, 0, ',', '.'))
                         ->danger()
                         ->send();
                     return;
@@ -215,20 +227,17 @@ trait WithPaymentHandling
                 ];
             }
 
-            // Calculate points to deduct and points discount to apply
-            $pointsUsed = 0;
-            $pointDiscount = 0;
-            if ($this->usePoints && $this->selectedCustomerId && $this->customerPoints > 0) {
-                $pointDiscount = $this->pointDiscountAmount;
-                $pointsUsed = ceil($pointDiscount / self::POINT_VALUATION);
-            }
+            // Calculate points to redeem (actual deduction & ledger are handled atomically inside CreatePOSSale / UpdatePOSSale)
+            $pointsToRedeem = (! $isOperationalOnly && $this->effectiveRedeemPoints > 0)
+                ? (int) $this->effectiveRedeemPoints
+                : 0;
 
             // Compile payments data for split payment support
             $paymentsData = [];
             $change = 0;
             $cashPaid = in_array('cash', $selectedPaymentMethods) ? intval($paymentAmounts['cash'] ?? $amountCash) : 0;
             if ($cashPaid > 0) {
-                $change = max(0, $totalPaid - $this->grandTotal);
+                $change = max(0, $totalPaid - $effectiveGrandTotal);
                 $netCash = $cashPaid - $change;
                 if ($netCash > 0) {
                     $paymentsData[] = [
@@ -291,8 +300,12 @@ trait WithPaymentHandling
                     'payments' => $paymentsData,
                     'paid_amount' => $isOperationalOnly ? 0 : $totalPaid,
                     'change_amount' => $isOperationalOnly ? 0 : $change,
-                    'discount_amount' => $isOperationalOnly ? 0 : ($this->discountAmount + $pointDiscount),
+                    'discount_amount' => $isOperationalOnly ? 0 : $this->discountAmount,
+                    'loyalty_points_redeemed' => $pointsToRedeem,
                     'tax_amount' => $isOperationalOnly ? 0 : $this->taxAmount,
+                    'rounding_direction' => $isOperationalOnly ? 'none' : $roundingDirection,
+                    'rounding_unit' => $roundingUnit,
+                    'rounding_amount' => $isOperationalOnly ? 0 : $roundingAmount,
                     'items' => $itemsData,
                     'sale_category' => $this->saleCategory,
                     'pricing_tier_id' => $salePricingTierId,
@@ -314,8 +327,12 @@ trait WithPaymentHandling
                     'payments' => $paymentsData,
                     'paid_amount' => $isOperationalOnly ? 0 : $totalPaid,
                     'change_amount' => $isOperationalOnly ? 0 : $change,
-                    'discount_amount' => $isOperationalOnly ? 0 : ($this->discountAmount + $pointDiscount),
+                    'discount_amount' => $isOperationalOnly ? 0 : $this->discountAmount,
+                    'loyalty_points_redeemed' => $pointsToRedeem,
                     'tax_amount' => $isOperationalOnly ? 0 : $this->taxAmount,
+                    'rounding_direction' => $isOperationalOnly ? 'none' : $roundingDirection,
+                    'rounding_unit' => $roundingUnit,
+                    'rounding_amount' => $isOperationalOnly ? 0 : $roundingAmount,
                     'items' => $itemsData,
                     'sale_category' => $this->saleCategory,
                     'pricing_tier_id' => $salePricingTierId,
@@ -326,14 +343,6 @@ trait WithPaymentHandling
                     'operational_recipient' => $paymentData['operational_recipient'] ?? null,
                     'otp_code' => $verifiedOtpCode,
                 ]);
-            }
-
-            // Deduct points from database
-            if ($pointsUsed > 0) {
-                $customer = Customer::find($this->selectedCustomerId);
-                if ($customer) {
-                    $customer->decrement('loyalty_points', $pointsUsed);
-                }
             }
 
             // Increment used count for applied voucher
@@ -412,6 +421,7 @@ trait WithPaymentHandling
             $this->showPaymentModal = false;
             $this->amountPaid = 0;
             $this->usePoints = false;
+            $this->redeemPoints = 0;
             $this->syncCartStateToModal();
             
             // Refresh cached session sales total and notify wire:ignored header
@@ -516,6 +526,7 @@ trait WithPaymentHandling
         $this->enableTax = false;
         $this->taxPercent = 11;
         $this->usePoints = false;
+        $this->redeemPoints = 0;
         $this->updatePreviewInvoiceNumber();
 
         $this->currentDraftId = \Illuminate\Support\Str::uuid()->toString();

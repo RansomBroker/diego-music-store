@@ -179,8 +179,9 @@
     <!-- Totals + Payment + Sales -->
     @php
         $hasGlobalDiscountPdf = (int) $sale->discount_amount > 0;
+        $hasPointDiscountPdf = (int) ($sale->loyalty_discount_amount ?? 0) > 0;
         $hasDisplayedTaxPdf = $showTax && (int) $sale->tax_amount > 0;
-        $totalSavingsPdf = $totalItemDiscountPdf + (int) $sale->discount_amount;
+        $totalSavingsPdf = $totalItemDiscountPdf + (int) $sale->discount_amount + (int) ($sale->loyalty_discount_amount ?? 0);
         $paymentMethodLabel = collect($sale->getReceiptPaymentLines())
             ->pluck('name')
             ->filter()
@@ -201,10 +202,22 @@
                 <td class="text-right" style="color: #16a34a;">-Rp {{ number_format($sale->discount_amount, 0, ',', '.') }}</td>
             </tr>
         @endif
+        @if ($hasPointDiscountPdf)
+            <tr>
+                <td class="text-left" style="color: #16a34a;">Potongan Poin ({{ number_format((int) $sale->loyalty_points_redeemed, 0, ',', '.') }})</td>
+                <td class="text-right" style="color: #16a34a;">-Rp {{ number_format((int) $sale->loyalty_discount_amount, 0, ',', '.') }}</td>
+            </tr>
+        @endif
         @if ($hasDisplayedTaxPdf)
             <tr>
                 <td class="text-left" style="color: #64748b;">PPN (11%)</td>
                 <td class="text-right">+Rp {{ number_format($sale->tax_amount, 0, ',', '.') }}</td>
+            </tr>
+        @endif
+        @if ((int) ($sale->rounding_amount ?? 0) !== 0)
+            <tr>
+                <td class="text-left" style="color: #64748b;">Pembulatan</td>
+                <td class="text-right">{{ \App\Helpers\CashRoundingHelper::formatSigned((int) $sale->rounding_amount) }}</td>
             </tr>
         @endif
         <tr class="total-row">
@@ -244,6 +257,35 @@
             <tr>
                 <td class="text-left" style="color: #64748b;">Sales</td>
                 <td class="text-right">{{ $sale->receipt_sales_rep_name }}</td>
+            </tr>
+        @endif
+        @php
+            $loyaltyEarnedPdf = (int) ($sale->loyalty_points_earned ?? 0);
+            $loyaltyRedeemedPdf = (int) ($sale->loyalty_points_redeemed ?? 0);
+            $hasLoyaltyInfoPdf = $loyaltyEarnedPdf > 0 || $loyaltyRedeemedPdf > 0 || $sale->loyalty_points_balance_after !== null;
+            $loyaltyBalanceAfterPdf = $sale->loyalty_points_balance_after !== null
+                ? (int) $sale->loyalty_points_balance_after
+                : ($sale->customer?->loyaltyPointsForBranch((int) $sale->branch_id) ?? 0);
+        @endphp
+        @if ($hasLoyaltyInfoPdf)
+            <tr>
+                <td colspan="2" style="padding: 2px 0;"><div class="divider-dashed" style="margin: 0;"></div></td>
+            </tr>
+            @if ($loyaltyRedeemedPdf > 0)
+                <tr>
+                    <td class="text-left" style="color: #64748b;">Poin Ditukar</td>
+                    <td class="text-right">-{{ number_format($loyaltyRedeemedPdf, 0, ',', '.') }} Poin</td>
+                </tr>
+            @endif
+            @if ($loyaltyEarnedPdf > 0)
+                <tr>
+                    <td class="text-left" style="color: #64748b;">Poin Didapat</td>
+                    <td class="text-right">+{{ number_format($loyaltyEarnedPdf, 0, ',', '.') }} Poin</td>
+                </tr>
+            @endif
+            <tr>
+                <td class="text-left font-bold" style="color: #0f172a;">Total Poin</td>
+                <td class="text-right font-bold" style="color: #0f172a;">{{ number_format($loyaltyBalanceAfterPdf, 0, ',', '.') }} Poin</td>
             </tr>
         @endif
     </table>

@@ -49,6 +49,7 @@ class AccountsPayableReport extends Page implements HasForms
         $this->form->fill([
             'as_of_date'     => now()->format('Y-m-d'),
             'branch_id'      => \App\Helpers\BranchHelper::getActiveBranchId(),
+            'entity_type'    => 'all',
             'supplier_id'    => null,
             'overdue_filter' => 'all',
             'mode'           => 'detail_invoice',
@@ -102,10 +103,32 @@ class AccountsPayableReport extends Page implements HasForms
                                 ->searchable()
                                 ->live(),
 
+                            Select::make('entity_type')
+                                ->label('Tipe Pihak')
+                                ->options([
+                                    'all'      => 'Semua (Supplier & Vendor)',
+                                    'supplier' => 'Supplier',
+                                    'vendor'   => 'Vendor',
+                                ])
+                                ->default('all')
+                                ->selectablePlaceholder(false)
+                                ->live()
+                                ->afterStateUpdated(fn ($set) => $set('supplier_id', null)),
+
                             Select::make('supplier_id')
                                 ->label('Pilih Supplier / Vendor')
-                                ->options(Supplier::orderBy('name')->pluck('name', 'id'))
-                                ->placeholder('Semua Supplier')
+                                ->options(function ($get) {
+                                    $entityType = strtolower(trim((string) ($get('entity_type') ?? 'all')));
+
+                                    return Supplier::query()
+                                        ->when($entityType === 'vendor', fn ($q) => $q->whereRaw('UPPER(status) = ?', [Supplier::STATUS_VENDOR]))
+                                        ->when($entityType === 'supplier', fn ($q) => $q->where(function ($w) {
+                                            $w->whereNull('status')->orWhereRaw('UPPER(status) != ?', [Supplier::STATUS_VENDOR]);
+                                        }))
+                                        ->orderBy('name')
+                                        ->pluck('name', 'id');
+                                })
+                                ->placeholder('Semua Supplier / Vendor')
                                 ->searchable()
                                 ->live(),
 
@@ -144,6 +167,7 @@ class AccountsPayableReport extends Page implements HasForms
 
         $asOfDate      = $state['as_of_date'] ?? now()->format('Y-m-d');
         $branchId      = !empty($state['branch_id']) ? (int) $state['branch_id'] : null;
+        $entityType    = $state['entity_type'] ?? 'all';
         $supplierId    = !empty($state['supplier_id']) ? (int) $state['supplier_id'] : null;
         $overdueFilter = $state['overdue_filter'] ?? 'all';
         $mode          = $state['mode'] ?? 'detail_invoice';
@@ -155,7 +179,8 @@ class AccountsPayableReport extends Page implements HasForms
             $supplierId,
             $overdueFilter,
             $mode,
-            $search
+            $search,
+            $entityType
         );
     }
 
@@ -190,14 +215,16 @@ class AccountsPayableReport extends Page implements HasForms
             fputcsv($file, ['DIEGO MUSIC STORE - LAPORAN HUTANG USAHA (ACCOUNTS PAYABLE)']);
             fputcsv($file, ['Per Tanggal:', $data['as_of_date']]);
             fputcsv($file, ['Cabang:', $data['branch_name']]);
+            fputcsv($file, ['Tipe Pihak:', $data['entity_type_label'] ?? 'Semua (Supplier & Vendor)']);
             fputcsv($file, ['Supplier:', $data['supplier_name']]);
             fputcsv($file, []);
 
             if ($data['mode'] === 'summary_supplier') {
-                fputcsv($file, ['Supplier', 'Telepon', 'Jumlah Faktur', 'Total Pembelian (Rp)', 'Terbayar (Rp)', 'Sisa Hutang (Rp)']);
+                fputcsv($file, ['Supplier / Vendor', 'Tipe', 'Telepon', 'Jumlah Faktur', 'Total Pembelian (Rp)', 'Terbayar (Rp)', 'Sisa Hutang (Rp)']);
                 foreach ($data['suppliers'] as $sup) {
                     fputcsv($file, [
                         $sup['supplier_name'],
+                        ($sup['supplier_status'] ?? Supplier::STATUS_SUPPLIER) === Supplier::STATUS_VENDOR ? 'Vendor' : 'Supplier',
                         $sup['supplier_phone'],
                         $sup['count_invoices'],
                         $sup['grand_total'],
@@ -206,10 +233,11 @@ class AccountsPayableReport extends Page implements HasForms
                     ]);
                 }
             } elseif ($data['mode'] === 'aging') {
-                fputcsv($file, ['Supplier', 'Belum Jatuh Tempo (Rp)', '1 - 30 Hari (Rp)', '31 - 60 Hari (Rp)', '61 - 90 Hari (Rp)', '> 90 Hari (Rp)', 'Total Sisa Hutang (Rp)']);
+                fputcsv($file, ['Supplier / Vendor', 'Tipe', 'Belum Jatuh Tempo (Rp)', '1 - 30 Hari (Rp)', '31 - 60 Hari (Rp)', '61 - 90 Hari (Rp)', '> 90 Hari (Rp)', 'Total Sisa Hutang (Rp)']);
                 foreach ($data['suppliers'] as $sup) {
                     fputcsv($file, [
                         $sup['supplier_name'],
+                        ($sup['supplier_status'] ?? Supplier::STATUS_SUPPLIER) === Supplier::STATUS_VENDOR ? 'Vendor' : 'Supplier',
                         $sup['current'],
                         $sup['aging_1_30'],
                         $sup['aging_31_60'],
@@ -219,7 +247,7 @@ class AccountsPayableReport extends Page implements HasForms
                     ]);
                 }
             } else {
-                fputcsv($file, ['No. Faktur', 'No. Inv Supplier', 'Tanggal Pembelian', 'Jatuh Tempo', 'Supplier', 'Status Overdue', 'Terlambat (Hari)', 'Grand Total (Rp)', 'Terbayar (Rp)', 'Sisa Hutang (Rp)']);
+                fputcsv($file, ['No. Faktur', 'No. Inv Supplier', 'Tanggal Pembelian', 'Jatuh Tempo', 'Supplier / Vendor', 'Tipe', 'Status Overdue', 'Terlambat (Hari)', 'Grand Total (Rp)', 'Terbayar (Rp)', 'Sisa Hutang (Rp)']);
                 foreach ($data['invoices'] as $inv) {
                     fputcsv($file, [
                         $inv['transaction_no'],
@@ -227,6 +255,7 @@ class AccountsPayableReport extends Page implements HasForms
                         $inv['date'],
                         $inv['due_date'],
                         $inv['supplier_name'],
+                        ($inv['supplier_status'] ?? Supplier::STATUS_SUPPLIER) === Supplier::STATUS_VENDOR ? 'Vendor' : 'Supplier',
                         $inv['is_overdue'] ? 'JATUH TEMPO' : 'BELUM JATUH TEMPO',
                         $inv['overdue_days'],
                         $inv['grand_total'],

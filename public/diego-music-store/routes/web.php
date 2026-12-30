@@ -191,6 +191,9 @@ Route::middleware('auth.pos')->group(function () {
     Route::get('/pos/vouchers', App\Livewire\PosVouchers::class)
         ->middleware('feature.permission:fo.vouchers.view')
         ->name('pos.vouchers');
+    Route::get('/pos/loyalty', App\Livewire\PosLoyaltyProgram::class)
+        ->middleware('feature.permission:fo.loyalty.view')
+        ->name('pos.loyalty');
 
     // Utility & Pengaturan Toko
     Route::get('/pos/privileges', App\Livewire\PosPrivileges::class)

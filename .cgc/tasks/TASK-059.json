@@ -1,0 +1,839 @@
+{
+  "id": "TASK-059",
+  "affected_pages": [
+    {
+      "surface": "Action/Service: EnsureBranchCoaAccounts",
+      "surface_type": "action_service",
+      "path": "app/Actions/Branch/EnsureBranchCoaAccounts.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "domain_contract",
+      "matched_entities": [
+        "Account",
+        "JournalEntry"
+      ],
+      "access_types": [
+        "CONTRACT_REQUIRED",
+        "READS",
+        "WRITES"
+      ],
+      "matched_fields": [
+        "account_subtype",
+        "branch_id",
+        "classification",
+        "code",
+        "is_active",
+        "is_header",
+        "name",
+        "normal_balance"
+      ],
+      "lines": [
+        64,
+        65,
+        103,
+        107,
+        412
+      ],
+      "pinned": true,
+      "via": "GR-ACCOUNTING-COA-DYNAMIC"
+    },
+    {
+      "surface": "AccountHelper",
+      "surface_type": "php_module",
+      "path": "app/Helpers/AccountHelper.php",
+      "stack": "laravel",
+      "confidence": "high",
+      "match_level": "domain_contract",
+      "matched_entities": [
+        "Account"
+      ],
+      "access_types": [
+        "CONTRACT_REQUIRED",
+        "READS",
+        "WRITES"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "classification",
+        "code",
+        "is_active",
+        "is_header",
+        "name"
+      ],
+      "lines": [
+        59,
+        85,
+        94,
+        106,
+        124
+      ],
+      "pinned": true,
+      "via": "GR-ACCOUNTING-COA-DYNAMIC"
+    },
+    {
+      "surface": "Contract (Resolusi Akun COA Dinamis (Tanpa Hardcode Nama/ID Akun) & Jurnal Terisolasi Cabang): Account",
+      "surface_type": "domain_contract",
+      "path": "app/Models/Account.php",
+      "stack": "guardrail",
+      "confidence": "high",
+      "match_level": "domain_contract",
+      "matched_entities": [],
+      "access_types": [
+        "CONTRACT_REQUIRED"
+      ],
+      "pinned": true,
+      "via": "GR-ACCOUNTING-COA-DYNAMIC"
+    },
+    {
+      "surface": "Contract (Template Dokumen Cetak & PDF Wajib Ikut ReceiptSetting): ReceiptSetting",
+      "surface_type": "domain_contract",
+      "path": "app/Models/ReceiptSetting.php",
+      "stack": "guardrail",
+      "confidence": "high",
+      "match_level": "domain_contract",
+      "matched_entities": [],
+      "access_types": [
+        "CONTRACT_REQUIRED"
+      ],
+      "pinned": true,
+      "via": "GR-AUTO-PRINT-TEMPLATE"
+    },
+    {
+      "surface": "Filament Page: MonthlyClosingPage",
+      "surface_type": "filament_page",
+      "path": "app/Filament/Pages/Accounting/MonthlyClosingPage.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "JournalEntry"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "entry_no",
+        "reference_type",
+        "status"
+      ],
+      "lines": [
+        189,
+        288,
+        290,
+        302
+      ]
+    },
+    {
+      "surface": "Filament Page: BalanceSheet",
+      "surface_type": "filament_page",
+      "path": "app/Filament/Pages/Reports/BalanceSheet.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "Account",
+        "JournalEntry"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "classification",
+        "code",
+        "date",
+        "description",
+        "entry_no",
+        "name"
+      ],
+      "lines": [
+        165,
+        174,
+        181
+      ]
+    },
+    {
+      "surface": "Filament Page: GeneralLedger",
+      "surface_type": "filament_page",
+      "path": "app/Filament/Pages/Reports/GeneralLedger.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "Account"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "account_id",
+        "branch_id",
+        "code",
+        "from_date",
+        "id",
+        "is_active",
+        "is_header",
+        "name"
+      ],
+      "lines": [
+        115
+      ]
+    },
+    {
+      "surface": "Filament Page: IncomeStatement",
+      "surface_type": "filament_page",
+      "path": "app/Filament/Pages/Reports/IncomeStatement.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "Account",
+        "JournalEntry"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "classification",
+        "code",
+        "date",
+        "description",
+        "entry_no",
+        "name"
+      ],
+      "lines": [
+        169,
+        179,
+        186
+      ]
+    },
+    {
+      "surface": "Filament Page: JournalReport",
+      "surface_type": "filament_page",
+      "path": "app/Filament/Pages/Reports/JournalReport.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "Account"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "code",
+        "is_active",
+        "is_header",
+        "name"
+      ],
+      "lines": [
+        125
+      ]
+    },
+    {
+      "surface": "Filament Resource: AccountResource",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/Accounts/AccountResource.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "Account"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "branches.id"
+      ],
+      "lines": [
+        22
+      ]
+    },
+    {
+      "surface": "Filament Resource: AccountForm",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/Accounts/Schemas/AccountForm.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "Account",
+        "AccountClassification"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "account_subtype",
+        "branch_id",
+        "classification",
+        "code",
+        "is_active",
+        "is_header",
+        "name",
+        "normal_balance"
+      ],
+      "lines": [
+        42,
+        67
+      ]
+    },
+    {
+      "surface": "Filament Resource: AccountsTable",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/Accounts/Tables/AccountsTable.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "Account"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "account_subtype",
+        "branch_id",
+        "classification",
+        "code",
+        "is_active",
+        "name",
+        "normal_balance"
+      ],
+      "lines": [
+        37,
+        71,
+        106
+      ]
+    },
+    {
+      "surface": "Filament Resource: AssetDisposalResource",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/AssetDisposals/AssetDisposalResource.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "Account"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "code",
+        "is_header",
+        "name"
+      ],
+      "lines": [
+        49
+      ]
+    },
+    {
+      "surface": "Filament Resource: BranchForm",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/Branches/Schemas/BranchForm.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "Account"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "classification",
+        "code",
+        "is_active",
+        "is_header",
+        "name"
+      ],
+      "lines": [
+        172,
+        180,
+        188
+      ]
+    },
+    {
+      "surface": "Filament Resource: CashTransactionForm",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/CashTransactions/Schemas/CashTransactionForm.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "Account"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "amount",
+        "branch_id",
+        "code",
+        "destination_account_id",
+        "is_active",
+        "is_header",
+        "name",
+        "notes"
+      ],
+      "lines": [
+        136
+      ]
+    },
+    {
+      "surface": "Filament Resource: CustomerResource",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/Customers/CustomerResource.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "Customer"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "lines": [
+        24
+      ]
+    },
+    {
+      "surface": "Filament Resource: DeliveryOrderForm",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/DeliveryOrders/Schemas/DeliveryOrderForm.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "Customer"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "name"
+      ],
+      "lines": [
+        34
+      ]
+    },
+    {
+      "surface": "Filament Resource: FocusProductResource",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/FocusProductResource.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "ProductBranchStock",
+        "Sale",
+        "SaleItem"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "hpp",
+        "product_variant_id",
+        "status",
+        "stock"
+      ],
+      "lines": [
+        86,
+        276,
+        278,
+        300
+      ]
+    },
+    {
+      "surface": "Filament Resource: JournalEntryResource",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/JournalEntries/JournalEntryResource.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "JournalEntry"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id"
+      ],
+      "lines": [
+        23
+      ]
+    },
+    {
+      "surface": "Filament Resource: JournalEntryForm",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/JournalEntries/Schemas/JournalEntryForm.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "JournalEntry"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "account_id",
+        "branch_id",
+        "credit",
+        "date",
+        "debit",
+        "description",
+        "entry_no",
+        "is_header"
+      ],
+      "lines": [
+        29
+      ]
+    },
+    {
+      "surface": "Filament Widget: JournalEntryStats",
+      "surface_type": "filament_widget",
+      "path": "app/Filament/Resources/JournalEntries/Widgets/JournalEntryStats.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "JournalEntry"
+      ],
+      "access_types": [
+        "READS"
+      ],
+      "matched_fields": [
+        "status"
+      ],
+      "lines": [
+        15,
+        16
+      ]
+    },
+    {
+      "surface": "Filament Resource: ProductForm",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/Products/Schemas/ProductForm.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "Account"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "code",
+        "is_active",
+        "is_header",
+        "name"
+      ],
+      "lines": [
+        659,
+        674,
+        689
+      ]
+    },
+    {
+      "surface": "Filament Page: ListPurchaseReturns",
+      "surface_type": "filament_page",
+      "path": "app/Filament/Resources/PurchaseReturns/Pages/ListPurchaseReturns.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "Account"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "branch_id",
+        "classification",
+        "code",
+        "is_active",
+        "is_header",
+        "name"
+      ],
+      "lines": [
+        109
+      ]
+    },
+    {
+      "surface": "Filament Resource: PurchaseReturnsTable",
+      "surface_type": "filament_resource",
+      "path": "app/Filament/Resources/PurchaseReturns/Tables/PurchaseReturnsTable.php",
+      "stack": "laravel",
+      "confidence": "medium",
+      "match_level": "entity_usage",
+      "matched_entities": [
+        "Account"
+      ],
+      "access_types": [
+        "DISPLAYS",
+        "READS"
+      ],
+      "matched_fields": [
+        "classification",
+        "code",
+        "is_active",
+        "is_header",
+        "name"
+      ],
+      "lines": [
+        181
+      ]
+    }
+  ],
+  "test_evidence": [
+    {
+      "changed_files": [
+        "database/migrations/2026_12_31_042000_create_loyalty_program_tables.php",
+        "app/Models/LoyaltySetting.php",
+        "app/Models/CustomerBranchLoyalty.php",
+        "app/Models/LoyaltyPointTransaction.php",
+        "app/Models/Branch.php",
+        "app/Models/Customer.php",
+        "app/Models/Sale.php",
+        "app/Models/PosHeldTransaction.php",
+        "app/Actions/Branch/CreateBranch.php",
+        "config/permissions.php",
+        "app/Actions/Loyalty/UpdateLoyaltySetting.php",
+        "app/Actions/Loyalty/ActivateCustomerLoyalty.php",
+        "app/Actions/Loyalty/AdjustCustomerLoyaltyPoints.php",
+        "app/Actions/Loyalty/ValidateAndPrepareRedemption.php",
+        "app/Actions/Loyalty/ApplySaleLoyaltyPoints.php",
+        "app/Actions/Loyalty/AwardPendingSaleLoyaltyPoints.php",
+        "app/Actions/Loyalty/RevertSaleLoyaltyPoints.php",
+        "app/Actions/Loyalty/ClawbackReturnLoyaltyPoints.php",
+        "app/Actions/Sales/CreatePOSSale.php",
+        "app/Actions/Sales/UpdatePOSSale.php",
+        "app/Actions/Sales/DeletePOSSale.php",
+        "app/Actions/Sales/SettleCustomerReceivable.php",
+        "app/Actions/Sales/PostSalesReturn.php",
+        "app/Livewire/POS.php",
+        "app/Livewire/Pos/PaymentModal.php",
+        "app/Livewire/Traits/POS/WithCustomerManagement.php",
+        "app/Livewire/Traits/POS/WithCartManagement.php",
+        "app/Livewire/Traits/POS/WithPaymentHandling.php",
+        "app/Livewire/Traits/POS/WithDraftTransactions.php",
+        "resources/views/filament/pages/pos/components/cart-sidebar.blade.php",
+        "resources/views/filament/pages/pos/components/create-customer-modal.blade.php",
+        "resources/views/filament/pages/pos/pos.blade.php",
+        "resources/views/livewire/pos/payment-modal.blade.php",
+        "resources/views/pos/receipt.blade.php",
+        "resources/views/pos/receipt-pdf.blade.php",
+        "app/Helpers/ReceiptFormatterHelper.php",
+        "app/Http/Controllers/POS/POSReceiptController.php",
+        "app/Filament/Pages/Settings/LoyaltyProgramPage.php",
+        "resources/views/filament/pages/settings/loyalty-program.blade.php",
+        "app/Livewire/PosLoyaltyProgram.php",
+        "resources/views/livewire/pos-loyalty-program.blade.php",
+        "routes/web.php",
+        "resources/views/filament/pages/pos/components/sidebar.blade.php",
+        "app/Livewire/PosCustomers.php",
+        "resources/views/livewire/pos-customers/components/customers-table.blade.php",
+        "app/Filament/Resources/Customers/Tables/CustomersTable.php",
+        "tests/Feature/LoyaltyPointProgramTest.php",
+        "docs/project-registry.md",
+        "docs/cgc-features.yaml"
+      ],
+      "test_summary": "LoyaltyPointProgramTest: 11 passed (incl. isolasi 2 cabang, cloning CreateBranch, partial redeem & min spend, jurnal 411301001 balanced +/- PPN, expired member, piutang lunas idempoten, edit/delete/return sibling flows, struk HTML & thermal, POS Livewire, RBAC, halaman BO & FO beserta histori poin). PosCreateCustomerModalTest: 1 passed. PosTransactionOtpAndDeleteTest: 7 passed. Blade view:cache && view:clear sukses. Catatan regresi pre-existing: POSActionsTest (2), PosSaleTaxAccountingTest (1) gagal karena PermissionHelper::enforceActionPermission di test lama tanpa role; MultiBranchJournalPostingCoaTest (1) gagal di asersi SaleCategory tanpa branch_id.",
+      "impact_verified": [
+        {
+          "note": "Terisolasi per branch_id, badge (Member), tombol Tandai Member, input tukar sebagian poin, fix grandTotal.",
+          "path": "resources/views/filament/pages/pos/components/cart-sidebar.blade.php",
+          "surface": "POS Kasir Cart Sidebar",
+          "verified": true
+        },
+        {
+          "note": "Jurnal balanced Debit 411301001 POTONGAN PENJUALAN & Credit 411101001 PENJUALAN teruji dengan dan tanpa PPN.",
+          "path": "app/Actions/Sales/CreatePOSSale.php",
+          "surface": "POS Checkout & Jurnal Akuntansi",
+          "verified": true
+        },
+        {
+          "note": "Tampil Potongan Poin serta rincian Poin Ditukar, Poin Didapat, dan Total Poin setelah baris Sales:.",
+          "path": "resources/views/pos/receipt.blade.php",
+          "surface": "Struk HTML, PDF & Thermal ESC/POS",
+          "verified": true
+        },
+        {
+          "note": "Halaman pengaturan, manajemen member, penyesuaian poin & modal histori poin per customer teruji terisolasi cabang.",
+          "path": "app/Filament/Pages/Settings/LoyaltyProgramPage.php",
+          "surface": "Backoffice Filament Program Loyalti",
+          "verified": true
+        },
+        {
+          "note": "Halaman pengaturan, manajemen member, penyesuaian poin & modal histori poin per customer teruji terisolasi cabang.",
+          "path": "app/Livewire/PosLoyaltyProgram.php",
+          "surface": "Front Office Livewire Program Loyalti",
+          "verified": true
+        }
+      ],
+      "submitted_at": "2026-12-30T21:44:29.604627+00:00"
+    },
+    {
+      "changed_files": [
+        "resources/views/filament/pages/pos/components/cart-sidebar.blade.php",
+        "resources/views/filament/pages/pos/components/create-customer-modal.blade.php",
+        "app/Livewire/Traits/POS/WithCustomerManagement.php",
+        "app/Actions/Customer/CreateCustomer.php",
+        "app/Actions/Customer/UpdateCustomer.php",
+        "app/Livewire/PosCustomers.php",
+        "resources/views/livewire/pos-customers/components/customer-modal.blade.php",
+        "resources/views/livewire/pos-customers/components/customers-table.blade.php",
+        "app/Filament/Resources/Customers/Schemas/CustomerForm.php",
+        "tests/Feature/LoyaltyPointProgramTest.php"
+      ],
+      "test_summary": "Ralat: Tandai sebagai Member dipindahkan ke halaman Customer (FO & BO), POS kasir murni hanya menampilkan tag (Member) untuk member aktif tanpa tag/tombol untuk non-member/expired. LoyaltyPointProgramTest (12/12) + PosCreateCustomerModalTest (1/1) = 13 passed (125 assertions). Blade view:cache && view:clear sukses.",
+      "impact_verified": [
+        {
+          "note": "POS hanya menampilkan tag (Member) untuk member aktif; non-member dan expired tampil polos tanpa tag/tombol.",
+          "path": "resources/views/filament/pages/pos/components/cart-sidebar.blade.php",
+          "surface": "POS Kasir Cart Sidebar",
+          "verified": true
+        },
+        {
+          "note": "Tandai/nonaktifkan member dan masa aktif dipindah ke halaman Customer FO (toggle cepat & form modal).",
+          "path": "app/Livewire/PosCustomers.php",
+          "surface": "Front Office Data Pelanggan",
+          "verified": true
+        },
+        {
+          "note": "Tandai/nonaktifkan member, masa aktif, dan poin cabang aktif disinkronkan via CreateCustomer/UpdateCustomer action.",
+          "path": "app/Filament/Resources/Customers/Schemas/CustomerForm.php",
+          "surface": "Backoffice Data Pelanggan",
+          "verified": true
+        }
+      ],
+      "submitted_at": "2026-12-30T21:53:08.093494+00:00"
+    },
+    {
+      "changed_files": [
+        "app/Actions/Customer/CreateCustomer.php",
+        "app/Actions/Customer/UpdateCustomer.php",
+        "app/Livewire/PosCustomers.php",
+        "resources/views/livewire/pos-customers/components/customer-modal.blade.php",
+        "app/Filament/Resources/Customers/Schemas/CustomerForm.php",
+        "app/Filament/Pages/Settings/LoyaltyProgramPage.php",
+        "resources/views/filament/pages/settings/loyalty-program.blade.php",
+        "resources/views/filament/pages/settings/partials/loyalty-history-modal.blade.php",
+        "tests/Feature/LoyaltyPointProgramTest.php"
+      ],
+      "test_summary": "Celah edit poin di halaman Customer ditutup dan BO Program Loyalti di-refactor ke komponen native Filament v4. LoyaltyPointProgramTest (12/12) + PosCreateCustomerModalTest (1/1) = 13 passed (139 assertions). Blade view:cache && view:clear sukses.",
+      "impact_verified": [
+        {
+          "note": "Edit/input poin ditutup di halaman Customer FO/BO dan Action CreateCustomer/UpdateCustomer; hanya status member & masa aktif yang bisa diatur.",
+          "path": "app/Actions/Customer/UpdateCustomer.php",
+          "surface": "Customer Create/Update Actions & Forms (FO/BO)",
+          "verified": true
+        },
+        {
+          "note": "Full native Filament v4: HasForms + HasTable, x-filament::tabs, header Action addMember, table actions history & adjust, modal partial blade.",
+          "path": "app/Filament/Pages/Settings/LoyaltyProgramPage.php",
+          "surface": "Backoffice Filament Program Loyalti",
+          "verified": true
+        }
+      ],
+      "submitted_at": "2026-12-30T22:12:16.232064+00:00"
+    }
+  ],
+  "checklist": [
+    {
+      "text": "[Guardrail GR-ACCOUNTING-COA-DYNAMIC] Resolusi Akun COA Dinamis (Tanpa Hardcode Nama/ID Akun) & Jurnal Terisolasi Cabang: Dilarang keras lookup akun COA berdasarkan nama string mentah (Account::where('name', ...)) atau hardcode account_id angka. Wajib resolve akun per branch_id berurutan via: (1) FK/setting entitas (Branch/PaymentMethod/Product/Supplier/EnsureBranchCoaAccounts), (2) AccountHelper::findByCode($code, $branchId), atau (3) classification/account_subtype dengan is_header=false. Setiap jurnal wajib balanced (debit == credit), ter-scope branch_id, dan menghormati MonthlyClosing.",
+      "done": true
+    },
+    {
+      "text": "[Guardrail GR-AUTO-MULTI-BRANCH] Isolasi Ketat Multi-Cabang (Query, Dropdown, Setting & Cache): Setiap query daftar, dropdown pilihan produk/kategori/tier (termasuk PO, Pembelian, Transfer, & POS), validasi unique/exists, cache key, dan provisioning cabang baru wajib ter-scope ke branch_id cabang aktif/terpilih. Wajib sertakan test 2 cabang (Cabang A vs Cabang B).",
+      "done": true
+    },
+    {
+      "text": "[Guardrail GR-AUTO-PRINT-TEMPLATE] Template Dokumen Cetak & PDF Wajib Ikut ReceiptSetting: Semua dokumen cetak/PDF (Struk POS, Invoice, Tagihan, Surat Penawaran / Sales Quotation, Kwitansi) wajib membaca konfigurasi header, footer, logo, info bank, dan kategori dari ReceiptSetting per branch_id — dilarang membuat template header/footer hardcode terpisah.",
+      "done": true
+    },
+    {
+      "text": "Buat PRD & set in_progress",
+      "done": true
+    },
+    {
+      "text": "Migrasi DB loyalty_settings, customer_branch_loyalties, loyalty_point_transactions, sales, pos_held_transactions + backfill",
+      "done": true
+    },
+    {
+      "text": "Model Eloquent, relasi & cloning CreateBranch",
+      "done": true
+    },
+    {
+      "text": "Permission RBAC bo.loyalty.* & fo.loyalty.*",
+      "done": true
+    },
+    {
+      "text": "Domain Actions di app/Actions/Loyalty/",
+      "done": true
+    },
+    {
+      "text": "Integrasi CreatePOSSale, UpdatePOSSale, DeletePOSSale, SettleCustomerReceivable, PostSalesReturn & jurnal 411301001",
+      "done": true
+    },
+    {
+      "text": "Integrasi POS Kasir (badge Member, tandai member, input tukar poin, fix grandTotal)",
+      "done": true
+    },
+    {
+      "text": "Update struk HTML, PDF & thermal ESC/POS",
+      "done": true
+    },
+    {
+      "text": "Halaman Backoffice & Front Office Program Loyalti + Histori Poin",
+      "done": true
+    },
+    {
+      "text": "Pengujian otomatis LoyaltyPointProgramTest & regresi POS",
+      "done": true
+    },
+    {
+      "text": "Update docs/cgc-features.yaml, project-registry.md, graph & submit evidence",
+      "done": true
+    }
+  ],
+  "revisions": [
+    {
+      "author": "ai",
+      "type": "status_note",
+      "message": "Mulai implementasi fitur Program Loyalti Poin Multi-Cabang sesuai PRD-059.",
+      "created_at": "2026-12-30T21:16:15.896312+00:00"
+    }
+  ]
+}
