@@ -523,7 +523,7 @@
                 >
                     @if ($barcode['show_sku'] ?? true)
                         <div class="flex items-center justify-center shrink-0 self-stretch" style="padding-right: 2px;">
-                            <div class="font-extrabold text-[11px] tracking-tight text-slate-900" style="writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; line-height: 1;">DMS-P-0001</div>
+                            <div class="font-bold text-[11px] tracking-tight text-slate-900" style="writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; line-height: 1;">DMS-P-0001</div>
                         </div>
                     @endif
                     <div class="flex-1 min-w-0">
@@ -542,7 +542,7 @@
                             <div class="font-semibold tracking-tight text-[13px] leading-tight">8991234567890</div>
                         @endif
                         @if ($barcode['show_price'])
-                            <div class="font-black text-[15px] leading-tight mt-0.5">Rp 1.750.000</div>
+                            <div class="font-bold text-[15px] leading-tight mt-0.5">Rp 1.750.000</div>
                         @endif
                     </div>
                 </div>

@@ -23,7 +23,7 @@
         >
             @if ($showSku)
                 <div class="flex items-center justify-center shrink-0 self-stretch" style="padding-right: 2px;">
-                    <div class="font-extrabold text-[11px] tracking-tight text-slate-900" style="writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; line-height: 1;">DMS-P-0001</div>
+                    <div class="font-bold text-[11px] tracking-tight text-slate-900" style="writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; line-height: 1;">DMS-P-0001</div>
                 </div>
             @endif
             <div class="flex-1 min-w-0">
@@ -41,7 +41,7 @@
                     @if ($showPrice)
                         <div class="leading-tight mt-0.5">
                             <div class="text-slate-400 line-through font-semibold text-[9px]">Rp 1.750.000</div>
-                            <div class="font-black text-red-600 text-[14px]">Rp 1.350.000</div>
+                            <div class="font-bold text-red-600 text-[14px]">Rp 1.350.000</div>
                         </div>
                     @endif
                 @else
@@ -58,7 +58,7 @@
                         <div class="font-semibold tracking-tight text-[13px] leading-tight">8991234567890</div>
                     @endif
                     @if ($showPrice)
-                        <div class="font-black text-[15px] leading-tight mt-0.5">Rp 1.750.000</div>
+                        <div class="font-bold text-[15px] leading-tight mt-0.5">Rp 1.750.000</div>
                     @endif
                 @endif
             </div>

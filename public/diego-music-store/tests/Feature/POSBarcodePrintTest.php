@@ -514,6 +514,8 @@ class POSBarcodePrintTest extends TestCase
         $sheetRes = $this->actingAs($user)->get(route('pos.barcode-print.sheet', ['token' => $token]));
         $sheetRes->assertStatus(200);
         $sheetRes->assertSee('label-card compact-rows-3', false);
+        $sheetRes->assertSee('font-weight: 700;', false);
+        $sheetRes->assertDontSee('font-weight: 900;', false);
         $sheetRes->assertSee('border-top: none;', false);
         $sheetRes->assertSee('text-transform: uppercase;', false);
         $sheetRes->assertSee('3016401111210801');
@@ -675,6 +677,8 @@ class POSBarcodePrintTest extends TestCase
         $sheetRes->assertStatus(200);
         $sheetRes->assertSee('size: 82mm 20mm;', false);
         $sheetRes->assertSee('width: 82mm;', false);
+        $sheetRes->assertSee('font-weight: 700;', false);
+        $sheetRes->assertDontSee('font-weight: 900;', false);
         $sheetRes->assertSee('sku-vertical-cell', false);
         $sheetRes->assertSee('<div class="sku-code sku-bold">DMS-P-0040</div>', false);
         $sheetRes->assertSee('8991234567891');

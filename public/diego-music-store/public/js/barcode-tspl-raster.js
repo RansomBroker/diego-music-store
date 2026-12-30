@@ -463,11 +463,11 @@
                     sku: `700 ${sc(14)}px Arial, Helvetica, sans-serif`,
                     skuH: sc(16),
                     dividerH: 0,
-                    price: `900 ${sc(19)}px "Arial Black", Arial, Helvetica, sans-serif`,
+                    price: `700 ${sc(19)}px Arial, Helvetica, sans-serif`,
                     priceH: sc(22),
                     strike: `${sc(10)}px Arial, Helvetica, sans-serif`,
                     strikeH: sc(12),
-                    promo: `900 ${sc(17)}px "Arial Black", Arial, Helvetica, sans-serif`,
+                    promo: `700 ${sc(17)}px Arial, Helvetica, sans-serif`,
                     promoH: sc(19),
                     barGapTop: sc(3),
                     barGapBottom: sc(3),
@@ -490,11 +490,11 @@
                     sku: `700 ${sc(12)}px Arial, Helvetica, sans-serif`,
                     skuH: sc(14),
                     dividerH: 0,
-                    price: `900 ${sc(16)}px "Arial Black", Arial, Helvetica, sans-serif`,
+                    price: `700 ${sc(16)}px Arial, Helvetica, sans-serif`,
                     priceH: sc(18),
                     strike: isTallCompact ? '600 11px Arial, Helvetica, sans-serif' : `${sc(10)}px Arial, Helvetica, sans-serif`,
                     strikeH: isTallCompact ? 12 : sc(11),
-                    promo: `900 ${sc(15)}px "Arial Black", Arial, Helvetica, sans-serif`,
+                    promo: `700 ${sc(15)}px Arial, Helvetica, sans-serif`,
                     promoH: sc(17),
                     barGapTop: sc(2),
                     barGapBottom: sc(2),
@@ -506,7 +506,7 @@
             return {
                 store: isTallCompact ? 'bold 12px Arial, Helvetica, sans-serif' : `bold ${sc(10)}px Arial, Helvetica, sans-serif`,
                 storeH: isTallCompact ? 14 : sc(11),
-                sale: isTallCompact ? '900 16px Arial, Helvetica, sans-serif' : `bold ${sc(13)}px Arial, Helvetica, sans-serif`,
+                sale: isTallCompact ? '700 16px Arial, Helvetica, sans-serif' : `bold ${sc(13)}px Arial, Helvetica, sans-serif`,
                 saleH: isTallCompact ? 17 : sc(14),
                 name: isTallCompact ? '600 16px Arial, Helvetica, sans-serif' : `600 ${sc(12)}px Arial, Helvetica, sans-serif`,
                 nameH: isTallCompact ? 17 : sc(14),
@@ -516,11 +516,11 @@
                 sku: `700 ${sc(11)}px Arial, Helvetica, sans-serif`,
                 skuH: sc(12),
                 dividerH: 0,
-                price: `900 ${sc(14)}px "Arial Black", Arial, Helvetica, sans-serif`,
+                price: `700 ${sc(14)}px Arial, Helvetica, sans-serif`,
                 priceH: sc(16),
                 strike: isTallCompact ? '600 12px Arial, Helvetica, sans-serif' : `${sc(9)}px Arial, Helvetica, sans-serif`,
                 strikeH: isTallCompact ? 13 : sc(10),
-                promo: isTallCompact ? '900 18px "Arial Black", Arial, Helvetica, sans-serif' : `900 ${sc(13)}px "Arial Black", Arial, Helvetica, sans-serif`,
+                promo: isTallCompact ? '700 18px Arial, Helvetica, sans-serif' : `700 ${sc(13)}px Arial, Helvetica, sans-serif`,
                 promoH: isTallCompact ? 20 : sc(15),
                 barGapTop: sc(2),
                 barGapBottom: sc(2),
@@ -626,7 +626,7 @@
             if (hasVerticalSku) {
                 const skuFont = isExtraTallCompact
                     ? '900 22px Arial, Helvetica, sans-serif'
-                    : (isTallCompact ? '900 20px Arial, Helvetica, sans-serif' : '900 15px Arial, Helvetica, sans-serif');
+                    : (isTallCompact ? '700 20px Arial, Helvetica, sans-serif' : '700 15px Arial, Helvetica, sans-serif');
                 const skuCenterY = (isTallCompact || isExtraTallCompact) ? Math.round(y + (totalContentH / 2)) : Math.round(originY + (colH / 2));
                 const maxSkuLen = (isTallCompact || isExtraTallCompact)
                     ? Math.max(20, Math.min(totalContentH + 10, colH - y - 4))

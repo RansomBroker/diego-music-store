@@ -134,7 +134,7 @@
         }
         .sku-vertical-wrap .sku-code {
             font-size: {{ $__isExtraTallCompact ? '8.5pt' : ($__isCompactTall ? '7.5pt' : '6pt') }};
-            font-weight: 800;
+            font-weight: 700;
             letter-spacing: 0.1px;
         }
         @if ($__isCompact)
@@ -179,7 +179,7 @@
         }
         .price {
             font-size: {{ $__isExtraTallCompact ? '11pt' : ($__isCompactTall ? '6.6pt' : '6pt') }};
-            font-weight: {{ $__isExtraTallCompact ? '700' : '900' }};
+            font-weight: 700;
             border-top: none;
             margin-top: {{ $__isExtraTallCompact ? '1.6mm' : '0.15mm' }};
             padding-top: 0;
@@ -211,7 +211,7 @@
         }
         .price-promo {
             font-size: {{ $__isExtraTallCompact ? '12pt' : ($__isCompactTall ? '7.4pt' : '6.2pt') }};
-            font-weight: {{ $__isExtraTallCompact ? '700' : '900' }};
+            font-weight: 700;
             color: #dc2626;
             line-height: 1.05;
             margin-top: 0;
@@ -228,7 +228,7 @@
         }
         .label-card.compact-rows-3 .price {
             font-size: {{ $__isExtraTallCompact ? '11.5pt' : ($__isCompactTall ? '7.8pt' : '7pt') }};
-            font-weight: {{ $__isExtraTallCompact ? '700' : '900' }};
+            font-weight: 700;
             line-height: 1.1;
             margin-top: 0.2mm;
         }
@@ -244,7 +244,7 @@
         }
         .label-card.compact-rows-4 .price {
             font-size: {{ $__isExtraTallCompact ? '11pt' : ($__isCompactTall ? '6.6pt' : '6pt') }};
-            font-weight: {{ $__isExtraTallCompact ? '700' : '900' }};
+            font-weight: 700;
         }
         .label-card.compact-rows-5 .store-name {
             font-size: {{ $__isExtraTallCompact ? '6.5pt' : ($__isCompactTall ? '5pt' : '4.2pt') }};
@@ -258,7 +258,7 @@
         }
         .label-card.compact-rows-5 .price {
             font-size: {{ $__isExtraTallCompact ? '11pt' : ($__isCompactTall ? '6.6pt' : '5.5pt') }};
-            font-weight: {{ $__isExtraTallCompact ? '700' : '900' }};
+            font-weight: 700;
         }
         @else
         .store-name {
