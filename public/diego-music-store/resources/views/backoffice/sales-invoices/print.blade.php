@@ -4,61 +4,67 @@
     <meta charset="UTF-8">
     <title>Faktur Penjualan - {{ $invoice->invoice_number }}</title>
     <style>
+        @page { size: A5 portrait; margin: 8mm; }
         body {
             font-family: Arial, sans-serif;
-            font-size: 12px;
+            font-size: 10px;
             color: #000;
-            margin: 0;
-            padding: 20px;
-            line-height: 1.4;
+            margin: 0 auto;
+            padding: 12px;
+            max-width: 148mm;
+            line-height: 1.3;
         }
         .header {
             width: 100%;
-            border-bottom: 2px solid #000;
-            padding-bottom: 10px;
-            margin-bottom: 15px;
+            border-bottom: 1.5px solid #000;
+            padding-bottom: 6px;
+            margin-bottom: 10px;
         }
         .header-title {
-            font-size: 20px;
+            font-size: 16px;
             font-weight: bold;
             text-transform: uppercase;
         }
         .header-subtitle {
-            font-size: 16px;
+            font-size: 13px;
             font-weight: bold;
             text-align: right;
             font-style: italic;
         }
         .table-meta {
             width: 100%;
-            margin-bottom: 20px;
+            margin-bottom: 10px;
             border-collapse: collapse;
         }
         .table-meta td {
             vertical-align: top;
-            padding: 3px 0;
+            padding: 2px 0;
         }
         .table-meta td.label {
-            width: 110px;
+            width: 85px;
         }
         .table-meta td.colon {
-            width: 10px;
+            width: 8px;
         }
         .table-items {
             width: 100%;
             border-collapse: collapse;
-            margin-bottom: 20px;
+            margin-bottom: 10px;
         }
+        .table-items thead { display: table-header-group; }
+        .table-items tbody tr { page-break-inside: avoid; break-inside: avoid; }
         .table-items th {
             border-top: 1px solid #000;
             border-bottom: 1px solid #000;
-            padding: 8px 5px;
+            padding: 4px 3px;
             text-align: left;
             font-weight: bold;
+            font-size: 9px;
         }
         .table-items td {
-            padding: 8px 5px;
+            padding: 4px 3px;
             border-bottom: 1px dashed #ccc;
+            font-size: 9px;
         }
         .text-right {
             text-align: right;
@@ -68,7 +74,9 @@
         }
         .footer {
             width: 100%;
-            margin-top: 20px;
+            margin-top: 10px;
+            page-break-inside: avoid;
+            break-inside: avoid;
         }
         .footer-left {
             width: 55%;
@@ -125,6 +133,7 @@
             body {
                 padding: 0;
                 margin: 0;
+                max-width: 100%;
             }
             .no-print {
                 display: none;

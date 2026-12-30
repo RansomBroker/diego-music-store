@@ -3,14 +3,9 @@
     $strukCfg = $setting ? $setting->getCategoryConfig('struk') : \App\Models\ReceiptSetting::defaultCategorySettings('80mm')['struk'];
     $paperWidth = $strukCfg['paper_width'] ?: '80mm';
     $logoSize = (int) ($strukCfg['logo_size'] ?? 44);
-    $strukDisplayName = filled($strukCfg['store_display_name'] ?? null) ? $strukCfg['store_display_name'] : ($sale->branch->store_name ?: 'Diego Music Store');
-    $strukHeaderText = $setting
-        ? (filled($strukCfg['header_text'] ?? null) ? $strukCfg['header_text'] : null)
-        : $sale->resolveReceiptHeader(null);
-    $strukFooterText = ($setting
-        ? (filled($strukCfg['footer_text'] ?? null) ? $strukCfg['footer_text'] : null)
-        : $sale->resolveReceiptFooter(null)) ?: 'Terima Kasih atas Kunjungan Anda.';
     $strukShowLogo = (bool) ($strukCfg['show_logo'] ?? true);
+    $strukHasLogo = $strukShowLogo && ! empty($sale->branch->logo_path);
+    $strukDisplayName = \App\Helpers\ReceiptFormatterHelper::resolveStoreDisplayName($setting, $strukCfg, $sale->branch, $strukHasLogo);
     $strukShowCashier = (bool) ($strukCfg['show_cashier'] ?? true);
     $strukShowCustomer = (bool) ($strukCfg['show_customer'] ?? true);
     $strukShowTax = (bool) ($strukCfg['show_tax_details'] ?? true);
@@ -29,16 +24,16 @@
         default => '80mm auto',
     };
     $pageMargin = match ($paperWidth) {
-        '58mm' => '2mm',
+        '58mm' => '1mm 1.5mm',
         'A5' => '8mm',
-        'A4', 'Letter' => '12mm',
-        default => '3mm',
+        'A4', 'Letter' => '10mm',
+        default => '1mm 2mm',
     };
     $fontSize = match ($paperWidth) {
-        '58mm' => '10.5px',
-        'A5' => '12px',
-        'A4', 'Letter' => '13px',
-        default => '12px',
+        '58mm' => '10px',
+        'A5' => '11.5px',
+        'A4', 'Letter' => '12.5px',
+        default => '11px',
     };
 @endphp
 <!DOCTYPE html>
@@ -58,10 +53,10 @@
         body {
             font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
             font-size: {{ $fontSize }};
-            line-height: 1.4;
+            line-height: 1.2;
             color: #0f172a;
             background: #fff;
-            padding: 18px;
+            padding: 10px;
             width: 100%;
             max-width: {{ $maxWidth }};
             margin: 0 auto;
@@ -83,71 +78,71 @@
         }
         .header {
             text-align: center;
-            border-bottom: 2px dashed #0f172a;
-            padding-bottom: 10px;
-            margin-bottom: 10px;
+            border-bottom: 1px dashed #0f172a;
+            padding-bottom: 4px;
+            margin-bottom: 4px;
         }
         .header > * + * {
-            margin-top: 2px;
+            margin-top: 1px;
         }
         .store-name {
-            font-size: 14px;
+            font-size: 13px;
             font-weight: 700;
             text-transform: uppercase;
             letter-spacing: 0.02em;
         }
         .header-sub {
-            font-size: 10px;
+            font-size: 9.5px;
             color: #475569;
             font-style: italic;
         }
         .header-meta {
-            font-size: 10px;
+            font-size: 9.5px;
             color: #0f172a;
         }
         .section {
             border-bottom: 1px dashed #0f172a;
-            padding-bottom: 8px;
-            margin-bottom: 8px;
-            font-size: 11px;
+            padding-bottom: 4px;
+            margin-bottom: 4px;
+            font-size: 10.5px;
         }
         .section-strong {
-            border-bottom: 2px dashed #0f172a;
-            padding-bottom: 8px;
-            margin-bottom: 8px;
-            font-size: 11px;
+            border-bottom: 1px dashed #0f172a;
+            padding-bottom: 4px;
+            margin-bottom: 4px;
+            font-size: 10.5px;
         }
         .row {
             display: flex;
             justify-content: space-between;
             align-items: baseline;
-            gap: 8px;
+            gap: 6px;
         }
         .row + .row {
-            margin-top: 3px;
+            margin-top: 1px;
         }
         .nowrap {
             white-space: nowrap;
         }
         .item-row + .item-row {
-            margin-top: 6px;
+            margin-top: 3px;
         }
         .total-row {
             display: flex;
             justify-content: space-between;
             align-items: baseline;
-            gap: 8px;
+            gap: 6px;
             font-weight: 700;
-            font-size: 14px;
-            padding-top: 4px;
-            margin-top: 4px;
+            font-size: 13px;
+            padding-top: 2px;
+            margin-top: 2px;
         }
         .footer {
-            margin-top: 10px;
-            padding-top: 4px;
+            margin-top: 5px;
+            padding-top: 2px;
             text-align: center;
-            font-size: 10px;
-            line-height: 1.35;
+            font-size: 9.5px;
+            line-height: 1.25;
             color: #334155;
         }
         @media print {
@@ -173,26 +168,33 @@
     </div>
 
     @php
-        $headerNote = $strukHeaderText;
-        $footerNote = $strukFooterText;
+        $headerNote = $setting
+            ? (filled($strukCfg['header_text'] ?? null) ? $strukCfg['header_text'] : null)
+            : $sale->resolveReceiptHeader(null);
+        $footerNote = ($setting
+            ? (filled($strukCfg['footer_text'] ?? null) ? $strukCfg['footer_text'] : null)
+            : $sale->resolveReceiptFooter(null)) ?: 'Terima Kasih atas Kunjungan Anda.';
     @endphp
 
     <!-- Header Toko -->
     <div class="header">
-        @if ($strukShowLogo && !empty($sale->branch->logo_path))
-            <div style="margin-bottom: 4px;">
+        @if ($strukHasLogo)
+            <div style="margin-bottom: 2px;">
                 <img src="{{ \Illuminate\Support\Facades\Storage::url($sale->branch->logo_path) }}" alt="Logo" style="max-height: {{ $logoSize }}px; max-width: 100%; object-fit: contain;">
             </div>
         @endif
-        <div class="store-name">{{ $strukDisplayName }}</div>
+        @if (filled($strukDisplayName))
+            <div class="store-name">{{ $strukDisplayName }}</div>
+        @endif
         @if (!empty($headerNote))
             <div class="header-sub">{!! nl2br(e($headerNote)) !!}</div>
         @endif
-        <div class="header-meta">{{ $sale->branch->name }}</div>
         @if (!empty($sale->branch->address))
             <div class="header-meta muted">{{ $sale->branch->address }}</div>
         @endif
-        <div class="header-meta">Telp: {{ $sale->branch->phone }}</div>
+        @if (!empty($sale->branch->phone))
+            <div class="header-meta">Telp: {{ $sale->branch->phone }}</div>
+        @endif
     </div>
 
     <!-- Meta Transaksi -->
@@ -211,19 +213,25 @@
                 <span class="text-right">{{ $sale->receipt_cashier_name }}</span>
             </div>
         @endif
-        @if ($strukShowCustomer)
+        @if ($strukShowCustomer && $sale->customer && filled($sale->customer->name))
             <div class="row">
                 <span>Pelanggan:</span>
-                <span class="text-right">{{ $sale->customer ? $sale->customer->name : 'Umum / Walk-in' }}</span>
+                <span class="text-right">{{ $sale->customer->name }}</span>
             </div>
         @endif
     </div>
 
     <!-- Rincian Item -->
     <div class="section">
-        @php $totalItemsQty = 0; @endphp
+        @php
+            $totalItemsQty = 0;
+            $totalItemDiscount = 0;
+        @endphp
         @foreach ($sale->items as $item)
-            @php $totalItemsQty += $item->quantity; @endphp
+            @php
+                $totalItemsQty += $item->quantity;
+                $totalItemDiscount += (int) $item->discount_amount;
+            @endphp
             <div class="item-row">
                 <div>
                     {{ $item->variant->product->name }} {{ $item->variant->name ? '('.$item->variant->name.')' : '' }}
@@ -233,13 +241,13 @@
                     <span class="nowrap semibold">Rp {{ number_format($item->total_price, 0, ',', '.') }}</span>
                 </div>
                 @if ($item->discount_amount > 0)
-                    <div class="row muted" style="font-size: 10px;">
+                    <div class="row muted" style="font-size: 9.5px;">
                         <span>(Diskon Item)</span>
                         <span class="nowrap">-Rp {{ number_format($item->discount_amount, 0, ',', '.') }}</span>
                     </div>
                 @endif
                 @if (filled(trim((string) ($item->notes ?? ''))))
-                    <div class="muted" style="font-size: 10px; font-style: italic; white-space: normal; word-wrap: break-word; overflow-wrap: anywhere; margin-top: 2px;">
+                    <div class="muted" style="font-size: 9.5px; font-style: italic; white-space: normal; word-wrap: break-word; overflow-wrap: anywhere; margin-top: 1px;">
                         Catatan: {{ trim((string) $item->notes) }}
                     </div>
                 @endif
@@ -248,18 +256,26 @@
     </div>
 
     <!-- Ringkasan Total -->
+    @php
+        $hasGlobalDiscount = (int) $sale->discount_amount > 0;
+        $hasDisplayedTax = $strukShowTax && (int) $sale->tax_amount > 0;
+        $showSubtotal = $hasGlobalDiscount || $hasDisplayedTax;
+        $totalSavings = $totalItemDiscount + (int) $sale->discount_amount;
+    @endphp
     <div class="section-strong">
-        <div class="row">
-            <span>Subtotal:</span>
-            <span class="nowrap">Rp {{ number_format($sale->subtotal, 0, ',', '.') }}</span>
-        </div>
-        @if ($sale->discount_amount > 0)
+        @if ($showSubtotal)
+            <div class="row">
+                <span>Subtotal:</span>
+                <span class="nowrap">Rp {{ number_format($sale->subtotal, 0, ',', '.') }}</span>
+            </div>
+        @endif
+        @if ($hasGlobalDiscount)
             <div class="row">
                 <span>Diskon:</span>
                 <span class="nowrap">-Rp {{ number_format($sale->discount_amount, 0, ',', '.') }}</span>
             </div>
         @endif
-        @if ($strukShowTax && $sale->tax_amount > 0)
+        @if ($hasDisplayedTax)
             <div class="row">
                 <span>PPN (11%):</span>
                 <span class="nowrap">Rp {{ number_format($sale->tax_amount, 0, ',', '.') }}</span>
@@ -269,13 +285,13 @@
             <span>Total:</span>
             <span class="nowrap">Rp {{ number_format($sale->grand_total, 0, ',', '.') }}</span>
         </div>
-        <div class="row" style="margin-top: 4px; font-size: 10px;">
+        <div class="row" style="margin-top: 1px; font-size: 9.5px;">
             <span class="muted">Total Qty:</span>
             <span class="semibold">{{ $totalItemsQty }} Item</span>
         </div>
     </div>
 
-    <!-- Metode & Rincian Bayar -->
+    <!-- Metode, Rincian Bayar & Sales (gabung tanpa kotak terpisah) -->
     @php
         $paymentMethodLabel = collect($sale->getReceiptPaymentLines())
             ->pluck('name')
@@ -305,8 +321,22 @@
             </div>
         @endif
 
+        @if ($totalSavings > 0)
+            <div class="row bold">
+                <span>Anda Hemat:</span>
+                <span class="nowrap">Rp {{ number_format($totalSavings, 0, ',', '.') }}</span>
+            </div>
+        @endif
+
+        @if ($sale->receipt_sales_rep_name)
+            <div class="row">
+                <span>Sales:</span>
+                <span class="text-right">{{ $sale->receipt_sales_rep_name }}</span>
+            </div>
+        @endif
+
         @if ($sale->status === 'pending' || (str_contains(strtolower($sale->payment_method), 'piutang') && !str_contains(strtolower($sale->payment_method), 'lunas')))
-            <div class="row bold" style="margin-top: 4px; color: #b45309;">
+            <div class="row bold" style="margin-top: 2px; color: #b45309;">
                 <span>Status:</span>
                 <span>BELUM LUNAS (PIUTANG)</span>
             </div>
@@ -342,15 +372,6 @@
                     </div>
                 </div>
             @endforeach
-        </div>
-    @endif
-
-    @if ($sale->receipt_sales_rep_name)
-        <div class="section">
-            <div class="row">
-                <span>Sales:</span>
-                <span class="text-right">{{ $sale->receipt_sales_rep_name }}</span>
-            </div>
         </div>
     @endif
 

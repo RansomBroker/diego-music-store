@@ -215,8 +215,8 @@ class ReceiptSetting extends Model
                 'logo_size' => 44,
             ]),
             'invoice' => array_merge($common, [
-                'paper_width' => 'A4',
-                'logo_size' => 56,
+                'paper_width' => 'A5',
+                'logo_size' => 48,
             ]),
             'penawaran' => array_merge($common, [
                 'paper_width' => 'A4',

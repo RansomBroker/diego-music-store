@@ -88,8 +88,8 @@ class GenerateSaleDocumentPdf
         $categoryKey = in_array($format, ['bill', 'invoice', 'penawaran'], true) ? $format : 'bill';
         $catCfg = $setting
             ? $setting->getCategoryConfig($categoryKey)
-            : ReceiptSetting::defaultCategorySettings($categoryKey === 'bill' ? '80mm' : 'A4')[$categoryKey];
-        $paperWidth = (string) ($catCfg['paper_width'] ?? ($categoryKey === 'bill' ? '80mm' : 'A4'));
+            : ReceiptSetting::defaultCategorySettings($categoryKey === 'bill' ? '80mm' : ($categoryKey === 'invoice' ? 'A5' : 'A4'))[$categoryKey];
+        $paperWidth = (string) ($catCfg['paper_width'] ?? ($categoryKey === 'bill' ? '80mm' : ($categoryKey === 'invoice' ? 'A5' : 'A4')));
         $items = $draft->items ?? [];
         $itemCount = is_countable($items) ? count($items) : 0;
 
@@ -128,7 +128,7 @@ class GenerateSaleDocumentPdf
         $setting = ReceiptSetting::where('branch_id', $sale->branch_id)->first();
         $catCfg = $setting
             ? $setting->getCategoryConfig('invoice')
-            : ReceiptSetting::defaultCategorySettings('A4')['invoice'];
+            : ReceiptSetting::defaultCategorySettings('A5')['invoice'];
 
         $items = $sale->items;
         $nominalTotal = $items->sum(fn ($it) => (int) $it->unit_price * (int) $it->quantity);
@@ -144,8 +144,8 @@ class GenerateSaleDocumentPdf
                 'catCfg' => $catCfg,
             ]);
 
-        $paperWidth = (string) ($catCfg['paper_width'] ?? 'A4');
-        $this->applyPaperSize($pdf, in_array($paperWidth, ['A4', 'A5', 'Letter'], true) ? $paperWidth : 'A4', $items->count(), 'invoice');
+        $paperWidth = (string) ($catCfg['paper_width'] ?? 'A5');
+        $this->applyPaperSize($pdf, in_array($paperWidth, ['A4', 'A5', 'Letter'], true) ? $paperWidth : 'A5', $items->count(), 'invoice');
 
         $safeInvoice = $this->sanitizeFilenamePart((string) $sale->invoice_number);
 

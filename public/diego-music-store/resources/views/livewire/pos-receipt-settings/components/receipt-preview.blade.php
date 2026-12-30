@@ -6,18 +6,28 @@
     </div>
 
     <!-- Thermal Receipt Simulator Container -->
-    <div class="bg-white text-slate-900  text-xs p-5 shadow-2xl rounded-lg border border-slate-200 max-w-xs mx-auto space-y-3 relative overflow-hidden select-none">
-        <div class="w-full text-center border-b-2 border-dashed border-slate-900 pb-3 space-y-1">
+    <div class="bg-white text-slate-900 text-xs p-3.5 shadow-2xl rounded-lg border border-slate-200 max-w-xs mx-auto space-y-1.5 leading-tight relative overflow-hidden select-none">
+        <div class="w-full text-center border-b border-dashed border-slate-900 pb-1.5 space-y-0.5">
             @if ($show_logo && $selectedLogoUrl)
-                <div class="w-10 h-10 mx-auto rounded overflow-hidden mb-1">
+                <div class="w-10 h-10 mx-auto rounded overflow-hidden mb-0.5">
                     <img src="{{ $selectedLogoUrl }}" class="w-full h-full object-cover">
                 </div>
             @endif
-            <div class="font-bold text-sm uppercase">{{ $store_display_name ?: ($branch?->store_name ?: 'Diego Music Store') }}</div>
+            @php
+                $previewStoreName = trim((string) ($store_display_name ?? ''));
+                if ($previewStoreName === '' && ! ($show_logo && $selectedLogoUrl)) {
+                    $previewStoreName = $branch?->store_name ?: ($branch?->name ?: 'Diego Music Store');
+                }
+            @endphp
+            @if ($previewStoreName !== '')
+                <div class="font-bold text-sm uppercase">{{ $previewStoreName }}</div>
+            @endif
             @if ($header_text)
                 <div class="text-[10px] text-slate-600 italic">{{ $header_text }}</div>
             @endif
-            <div class="text-[10px]">{{ $branch?->name ?: 'Cabang Utama' }}</div>
+            @if ($branch?->address)
+                <div class="text-[10px] text-slate-600">{{ $branch->address }}</div>
+            @endif
             <div class="text-[10px]">Telp: {{ $branch?->phone ?: '08123456789' }}</div>
         </div>
 

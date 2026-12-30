@@ -9,32 +9,53 @@ use App\Models\Sale;
 class ReceiptFormatterHelper
 {
     /**
+     * Resolve single store display name for document headers.
+     * Returns null when logo is visible and store_display_name is explicitly cleared in ReceiptSetting.
+     */
+    public static function resolveStoreDisplayName(
+        ?ReceiptSetting $setting,
+        array $categoryConfig,
+        ?Branch $branch,
+        bool $hasVisibleLogo = false
+    ): ?string {
+        $configured = trim((string) ($categoryConfig['store_display_name'] ?? ''));
+        if ($configured !== '') {
+            return $configured;
+        }
+
+        if ($setting !== null && $hasVisibleLogo) {
+            return null;
+        }
+
+        return trim((string) ($branch?->store_name ?: ($branch?->name ?: 'Diego Music Store')));
+    }
+
+    /**
      * Format struk penjualan ke plain-text thermal (ESC/POS friendly)
      * dengan lebar kolom presisi (32 char untuk 58mm, 48 char untuk 80mm/default).
      */
     public static function formatThermalText(Sale $sale, ?ReceiptSetting $setting = null): string
     {
         $setting ??= ReceiptSetting::where('branch_id', $sale->branch_id)->first();
-        $width = ($setting?->paper_width === '58mm') ? 32 : 48;
+        $strukCfg = $setting
+            ? $setting->getCategoryConfig('struk')
+            : ReceiptSetting::defaultCategorySettings($setting?->paper_width ?: '80mm')['struk'];
+        $width = (($strukCfg['paper_width'] ?? $setting?->paper_width) === '58mm') ? 32 : 48;
 
         $lines = [];
         $doubleDivider = str_repeat('=', $width);
         $singleDivider = str_repeat('-', $width);
 
-        $storeName = strtoupper(trim((string) ($setting?->store_display_name ?: ($sale->branch?->store_name ?: 'Diego Music Store'))));
-        foreach (self::wrapCenter($storeName, $width) as $line) {
-            $lines[] = $line;
+        $storeName = strtoupper((string) self::resolveStoreDisplayName($setting, $strukCfg, $sale->branch, false));
+        if ($storeName !== '') {
+            foreach (self::wrapCenter($storeName, $width) as $line) {
+                $lines[] = $line;
+            }
         }
 
         $headerNote = $sale->resolveReceiptHeader($setting);
         if (! empty($headerNote)) {
             foreach (self::wrapCenter($headerNote, $width) as $line) {
-                $lines[] = $line;
-            }
-        }
-
-        if (! empty($sale->branch?->name) && strtoupper(trim($sale->branch->name)) !== $storeName) {
-            foreach (self::wrapCenter($sale->branch->name, $width) as $line) {
                 $lines[] = $line;
             }
         }
@@ -51,7 +72,7 @@ class ReceiptFormatterHelper
             }
         }
 
-        $lines[] = $doubleDivider;
+        $lines[] = $singleDivider;
         $lines[] = self::leftRight('No. Faktur', (string) $sale->invoice_number, $width);
         $lines[] = self::leftRight('Tanggal', ($sale->created_at ?? now())->format('d/m/Y H:i'), $width);
 
@@ -59,16 +80,17 @@ class ReceiptFormatterHelper
             $lines[] = self::leftRight('Kasir', (string) ($sale->receipt_cashier_name ?: '-'), $width);
         }
 
-        if ($setting?->show_customer ?? true) {
-            $lines[] = self::leftRight('Pelanggan', (string) ($sale->customer?->name ?: 'Umum / Walk-in'), $width);
+        if (($setting?->show_customer ?? true) && $sale->customer && filled($sale->customer->name)) {
+            $lines[] = self::leftRight('Pelanggan', (string) $sale->customer->name, $width);
         }
 
         $lines[] = $singleDivider;
-        $lines[] = 'Rincian Belanja:';
 
         $totalQty = 0;
+        $totalItemDiscount = 0;
         foreach ($sale->items as $item) {
             $totalQty += (int) $item->quantity;
+            $totalItemDiscount += (int) $item->discount_amount;
             $productName = $item->variant?->product?->name ?? 'Produk';
             $variantName = $item->variant?->name ? ' (' . $item->variant->name . ')' : '';
             $itemTitle = "{$productName}{$variantName}";
@@ -77,7 +99,7 @@ class ReceiptFormatterHelper
                 $lines[] = $wrappedLine;
             }
 
-            $qtyPrice = '  ' . (int) $item->quantity . ' x ' . number_format((int) $item->unit_price, 0, ',', '.');
+            $qtyPrice = (int) $item->quantity . ' x ' . number_format((int) $item->unit_price, 0, ',', '.');
             $lineTotal = 'Rp ' . number_format((int) $item->total_price, 0, ',', '.');
             $lines[] = self::leftRight($qtyPrice, $lineTotal, $width);
 
@@ -94,20 +116,23 @@ class ReceiptFormatterHelper
         }
 
         $lines[] = $singleDivider;
-        $lines[] = self::leftRight('Subtotal', 'Rp ' . number_format((int) $sale->subtotal, 0, ',', '.'), $width);
+        $hasGlobalDiscount = (int) $sale->discount_amount > 0;
+        $hasDisplayedTax = ($setting?->show_tax_details ?? true) && (int) $sale->tax_amount > 0;
+        if ($hasGlobalDiscount || $hasDisplayedTax) {
+            $lines[] = self::leftRight('Subtotal', 'Rp ' . number_format((int) $sale->subtotal, 0, ',', '.'), $width);
+        }
 
-        if ((int) $sale->discount_amount > 0) {
+        if ($hasGlobalDiscount) {
             $lines[] = self::leftRight('Diskon', '-Rp ' . number_format((int) $sale->discount_amount, 0, ',', '.'), $width);
         }
 
-        if (($setting?->show_tax_details ?? true) && (int) $sale->tax_amount > 0) {
+        if ($hasDisplayedTax) {
             $lines[] = self::leftRight('PPN', 'Rp ' . number_format((int) $sale->tax_amount, 0, ',', '.'), $width);
         }
 
-        $lines[] = $doubleDivider;
-        $lines[] = self::leftRight('TOTAL AKHIR', 'Rp ' . number_format((int) $sale->grand_total, 0, ',', '.'), $width);
-        $lines[] = $singleDivider;
+        $lines[] = self::leftRight('TOTAL', 'Rp ' . number_format((int) $sale->grand_total, 0, ',', '.'), $width);
         $lines[] = self::leftRight('Total Qty', $totalQty . ' Item', $width);
+        $lines[] = $singleDivider;
 
         $paymentMethodLabel = collect($sale->getReceiptPaymentLines())
             ->pluck('name')
@@ -128,8 +153,12 @@ class ReceiptFormatterHelper
             $lines[] = self::leftRight('Kembalian', 'Rp ' . number_format($changeAmount, 0, ',', '.'), $width);
         }
 
+        $totalSavings = $totalItemDiscount + (int) $sale->discount_amount;
+        if ($totalSavings > 0) {
+            $lines[] = self::leftRight('Anda Hemat', 'Rp ' . number_format($totalSavings, 0, ',', '.'), $width);
+        }
+
         if (! empty($sale->receipt_sales_rep_name)) {
-            $lines[] = $singleDivider;
             $lines[] = self::leftRight('Sales', (string) $sale->receipt_sales_rep_name, $width);
         }
 
@@ -171,11 +200,6 @@ class ReceiptFormatterHelper
             }
         }
 
-        if (! empty($branch?->name) && strtoupper(trim($branch->name)) !== $storeName) {
-            foreach (self::wrapCenter($branch->name, $width) as $line) {
-                $lines[] = $line;
-            }
-        }
         if (! empty($branch?->address)) {
             foreach (self::wrapCenter($branch->address, $width) as $line) {
                 $lines[] = $line;
@@ -241,7 +265,7 @@ class ReceiptFormatterHelper
      */
     public static function formatTestInvoiceText(?Branch $branch, array $invoiceCfg): string
     {
-        $paperWidth = (string) ($invoiceCfg['paper_width'] ?? 'A4');
+        $paperWidth = (string) ($invoiceCfg['paper_width'] ?? 'A5');
         $width = self::resolveLineWidth($paperWidth);
         $doubleDivider = str_repeat('=', $width);
         $singleDivider = str_repeat('-', $width);
@@ -265,11 +289,6 @@ class ReceiptFormatterHelper
             }
         }
 
-        if (! empty($branch?->name) && strtoupper(trim($branch->name)) !== $storeName) {
-            foreach (self::wrapCenter($branch->name, $width) as $line) {
-                $lines[] = $line;
-            }
-        }
         if (! empty($branch?->address)) {
             foreach (self::wrapCenter($branch->address, $width) as $line) {
                 $lines[] = $line;

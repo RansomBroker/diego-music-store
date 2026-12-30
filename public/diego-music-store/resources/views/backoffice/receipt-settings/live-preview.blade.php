@@ -24,19 +24,24 @@
         ? $activeCategory
         : 'struk';
 
-    $resolveCat = static function (string $key) use ($normalizedCats, $fallbackStoreName): array {
+    $resolveCat = static function (string $key) use ($normalizedCats, $fallbackStoreName, $selectedLogoUrl): array {
         $cfg = $normalizedCats[$key] ?? $normalizedCats['struk'];
         $footerText = (string) ($cfg['footer_text'] ?? '');
+        $showLogo = (bool) ($cfg['show_logo'] ?? true);
+        $configuredName = trim((string) ($cfg['store_display_name'] ?? ''));
+        $storeName = $configuredName !== ''
+            ? $configuredName
+            : (($showLogo && $selectedLogoUrl) ? null : $fallbackStoreName);
 
         return [
             'paper_width' => $cfg['paper_width'] ?? '80mm',
             'logo_size' => (int) ($cfg['logo_size'] ?? 44),
-            'store_name' => filled($cfg['store_display_name'] ?? null) ? $cfg['store_display_name'] : $fallbackStoreName,
+            'store_name' => $storeName,
             'header_text' => (string) ($cfg['header_text'] ?? ''),
             'footer_text' => $footerText,
             'resolved_footer' => filled($footerText) ? $footerText : 'Terima Kasih atas Kunjungan Anda.',
             'invoice_footer_notes' => (string) ($cfg['invoice_footer_notes'] ?? ''),
-            'show_logo' => (bool) ($cfg['show_logo'] ?? true),
+            'show_logo' => $showLogo,
             'show_customer' => (bool) ($cfg['show_customer'] ?? true),
             'show_cashier' => (bool) ($cfg['show_cashier'] ?? true),
             'show_tax_details' => (bool) ($cfg['show_tax_details'] ?? true),
@@ -126,26 +131,27 @@
     </div>
 
     <div class="overflow-x-auto pb-2">
-        <!-- 1. PREVIEW STRUK THERMAL (Template dari settingan print commit 37b1d7b) -->
-        <div x-show="previewMode === 'struk'" style="{{ $widthStyleFor($struk['paper_width']) }}" class="bg-white text-slate-900 font-sans text-xs p-5 shadow-md rounded-lg border border-slate-200 mx-auto space-y-2.5 select-none">
-            <div class="w-full text-center border-b-2 border-dashed border-gray-800 pb-2.5 space-y-1">
+        <!-- 1. PREVIEW STRUK THERMAL -->
+        <div x-show="previewMode === 'struk'" style="{{ $widthStyleFor($struk['paper_width']) }}" class="bg-white text-slate-900 font-sans text-xs p-3.5 shadow-md rounded-lg border border-slate-200 mx-auto space-y-1.5 select-none leading-tight">
+            <div class="w-full text-center border-b border-dashed border-gray-800 pb-1.5 space-y-0.5">
                 @if ($struk['show_logo'] && $selectedLogoUrl)
-                    <div class="mx-auto rounded overflow-hidden mb-1 flex items-center justify-center" style="height: {{ $struk['logo_size'] }}px;">
+                    <div class="mx-auto rounded overflow-hidden mb-0.5 flex items-center justify-center" style="height: {{ $struk['logo_size'] }}px;">
                         <img src="{{ $selectedLogoUrl }}" alt="Logo" style="max-height: {{ $struk['logo_size'] }}px; max-width: 100%;" class="object-contain">
                     </div>
                 @endif
-                <div class="font-bold text-sm uppercase">{{ $struk['store_name'] }}</div>
+                @if (filled($struk['store_name']))
+                    <div class="font-bold text-sm uppercase">{{ $struk['store_name'] }}</div>
+                @endif
                 @if (! empty($struk['header_text']))
                     <div class="text-[10px] text-gray-600 italic">{!! nl2br(e($struk['header_text'])) !!}</div>
                 @endif
-                <div class="text-[10px]">{{ $resolvedBranchName }}</div>
                 @if ($branch?->address)
                     <div class="text-[10px] text-gray-600">{{ $branch->address }}</div>
                 @endif
                 <div class="text-[10px]">Telp: {{ $resolvedPhone }}</div>
             </div>
 
-            <div class="space-y-1 text-[11px] border-b border-dashed border-gray-800 pb-2">
+            <div class="space-y-0.5 text-[11px] border-b border-dashed border-gray-800 pb-1.5">
                 <div class="flex justify-between gap-2">
                     <span class="shrink-0">No:</span>
                     <span class="font-bold text-right">INV/20261127/0001</span>
@@ -168,7 +174,7 @@
                 @endif
             </div>
 
-            <div class="space-y-1.5 text-[11px] border-b border-dashed border-gray-800 pb-2">
+            <div class="space-y-1 text-[11px] border-b border-dashed border-gray-800 pb-1.5">
                 <div>Gitar Akustik Yamaha F310</div>
                 <div class="flex justify-between gap-2">
                     <span class="whitespace-nowrap">1 x Rp 1.750.000</span>
@@ -181,25 +187,29 @@
                 </div>
             </div>
 
-            <div class="space-y-1 text-[11px] border-b-2 border-dashed border-gray-800 pb-2">
-                <div class="flex justify-between gap-2">
-                    <span>Subtotal:</span>
-                    <span class="whitespace-nowrap">Rp 1.940.000</span>
-                </div>
+            <div class="space-y-0.5 text-[11px] border-b border-dashed border-gray-800 pb-1.5">
                 @if ($struk['show_tax_details'])
+                    <div class="flex justify-between gap-2">
+                        <span>Subtotal:</span>
+                        <span class="whitespace-nowrap">Rp 1.940.000</span>
+                    </div>
                     <div class="flex justify-between gap-2">
                         <span>PPN (11%):</span>
                         <span class="whitespace-nowrap">Rp 213.400</span>
                     </div>
                 @endif
-                <div class="flex justify-between gap-2 font-bold text-xs pt-1">
+                <div class="flex justify-between gap-2 font-bold text-xs pt-0.5">
                     <span>Total:</span>
-                    <span class="whitespace-nowrap">Rp 2.153.400</span>
+                    <span class="whitespace-nowrap">{{ $struk['show_tax_details'] ? 'Rp 2.153.400' : 'Rp 1.940.000' }}</span>
+                </div>
+                <div class="flex justify-between gap-2 text-[10px] text-gray-600">
+                    <span>Total Qty:</span>
+                    <span class="font-semibold">3 Item</span>
                 </div>
             </div>
 
-            <!-- Metode Bayar, Kembalian (Cash), & Sales -->
-            <div class="space-y-1 text-[11px] border-b border-dashed border-gray-800 pb-2">
+            <!-- Metode Bayar, Kembalian (Cash), & Sales (gabung tanpa kotak terpisah) -->
+            <div class="space-y-0.5 text-[11px] border-b border-dashed border-gray-800 pb-1.5">
                 <div class="flex justify-between gap-2">
                     <span>Pembayaran:</span>
                     <span class="font-bold">CASH</span>
@@ -210,18 +220,15 @@
                 </div>
                 <div class="flex justify-between gap-2 font-bold">
                     <span>Kembalian:</span>
-                    <span class="whitespace-nowrap">Rp 46.600</span>
+                    <span class="whitespace-nowrap">{{ $struk['show_tax_details'] ? 'Rp 46.600' : 'Rp 260.000' }}</span>
                 </div>
-            </div>
-
-            <div class="space-y-1 text-[11px] border-b border-dashed border-gray-800 pb-2">
                 <div class="flex justify-between gap-2">
                     <span class="shrink-0">Sales:</span>
                     <span class="text-right">Andi Pratama</span>
                 </div>
             </div>
 
-            <div class="text-center text-[10px] pt-1 leading-tight text-gray-700">
+            <div class="text-center text-[10px] pt-0.5 leading-tight text-gray-700">
                 {!! nl2br(e($struk['resolved_footer'])) !!}
             </div>
         </div>
@@ -238,11 +245,15 @@
                         <img src="{{ $selectedLogoUrl }}" alt="Logo" style="max-height: {{ $bill['logo_size'] }}px; max-width: 100%;" class="object-contain">
                     </div>
                 @endif
-                <div class="font-bold text-sm uppercase">{{ $bill['store_name'] }}</div>
+                @if (filled($bill['store_name']))
+                    <div class="font-bold text-sm uppercase">{{ $bill['store_name'] }}</div>
+                @endif
                 @if (! empty($bill['header_text']))
                     <div class="text-[10px] text-gray-600 italic">{!! nl2br(e($bill['header_text'])) !!}</div>
                 @endif
-                <div class="text-[10px]">{{ $resolvedBranchName }}</div>
+                @if ($branch?->address)
+                    <div class="text-[10px] text-gray-600">{{ $branch->address }}</div>
+                @endif
                 <div class="text-[10px]">Telp: {{ $resolvedPhone }}</div>
             </div>
 
@@ -313,11 +324,13 @@
                 @if ($invoice['show_logo'] && $selectedLogoUrl)
                     <img src="{{ $selectedLogoUrl }}" alt="Logo" style="max-height: {{ $invoice['logo_size'] }}px; max-width: 100%;" class="mx-auto mb-1 object-contain">
                 @endif
-                <div class="font-bold text-sm uppercase">{{ $invoice['store_name'] }}</div>
+                @if (filled($invoice['store_name']))
+                    <div class="font-bold text-sm uppercase">{{ $invoice['store_name'] }}</div>
+                @endif
                 @if (! empty($invoice['header_text']))
                     <div class="italic text-gray-600">{!! nl2br(e($invoice['header_text'])) !!}</div>
                 @endif
-                <div>{{ $resolvedBranchName }} | Telp: {{ $resolvedPhone }}</div>
+                <div>Telp: {{ $resolvedPhone }}</div>
                 <div class="font-bold text-xs tracking-wider pt-1">INVOICE</div>
                 <div class="inline-block border-2 border-gray-900 px-2 py-0.5 font-bold text-[10px] rounded">
                     LUNAS / PAID
@@ -410,11 +423,15 @@
                     @if ($penawaran['show_logo'] && $selectedLogoUrl)
                         <img src="{{ $selectedLogoUrl }}" alt="Logo" style="max-height: {{ $penawaran['logo_size'] }}px; max-width: 100%;" class="mb-1 object-contain">
                     @endif
-                    <div class="text-sm font-extrabold text-slate-800">{{ $penawaran['store_name'] }}</div>
+                    @if (filled($penawaran['store_name']))
+                        <div class="text-sm font-extrabold text-slate-800">{{ $penawaran['store_name'] }}</div>
+                    @endif
                     @if (! empty($penawaran['header_text']))
                         <div class="text-[9.5px] italic text-slate-500">{!! nl2br(e($penawaran['header_text'])) !!}</div>
                     @endif
-                    <div class="font-semibold text-slate-600">{{ $resolvedBranchName }}</div>
+                    @if ($branch?->address)
+                        <div class="text-slate-500">{{ $branch->address }}</div>
+                    @endif
                     <div class="text-slate-500">Telp: {{ $resolvedPhone }}</div>
                 </div>
                 <div class="text-right">

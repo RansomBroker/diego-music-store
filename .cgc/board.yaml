@@ -18,7 +18,7 @@ columns:
 - id: done
   label: Done
   description: Selesai & terverifikasi
-next_task_number: 57
+next_task_number: 58
 tasks:
 - id: TASK-001
   prd_id: PRD-001-sensor-harga-menyeluruh-front-office-sesuai-pric
@@ -1455,5 +1455,30 @@ tasks:
   checklist_total_count: 3
   checklist_done_count: 3
   revisions_count: 1
-updated_at: '2026-12-29T08:49:18.290499+00:00'
+- id: TASK-057
+  prd_id: PRD-057-invoice-a5-portrait-struk-kecil-rapat-tanpa-dupl
+  epic_id: ''
+  title: Invoice A5 Portrait, Struk Kecil Rapat Tanpa Duplikat & Nama Toko Tunggal
+  summary: Perbaiki invoice besar agar menggunakan A5 Portrait per halaman, rapatkan
+    struk kecil dan hapus elemen duplikat (Subtotal dobel, Umum/Walk-in, kotak Sales
+    terpisah, footer digital POS), serta hilangkan nama toko ganda pada header semua
+    doku
+  status: testing
+  priority: high
+  task_type: improvement
+  assignee: ''
+  claimed_by: ''
+  claimed_at: ''
+  entities:
+  - ReceiptSetting
+  - Sale
+  - SalesInvoice
+  created_at: '2026-12-29T23:58:58.366371+00:00'
+  updated_at: '2026-12-30T00:02:29.812478+00:00'
+  affected_pages_count: 24
+  evidence_count: 1
+  checklist_total_count: 3
+  checklist_done_count: 3
+  revisions_count: 0
+updated_at: '2026-12-30T00:02:29.812658+00:00'
 schema_version: 2

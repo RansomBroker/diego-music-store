@@ -1,16 +1,22 @@
 @php
-    $cfg = $catCfg ?? ($setting ? $setting->getCategoryConfig('invoice') : \App\Models\ReceiptSetting::defaultCategorySettings('A4')['invoice']);
-    $storeDisplayName = filled($cfg['store_display_name'] ?? null)
-        ? $cfg['store_display_name']
-        : ($sale->branch?->store_name ?: ($sale->branch?->name ?: 'Diego Music Store'));
+    $cfg = $catCfg ?? ($setting ? $setting->getCategoryConfig('invoice') : \App\Models\ReceiptSetting::defaultCategorySettings('A5')['invoice']);
+    $paperWidth = $cfg['paper_width'] ?? 'A5';
+    $opPageSize = match ($paperWidth) {
+        'Letter' => 'letter portrait',
+        'A4' => 'A4 portrait',
+        default => 'A5 portrait',
+    };
+    $opPageMargin = $paperWidth === 'A5' ? '8mm' : '12mm';
+    $opSheetMaxWidth = $paperWidth === 'A5' ? '148mm' : '820px';
+    $showLogo = (bool) ($cfg['show_logo'] ?? true) && ! empty($sale->branch?->logo_path);
+    $storeDisplayName = \App\Helpers\ReceiptFormatterHelper::resolveStoreDisplayName($setting ?? null, $cfg, $sale->branch, $showLogo);
     $headerNote = $setting
         ? (filled($cfg['header_text'] ?? null) ? $cfg['header_text'] : null)
         : ($sale->branch?->receipt_header ?: null);
     $footerNote = $setting
         ? (filled($cfg['footer_text'] ?? null) ? $cfg['footer_text'] : 'Dokumen ini merupakan bukti pengeluaran stok operasional.')
         : ($sale->branch?->receipt_footer ?: 'Dokumen ini merupakan bukti pengeluaran stok operasional.');
-    $showLogo = (bool) ($cfg['show_logo'] ?? true) && ! empty($sale->branch?->logo_path);
-    $logoSize = (int) ($cfg['logo_size'] ?? 56);
+    $logoSize = (int) ($cfg['logo_size'] ?? 48);
 @endphp
 <!DOCTYPE html>
 <html lang="id">
@@ -19,24 +25,26 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{{ $documentTitle ?? \App\Models\OperationalType::DEFAULT_DOCUMENT_TITLE }} #{{ $sale->invoice_number }}</title>
     <style>
-        @page { size: A4 portrait; margin: 12mm; }
+        @page { size: {{ $opPageSize }}; margin: {{ $opPageMargin }}; }
         * { box-sizing: border-box; }
         body {
             font-family: Arial, Helvetica, sans-serif;
-            font-size: 12px;
+            font-size: {{ $paperWidth === 'A5' ? '10px' : '12px' }};
             color: #0f172a;
             background: #f8fafc;
             margin: 0;
-            padding: 24px;
+            padding: 18px;
         }
         .sheet {
-            max-width: 820px;
+            max-width: {{ $opSheetMaxWidth }};
             margin: 0 auto;
             background: #fff;
             border: 1px solid #cbd5e1;
             border-radius: 8px;
-            padding: 28px 32px;
+            padding: {{ $paperWidth === 'A5' ? '14px 16px' : '28px 32px' }};
         }
+        thead { display: table-header-group; }
+        tbody tr, .summary-box, .signatures { page-break-inside: avoid; break-inside: avoid; }
         .header {
             display: flex;
             justify-content: space-between;
@@ -133,7 +141,9 @@
                     <img src="{{ \Illuminate\Support\Facades\Storage::url($sale->branch->logo_path) }}" alt="Logo" style="max-height: {{ $logoSize }}px; max-width: 120px; object-fit: contain;" />
                 @endif
                 <div>
-                    <h1 class="store-title">{{ $storeDisplayName }}</h1>
+                    @if (filled($storeDisplayName))
+                        <h1 class="store-title">{{ $storeDisplayName }}</h1>
+                    @endif
                     @if ($sale->branch?->address)
                         <div class="muted">{{ $sale->branch->address }}</div>
                     @endif

@@ -1,10 +1,20 @@
 @php
-    $storeName = $setting?->store_display_name ?: ($sale->branch?->store_name ?: ($sale->branch?->name ?: 'Diego Music Store'));
-    $branchName = $sale->branch?->name ?? 'Cabang Pusat';
+    $strukCfg = $setting
+        ? $setting->getCategoryConfig('struk')
+        : \App\Models\ReceiptSetting::defaultCategorySettings('80mm')['struk'];
+    $logoSize = (int) ($strukCfg['logo_size'] ?? 40);
+    $logoFullPath = (! empty($sale->branch?->logo_path))
+        ? storage_path('app/public/' . ltrim((string) $sale->branch->logo_path, '/'))
+        : null;
+    $showLogo = (bool) ($strukCfg['show_logo'] ?? true) && $logoFullPath && is_file($logoFullPath);
+    $storeName = \App\Helpers\ReceiptFormatterHelper::resolveStoreDisplayName($setting ?? null, $strukCfg, $sale->branch, $showLogo);
     $storeAddress = $sale->branch?->address ?? '';
     $storePhone = $sale->branch?->phone ?: ($sale->branch?->fonnte_whatsapp_number ?? '');
     $headerNote = $sale->resolveReceiptHeader($setting ?? null);
     $footerNote = $sale->resolveReceiptFooter($setting ?? null);
+    $showCashier = (bool) ($strukCfg['show_cashier'] ?? ($setting?->show_cashier ?? true));
+    $showCustomer = (bool) ($strukCfg['show_customer'] ?? ($setting?->show_customer ?? true));
+    $showTax = (bool) ($strukCfg['show_tax_details'] ?? ($setting?->show_tax_details ?? true));
 @endphp
 <!DOCTYPE html>
 <html lang="id">
@@ -13,12 +23,12 @@
     <title>Struk #{{ $sale->invoice_number }}</title>
     <style>
         @page {
-            margin: 10px 12px;
+            margin: 4px 8px;
         }
         body {
             font-family: 'Helvetica', 'Arial', sans-serif;
-            font-size: 9.5px;
-            line-height: 1.35;
+            font-size: 9px;
+            line-height: 1.2;
             color: #1e293b;
             margin: 0;
             padding: 0;
@@ -28,80 +38,77 @@
         .text-left { text-align: left; }
         .font-bold { font-weight: bold; }
         .store-title {
-            font-size: 13px;
+            font-size: 12px;
             font-weight: bold;
             color: #0f172a;
             text-transform: uppercase;
-            letter-spacing: 0.5px;
-            margin-bottom: 2px;
-        }
-        .store-sub {
-            font-size: 8.5px;
-            color: #64748b;
+            letter-spacing: 0.4px;
             margin-bottom: 1px;
         }
-        .divider-solid {
-            border-top: 1px solid #cbd5e1;
-            margin: 6px 0;
+        .store-sub {
+            font-size: 8px;
+            color: #64748b;
+            margin-bottom: 0;
         }
         .divider-dashed {
-            border-top: 1px dashed #94a3b8;
-            margin: 6px 0;
-        }
-        .divider-double {
-            border-top: 2px double #64748b;
-            margin: 6px 0;
+            border-top: 1px dashed #64748b;
+            margin: 3px 0;
         }
         table {
             width: 100%;
             border-collapse: collapse;
         }
         td {
-            padding: 1.5px 0;
+            padding: 1px 0;
             vertical-align: top;
         }
         .item-name {
             font-weight: bold;
             color: #0f172a;
-            font-size: 9.5px;
+            font-size: 9px;
         }
         .item-calc {
-            font-size: 8.5px;
+            font-size: 8px;
             color: #64748b;
         }
         .total-row td {
-            padding: 3px 0;
-            font-size: 11px;
+            padding: 2px 0 1px 0;
+            font-size: 10.5px;
             font-weight: bold;
             color: #0f172a;
         }
         .footer {
-            margin-top: 12px;
+            margin-top: 5px;
             text-align: center;
             font-size: 8px;
-            color: #64748b;
+            line-height: 1.25;
+            color: #475569;
         }
     </style>
 </head>
 <body>
     <!-- Store Header -->
-    <div class="text-center" style="margin-bottom: 6px;">
-        <div class="store-title">{{ $storeName }}</div>
+    <div class="text-center" style="margin-bottom: 3px;">
+        @if ($showLogo)
+            <div style="margin-bottom: 2px;">
+                <img src="file://{{ $logoFullPath }}" alt="Logo" style="max-height: {{ $logoSize }}px; max-width: 100%;">
+            </div>
+        @endif
+        @if (filled($storeName))
+            <div class="store-title">{{ $storeName }}</div>
+        @endif
         @if (!empty($headerNote))
             <div class="store-sub" style="font-style: italic;">{!! nl2br(e($headerNote)) !!}</div>
-        @endif
-        @if ($branchName !== $storeName)
-            <div class="store-sub font-bold">{{ $branchName }}</div>
         @endif
         @if (!empty($storeAddress))
             <div class="store-sub">{{ $storeAddress }}</div>
         @endif
         @if (!empty($storePhone))
-            <div class="store-sub">Telp/WA: {{ $storePhone }}</div>
+            <div class="store-sub">Telp: {{ $storePhone }}</div>
         @endif
     </div>
 
-    <div class="divider-double"></div>
+    <div class="divider-dashed"></div>
 
     <!-- Meta Info -->
     <table>
@@ -113,16 +120,16 @@
             <td class="text-left" style="color: #64748b;">Tanggal</td>
             <td class="text-right">{{ $sale->created_at ? $sale->created_at->format('d/m/Y H:i') : now()->format('d/m/Y H:i') }}</td>
         </tr>
-        @if ($setting?->show_cashier ?? true)
+        @if ($showCashier)
             <tr>
                 <td class="text-left" style="color: #64748b;">Kasir</td>
                 <td class="text-right">{{ $sale->receipt_cashier_name }}</td>
             </tr>
         @endif
-        @if ($setting?->show_customer ?? true)
+        @if ($showCustomer && $sale->customer && filled($sale->customer->name))
             <tr>
                 <td class="text-left" style="color: #64748b;">Pelanggan</td>
-                <td class="text-right font-bold">{{ $sale->customer?->name ?? 'Umum / Walk-in' }}</td>
+                <td class="text-right font-bold">{{ $sale->customer->name }}</td>
             </tr>
         @endif
     </table>
@@ -130,16 +137,16 @@
     <div class="divider-dashed"></div>
 
     <!-- Items -->
+    @php
+        $totalItemsQtyPdf = 0;
+        $totalItemDiscountPdf = 0;
+    @endphp
     <table>
-        <thead>
-            <tr>
-                <th class="text-left" style="font-size: 8.5px; color: #64748b; padding-bottom: 4px;">ITEM</th>
-                <th class="text-right" style="font-size: 8.5px; color: #64748b; padding-bottom: 4px;">TOTAL</th>
-            </tr>
-        </thead>
         <tbody>
             @foreach ($sale->items as $item)
                 @php
+                    $totalItemsQtyPdf += (int) $item->quantity;
+                    $totalItemDiscountPdf += (int) $item->discount_amount;
                     $prodName = $item->variant?->product?->name ?? 'Produk';
                     $varName = $item->variant?->name ?? '';
                     $fullName = $prodName . ($varName && $varName !== 'Default' ? " ({$varName})" : '');
@@ -160,7 +167,7 @@
                 </tr>
                 @if (filled(trim((string) ($item->notes ?? ''))))
                     <tr>
-                        <td colspan="2" style="font-size: 8.5px; color: #475569; font-style: italic; white-space: normal; word-wrap: break-word; overflow-wrap: anywhere; padding-bottom: 4px;">
+                        <td colspan="2" style="font-size: 8px; color: #475569; font-style: italic; white-space: normal; word-wrap: break-word; overflow-wrap: anywhere; padding-bottom: 2px;">
                             Catatan: {{ trim((string) $item->notes) }}
                         </td>
                     </tr>
@@ -171,41 +178,54 @@
 
     <div class="divider-dashed"></div>
 
-    <!-- Totals -->
+    <!-- Totals + Payment + Sales -->
+    @php
+        $hasGlobalDiscountPdf = (int) $sale->discount_amount > 0;
+        $hasDisplayedTaxPdf = $showTax && (int) $sale->tax_amount > 0;
+        $showSubtotalPdf = $hasGlobalDiscountPdf || $hasDisplayedTaxPdf;
+        $totalSavingsPdf = $totalItemDiscountPdf + (int) $sale->discount_amount;
+        $paymentMethodLabel = collect($sale->getReceiptPaymentLines())
+            ->pluck('name')
+            ->filter()
+            ->unique()
+            ->implode(', ');
+        if ($paymentMethodLabel === '') {
+            $paymentMethodLabel = trim((string) ($sale->payment_method_display ?: 'Cash'));
+        }
+    @endphp
     <table>
-        <tr>
-            <td class="text-left" style="color: #64748b;">Subtotal</td>
-            <td class="text-right">Rp {{ number_format($sale->subtotal, 0, ',', '.') }}</td>
-        </tr>
-        @if ($sale->discount_amount > 0)
+        @if ($showSubtotalPdf)
+            <tr>
+                <td class="text-left" style="color: #64748b;">Subtotal</td>
+                <td class="text-right">Rp {{ number_format($sale->subtotal, 0, ',', '.') }}</td>
+            </tr>
+        @endif
+        @if ($hasGlobalDiscountPdf)
             <tr>
                 <td class="text-left" style="color: #16a34a;">Diskon Faktur</td>
                 <td class="text-right" style="color: #16a34a;">-Rp {{ number_format($sale->discount_amount, 0, ',', '.') }}</td>
             </tr>
         @endif
-        @if (($setting?->show_tax_details ?? true) && $sale->tax_amount > 0)
+        @if ($hasDisplayedTaxPdf)
             <tr>
                 <td class="text-left" style="color: #64748b;">PPN (11%)</td>
                 <td class="text-right">+Rp {{ number_format($sale->tax_amount, 0, ',', '.') }}</td>
             </tr>
         @endif
         <tr class="total-row">
-            <td class="text-left divider-double">TOTAL AKHIR</td>
-            <td class="text-right divider-double">Rp {{ number_format($sale->grand_total, 0, ',', '.') }}</td>
+            <td class="text-left">TOTAL</td>
+            <td class="text-right">Rp {{ number_format($sale->grand_total, 0, ',', '.') }}</td>
         </tr>
-        @php
-            $paymentMethodLabel = collect($sale->getReceiptPaymentLines())
-                ->pluck('name')
-                ->filter()
-                ->unique()
-                ->implode(', ');
-            if ($paymentMethodLabel === '') {
-                $paymentMethodLabel = trim((string) ($sale->payment_method_display ?: 'Cash'));
-            }
-        @endphp
         <tr>
-            <td class="text-left" style="color: #64748b; padding-top: 4px;">Pembayaran</td>
-            <td class="text-right font-bold" style="padding-top: 4px;">{{ $paymentMethodLabel }}</td>
+            <td class="text-left" style="font-size: 8px; color: #64748b;">Total Qty</td>
+            <td class="text-right" style="font-size: 8px;">{{ $totalItemsQtyPdf }} Item</td>
+        </tr>
+        <tr>
+            <td colspan="2" style="padding: 2px 0;"><div class="divider-dashed" style="margin: 0;"></div></td>
+        </tr>
+        <tr>
+            <td class="text-left" style="color: #64748b;">Pembayaran</td>
+            <td class="text-right font-bold">{{ $paymentMethodLabel }}</td>
         </tr>
         @if ($sale->usesCashPayment())
             @if ((int) ($sale->paid_amount ?? 0) > 0)
@@ -219,6 +239,12 @@
                 <td class="text-right font-bold" style="color: #0f172a;">Rp {{ number_format((int) ($sale->change_amount ?? 0), 0, ',', '.') }}</td>
             </tr>
         @endif
+        @if ($totalSavingsPdf > 0)
+            <tr>
+                <td class="text-left font-bold" style="color: #0f172a;">Anda Hemat</td>
+                <td class="text-right font-bold" style="color: #0f172a;">Rp {{ number_format($totalSavingsPdf, 0, ',', '.') }}</td>
+            </tr>
+        @endif
         @if ($sale->receipt_sales_rep_name)
             <tr>
                 <td class="text-left" style="color: #64748b;">Sales</td>
@@ -227,7 +253,7 @@
         @endif
     </table>
 
-    <div class="divider-solid"></div>
+    <div class="divider-dashed"></div>
 
     <!-- Footer -->
     <div class="footer">
@@ -235,11 +261,7 @@
             <div>{!! nl2br(e($footerNote)) !!}</div>
         @else
             <div class="font-bold">Terima kasih atas kunjungan & pembelian Anda!</div>
-            <div style="margin-top: 2px;">Barang yang telah dibeli tidak dapat ditukar/dikembalikan tanpa bukti struk ini.</div>
         @endif
-        <div style="margin-top: 6px; font-size: 7.5px; color: #94a3b8;">
-            Dicetak secara digital oleh {{ $storeName ?? ($branch?->store_name ?: ($branch?->name ?: 'Diego Music Store')) }} POS
-        </div>
     </div>
 </body>
 </html>

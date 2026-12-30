@@ -392,5 +392,102 @@ class PosReceiptInfoAndHeaderFixTest extends TestCase
         $branchBHtml = $this->get(route('pos.receipt', $saleB))->assertOk()->getContent();
         $this->assertStringContainsString('Pusat Alat Musik Cabang Sintang', $branchBHtml);
     }
+
+    public function test_receipt_uses_single_store_name_omits_walkin_and_duplicate_subtotal_and_shows_savings(): void
+    {
+        $this->actingAs($this->staffA);
+        session(['pos_active_branch_id' => $this->branchA->id]);
+
+        // Set explicit store_display_name distinct from branch->name
+        ReceiptSetting::create([
+            'branch_id' => $this->branchA->id,
+            'store_display_name' => 'DIEGO MUSIC STORE',
+            'paper_width' => '80mm',
+            'category_settings' => ReceiptSetting::defaultCategorySettings('80mm', [
+                'store_display_name' => 'DIEGO MUSIC STORE',
+            ]),
+        ]);
+
+        $this->branchA->update(['name' => 'DIEGO MUSIC STORE PONTIANAK']);
+
+        $session = CashSession::create([
+            'branch_id' => $this->branchA->id,
+            'user_id' => $this->staffA->id,
+            'opening_cash' => 100000,
+            'opened_at' => now(),
+            'status' => 'open',
+        ]);
+
+        // 1. Walk-in sale, item discount only (no global discount, no tax) -> omit Pelanggan: & Subtotal:, show Anda Hemat:
+        $walkInSale = app(CreatePOSSale::class)->execute([
+            'branch_id' => $this->branchA->id,
+            'cash_session_id' => $session->id,
+            'payment_method' => 'Cash',
+            'paid_amount' => 240000,
+            'change_amount' => 0,
+            'items' => [
+                ['variant_id' => $this->variantA->id, 'qty' => 1, 'price' => 250000, 'discount_amount' => 10000],
+            ],
+        ]);
+
+        $html = $this->get(route('pos.receipt', $walkInSale))->assertOk()->getContent();
+        $this->assertStringContainsString('DIEGO MUSIC STORE', $html);
+        $this->assertStringNotContainsString('DIEGO MUSIC STORE PONTIANAK', $html);
+        $this->assertStringNotContainsString('Pelanggan:', $html);
+        $this->assertStringNotContainsString('Umum / Walk-in', $html);
+        $this->assertStringNotContainsString('Subtotal:', $html);
+        $this->assertStringContainsString('Anda Hemat:', $html);
+        $this->assertStringContainsString('Rp 10.000', $html);
+
+        $settingA = ReceiptSetting::where('branch_id', $this->branchA->id)->firstOrFail();
+        $walkInSale->load(['branch', 'customer', 'salesRep', 'creator', 'cashSession.user', 'payments.paymentMethod.parent', 'items.variant.product']);
+        $pdfHtml = view('pos.receipt-pdf', ['sale' => $walkInSale, 'setting' => $settingA])->render();
+        $this->assertStringNotContainsString('DIEGO MUSIC STORE PONTIANAK', $pdfHtml);
+        $this->assertStringNotContainsString('Umum / Walk-in', $pdfHtml);
+        $this->assertStringNotContainsString('Subtotal', $pdfHtml);
+        $this->assertStringContainsString('Anda Hemat', $pdfHtml);
+        $this->assertStringNotContainsString('Dicetak secara digital', $pdfHtml);
+
+        $rawText = ReceiptFormatterHelper::formatThermalText($walkInSale, $settingA);
+        $this->assertStringNotContainsString('DIEGO MUSIC STORE PONTIANAK', $rawText);
+        $this->assertStringNotContainsString('Pelanggan', $rawText);
+        $this->assertStringNotContainsString('Subtotal', $rawText);
+        $this->assertStringContainsString('Anda Hemat', $rawText);
+
+        // 2. Named customer + global discount -> shows both Pelanggan: and Subtotal:
+        $cust = Customer::create(['branch_id' => $this->branchA->id, 'name' => 'Rizky Gitaris', 'phone' => '08123']);
+        $custSale = app(CreatePOSSale::class)->execute([
+            'branch_id' => $this->branchA->id,
+            'cash_session_id' => $session->id,
+            'customer_id' => $cust->id,
+            'payment_method' => 'Cash',
+            'discount_amount' => 25000,
+            'paid_amount' => 225000,
+            'change_amount' => 0,
+            'items' => [
+                ['variant_id' => $this->variantA->id, 'qty' => 1, 'price' => 250000],
+            ],
+        ]);
+        $custHtml = $this->get(route('pos.receipt', $custSale))->assertOk()->getContent();
+        $this->assertStringContainsString('Pelanggan:', $custHtml);
+        $this->assertStringContainsString('Rizky Gitaris', $custHtml);
+        $this->assertStringContainsString('Subtotal:', $custHtml);
+        $this->assertStringContainsString('Anda Hemat:', $custHtml);
+
+        // 3. Logo visible + blank store_display_name in ReceiptSetting -> omits text store-name div completely
+        $tmpLogoPath = 'logos/test-receipt-logo.png';
+        \Illuminate\Support\Facades\Storage::disk('public')->put($tmpLogoPath, base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='));
+        $this->branchA->update(['logo_path' => $tmpLogoPath]);
+        $cats = $settingA->category_settings;
+        $cats['struk']['store_display_name'] = '';
+        $cats['struk']['show_logo'] = true;
+        $settingA->update(['store_display_name' => '', 'category_settings' => $cats]);
+
+        $logoOnlyHtml = $this->get(route('pos.receipt', $walkInSale))->assertOk()->getContent();
+        $this->assertStringNotContainsString('class="store-name"', $logoOnlyHtml);
+        $this->assertStringNotContainsString('DIEGO MUSIC STORE PONTIANAK', $logoOnlyHtml);
+        $this->assertStringContainsString('alt="Logo"', $logoOnlyHtml);
+        \Illuminate\Support\Facades\Storage::disk('public')->delete($tmpLogoPath);
+    }
 }
 

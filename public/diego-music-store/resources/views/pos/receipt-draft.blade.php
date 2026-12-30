@@ -1,9 +1,14 @@
 @php
     $setting = \App\Models\ReceiptSetting::where('branch_id', $draft->branch?->id)->first();
     $categoryKey = in_array($format, ['bill', 'invoice', 'penawaran'], true) ? $format : 'bill';
+    $defaultPaper = match ($categoryKey) {
+        'bill' => '80mm',
+        'invoice' => 'A5',
+        default => 'A4',
+    };
     $catCfg = $setting ? $setting->getCategoryConfig($categoryKey) : \App\Models\ReceiptSetting::defaultCategorySettings('80mm')[$categoryKey];
-    $paperWidth = $catCfg['paper_width'] ?: ($categoryKey === 'bill' ? '80mm' : 'A4');
-    $logoSize = (int) ($catCfg['logo_size'] ?? ($categoryKey === 'bill' ? 44 : 56));
+    $paperWidth = $catCfg['paper_width'] ?: $defaultPaper;
+    $logoSize = (int) ($catCfg['logo_size'] ?? ($categoryKey === 'bill' ? 44 : ($categoryKey === 'invoice' ? 48 : 56)));
     $billMaxWidth = match ($paperWidth) {
         '58mm' => '54mm',
         'A5' => '136mm',
@@ -19,18 +24,35 @@
         default => '80mm auto',
     };
     $billPageMargin = match ($paperWidth) {
-        '58mm' => '2mm',
+        '58mm' => '1mm 1.5mm',
         'A5' => '8mm',
-        'A4', 'Letter' => '12mm',
-        default => '3mm',
+        'A4', 'Letter' => '10mm',
+        default => '1mm 2mm',
     };
     $billFontSize = match ($paperWidth) {
-        '58mm' => '10.5px',
-        'A5' => '12px',
-        'A4', 'Letter' => '13px',
-        default => '12px',
+        '58mm' => '10px',
+        'A5' => '11.5px',
+        'A4', 'Letter' => '12.5px',
+        default => '11px',
     };
-    $storeDisplayName = filled($catCfg['store_display_name'] ?? null) ? $catCfg['store_display_name'] : ($draft->branch?->store_name ?: 'Diego Music Store');
+    $invoicePageSize = match ($paperWidth) {
+        'Letter' => 'letter portrait',
+        'A4' => 'A4 portrait',
+        default => 'A5 portrait',
+    };
+    $invoicePageMargin = $paperWidth === 'A5' ? '8mm' : '10mm';
+    $invoiceContainerWidth = match ($paperWidth) {
+        'Letter' => '215.9mm',
+        'A4' => '210mm',
+        default => '148mm',
+    };
+    $invoiceContainerMinHeight = match ($paperWidth) {
+        'Letter' => '279.4mm',
+        'A4' => '297mm',
+        default => '210mm',
+    };
+    $showLogo = (bool) ($catCfg['show_logo'] ?? true) && ! empty($draft->branch?->logo_path);
+    $storeDisplayName = \App\Helpers\ReceiptFormatterHelper::resolveStoreDisplayName($setting, $catCfg, $draft->branch, $showLogo);
     $headerNote = $setting
         ? (filled($catCfg['header_text'] ?? null) ? $catCfg['header_text'] : null)
         : ($draft->branch?->receipt_header ?: null);
@@ -38,7 +60,6 @@
         ? (filled($catCfg['footer_text'] ?? null) ? $catCfg['footer_text'] : 'Harap simpan lembar tagihan ini untuk kasir.')
         : ($draft->branch?->receipt_footer ?: 'Harap simpan lembar tagihan ini untuk kasir.');
     $invoiceFooterNotes = filled($catCfg['invoice_footer_notes'] ?? null) ? $catCfg['invoice_footer_notes'] : null;
-    $showLogo = (bool) ($catCfg['show_logo'] ?? true) && ! empty($draft->branch?->logo_path);
     $showCashier = (bool) ($catCfg['show_cashier'] ?? true);
     $showCustomer = (bool) ($catCfg['show_customer'] ?? true);
     $showTaxDetails = (bool) ($catCfg['show_tax_details'] ?? true);
@@ -68,10 +89,10 @@
             body {
                 font-family: 'Courier New', Courier, monospace;
                 font-size: {{ $billFontSize }};
-                line-height: 1.4;
+                line-height: 1.2;
                 color: #000;
                 background: #fff;
-                padding: 16px;
+                padding: 10px;
                 width: 100%;
                 max-width: {{ $billMaxWidth }};
                 margin: 0 auto;
@@ -79,29 +100,127 @@
             .text-center { text-align: center; }
             .text-right { text-align: right; }
             .bold { font-weight: bold; }
-            .header { margin-bottom: 15px; }
-            .store-name { font-size: 16px; font-weight: bold; text-transform: uppercase; }
-            .divider { border-top: 1px dashed #000; margin: 8px 0; }
-            .double-divider { border-top: 2px double #000; margin: 8px 0; }
-            .grid { display: flex; justify-content: space-between; }
-            .item-row { margin-bottom: 6px; }
-            .footer { margin-top: 25px; text-align: center; font-size: 10px; }
-            .draft-banner { background-color: #000; color: #fff; text-align: center; font-weight: bold; padding: 4px; margin-bottom: 10px; font-size: 13px; }
+            .header { margin-bottom: 6px; }
+            .store-name { font-size: 14px; font-weight: bold; text-transform: uppercase; }
+            .divider { border-top: 1px dashed #000; margin: 4px 0; }
+            .double-divider { border-top: 1px dashed #000; margin: 4px 0; }
+            .grid { display: flex; justify-content: space-between; gap: 6px; }
+            .item-row { margin-bottom: 3px; }
+            .footer { margin-top: 8px; text-align: center; font-size: 9.5px; line-height: 1.25; }
+            .draft-banner { background-color: #000; color: #fff; text-align: center; font-weight: bold; padding: 3px; margin-bottom: 6px; font-size: 11px; }
         @elseif ($format === 'invoice')
-            /* Simple Landscape styling for dot-matrix */
+            /* Clean A5 Portrait invoice layout (paginated per page) */
+            @page { size: {{ $invoicePageSize }}; margin: {{ $invoicePageMargin }}; }
+            * { box-sizing: border-box; }
             body {
-                font-family: 'Courier New', Courier, monospace;
-                font-size: 14px;
-                color: #000;
-                background: #fff;
+                font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+                font-size: 10px;
+                line-height: 1.35;
+                color: #0f172a;
+                background: #f1f5f9;
                 margin: 0;
-                padding: 20px;
+                padding: 16px;
             }
-            .large-container { width: 100%; }
-            .large-header { text-align: center; margin-bottom: 20px; }
-            .large-info { display: flex; justify-content: space-between; margin-bottom: 10px; }
-            table.large-table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
-            table.large-table th, table.large-table td { border: 1px solid #000; padding: 6px; }
+            .large-container {
+                width: {{ $invoiceContainerWidth }};
+                min-height: {{ $invoiceContainerMinHeight }};
+                margin: 0 auto;
+                background: #ffffff;
+                padding: {{ $invoicePageMargin }};
+                border: 1px solid #cbd5e1;
+                box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
+            }
+            .large-header {
+                display: flex;
+                justify-content: space-between;
+                align-items: flex-start;
+                gap: 12px;
+                border-bottom: 1.5px solid #0f172a;
+                padding-bottom: 8px;
+                margin-bottom: 10px;
+            }
+            .large-brand { flex: 1; min-width: 0; }
+            .large-doc { text-align: right; flex-shrink: 0; }
+            .large-badge {
+                display: inline-block;
+                padding: 2px 8px;
+                border: 1.5px solid #0f172a;
+                font-weight: 700;
+                font-size: 9px;
+                margin-top: 4px;
+                border-radius: 3px;
+                letter-spacing: 0.04em;
+            }
+            .large-badge-pending {
+                border-color: #b45309;
+                color: #b45309;
+                background: #fffbeb;
+            }
+            .large-info {
+                display: flex;
+                justify-content: space-between;
+                gap: 12px;
+                margin-bottom: 8px;
+                font-size: 9.5px;
+            }
+            table.large-table {
+                width: 100%;
+                border-collapse: collapse;
+                margin-bottom: 10px;
+                font-size: 9.5px;
+            }
+            table.large-table thead { display: table-header-group; }
+            table.large-table tbody tr { break-inside: avoid; page-break-inside: avoid; }
+            table.large-table th {
+                background: #f1f5f9;
+                border: 1px solid #94a3b8;
+                padding: 4px 5px;
+                font-size: 9px;
+                text-transform: uppercase;
+                letter-spacing: 0.02em;
+            }
+            table.large-table td {
+                border: 1px solid #cbd5e1;
+                padding: 4px 5px;
+                vertical-align: top;
+            }
+            .invoice-closing {
+                break-inside: avoid;
+                page-break-inside: avoid;
+            }
+            .invoice-summary-wrap {
+                display: flex;
+                justify-content: space-between;
+                align-items: flex-start;
+                gap: 12px;
+                margin-top: 6px;
+            }
+            .invoice-summary-table {
+                width: 220px;
+                border-collapse: collapse;
+                font-size: 9.5px;
+            }
+            .invoice-summary-table td { padding: 2px 4px; }
+            .invoice-summary-total td {
+                border-top: 1.5px solid #0f172a;
+                padding-top: 4px;
+                font-size: 11.5px;
+                font-weight: 700;
+            }
+            .invoice-notes {
+                margin-top: 10px;
+                padding: 6px 8px;
+                border: 1px dashed #64748b;
+                font-size: 9px;
+                color: #334155;
+            }
+            .invoice-signatures {
+                display: flex;
+                justify-content: space-between;
+                margin-top: 18px;
+                padding: 0 24px;
+                font-size: 9.5px;
+            }
             .text-right { text-align: right; }
             .text-center { text-align: center; }
             .bold { font-weight: bold; }
@@ -268,7 +387,7 @@
         @endif
         @media print {
             @if ($format === 'invoice')
-                @page { size: landscape; margin: 10mm; }
+                @page { size: {{ $invoicePageSize }}; margin: {{ $invoicePageMargin }}; }
             @elseif ($format !== 'bill')
                 @page { size: A4 portrait; margin: 10mm; }
             @endif
@@ -280,6 +399,13 @@
                     max-width: {{ $billMaxWidth }};
                     margin: 0 auto;
                 @endif
+            }
+            .large-container {
+                width: 100%;
+                min-height: auto;
+                border: none;
+                box-shadow: none;
+                padding: 0;
             }
             .page-container {
                 border: none;
@@ -314,14 +440,20 @@
 
         <div class="header text-center">
             @if ($showLogo)
-                <img src="{{ \Illuminate\Support\Facades\Storage::url($draft->branch->logo_path) }}" alt="Logo" style="max-height: {{ $logoSize }}px; max-width: 100%; margin-bottom: 8px;"><br>
+                <img src="{{ \Illuminate\Support\Facades\Storage::url($draft->branch->logo_path) }}" alt="Logo" style="max-height: {{ $logoSize }}px; max-width: 100%; margin-bottom: 3px;"><br>
             @endif
-            <span class="store-name">{{ $storeDisplayName }}</span><br>
+            @if (filled($storeDisplayName))
+                <span class="store-name">{{ $storeDisplayName }}</span><br>
+            @endif
             @if (! empty($headerNote))
-                <div style="font-size: 11px; font-style: italic; margin-bottom: 4px;">{!! nl2br(e($headerNote)) !!}</div>
+                <div style="font-size: 9.5px; font-style: italic; margin-bottom: 2px;">{!! nl2br(e($headerNote)) !!}</div>
             @endif
-            <span>{{ $draft->branch->name }}</span><br>
-            <span>Telp: {{ $draft->branch->phone }}</span>
+            @if (! empty($draft->branch?->address))
+                <div style="font-size: 9.5px;">{{ $draft->branch->address }}</div>
+            @endif
+            @if (! empty($draft->branch?->phone))
+                <span style="font-size: 9.5px;">Telp: {{ $draft->branch->phone }}</span>
+            @endif
         </div>
 
         <div class="double-divider"></div>
@@ -340,33 +472,41 @@
                 <span>{{ $draft->cashier_name ?? $draft->salesRep->name }}</span>
             </div>
         @endif
-        @if ($showCustomer)
+        @php
+            $billCustomerName = trim((string) ($draft->customer_name ?? ''));
+            $isBillWalkIn = $billCustomerName === '' || strcasecmp($billCustomerName, 'Umum / Walk-in') === 0 || strcasecmp($billCustomerName, 'Umum') === 0;
+        @endphp
+        @if ($showCustomer && ! $isBillWalkIn)
             <div class="grid">
                 <span>Pelanggan:</span>
-                <span>{{ $draft->customer_name }}</span>
+                <span>{{ $billCustomerName }}</span>
             </div>
         @endif
 
         <div class="divider"></div>
-
-        <div class="bold" style="margin-bottom: 5px;">Rincian Belanja:</div>
-        @php $totalItemsQtyBill = 0; @endphp
+        @php
+            $totalItemsQtyBill = 0;
+            $totalItemDiscountBill = 0;
+        @endphp
         @foreach ($draft->items as $item)
-            @php $totalItemsQtyBill += $item->quantity; @endphp
+            @php
+                $totalItemsQtyBill += $item->quantity;
+                $totalItemDiscountBill += (int) ($item->discount_amount ?? 0);
+            @endphp
             <div class="item-row">
                 <div>{{ $item->variant->product->name }} {{ $item->variant->name ? '('.$item->variant->name.')' : '' }}</div>
                 <div class="grid">
-                    <span>  {{ $item->quantity }} x Rp {{ number_format($item->unit_price, 0, ',', '.') }}</span>
+                    <span>{{ $item->quantity }} x Rp {{ number_format($item->unit_price, 0, ',', '.') }}</span>
                     <span>Rp {{ number_format($item->total_price, 0, ',', '.') }}</span>
                 </div>
                 @if ($item->discount_amount > 0)
-                    <div class="grid text-right" style="font-size: 11px; color: #555;">
-                        <span>  (Diskon Item)</span>
+                    <div class="grid text-right" style="font-size: 9.5px; color: #555;">
+                        <span>(Diskon Item)</span>
                         <span>-Rp {{ number_format($item->discount_amount, 0, ',', '.') }}</span>
                     </div>
                 @endif
                 @if (filled(trim((string) ($item->notes ?? ''))))
-                    <div style="font-size: 10px; font-style: italic; color: #555; white-space: normal; word-wrap: break-word; overflow-wrap: anywhere; margin-top: 2px;">
+                    <div style="font-size: 9.5px; font-style: italic; color: #555; white-space: normal; word-wrap: break-word; overflow-wrap: anywhere; margin-top: 1px;">
                         Catatan: {{ trim((string) $item->notes) }}
                     </div>
                 @endif
@@ -374,43 +514,54 @@
         @endforeach
 
         <div class="divider"></div>
-
-        <div class="grid">
-            <span>Subtotal:</span>
-            <span>Rp {{ number_format($draft->subtotal, 0, ',', '.') }}</span>
-        </div>
-        @if ($draft->discount_amount > 0)
+        @php
+            $billHasGlobalDisc = (int) ($draft->discount_amount ?? 0) > 0;
+            $billHasTax = $showTaxDetails && (int) ($draft->tax_amount ?? 0) > 0;
+            $billShowSubtotal = $billHasGlobalDisc || $billHasTax;
+            $billTotalSavings = $totalItemDiscountBill + (int) ($draft->discount_amount ?? 0);
+        @endphp
+        @if ($billShowSubtotal)
+            <div class="grid">
+                <span>Subtotal:</span>
+                <span>Rp {{ number_format($draft->subtotal, 0, ',', '.') }}</span>
+            </div>
+        @endif
+        @if ($billHasGlobalDisc)
             <div class="grid">
                 <span>Diskon:</span>
                 <span>-Rp {{ number_format($draft->discount_amount, 0, ',', '.') }}</span>
             </div>
         @endif
-        @if ($showTaxDetails && $draft->tax_amount > 0)
-        <div class="grid">
-            <span>PPN (11%):</span>
-            <span>Rp {{ number_format($draft->tax_amount, 0, ',', '.') }}</span>
-        </div>
+        @if ($billHasTax)
+            <div class="grid">
+                <span>PPN (11%):</span>
+                <span>Rp {{ number_format($draft->tax_amount, 0, ',', '.') }}</span>
+            </div>
         @endif
-        <div class="double-divider"></div>
-        <div class="grid bold" style="font-size: 13px;">
+        <div class="grid bold" style="font-size: 12.5px; margin-top: 2px;">
             <span>Total Akhir:</span>
             <span>Rp {{ number_format($draft->grand_total, 0, ',', '.') }}</span>
         </div>
-        <div class="divider"></div>
-        <div class="grid">
+        <div class="grid" style="font-size: 9.5px;">
             <span>Total Qty Barang:</span>
             <span class="bold">{{ $totalItemsQtyBill }} Item</span>
         </div>
+        @if ($billTotalSavings > 0)
+            <div class="grid bold" style="font-size: 9.5px;">
+                <span>Anda Hemat:</span>
+                <span>Rp {{ number_format($billTotalSavings, 0, ',', '.') }}</span>
+            </div>
+        @endif
 
         <div class="divider"></div>
-        <div class="grid text-center bold" style="justify-content: center; font-size: 11px; border: 1px solid #000; padding: 4px;">
+        <div class="grid text-center bold" style="justify-content: center; font-size: 9.5px; border: 1px solid #000; padding: 3px;">
             BUKAN BUKTI PEMBAYARAN RESMI
         </div>
 
         <div class="footer">
-            {!! nl2br(e($footerNote)) !!}<br>
+            {!! nl2br(e($footerNote)) !!}
             @if (! empty($invoiceFooterNotes))
-                <div style="margin-top: 6px; padding-top: 6px; border-top: 1px dashed #000;">
+                <div style="margin-top: 4px; padding-top: 4px; border-top: 1px dashed #000;">
                     {!! nl2br(e($invoiceFooterNotes)) !!}
                 </div>
             @endif
@@ -418,44 +569,59 @@
     @elseif ($format === 'invoice')
         <div class="large-container">
             <div class="large-header">
-                @if ($showLogo)
-                    <img src="{{ \Illuminate\Support\Facades\Storage::url($draft->branch->logo_path) }}" alt="Logo" style="max-height: {{ $logoSize }}px; max-width: 100%; margin-bottom: 6px;"><br>
-                @endif
-                <div class="bold" style="font-size:20px;">{{ $storeDisplayName }}</div>
-                @if (! empty($headerNote))
-                    <div style="font-size: 12px; font-style: italic; margin-top: 2px;">{!! nl2br(e($headerNote)) !!}</div>
-                @endif
-                <div>{{ $draft->branch->name }} | Telp: {{ $draft->branch->phone }}</div>
-                <h2 style="margin: 10px 0 0 0; text-transform: uppercase;">INVOICE</h2>
-                <div style="display: inline-block; padding: 4px 12px; border: 2px solid #000; font-weight: bold; font-size: 18px; margin-top: 10px; border-radius: 4px;">
-                    LUNAS / PAID
-                </div>
-            </div>
-            
-            <div class="large-info">
-                <div>
-                    <div><span class="bold">No. Ref:</span> {{ $draft->invoice_number }}</div>
-                    <div><span class="bold">Tanggal:</span> {{ $draft->created_at->format('d/m/Y H:i') }}</div>
-                </div>
-                <div class="text-right">
-                    @if ($showCashier)
-                        <div><span class="bold">Kasir:</span> {{ $draft->cashier_name ?? $draft->salesRep->name }}</div>
+                <div class="large-brand">
+                    @if ($showLogo)
+                        <img src="{{ \Illuminate\Support\Facades\Storage::url($draft->branch->logo_path) }}" alt="Logo" style="max-height: {{ $logoSize }}px; max-width: 140px; object-fit: contain; margin-bottom: 3px;"><br>
                     @endif
-                    @if ($showCustomer)
-                        <div><span class="bold">Pelanggan:</span> {{ $draft->customer_name }}</div>
+                    @if (filled($storeDisplayName))
+                        <div class="bold" style="font-size: 14px; text-transform: uppercase;">{{ $storeDisplayName }}</div>
+                    @endif
+                    @if (! empty($headerNote))
+                        <div style="font-size: 9px; font-style: italic; color: #475569; margin-top: 1px;">{!! nl2br(e($headerNote)) !!}</div>
+                    @endif
+                    @if (! empty($draft->branch?->address))
+                        <div style="font-size: 9px; color: #475569; margin-top: 1px;">{{ $draft->branch->address }}</div>
+                    @endif
+                    @if (! empty($draft->branch?->phone))
+                        <div style="font-size: 9px; color: #475569;">Telp: {{ $draft->branch->phone }}</div>
+                    @endif
+                </div>
+                <div class="large-doc">
+                    <h2 style="margin: 0; font-size: 16px; text-transform: uppercase; letter-spacing: 0.04em;">INVOICE</h2>
+                    <div style="font-size: 9.5px; margin-top: 2px;"><span class="bold">No. Ref:</span> {{ $draft->invoice_number }}</div>
+                    <div style="font-size: 9px; color: #475569;"><span class="bold">Tanggal:</span> {{ $draft->created_at->format('d/m/Y H:i') }}</div>
+                    @if (isset($sale) && $sale?->status === 'pending')
+                        <div class="large-badge large-badge-pending">BELUM LUNAS</div>
+                    @else
+                        <div class="large-badge">LUNAS / PAID</div>
                     @endif
                 </div>
             </div>
 
+            @if ($showCashier || $showCustomer)
+                <div class="large-info">
+                    <div>
+                        @if ($showCashier)
+                            <div><span class="bold">Kasir:</span> {{ $draft->cashier_name ?? $draft->salesRep->name }}</div>
+                        @endif
+                    </div>
+                    <div class="text-right">
+                        @if ($showCustomer)
+                            <div><span class="bold">Pelanggan:</span> {{ $draft->customer_name }}</div>
+                        @endif
+                    </div>
+                </div>
+            @endif
+
             <table class="large-table">
                 <thead>
                     <tr>
-                        <th style="width: 40px;" class="text-center">No.</th>
+                        <th style="width: 28px;" class="text-center">No.</th>
                         <th>Deskripsi Produk</th>
-                        <th style="width: 60px;" class="text-center">Qty</th>
-                        <th style="width: 120px;" class="text-right">Harga Satuan</th>
-                        <th style="width: 100px;" class="text-right">Diskon</th>
-                        <th style="width: 150px;" class="text-right">Total</th>
+                        <th style="width: 36px;" class="text-center">Qty</th>
+                        <th style="width: 78px;" class="text-right">Harga</th>
+                        <th style="width: 66px;" class="text-right">Diskon</th>
+                        <th style="width: 82px;" class="text-right">Total</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -470,74 +636,79 @@
                                     ({{ $item->variant->name }})
                                 @endif
                                 @if (filled(trim((string) ($item->notes ?? ''))))
-                                    <div style="font-size: 11px; font-style: italic; color: #475569; white-space: normal; word-wrap: break-word; overflow-wrap: anywhere; margin-top: 2px;">
+                                    <div style="font-size: 8.5px; font-style: italic; color: #475569; white-space: normal; word-wrap: break-word; overflow-wrap: anywhere; margin-top: 1px;">
                                         Catatan: {{ trim((string) $item->notes) }}
                                     </div>
                                 @endif
                             </td>
                             <td class="text-center">{{ $item->quantity }}</td>
-                            <td class="text-right">Rp {{ number_format($item->unit_price, 0, ',', '.') }}</td>
-                            <td class="text-right">
+                            <td class="text-right" style="white-space: nowrap;">Rp {{ number_format($item->unit_price, 0, ',', '.') }}</td>
+                            <td class="text-right" style="white-space: nowrap;">
                                 @if ($item->discount_amount > 0)
                                     -Rp {{ number_format($item->discount_amount, 0, ',', '.') }}
                                 @else
                                     -
                                 @endif
                             </td>
-                            <td class="text-right bold">Rp {{ number_format($item->total_price, 0, ',', '.') }}</td>
+                            <td class="text-right bold" style="white-space: nowrap;">Rp {{ number_format($item->total_price, 0, ',', '.') }}</td>
                         </tr>
                     @endforeach
                 </tbody>
             </table>
 
-            <div style="display: flex; justify-content: space-between;">
-                <div>
-                    <div style="margin-bottom: 5px; font-weight: bold;">Total Qty Barang: {{ $totalItemsQtyInvoice }} Item</div>
-                </div>
-                <table style="width: 350px; border-collapse: collapse;">
-                    <tr>
-                        <td style="padding: 4px;">Subtotal</td>
-                        <td class="text-right bold" style="padding: 4px;">Rp {{ number_format($draft->subtotal, 0, ',', '.') }}</td>
-                    </tr>
-                    @if ($draft->discount_amount > 0)
+            <div class="invoice-closing">
+                <div class="invoice-summary-wrap">
+                    <div style="font-size: 9.5px;">
+                        <div class="bold">Total Qty Barang: {{ $totalItemsQtyInvoice }} Item</div>
+                        @if (! empty($draft->payment_method))
+                            <div style="color: #475569; margin-top: 2px;">Pembayaran: <strong>{{ $draft->payment_method }}</strong></div>
+                        @endif
+                    </div>
+                    <table class="invoice-summary-table">
                         <tr>
-                            <td style="padding: 4px;">Diskon Global</td>
-                            <td class="text-right bold" style="padding: 4px; color: #000;">-Rp {{ number_format($draft->discount_amount, 0, ',', '.') }}</td>
+                            <td>Subtotal</td>
+                            <td class="text-right bold" style="white-space: nowrap;">Rp {{ number_format($draft->subtotal, 0, ',', '.') }}</td>
                         </tr>
-                    @endif
-                    @if ($showTaxDetails && $draft->tax_amount > 0)
-                        <tr>
-                            <td style="padding: 4px;">PPN (11%)</td>
-                            <td class="text-right bold" style="padding: 4px;">Rp {{ number_format($draft->tax_amount, 0, ',', '.') }}</td>
+                        @if ($draft->discount_amount > 0)
+                            <tr>
+                                <td>Diskon Global</td>
+                                <td class="text-right bold" style="white-space: nowrap;">-Rp {{ number_format($draft->discount_amount, 0, ',', '.') }}</td>
+                            </tr>
+                        @endif
+                        @if ($showTaxDetails && $draft->tax_amount > 0)
+                            <tr>
+                                <td>PPN (11%)</td>
+                                <td class="text-right bold" style="white-space: nowrap;">Rp {{ number_format($draft->tax_amount, 0, ',', '.') }}</td>
+                            </tr>
+                        @endif
+                        <tr class="invoice-summary-total">
+                            <td>Total Akhir</td>
+                            <td class="text-right" style="white-space: nowrap;">Rp {{ number_format($draft->grand_total, 0, ',', '.') }}</td>
                         </tr>
-                    @endif
-                    <tr>
-                        <td style="padding: 4px; font-size: 16px;" class="bold">Total Akhir</td>
-                        <td class="text-right bold" style="padding: 4px; font-size: 16px;">Rp {{ number_format($draft->grand_total, 0, ',', '.') }}</td>
-                    </tr>
-                </table>
-            </div>
-
-            @if (! empty($invoiceFooterNotes) || ! empty($footerNote))
-                <div style="margin-top: 16px; padding: 10px; border: 1px dashed #000; font-size: 12px;">
-                    @if (! empty($invoiceFooterNotes))
-                        <div class="bold" style="margin-bottom: 4px;">Catatan Pembayaran / Invoice:</div>
-                        <div>{!! nl2br(e($invoiceFooterNotes)) !!}</div>
-                    @endif
-                    @if (! empty($footerNote))
-                        <div style="margin-top: 6px; font-style: italic;">{!! nl2br(e($footerNote)) !!}</div>
-                    @endif
+                    </table>
                 </div>
-            @endif
 
-            <div style="display: flex; justify-content: space-between; margin-top: 40px; padding: 0 50px;">
-                <div class="text-center">
-                    <div style="margin-bottom: 70px;">Penerima</div>
-                    <div style="border-bottom: 1px solid #000; width: 150px;"></div>
-                </div>
-                <div class="text-center">
-                    <div style="margin-bottom: 70px;">Hormat Kami</div>
-                    <div style="border-bottom: 1px solid #000; width: 150px;"></div>
+                @if (! empty($invoiceFooterNotes) || ! empty($footerNote))
+                    <div class="invoice-notes">
+                        @if (! empty($invoiceFooterNotes))
+                            <div class="bold" style="margin-bottom: 2px;">Catatan Pembayaran / Invoice:</div>
+                            <div>{!! nl2br(e($invoiceFooterNotes)) !!}</div>
+                        @endif
+                        @if (! empty($footerNote))
+                            <div style="margin-top: {{ ! empty($invoiceFooterNotes) ? '4px' : '0' }}; font-style: italic;">{!! nl2br(e($footerNote)) !!}</div>
+                        @endif
+                    </div>
+                @endif
+
+                <div class="invoice-signatures">
+                    <div class="text-center">
+                        <div style="margin-bottom: 36px;">Penerima</div>
+                        <div style="border-bottom: 1px solid #0f172a; width: 120px;"></div>
+                    </div>
+                    <div class="text-center">
+                        <div style="margin-bottom: 36px;">Hormat Kami</div>
+                        <div style="border-bottom: 1px solid #0f172a; width: 120px;"></div>
+                    </div>
                 </div>
             </div>
         </div>
@@ -556,12 +727,18 @@
                     @if ($showLogo)
                         <img src="{{ \Illuminate\Support\Facades\Storage::url($draft->branch->logo_path) }}" alt="Logo" style="max-height: {{ $logoSize }}px; max-width: 100%; margin-bottom: 8px;">
                     @endif
-                    <h1>{{ $storeDisplayName }}</h1>
+                    @if (filled($storeDisplayName))
+                        <h1>{{ $storeDisplayName }}</h1>
+                    @endif
                     @if (! empty($headerNote))
                         <p style="font-style: italic;">{!! nl2br(e($headerNote)) !!}</p>
                     @endif
-                    <p class="bold">{{ $draft->branch->name }}</p>
-                    <p>Telepon: {{ $draft->branch->phone }}</p>
+                    @if (! empty($draft->branch?->address))
+                        <p>{{ $draft->branch->address }}</p>
+                    @endif
+                    @if (! empty($draft->branch?->phone))
+                        <p>Telepon: {{ $draft->branch->phone }}</p>
+                    @endif
                 </div>
                 <div class="document-title">
                     <h2>

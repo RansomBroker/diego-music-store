@@ -207,4 +207,60 @@ class POSReceiptPrintAndPdfTest extends TestCase
         ]));
         $this->get(route('pos.receipt-draft.pdf', ['data' => $payloadOtherBranch, 'format' => 'bill']))->assertStatus(403);
     }
+
+    public function test_invoice_defaults_to_a5_portrait_and_renders_paginated_a5_pdf_and_html(): void
+    {
+        $this->assertSame('A5', ReceiptSetting::defaultCategorySettings()['invoice']['paper_width']);
+
+        // Create a fresh setting without explicit invoice width -> defaults to A5
+        $branchC = Branch::create(['name' => 'Cabang Gamma', 'store_name' => 'Diego Gamma', 'phone' => '08111', 'is_active' => true]);
+        $this->user->branches()->attach([$branchC->id]);
+        $saleC = Sale::create([
+            'branch_id' => $branchC->id,
+            'sales_rep_id' => $this->user->id,
+            'invoice_number' => 'INV-C-0001',
+            'invoice_date' => now()->toDateString(),
+            'subtotal' => 500000,
+            'discount_amount' => 0,
+            'tax_amount' => 0,
+            'grand_total' => 500000,
+            'paid_amount' => 500000,
+            'change_amount' => 0,
+            'payment_method' => 'Cash',
+            'status' => 'completed',
+            'created_by' => $this->user->id,
+        ]);
+        SaleItem::create([
+            'sale_id' => $saleC->id,
+            'product_variant_id' => $this->variant->id,
+            'quantity' => 1,
+            'unit_price' => 500000,
+            'discount_amount' => 0,
+            'total_price' => 500000,
+        ]);
+
+        session(['pos_active_branch_id' => $branchC->id]);
+        $invoiceHtml = $this->get(route('pos.receipt', ['sale' => $saleC->id, 'format' => 'invoice']))
+            ->assertOk()
+            ->getContent();
+        $this->assertStringContainsString('size: A5 portrait', $invoiceHtml);
+        $this->assertStringNotContainsString('size: landscape', $invoiceHtml);
+        $this->assertStringContainsString('display: table-header-group', $invoiceHtml);
+
+        $pdfRes = $this->get(route('pos.receipt.pdf', ['sale' => $saleC->id, 'format' => 'invoice']))->assertOk();
+        $pdfBytes = $pdfRes->streamedContent();
+        $this->assertStringStartsWith('%PDF-', $pdfBytes);
+        // DomPDF writes A5 portrait MediaBox ~ [0 0 419.53 595.28]
+        $this->assertMatchesRegularExpression('/\/MediaBox\s*\[\s*0(\.0+)?\s+0(\.0+)?\s+419\.\d+\s+595\.\d+\s*\]/', $pdfBytes);
+
+        // Verify 2-branch isolation: changing Branch A invoice paper_width to A4 does not affect Branch C default A5
+        $settingA = ReceiptSetting::where('branch_id', $this->branchA->id)->firstOrFail();
+        $catsA = ReceiptSetting::normalizeCategorySettings($settingA->category_settings, $settingA->paper_width, $settingA->legacyDefaultsArray());
+        $catsA['invoice']['paper_width'] = 'A4';
+        $settingA->update(['category_settings' => $catsA]);
+
+        session(['pos_active_branch_id' => $this->branchA->id]);
+        $htmlA = $this->get(route('pos.receipt', ['sale' => $this->saleA->id, 'format' => 'invoice']))->assertOk()->getContent();
+        $this->assertStringContainsString('size: A4 portrait', $htmlA);
+    }
 }
