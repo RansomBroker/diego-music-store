@@ -10,6 +10,7 @@ import sys
 import json
 import subprocess
 import platform
+from datetime import datetime
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
 
@@ -124,6 +125,13 @@ def print_raw_windows(printer_name, raw_bytes, doc_name="Diego Print Job"):
 def print_raw_cups(printer_name, raw_bytes):
     """Send raw data to CUPS on Linux/macOS."""
     try:
+        try:
+            status_res = subprocess.run(['lpstat', '-p', printer_name], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=3)
+            if status_res.returncode == 0 and 'disabled' in status_res.stdout.lower():
+                return False, f"Printer '{printer_name}' sedang berstatus disabled/paused di CUPS. Jalankan 'cupsenable {printer_name}' atau Resume Printer di CUPS."
+        except Exception:
+            pass
+
         proc = subprocess.Popen(['lp', '-d', printer_name, '-o', 'raw'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         out, err = proc.communicate(input=raw_bytes, timeout=5)
         if proc.returncode == 0:
@@ -213,7 +221,7 @@ class PrintAgentHandler(BaseHTTPRequestHandler):
                 b'*** TEST CETAK STRUK BERHASIL ***\n',
                 b'--------------------------------\n',
                 b'\x1b\x61\x00', # Left align
-                f"Waktu Cetak : {os.popen('date /t 2>nul || date').read().strip() or 'Live Test'}\n".encode('utf-8', errors='ignore'),
+                f"Waktu Cetak : {datetime.now().strftime('%d/%m/%Y %H:%M:%S')}\n".encode('utf-8', errors='ignore'),
                 f"Target Driver: {printer_name}\n".encode('utf-8', errors='ignore'),
                 b"Status Agent: Terhubung (v1.0.0)\n",
                 b"--------------------------------\n",

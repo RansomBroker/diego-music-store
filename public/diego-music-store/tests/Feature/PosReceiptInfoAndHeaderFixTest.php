@@ -543,6 +543,86 @@ class PosReceiptInfoAndHeaderFixTest extends TestCase
         \Illuminate\Support\Facades\Storage::disk('public')->delete($tmpLogoPath);
     }
 
+    public function test_raw_text_json_endpoint_returns_branch_logo_metadata_and_respects_show_logo_toggle(): void
+    {
+        $disk = \Illuminate\Support\Facades\Storage::disk('public');
+        $logoPath = 'branch-logos/test-raw-json-logo.png';
+        $trimmedPath = null;
+
+        try {
+            $disk->put($logoPath, base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='));
+            $this->branchA->update(['logo_path' => $logoPath]);
+
+            $cats = ReceiptSetting::defaultCategorySettings('58mm');
+            $cats['struk']['show_logo'] = true;
+            $cats['struk']['logo_size'] = 48;
+            $cats['struk']['paper_width'] = '58mm';
+            $setting = ReceiptSetting::create([
+                'branch_id' => $this->branchA->id,
+                'paper_width' => '58mm',
+                'show_logo' => true,
+                'category_settings' => $cats,
+            ]);
+
+            $this->actingAs($this->staffA);
+            session(['pos_active_branch_id' => $this->branchA->id]);
+            $session = CashSession::create([
+                'branch_id' => $this->branchA->id,
+                'user_id' => $this->staffA->id,
+                'opening_cash' => 100000,
+                'opened_at' => now(),
+                'status' => 'open',
+            ]);
+            $sale = app(CreatePOSSale::class)->execute([
+                'branch_id' => $this->branchA->id,
+                'cash_session_id' => $session->id,
+                'payment_method' => 'Cash',
+                'paid_amount' => 250000,
+                'change_amount' => 0,
+                'items' => [
+                    ['variant_id' => $this->variantA->id, 'qty' => 1, 'price' => 250000],
+                ],
+            ]);
+
+            $res = $this->get(route('pos.receipt.raw-text', ['sale' => $sale->id, 'format' => 'json']))
+                ->assertOk()
+                ->assertJson([
+                    'show_logo' => true,
+                    'logo_size' => 48,
+                    'paper_width' => '58mm',
+                ]);
+
+            $json = $res->json();
+            $this->assertNotEmpty($json['logo_url']);
+            $this->assertStringStartsWith('data:image/', (string) ($json['logo_data_uri'] ?? ''));
+            $this->assertStringContainsString(';base64,', (string) ($json['logo_data_uri'] ?? ''));
+            $this->assertNotEmpty($json['raw_text']);
+            $trimmedPath = \App\Helpers\ReceiptFormatterHelper::resolveTrimmedLogoPath($logoPath);
+
+            // Disable show_logo -> logo_url & logo_data_uri must be null
+            $cats['struk']['show_logo'] = false;
+            $setting->update(['show_logo' => false, 'category_settings' => $cats]);
+            $this->get(route('pos.receipt.raw-text', ['sale' => $sale->id, 'format' => 'json']))
+                ->assertOk()
+                ->assertJson([
+                    'show_logo' => false,
+                    'logo_url' => null,
+                    'logo_data_uri' => null,
+                ]);
+
+            // Branch B isolation: cannot fetch Branch A raw-text JSON
+            $this->actingAs($this->staffB);
+            session(['pos_active_branch_id' => $this->branchB->id]);
+            $this->get(route('pos.receipt.raw-text', ['sale' => $sale->id, 'format' => 'json']))
+                ->assertStatus(403);
+        } finally {
+            $disk->delete($logoPath);
+            if ($trimmedPath && str_contains($trimmedPath, 'branch-logos/trimmed/') && is_file($trimmedPath)) {
+                @unlink($trimmedPath);
+            }
+        }
+    }
+
     public function test_thermal_raw_text_respects_safe_line_width_and_print_css_avoids_clipping(): void
     {
         $this->actingAs($this->staffA);

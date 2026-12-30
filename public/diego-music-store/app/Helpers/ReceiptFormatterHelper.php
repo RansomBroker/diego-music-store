@@ -37,6 +37,48 @@ class ReceiptFormatterHelper
         return Storage::url($relative);
     }
 
+    /**
+     * Resolve branch logo as a base64 Data URI for CORS-free client-side ESC/POS rasterization.
+     */
+    public static function resolveLogoDataUri(?string $logoPath): ?string
+    {
+        $fullPath = self::resolveTrimmedLogoPath($logoPath);
+        if (! $fullPath || ! is_file($fullPath)) {
+            return null;
+        }
+
+        $size = @filesize($fullPath);
+        if ($size === false || $size <= 0 || $size > 512 * 1024) {
+            return null;
+        }
+
+        $bytes = @file_get_contents($fullPath);
+        if ($bytes === false || $bytes === '') {
+            return null;
+        }
+
+        $mime = null;
+        $info = @getimagesize($fullPath);
+        if (is_array($info) && ! empty($info['mime'])) {
+            $mime = (string) $info['mime'];
+        } else {
+            $ext = strtolower(pathinfo($fullPath, PATHINFO_EXTENSION));
+            $mime = match ($ext) {
+                'png' => 'image/png',
+                'jpg', 'jpeg' => 'image/jpeg',
+                'webp' => 'image/webp',
+                'gif' => 'image/gif',
+                default => null,
+            };
+        }
+
+        if (! $mime || ! in_array($mime, ['image/png', 'image/jpeg', 'image/webp', 'image/gif'], true)) {
+            return null;
+        }
+
+        return 'data:' . $mime . ';base64,' . base64_encode($bytes);
+    }
+
     private static function resolveTrimmedLogoRelativePath(?string $logoPath): ?string
     {
         $cleanPath = ltrim(trim((string) $logoPath), '/');
@@ -226,7 +268,7 @@ class ReceiptFormatterHelper
      * Format struk penjualan ke plain-text thermal (ESC/POS friendly)
      * dengan lebar kolom presisi (32 char untuk 58mm, 48 char untuk 80mm/default).
      */
-    public static function formatThermalText(Sale $sale, ?ReceiptSetting $setting = null): string
+    public static function formatThermalText(Sale $sale, ?ReceiptSetting $setting = null, bool $hasVisibleLogo = false): string
     {
         $setting ??= ReceiptSetting::where('branch_id', $sale->branch_id)->first();
         $strukCfg = $setting
@@ -242,7 +284,7 @@ class ReceiptFormatterHelper
         $doubleDivider = str_repeat('=', $width);
         $singleDivider = str_repeat('-', $width);
 
-        $storeName = strtoupper((string) self::resolveStoreDisplayName($setting, $strukCfg, $sale->branch, false));
+        $storeName = strtoupper((string) self::resolveStoreDisplayName($setting, $strukCfg, $sale->branch, $hasVisibleLogo));
         if ($storeName !== '') {
             foreach (self::wrapCenter($storeName, $width) as $line) {
                 $lines[] = $line;

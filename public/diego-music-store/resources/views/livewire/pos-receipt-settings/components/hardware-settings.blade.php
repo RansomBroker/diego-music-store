@@ -110,19 +110,36 @@
         this.isTestingReceipt = true;
         this.addLog(`Mengirim sample struk sesuai desain aktif ke printer [${this.selectedReceiptPrinter}]...`);
         try {
-            const normalizedText = rawText.replace(/\s+$/, '') + '\n\n\n\n';
-            const escPrefix = new Uint8Array([0x1b, 0x40, 0x1b, 0x61, 0x00, 0x1b, 0x21, 0x00]);
-            const escBody = new TextEncoder().encode(normalizedText);
-            const escSuffix = new Uint8Array([0x1d, 0x56, 0x41, 0x10]);
-            const escPayload = new Uint8Array(escPrefix.length + escBody.length + escSuffix.length);
-            escPayload.set(escPrefix, 0);
-            escPayload.set(escBody, escPrefix.length);
-            escPayload.set(escSuffix, escPrefix.length + escBody.length);
-            let escBinary = '';
-            for (let i = 0; i < escPayload.length; i++) {
-                escBinary += String.fromCharCode(escPayload[i]);
+            const receiptConfig = this.getTestPayloads().receiptConfig || {};
+            let base64Data = '';
+            let logoIncluded = false;
+            if (window.DiegoReceiptEscPos) {
+                const built = await window.DiegoReceiptEscPos.buildReceiptBase64({
+                    rawText,
+                    logoUrl: receiptConfig.logoDataUri || receiptConfig.logoUrl || null,
+                    showLogo: Boolean(receiptConfig.showLogo),
+                    logoSize: Number(receiptConfig.logoSize || 44),
+                    paperWidth: receiptConfig.paperWidth || '80mm',
+                    cut: true,
+                });
+                base64Data = built.base64;
+                logoIncluded = Boolean(built.hasLogo);
+                this.addLog(`Payload struk siap (${logoIncluded ? 'dengan logo' : 'tanpa logo'}) untuk [${this.selectedReceiptPrinter}]...`);
+            } else {
+                const normalizedText = rawText.replace(/\s+$/, '') + '\n\n\n\n';
+                const escPrefix = new Uint8Array([0x1b, 0x40, 0x1b, 0x61, 0x00, 0x1b, 0x21, 0x00]);
+                const escBody = new TextEncoder().encode(normalizedText);
+                const escSuffix = new Uint8Array([0x1d, 0x56, 0x41, 0x10]);
+                const escPayload = new Uint8Array(escPrefix.length + escBody.length + escSuffix.length);
+                escPayload.set(escPrefix, 0);
+                escPayload.set(escBody, escPrefix.length);
+                escPayload.set(escSuffix, escPrefix.length + escBody.length);
+                let escBinary = '';
+                for (let i = 0; i < escPayload.length; i++) {
+                    escBinary += String.fromCharCode(escPayload[i]);
+                }
+                base64Data = btoa(escBinary);
             }
-            const base64Data = btoa(escBinary);
 
             const res = await fetch(`${this.getBaseUrl()}/api/print/receipt`, {
                 method: 'POST',
@@ -272,8 +289,17 @@
     <!-- Safe JSON Test Print Payloads (synced with Desain & Format tab) -->
     @php
         $barcodeCfg = $normalizedCategorySettings['barcode'] ?? \App\Models\ReceiptSetting::defaultBarcodeSettings();
+        $strukCfg = $normalizedCategorySettings['struk'] ?? \App\Models\ReceiptSetting::defaultCategorySettings('80mm')['struk'];
+        $strukShowLogo = (bool) ($strukCfg['show_logo'] ?? true) && ! empty($branch?->logo_path);
         $testPayloads = [
             'receipt' => $testReceiptText ?? '',
+            'receiptConfig' => [
+                'showLogo' => $strukShowLogo,
+                'logoUrl' => $strukShowLogo ? \App\Helpers\ReceiptFormatterHelper::resolveTrimmedLogoUrl($branch->logo_path) : null,
+                'logoDataUri' => $strukShowLogo ? \App\Helpers\ReceiptFormatterHelper::resolveLogoDataUri($branch->logo_path) : null,
+                'logoSize' => (int) ($strukCfg['logo_size'] ?? 44),
+                'paperWidth' => (string) ($strukCfg['paper_width'] ?? '80mm'),
+            ],
             'barcode' => $testBarcodeTspl ?? '',
             'barcodeConfig' => [
                 'width' => (int) ($barcodeCfg['label_width'] ?? 33),
@@ -296,6 +322,7 @@
         ];
     @endphp
     <script src="{{ asset('js/barcode-tspl-raster.js') }}?v={{ filemtime(public_path('js/barcode-tspl-raster.js')) }}"></script>
+    <script src="{{ asset('js/receipt-escpos-raster.js') }}?v={{ filemtime(public_path('js/receipt-escpos-raster.js')) }}"></script>
     <script type="application/json" x-ref="testPayloads">@json($testPayloads)</script>
 
     <!-- Agent Connection Status Card -->

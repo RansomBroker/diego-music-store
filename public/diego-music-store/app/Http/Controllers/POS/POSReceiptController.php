@@ -119,7 +119,7 @@ class POSReceiptController extends Controller
      * Return clean thermal plain-text receipt formatted according to branch ReceiptSetting
      * for Direct Print Agent (ESC/POS).
      */
-    public function rawText(Sale $sale)
+    public function rawText(Sale $sale, Request $request)
     {
         if (! Auth::check()) {
             abort(403, 'Unauthorized.');
@@ -131,6 +131,24 @@ class POSReceiptController extends Controller
         $sale->load(['branch', 'customer', 'salesRep', 'creator', 'cashSession.user', 'payments.paymentMethod.parent', 'items.variant.product', 'items.salesRep']);
 
         $setting = \App\Models\ReceiptSetting::where('branch_id', $sale->branch_id)->first();
+
+        if ($request->query('format') === 'json' || $request->wantsJson()) {
+            $strukCfg = $setting
+                ? $setting->getCategoryConfig('struk')
+                : ReceiptSetting::defaultCategorySettings($setting?->paper_width ?: '80mm')['struk'];
+            $showLogo = (bool) ($strukCfg['show_logo'] ?? true) && ! empty($sale->branch?->logo_path);
+            $rawText = \App\Helpers\ReceiptFormatterHelper::formatThermalText($sale, $setting, $showLogo);
+
+            return response()->json([
+                'raw_text' => $rawText,
+                'show_logo' => $showLogo,
+                'logo_url' => $showLogo ? \App\Helpers\ReceiptFormatterHelper::resolveTrimmedLogoUrl($sale->branch->logo_path) : null,
+                'logo_data_uri' => $showLogo ? \App\Helpers\ReceiptFormatterHelper::resolveLogoDataUri($sale->branch->logo_path) : null,
+                'logo_size' => (int) ($strukCfg['logo_size'] ?? 44),
+                'paper_width' => (string) ($strukCfg['paper_width'] ?? $setting?->paper_width ?? '80mm'),
+            ]);
+        }
+
         $rawText = \App\Helpers\ReceiptFormatterHelper::formatThermalText($sale, $setting);
 
         return response($rawText, 200, [
