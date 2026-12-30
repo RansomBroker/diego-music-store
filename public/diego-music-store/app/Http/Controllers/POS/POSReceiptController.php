@@ -27,7 +27,7 @@ class POSReceiptController extends Controller
         $sale->load(['branch', 'customer', 'salesRep', 'creator', 'cashSession.user', 'payments.paymentMethod.parent', 'items.variant.product', 'items.salesRep']);
 
         $format = strtolower(trim((string) $request->query('format', 'struk')));
-        if (in_array($format, ['bill', 'invoice'], true)) {
+        if ($format === 'invoice' || ($format === 'bill' && $sale->status === 'pending')) {
             return view('pos.receipt-draft', [
                 'draft' => $pdfGenerator->buildDraftFromSale($sale),
                 'format' => $format,

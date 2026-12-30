@@ -5,9 +5,201 @@ namespace App\Helpers;
 use App\Models\Branch;
 use App\Models\ReceiptSetting;
 use App\Models\Sale;
+use Illuminate\Support\Facades\Storage;
 
 class ReceiptFormatterHelper
 {
+    /**
+     * Resolve absolute filesystem path to a cached whitespace-trimmed logo PNG.
+     * Falls back safely to the original file path if trimming is unavailable or unnecessary.
+     */
+    public static function resolveTrimmedLogoPath(?string $logoPath): ?string
+    {
+        $relative = self::resolveTrimmedLogoRelativePath($logoPath);
+        if ($relative === null) {
+            return null;
+        }
+
+        return storage_path('app/public/' . $relative);
+    }
+
+    /**
+     * Resolve public URL to a cached whitespace-trimmed logo PNG.
+     * Falls back safely to the original logo URL if trimming is unavailable or unnecessary.
+     */
+    public static function resolveTrimmedLogoUrl(?string $logoPath): ?string
+    {
+        $relative = self::resolveTrimmedLogoRelativePath($logoPath);
+        if ($relative === null) {
+            return null;
+        }
+
+        return Storage::url($relative);
+    }
+
+    private static function resolveTrimmedLogoRelativePath(?string $logoPath): ?string
+    {
+        $cleanPath = ltrim(trim((string) $logoPath), '/');
+        if ($cleanPath === '') {
+            return null;
+        }
+
+        $sourceFull = storage_path('app/public/' . $cleanPath);
+        if (! is_file($sourceFull)) {
+            return $cleanPath;
+        }
+
+        $cacheRel = 'branch-logos/trimmed/' . md5($cleanPath . '|' . @filemtime($sourceFull) . '|' . @filesize($sourceFull)) . '.png';
+        $cacheFull = storage_path('app/public/' . $cacheRel);
+        if (is_file($cacheFull)) {
+            return $cacheRel;
+        }
+
+        $cacheDir = dirname($cacheFull);
+        if (! is_dir($cacheDir)) {
+            @mkdir($cacheDir, 0775, true);
+        }
+
+        $trimmed = false;
+        if (extension_loaded('imagick')) {
+            $trimmed = self::trimLogoWithImagick($sourceFull, $cacheFull);
+        }
+        if (! $trimmed && extension_loaded('gd')) {
+            $trimmed = self::trimLogoWithGd($sourceFull, $cacheFull);
+        }
+
+        return ($trimmed && is_file($cacheFull)) ? $cacheRel : $cleanPath;
+    }
+
+    private static function trimLogoWithImagick(string $sourceFull, string $targetFull, int $padding = 2): bool
+    {
+        try {
+            $image = new \Imagick($sourceFull);
+            $origW = $image->getImageWidth();
+            $origH = $image->getImageHeight();
+            $image->trimImage(0.05 * \Imagick::getQuantum());
+            $image->setImagePage(0, 0, 0, 0);
+            $newW = $image->getImageWidth();
+            $newH = $image->getImageHeight();
+
+            if ($newW <= 0 || $newH <= 0 || ($newW >= $origW - 2 && $newH >= $origH - 2)) {
+                $image->clear();
+                $image->destroy();
+
+                return false;
+            }
+
+            if ($padding > 0) {
+                $image->borderImage(new \ImagickPixel('transparent'), $padding, $padding);
+                $image->setImagePage(0, 0, 0, 0);
+            }
+
+            $image->setImageFormat('png');
+            $written = $image->writeImage($targetFull);
+            $image->clear();
+            $image->destroy();
+
+            return $written && is_file($targetFull);
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
+    private static function trimLogoWithGd(string $sourceFull, string $targetFull, int $padding = 2): bool
+    {
+        $raw = @file_get_contents($sourceFull);
+        if ($raw === false || $raw === '') {
+            return false;
+        }
+
+        $src = @imagecreatefromstring($raw);
+        if ($src === false) {
+            return false;
+        }
+
+        $w = imagesx($src);
+        $h = imagesy($src);
+        if ($w <= 0 || $h <= 0) {
+            imagedestroy($src);
+
+            return false;
+        }
+
+        $step = ($w > 600 || $h > 600) ? 2 : 1;
+        $minX = $w;
+        $minY = $h;
+        $maxX = -1;
+        $maxY = -1;
+
+        for ($y = 0; $y < $h; $y += $step) {
+            for ($x = 0; $x < $w; $x += $step) {
+                $rgba = imagecolorat($src, $x, $y);
+                $alpha = ($rgba >> 24) & 0x7F;
+                $r = ($rgba >> 16) & 0xFF;
+                $g = ($rgba >> 8) & 0xFF;
+                $b = $rgba & 0xFF;
+                if ($alpha < 120 && ($r < 245 || $g < 245 || $b < 245)) {
+                    if ($x < $minX) {
+                        $minX = $x;
+                    }
+                    if ($y < $minY) {
+                        $minY = $y;
+                    }
+                    if ($x > $maxX) {
+                        $maxX = $x;
+                    }
+                    if ($y > $maxY) {
+                        $maxY = $y;
+                    }
+                }
+            }
+        }
+
+        if ($maxX < 0 || $maxY < 0) {
+            imagedestroy($src);
+
+            return false;
+        }
+
+        if ($step > 1) {
+            $minX = max(0, $minX - $step);
+            $minY = max(0, $minY - $step);
+            $maxX = min($w - 1, $maxX + $step);
+            $maxY = min($h - 1, $maxY + $step);
+        }
+
+        $cropX = max(0, $minX - $padding);
+        $cropY = max(0, $minY - $padding);
+        $cropRight = min($w - 1, $maxX + $padding);
+        $cropBottom = min($h - 1, $maxY + $padding);
+        $cropW = $cropRight - $cropX + 1;
+        $cropH = $cropBottom - $cropY + 1;
+
+        if ($cropW <= 0 || $cropH <= 0 || ($cropW >= $w - 2 && $cropH >= $h - 2)) {
+            imagedestroy($src);
+
+            return false;
+        }
+
+        $dst = imagecreatetruecolor($cropW, $cropH);
+        if ($dst === false) {
+            imagedestroy($src);
+
+            return false;
+        }
+
+        imagealphablending($dst, false);
+        imagesavealpha($dst, true);
+        $transparent = imagecolorallocatealpha($dst, 255, 255, 255, 127);
+        imagefilledrectangle($dst, 0, 0, $cropW, $cropH, $transparent);
+        imagecopy($dst, $src, 0, 0, $cropX, $cropY, $cropW, $cropH);
+
+        $saved = @imagepng($dst, $targetFull, 6);
+        imagedestroy($dst);
+        imagedestroy($src);
+
+        return $saved && is_file($targetFull);
+    }
     /**
      * Resolve single store display name for document headers.
      * Returns null when logo is visible and store_display_name is explicitly cleared in ReceiptSetting.
@@ -118,9 +310,7 @@ class ReceiptFormatterHelper
         $lines[] = $singleDivider;
         $hasGlobalDiscount = (int) $sale->discount_amount > 0;
         $hasDisplayedTax = ($setting?->show_tax_details ?? true) && (int) $sale->tax_amount > 0;
-        if ($hasGlobalDiscount || $hasDisplayedTax) {
-            $lines[] = self::leftRight('Subtotal', 'Rp ' . number_format((int) $sale->subtotal, 0, ',', '.'), $width);
-        }
+        $lines[] = self::leftRight('Subtotal', 'Rp ' . number_format((int) $sale->subtotal, 0, ',', '.'), $width);
 
         if ($hasGlobalDiscount) {
             $lines[] = self::leftRight('Diskon', '-Rp ' . number_format((int) $sale->discount_amount, 0, ',', '.'), $width);

@@ -2,11 +2,69 @@
 
 namespace App\Actions\DiscountEvent;
 
+use App\Helpers\FormatHelper;
 use App\Models\DiscountEvent;
 use App\Models\ProductVariant;
 
 class CalculateVariantEventDiscount
 {
+    /**
+     * Calculate effective branch static product discount for a given selling price.
+     *
+     * @param  array<string, mixed>  $branchPricing
+     * @return array{
+     *     has_discount: bool,
+     *     discount_type: string,
+     *     discount_value: float,
+     *     discount_amount: int,
+     *     net_price: int,
+     *     badge_label: string
+     * }
+     */
+    public static function calculateStaticDiscount(array $branchPricing, int $basePrice): array
+    {
+        $safeBasePrice = max(0, $basePrice);
+        $rawValue = max(0.0, (float) ($branchPricing['discount_value'] ?? 0));
+        $discountType = ($branchPricing['discount_type'] ?? 'fixed') === 'percent' ? 'percent' : 'fixed';
+
+        if ($safeBasePrice <= 0 || $rawValue <= 0.0) {
+            return [
+                'has_discount' => false,
+                'discount_type' => $discountType,
+                'discount_value' => 0.0,
+                'discount_amount' => 0,
+                'net_price' => $safeBasePrice,
+                'badge_label' => '',
+            ];
+        }
+
+        if ($discountType === 'percent') {
+            $effectivePercent = min(100.0, $rawValue);
+            $discountAmount = min($safeBasePrice, (int) round($safeBasePrice * ($effectivePercent / 100.0)));
+            $percentStr = fmod($effectivePercent, 1.0) === 0.0
+                ? (string) (int) $effectivePercent
+                : rtrim(rtrim(number_format($effectivePercent, 2, ',', '.'), '0'), ',');
+            $badgeLabel = "-{$percentStr}%";
+            $normalizedValue = $effectivePercent;
+        } else {
+            $discountAmount = min($safeBasePrice, (int) round($rawValue));
+            $badgeLabel = '-' . FormatHelper::rupiah($discountAmount);
+            $normalizedValue = $rawValue;
+        }
+
+        $hasDiscount = $discountAmount > 0;
+        $netPrice = max(0, $safeBasePrice - $discountAmount);
+
+        return [
+            'has_discount' => $hasDiscount,
+            'discount_type' => $discountType,
+            'discount_value' => $hasDiscount ? $normalizedValue : 0.0,
+            'discount_amount' => $hasDiscount ? $discountAmount : 0,
+            'net_price' => $hasDiscount ? $netPrice : $safeBasePrice,
+            'badge_label' => $hasDiscount ? $badgeLabel : '',
+        ];
+    }
+
     /**
      * Calculate dynamic event discount for a product variant in a specific branch
      * using Margin on Net Selling Price:
@@ -24,6 +82,7 @@ class CalculateVariantEventDiscount
      *     discount_percent: int,
      *     discount_amount: int,
      *     is_amount_capped: bool,
+     *     skipped_by_static_discount: bool,
      *     net_price: int,
      *     actual_margin_percent: float
      * }
@@ -54,6 +113,7 @@ class CalculateVariantEventDiscount
             'discount_percent' => 0,
             'discount_amount' => 0,
             'is_amount_capped' => false,
+            'skipped_by_static_discount' => false,
             'net_price' => $basePrice,
             'actual_margin_percent' => $basePrice > 0 ? round((($basePrice - $hpp) / $basePrice) * 100, 2) : 0.0,
         ];
@@ -131,6 +191,20 @@ class CalculateVariantEventDiscount
         }
 
         $hasDiscount = $discountAmount > 0 && ($isAmountCapped || $discountPercent > 0);
+        $staticDiscount = self::calculateStaticDiscount($branchPricing, $basePrice);
+        $skippedByStaticDiscount = $hasDiscount
+            && $staticDiscount['has_discount']
+            && $discountAmount <= $staticDiscount['discount_amount'];
+
+        if ($skippedByStaticDiscount) {
+            $hasDiscount = false;
+            $isAmountCapped = false;
+            $discountType = 'percent';
+            $discountPercent = 0;
+            $discountAmount = 0;
+            $netPrice = $basePrice;
+        }
+
         $actualMarginPercent = $netPrice > 0 ? round((($netPrice - $hpp) / $netPrice) * 100, 2) : 0.0;
 
         return [
@@ -145,6 +219,7 @@ class CalculateVariantEventDiscount
             'discount_percent' => $hasDiscount ? $discountPercent : 0,
             'discount_amount' => $hasDiscount ? $discountAmount : 0,
             'is_amount_capped' => $hasDiscount && $isAmountCapped,
+            'skipped_by_static_discount' => $skippedByStaticDiscount,
             'net_price' => $hasDiscount ? $netPrice : $basePrice,
             'actual_margin_percent' => $actualMarginPercent,
         ];

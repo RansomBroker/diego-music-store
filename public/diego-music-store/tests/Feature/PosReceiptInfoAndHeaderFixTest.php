@@ -393,7 +393,7 @@ class PosReceiptInfoAndHeaderFixTest extends TestCase
         $this->assertStringContainsString('Pusat Alat Musik Cabang Sintang', $branchBHtml);
     }
 
-    public function test_receipt_uses_single_store_name_omits_walkin_and_duplicate_subtotal_and_shows_savings(): void
+    public function test_receipt_uses_single_store_name_omits_walkin_shows_subtotal_and_non_bold_savings(): void
     {
         $this->actingAs($this->staffA);
         session(['pos_active_branch_id' => $this->branchA->id]);
@@ -418,7 +418,7 @@ class PosReceiptInfoAndHeaderFixTest extends TestCase
             'status' => 'open',
         ]);
 
-        // 1. Walk-in sale, item discount only (no global discount, no tax) -> omit Pelanggan: & Subtotal:, show Anda Hemat:
+        // 1. Walk-in sale, item discount only (no global discount, no tax) -> omit Pelanggan:, always show Subtotal: & non-bold Anda Hemat:
         $walkInSale = app(CreatePOSSale::class)->execute([
             'branch_id' => $this->branchA->id,
             'cash_session_id' => $session->id,
@@ -435,8 +435,10 @@ class PosReceiptInfoAndHeaderFixTest extends TestCase
         $this->assertStringNotContainsString('DIEGO MUSIC STORE PONTIANAK', $html);
         $this->assertStringNotContainsString('Pelanggan:', $html);
         $this->assertStringNotContainsString('Umum / Walk-in', $html);
-        $this->assertStringNotContainsString('Subtotal:', $html);
+        $this->assertStringContainsString('Subtotal:', $html);
         $this->assertStringContainsString('Anda Hemat:', $html);
+        $this->assertMatchesRegularExpression('/<div class="row">\s*<span>Anda Hemat:<\/span>/', $html);
+        $this->assertDoesNotMatchRegularExpression('/<div class="row bold">\s*<span>Anda Hemat:<\/span>/', $html);
         $this->assertStringContainsString('Rp 10.000', $html);
 
         $settingA = ReceiptSetting::where('branch_id', $this->branchA->id)->firstOrFail();
@@ -444,15 +446,66 @@ class PosReceiptInfoAndHeaderFixTest extends TestCase
         $pdfHtml = view('pos.receipt-pdf', ['sale' => $walkInSale, 'setting' => $settingA])->render();
         $this->assertStringNotContainsString('DIEGO MUSIC STORE PONTIANAK', $pdfHtml);
         $this->assertStringNotContainsString('Umum / Walk-in', $pdfHtml);
-        $this->assertStringNotContainsString('Subtotal', $pdfHtml);
+        $this->assertStringContainsString('Subtotal', $pdfHtml);
         $this->assertStringContainsString('Anda Hemat', $pdfHtml);
+        $this->assertMatchesRegularExpression('/<td class="text-left" style="color: #64748b;">Anda Hemat<\/td>/', $pdfHtml);
         $this->assertStringNotContainsString('Dicetak secara digital', $pdfHtml);
 
         $rawText = ReceiptFormatterHelper::formatThermalText($walkInSale, $settingA);
         $this->assertStringNotContainsString('DIEGO MUSIC STORE PONTIANAK', $rawText);
         $this->assertStringNotContainsString('Pelanggan', $rawText);
-        $this->assertStringNotContainsString('Subtotal', $rawText);
+        $this->assertStringContainsString('Subtotal', $rawText);
         $this->assertStringContainsString('Anda Hemat', $rawText);
+
+        // 1b. Paid sale requesting format=bill returns official Struk (never draft bill)
+        $paidBillHtml = $this->get(route('pos.receipt', ['sale' => $walkInSale->id, 'format' => 'bill']))->assertOk()->getContent();
+        $this->assertStringContainsString('Struk Pembayaran', $paidBillHtml);
+        $this->assertStringNotContainsString('DRAFT TAGIHAN', $paidBillHtml);
+        $this->assertStringNotContainsString('BUKAN BUKTI PEMBAYARAN RESMI', $paidBillHtml);
+
+        // 1c. Pre-checkout draft Bill thermal HTML & PDF match Struk font, always show Subtotal:, and render non-bold Anda Hemat:
+        $draftBillPayload = base64_encode(json_encode([
+            'invoice_number' => 'DRAFT-BILL-001',
+            'branch_id' => $this->branchA->id,
+            'customer_name' => 'Umum / Walk-in',
+            'cart' => [
+                ['variant_id' => $this->variantA->id, 'qty' => 1, 'price' => 250000, 'discount_amount' => 10000],
+            ],
+            'discount_amount' => 0,
+            'tax_amount' => 0,
+            'grand_total' => 240000,
+        ]));
+        $billHtml = $this->get('/pos/receipt-draft?format=bill&data=' . urlencode($draftBillPayload))->assertOk()->getContent();
+        $this->assertStringContainsString('DRAFT TAGIHAN', $billHtml);
+        $this->assertStringContainsString('BUKAN BUKTI PEMBAYARAN RESMI', $billHtml);
+        $this->assertStringContainsString('ui-sans-serif', $billHtml);
+        $this->assertStringNotContainsString('Courier New', $billHtml);
+        $this->assertStringContainsString('Subtotal:', $billHtml);
+        $this->assertStringContainsString('Anda Hemat:', $billHtml);
+        $this->assertMatchesRegularExpression('/<div class="grid" style="font-size: 9\.5px;">\s*<span>Anda Hemat:<\/span>/', $billHtml);
+        $this->assertDoesNotMatchRegularExpression('/<div class="grid bold" style="font-size: 9\.5px;">\s*<span>Anda Hemat:<\/span>/', $billHtml);
+
+        $billDraft = new \stdClass();
+        $billDraft->branch = $this->branchA;
+        $billDraft->invoice_number = $walkInSale->invoice_number;
+        $billDraft->created_at = $walkInSale->created_at;
+        $billDraft->cashier_name = $walkInSale->receipt_cashier_name;
+        $billDraft->salesRep = $walkInSale->salesRep;
+        $billDraft->customer_name = '';
+        $billDraft->items = $walkInSale->items;
+        $billDraft->subtotal = $walkInSale->subtotal;
+        $billDraft->discount_amount = $walkInSale->discount_amount;
+        $billDraft->tax_amount = $walkInSale->tax_amount;
+        $billDraft->grand_total = $walkInSale->grand_total;
+        $billPdfHtml = view('pos.receipt-draft-pdf', [
+            'draft' => $billDraft,
+            'setting' => $settingA,
+            'format' => 'bill',
+            'isDraft' => true,
+            'saleStatus' => $walkInSale->status,
+        ])->render();
+        $this->assertStringContainsString('Subtotal', $billPdfHtml);
+        $this->assertMatchesRegularExpression('/<td class="text-left" style="padding: 1px 0; font-size: 8px;">Anda Hemat<\/td>/', $billPdfHtml);
 
         // 2. Named customer + global discount -> shows both Pelanggan: and Subtotal:
         $cust = Customer::create(['branch_id' => $this->branchA->id, 'name' => 'Rizky Gitaris', 'phone' => '08123']);
@@ -488,6 +541,63 @@ class PosReceiptInfoAndHeaderFixTest extends TestCase
         $this->assertStringNotContainsString('DIEGO MUSIC STORE PONTIANAK', $logoOnlyHtml);
         $this->assertStringContainsString('alt="Logo"', $logoOnlyHtml);
         \Illuminate\Support\Facades\Storage::disk('public')->delete($tmpLogoPath);
+    }
+
+    public function test_receipt_logo_helper_trims_whitespace_padding_and_isolates_per_branch(): void
+    {
+        $disk = \Illuminate\Support\Facades\Storage::disk('public');
+        $pathA = 'branch-logos/test-trim-branch-a.png';
+        $pathB = 'branch-logos/test-trim-branch-b.png';
+        $trimmedA = null;
+        $trimmedB = null;
+
+        try {
+            $makePaddedPng = static function (int $boxW, int $boxH): string {
+                $im = imagecreatetruecolor(100, 100);
+                $white = imagecolorallocate($im, 255, 255, 255);
+                $dark = imagecolorallocate($im, 20, 20, 20);
+                imagefilledrectangle($im, 0, 0, 99, 99, $white);
+                $x1 = (int) floor((100 - $boxW) / 2);
+                $y1 = (int) floor((100 - $boxH) / 2);
+                imagefilledrectangle($im, $x1, $y1, $x1 + $boxW - 1, $y1 + $boxH - 1, $dark);
+                ob_start();
+                imagepng($im);
+                $bytes = (string) ob_get_clean();
+                imagedestroy($im);
+
+                return $bytes;
+            };
+
+            $disk->put($pathA, $makePaddedPng(20, 20));
+            $disk->put($pathB, $makePaddedPng(30, 14));
+
+            $trimmedA = ReceiptFormatterHelper::resolveTrimmedLogoPath($pathA);
+            $trimmedB = ReceiptFormatterHelper::resolveTrimmedLogoPath($pathB);
+
+            $this->assertNotNull($trimmedA);
+            $this->assertNotNull($trimmedB);
+            $this->assertNotSame($trimmedA, $trimmedB);
+            $this->assertFileExists($trimmedA);
+            $this->assertFileExists($trimmedB);
+
+            [$wA, $hA] = getimagesize($trimmedA);
+            [$wB, $hB] = getimagesize($trimmedB);
+            $this->assertSame(24, $wA);
+            $this->assertSame(24, $hA);
+            $this->assertSame(34, $wB);
+            $this->assertSame(18, $hB);
+
+            $this->assertStringContainsString('branch-logos/trimmed/', (string) ReceiptFormatterHelper::resolveTrimmedLogoUrl($pathA));
+            $this->assertStringContainsString('branch-logos/trimmed/', (string) ReceiptFormatterHelper::resolveTrimmedLogoUrl($pathB));
+        } finally {
+            $disk->delete([$pathA, $pathB]);
+            if ($trimmedA && str_contains($trimmedA, 'branch-logos/trimmed/') && is_file($trimmedA)) {
+                @unlink($trimmedA);
+            }
+            if ($trimmedB && str_contains($trimmedB, 'branch-logos/trimmed/') && is_file($trimmedB)) {
+                @unlink($trimmedB);
+            }
+        }
     }
 }
 

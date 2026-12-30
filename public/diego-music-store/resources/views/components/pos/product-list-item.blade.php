@@ -26,10 +26,11 @@
     $price = ($selectedPricingTierId && is_numeric($selectedPricingTierId)) ? $variant->priceForTier((int)$selectedPricingTierId, $selectedBranchId ? (int) $selectedBranchId : null) : $variant->priceForBranch($selectedBranchId ? (int) $selectedBranchId : null);
     $isCensored = (bool) $censorPrices || \App\Helpers\PriceCensorHelper::isPricingTierCensored($selectedPricingTierId, Auth::user(), $selectedBranchId ? (int) $selectedBranchId : null);
     $activeDiscountEvent = (!$isCensored && $selectedBranchId) ? \App\Models\DiscountEvent::activeForBranch((int) $selectedBranchId) : null;
-    $eventDiscount = $activeDiscountEvent
-        ? \App\Actions\DiscountEvent\CalculateVariantEventDiscount::execute($variant, (int) $selectedBranchId, (int) $price, $activeDiscountEvent)
-        : null;
-    $hasEventDiscount = $eventDiscount && $eventDiscount['has_discount'];
+    $displayDiscount = !$isCensored
+        ? \App\Helpers\ProductHelper::resolvePosItemDisplayDiscount($variant, $selectedBranchId ? (int) $selectedBranchId : null, (int) $price, $activeDiscountEvent)
+        : ['has_discount' => false, 'is_event_discount' => false, 'badge_label' => '', 'discount_amount' => 0, 'net_price' => (int) $price, 'event_name' => null];
+    $hasDisplayDiscount = (bool) ($displayDiscount['has_discount'] ?? false);
+    $isEventDiscount = (bool) ($displayDiscount['is_event_discount'] ?? false);
 @endphp
 
 <div 
@@ -82,18 +83,14 @@
         <div class="flex flex-col items-end leading-tight">
             @if ($isCensored)
                 <span class="font-bold text-primary dark:text-blue-400 text-sm whitespace-nowrap">****</span>
-            @elseif ($hasEventDiscount)
+            @elseif ($hasDisplayDiscount)
                 <div class="flex items-center gap-1">
                     <span class="text-[10px] text-slate-400 line-through whitespace-nowrap">Rp {{ number_format($price, 0, ',', '.') }}</span>
-                    <span class="text-[9px] font-black bg-rose-500 text-white px-1 py-0.5 rounded leading-none">
-                        @if (! empty($eventDiscount['is_amount_capped']))
-                            -{{ \App\Helpers\FormatHelper::rupiah($eventDiscount['discount_amount']) }}
-                        @else
-                            -{{ $eventDiscount['discount_percent'] }}%
-                        @endif
+                    <span class="text-[9px] font-black {{ $isEventDiscount ? 'bg-rose-500' : 'bg-amber-500' }} text-white px-1 py-0.5 rounded leading-none" title="{{ $isEventDiscount ? ($displayDiscount['event_name'] ?? 'Promo Event') : 'Diskon Produk' }}">
+                        {{ $displayDiscount['badge_label'] }}
                     </span>
                 </div>
-                <span class="font-bold text-emerald-600 dark:text-emerald-400 text-sm whitespace-nowrap">Rp {{ number_format($eventDiscount['net_price'], 0, ',', '.') }}</span>
+                <span class="font-bold text-emerald-600 dark:text-emerald-400 text-sm whitespace-nowrap">Rp {{ number_format($displayDiscount['net_price'], 0, ',', '.') }}</span>
             @else
                 <span class="font-bold text-primary dark:text-blue-400 text-sm whitespace-nowrap">Rp {{ number_format($price, 0, ',', '.') }}</span>
             @endif

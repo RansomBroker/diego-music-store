@@ -1,7 +1,7 @@
 @php
     $branch = $branchId ? \App\Models\Branch::find($branchId) : null;
     $selectedLogoUrl = ($branch && ! empty($branch->logo_path))
-        ? \Illuminate\Support\Facades\Storage::url($branch->logo_path)
+        ? \App\Helpers\ReceiptFormatterHelper::resolveTrimmedLogoUrl($branch->logo_path)
         : null;
     $fallbackStoreName = $store_display_name ?: ($branch?->store_name ?: ($branch?->name ?: 'Diego Music Store'));
     $resolvedBranchName = $branch?->name ?: 'Cabang Utama';
@@ -188,11 +188,11 @@
             </div>
 
             <div class="space-y-0.5 text-[11px] border-b border-dashed border-gray-800 pb-1.5">
+                <div class="flex justify-between gap-2">
+                    <span>Subtotal:</span>
+                    <span class="whitespace-nowrap">Rp 1.940.000</span>
+                </div>
                 @if ($struk['show_tax_details'])
-                    <div class="flex justify-between gap-2">
-                        <span>Subtotal:</span>
-                        <span class="whitespace-nowrap">Rp 1.940.000</span>
-                    </div>
                     <div class="flex justify-between gap-2">
                         <span>PPN (11%):</span>
                         <span class="whitespace-nowrap">Rp 213.400</span>
@@ -234,7 +234,7 @@
         </div>
 
         <!-- 2. PREVIEW TAGIHAN / BILL (Base Template Bawaan POS Kasir) -->
-        <div x-show="previewMode === 'bill'" x-cloak style="{{ $widthStyleFor($bill['paper_width']) }}" class="bg-white text-gray-900 font-mono text-xs p-4 shadow-md rounded-lg border border-gray-200 mx-auto space-y-2.5 select-none">
+        <div x-show="previewMode === 'bill'" x-cloak style="{{ $widthStyleFor($bill['paper_width']) }}" class="bg-white text-slate-900 font-sans text-xs p-4 shadow-md rounded-lg border border-gray-200 mx-auto space-y-2.5 select-none">
             <div class="bg-black text-white text-center font-bold py-1 text-[11px] tracking-wider">
                 DRAFT TAGIHAN
             </div>

@@ -116,14 +116,16 @@ class POSReceiptPrintAndPdfTest extends TestCase
         $this->actingAs($this->user);
     }
 
-    public function test_details_modal_renders_struk_bill_and_invoice_print_buttons(): void
+    public function test_details_modal_renders_struk_preview_and_invoice_without_draft_bill(): void
     {
         Livewire::test(POSTransactions::class)
             ->call('showDetails', $this->saleA->id)
             ->assertSee('Cetak Struk')
-            ->assertSee('Cetak Bill')
+            ->assertSee('Preview / PDF Struk')
             ->assertSee('Cetak Invoice')
-            ->assertSee(route('pos.receipt', ['sale' => $this->saleA->id, 'format' => 'bill']), false)
+            ->assertDontSee('Cetak Bill')
+            ->assertDontSee('format=bill')
+            ->assertSee(route('pos.receipt', ['sale' => $this->saleA->id]), false)
             ->assertSee(route('pos.receipt', ['sale' => $this->saleA->id, 'format' => 'invoice']), false);
     }
 
@@ -134,10 +136,14 @@ class POSReceiptPrintAndPdfTest extends TestCase
         $strukRes->assertSee('SIMPAN PDF');
         $strukRes->assertSee(route('pos.receipt.pdf', ['sale' => $this->saleA->id, 'format' => 'struk']), false);
 
+        // Paid sale requesting format=bill must render official Struk, never DRAFT TAGIHAN
         $billRes = $this->get(route('pos.receipt', ['sale' => $this->saleA->id, 'format' => 'bill']));
         $billRes->assertStatus(200);
+        $billRes->assertSee('Struk Pembayaran');
         $billRes->assertSee('SIMPAN PDF');
-        $billRes->assertSee(route('pos.receipt.pdf', ['sale' => $this->saleA->id, 'format' => 'bill']), false);
+        $billRes->assertSee(route('pos.receipt.pdf', ['sale' => $this->saleA->id, 'format' => 'struk']), false);
+        $billRes->assertDontSee('DRAFT TAGIHAN');
+        $billRes->assertDontSee('BUKAN BUKTI PEMBAYARAN RESMI');
 
         $invoiceRes = $this->get(route('pos.receipt', ['sale' => $this->saleA->id, 'format' => 'invoice']));
         $invoiceRes->assertStatus(200);
@@ -147,7 +153,7 @@ class POSReceiptPrintAndPdfTest extends TestCase
 
     public function test_can_download_pdf_for_struk_bill_and_invoice(): void
     {
-        foreach (['struk' => 'Struk-', 'bill' => 'Bill-', 'invoice' => 'Invoice-'] as $format => $expectedPrefix) {
+        foreach (['struk' => 'Struk-', 'bill' => 'Struk-', 'invoice' => 'Invoice-'] as $format => $expectedPrefix) {
             $res = $this->get(route('pos.receipt.pdf', ['sale' => $this->saleA->id, 'format' => $format]));
 
             $res->assertStatus(200);

@@ -1,0 +1,107 @@
+{
+  "id": "TASK-058",
+  "affected_pages": [],
+  "test_evidence": [
+    {
+      "changed_files": [
+        "public/diego-music-store/app/Actions/DiscountEvent/CalculateVariantEventDiscount.php",
+        "public/diego-music-store/app/Helpers/ProductHelper.php",
+        "public/diego-music-store/app/Livewire/PosBarcodePrint.php",
+        "public/diego-music-store/app/Livewire/Traits/POS/WithCartManagement.php",
+        "public/diego-music-store/resources/views/components/pos/product-card.blade.php",
+        "public/diego-music-store/resources/views/components/pos/product-list-item.blade.php",
+        "public/diego-music-store/resources/views/livewire/pos/product-search-modal.blade.php",
+        "public/diego-music-store/app/Filament/Resources/DiscountEvents/Schemas/DiscountEventForm.php",
+        "public/diego-music-store/tests/Unit/CalculateVariantEventDiscountTest.php",
+        "public/diego-music-store/tests/Feature/DiscountEventTest.php"
+      ],
+      "test_summary": "php -l clean on all 7 modified PHP files; php artisan view:clear succeeded; ./docker-artisan.sh test --filter=\"CalculateVariantEventDiscountTest|DiscountEventTest|PosCatalogNetPriceAndClipboardTest|POSBarcodePrintTest\" => 52 passed (551 assertions) in 25.02s (note: PHPUnit doc-comment deprecation warnings emitted exit code 1, zero test failures). Includes 2-branch isolation test for shared variant with different static branch discounts.",
+      "impact_verified": [
+        {
+          "note": "Added calculateStaticDiscount() and strict comparison guard (event > static) returning skipped_by_static_discount flag",
+          "path": "app/Actions/DiscountEvent/CalculateVariantEventDiscount.php",
+          "surface": "Action: CalculateVariantEventDiscount",
+          "verified": true
+        },
+        {
+          "note": "Reused calculateStaticDiscount() in calculateCatalogPricingSummary() and added resolvePosItemDisplayDiscount()",
+          "path": "app/Helpers/ProductHelper.php",
+          "surface": "Helper: ProductHelper",
+          "verified": true
+        },
+        {
+          "note": "Reused calculateStaticDiscount() in buildQueueItem() for barcode promo fallback",
+          "path": "app/Livewire/PosBarcodePrint.php",
+          "surface": "Livewire: PosBarcodePrint",
+          "verified": true
+        },
+        {
+          "note": "Added category eager-loading in updateItemPricingTier() for accurate category-filtered event discount checks",
+          "path": "app/Livewire/Traits/POS/WithCartManagement.php",
+          "surface": "Trait: WithCartManagement",
+          "verified": true
+        },
+        {
+          "note": "Displays strikethrough & amber static badge when event does not apply, rose badge for event, respects price censoring",
+          "path": "resources/views/components/pos/product-card.blade.php",
+          "surface": "Blade: product-card",
+          "verified": true
+        },
+        {
+          "note": "Displays strikethrough & amber static badge when event does not apply, rose badge for event, respects price censoring",
+          "path": "resources/views/components/pos/product-list-item.blade.php",
+          "surface": "Blade: product-list-item",
+          "verified": true
+        },
+        {
+          "note": "Both grid and list views use ProductHelper::resolvePosItemDisplayDiscount() with distinct amber vs rose badges and censor guard",
+          "path": "resources/views/livewire/pos/product-search-modal.blade.php",
+          "surface": "Blade: product-search-modal",
+          "verified": true
+        },
+        {
+          "note": "Updated max_discount_percent helperText to document automatic protection of larger/equal static product discounts",
+          "path": "app/Filament/Resources/DiscountEvents/Schemas/DiscountEventForm.php",
+          "surface": "Filament Form: DiscountEventForm",
+          "verified": true
+        }
+      ],
+      "submitted_at": "2026-12-30T04:22:42.557305+00:00"
+    }
+  ],
+  "checklist": [
+    {
+      "text": "[Guardrail GR-AUTO-BRANCH-PRICING] Harga Jual, Harga Beli & HPP Produk Wajib Per Cabang: Dilarang membaca/menulis harga utama langsung dari kolom global product_variants (price/cost_price/hpp) untuk shared SKU. Wajib gunakan ProductVariant::getBranchPricing($branchId), priceForBranch($branchId), costPriceForBranch($branchId), dan hppForBranch($branchId).",
+      "done": true
+    },
+    {
+      "text": "[Guardrail GR-AUTO-MULTI-BRANCH] Isolasi Ketat Multi-Cabang (Query, Dropdown, Setting & Cache): Setiap query daftar, dropdown pilihan produk/kategori/tier (termasuk PO, Pembelian, Transfer, & POS), validasi unique/exists, cache key, dan provisioning cabang baru wajib ter-scope ke branch_id cabang aktif/terpilih. Wajib sertakan test 2 cabang (Cabang A vs Cabang B).",
+      "done": true
+    },
+    {
+      "text": "Catat task PRD di CGC Control Center & ubah status ke in_progress",
+      "done": true
+    },
+    {
+      "text": "Tambah calculateStaticDiscount() dan guard perlindungan diskon asli di CalculateVariantEventDiscount",
+      "done": true
+    },
+    {
+      "text": "Tambah resolvePosItemDisplayDiscount() di ProductHelper, reuse calculateStaticDiscount() di ProductHelper & PosBarcodePrint, tambah category eager load di WithCartManagement",
+      "done": true
+    },
+    {
+      "text": "Perbarui product-card, product-list-item, product-search-modal (grid & list), dan helperText di DiscountEventForm",
+      "done": true
+    },
+    {
+      "text": "Perbarui unit & feature tests termasuk isolasi 2 cabang dan perbaiki assertion barcode non-qualifying",
+      "done": true
+    },
+    {
+      "text": "Jalankan test suite, syntax check, view:clear, dan submit evidence ke CGC Control Center",
+      "done": true
+    }
+  ],
+  "revisions": []
+}

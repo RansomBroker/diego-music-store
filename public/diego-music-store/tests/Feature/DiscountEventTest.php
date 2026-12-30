@@ -817,7 +817,8 @@ class DiscountEventTest extends TestCase
         $this->assertSame('Year End Fallback', $queue[$qualifying->id]['event_name']);
         $this->assertSame(126000, (int) $queue[$qualifying->id]['promo_price']);
 
-        $this->assertTrue($queue[$lowPrice->id]['has_event_discount']);
+        $this->assertTrue($queue[$lowPrice->id]['has_discount']);
+        $this->assertFalse($queue[$lowPrice->id]['has_event_discount']);
         $this->assertNull($queue[$lowPrice->id]['event_name']);
         $this->assertSame(36000, (int) $queue[$lowPrice->id]['promo_price']);
     }
@@ -893,5 +894,192 @@ class DiscountEventTest extends TestCase
         $this->assertNotNull($clonedEvent);
         $this->assertFalse($clonedEvent->is_active);
         $this->assertSame(['Store'], $clonedEvent->included_sale_categories);
+    }
+
+    public function test_event_discount_protects_larger_or_equal_static_product_discount_across_surfaces_and_isolates_branches(): void
+    {
+        $retailTier = PricingTier::create([
+            'branch_id' => $this->branchA->id,
+            'name' => 'Retail',
+            'pricing_mode' => PricingTier::MODE_MANUAL,
+        ]);
+        $memberTier = PricingTier::create([
+            'branch_id' => $this->branchA->id,
+            'name' => 'Member',
+            'pricing_mode' => PricingTier::MODE_MANUAL,
+        ]);
+
+        // Product A: price 200k, HPP 148k, static 10% (20k) vs event 7% (14k) => protected
+        $productA = $this->createProductWithBranchPrice($this->branchA, 'Gitar Diskon Asli Besar', 200000, 148000, 10, 'percent');
+        // Product B: price 200k, HPP 144k, static 10% (20k) vs event 10% (20k) => protected (tie goes to static)
+        $productB = $this->createProductWithBranchPrice($this->branchA, 'Gitar Diskon Asli Sama', 200000, 144000, 10, 'percent');
+        // Product C: price 1jt, HPP 720k, static fixed 150k vs event 10% (100k) => protected
+        $productC = $this->createProductWithBranchPrice($this->branchA, 'Gitar Diskon Nominal Besar', 1000000, 720000, 150000, 'fixed');
+        // Product D: price 200k, HPP 100k, static 10% (20k) vs event 37% (74k) => applies event
+        // Member tier = 155k => minSellingPrice 125k => raw = 19.35% => event 19% (29.450) > 15.500
+        // Member tier = 135k => minSellingPrice 125k => raw = 7.41% => event 7% (9.450) < 13.500 => reverts to static 10%
+        $productD = $this->createProductWithBranchPrice($this->branchA, 'Gitar Event Lebih Besar', 200000, 100000, 10, 'percent');
+        ProductTierPrice::create([
+            'product_variant_id' => $productD->id,
+            'pricing_tier_id' => $memberTier->id,
+            'price' => 135000,
+            'is_manual_override' => true,
+        ]);
+
+        // Active Event in Branch A
+        app(SaveDiscountEvent::class)->execute([
+            'branch_id' => $this->branchA->id,
+            'name' => 'Promo Akhir Tahun',
+            'min_margin_percent' => 20,
+            'max_discount_percent' => 50,
+            'is_active' => true,
+        ]);
+
+        // 1. Catalog pricing summary & PosCatalog Livewire
+        $sumA = ProductHelper::calculateCatalogPricingSummary($productA->product, $productA, $this->branchA->id);
+        $this->assertTrue($sumA['has_discount']);
+        $this->assertFalse($sumA['is_event_discount']);
+        $this->assertNull($sumA['event_name']);
+        $this->assertSame(10.0, $sumA['discount_value']);
+        $this->assertSame(180000, $sumA['net_price']);
+
+        $sumB = ProductHelper::calculateCatalogPricingSummary($productB->product, $productB, $this->branchA->id);
+        $this->assertTrue($sumB['has_discount']);
+        $this->assertFalse($sumB['is_event_discount']);
+        $this->assertSame(10.0, $sumB['discount_value']);
+        $this->assertSame(180000, $sumB['net_price']);
+
+        $sumC = ProductHelper::calculateCatalogPricingSummary($productC->product, $productC, $this->branchA->id);
+        $this->assertTrue($sumC['has_discount']);
+        $this->assertFalse($sumC['is_event_discount']);
+        $this->assertSame('fixed', $sumC['discount_type']);
+        $this->assertSame(150000, $sumC['discount_amount']);
+        $this->assertSame(850000, $sumC['net_price']);
+
+        $sumD = ProductHelper::calculateCatalogPricingSummary($productD->product, $productD, $this->branchA->id);
+        $this->assertTrue($sumD['has_discount']);
+        $this->assertTrue($sumD['is_event_discount']);
+        $this->assertSame('Promo Akhir Tahun', $sumD['event_name']);
+        $this->assertSame(37.0, $sumD['discount_value']);
+        $this->assertSame(126000, $sumD['net_price']);
+
+        Livewire::test(PosCatalog::class)
+            ->assertSee('Rp 180.000')
+            ->assertSee('Rp 850.000')
+            ->assertSee('Rp 126.000')
+            ->assertSee('37%');
+
+        // 2. POS Cart (including tier switch dropping event below static)
+        CashSession::create([
+            'branch_id' => $this->branchA->id,
+            'user_id' => $this->user->id,
+            'opening_balance' => 0,
+            'status' => 'open',
+            'opened_at' => now(),
+        ]);
+
+        $pos = Livewire::test(POS::class)
+            ->set('selectedPricingTierId', $retailTier->id)
+            ->call('addToCart', $productA->id)
+            ->call('addToCart', $productB->id)
+            ->call('addToCart', $productC->id)
+            ->call('addToCart', $productD->id);
+
+        $cart = $pos->get('cart');
+        $this->assertNull($cart[$productA->id]['discount_event_name']);
+        $this->assertEquals(10, $cart[$productA->id]['discount_value']);
+        $this->assertSame(20000, (int) $cart[$productA->id]['discount_amount']);
+
+        $this->assertNull($cart[$productB->id]['discount_event_name']);
+        $this->assertEquals(10, $cart[$productB->id]['discount_value']);
+        $this->assertSame(20000, (int) $cart[$productB->id]['discount_amount']);
+
+        $this->assertNull($cart[$productC->id]['discount_event_name']);
+        $this->assertSame('fixed', $cart[$productC->id]['discount_type']);
+        $this->assertSame(150000, (int) $cart[$productC->id]['discount_amount']);
+
+        $this->assertSame('Promo Akhir Tahun', $cart[$productD->id]['discount_event_name']);
+        $this->assertSame(37, (int) $cart[$productD->id]['discount_value']);
+        $this->assertSame(74000, (int) $cart[$productD->id]['discount_amount']);
+
+        // Switch Product D to Member tier (135k) => event becomes 7% < static 10% => reverts to static 10%
+        $pos->call('updateItemPricingTier', $productD->id, $memberTier->id);
+        $cartAfterTier = $pos->get('cart');
+        $this->assertNull($cartAfterTier[$productD->id]['discount_event_name']);
+        $this->assertEquals(10, $cartAfterTier[$productD->id]['discount_value']);
+        $this->assertSame(13500, (int) $cartAfterTier[$productD->id]['discount_amount']);
+
+        // 3. Barcode print queue
+        $barcode = Livewire::test(\App\Livewire\PosBarcodePrint::class)
+            ->call('addVariant', $productA->id)
+            ->call('addVariant', $productD->id);
+
+        $queue = collect($barcode->get('printQueue'))->keyBy('variant_id');
+        $this->assertTrue($queue[$productA->id]['has_discount']);
+        $this->assertFalse($queue[$productA->id]['has_event_discount']);
+        $this->assertNull($queue[$productA->id]['event_name']);
+        $this->assertSame(180000, (int) $queue[$productA->id]['promo_price']);
+
+        $this->assertTrue($queue[$productD->id]['has_discount']);
+        $this->assertTrue($queue[$productD->id]['has_event_discount']);
+        $this->assertSame('Promo Akhir Tahun', $queue[$productD->id]['event_name']);
+        $this->assertSame(126000, (int) $queue[$productD->id]['promo_price']);
+
+        // 4. ProductSearchModal renders amber static badge (-10%) for A and rose event badge (-37%) for D
+        Livewire::test(\App\Livewire\Pos\ProductSearchModal::class, [
+            'branchId' => $this->branchA->id,
+            'pricingTierId' => $retailTier->id,
+            'mode' => 'pos',
+        ])
+            ->set('show', true)
+            ->assertSee('bg-amber-500')
+            ->assertSee('-10%')
+            ->assertSee('Rp 180.000')
+            ->assertSee('bg-rose-500')
+            ->assertSee('-37%')
+            ->assertSee('Rp 126.000');
+
+        // 5. Branch Isolation: Same shared variant attached to both branches
+        // Price 200k, HPP 144k => both branches have active event yielding 10% (20k)
+        // Branch A has static 15% (30k > 20k) => keeps static 15%
+        // Branch B has static 5% (10k < 20k) => applies event 10%
+        $shared = $this->createProductWithBranchPrice($this->branchA, 'Gitar Shared Isolasi', 200000, 144000, 15, 'percent');
+        ProductBranchStock::create([
+            'product_variant_id' => $shared->id,
+            'branch_id' => $this->branchB->id,
+            'stock' => 10,
+            'hpp' => 144000,
+        ]);
+        ProductBranchPrice::create([
+            'product_variant_id' => $shared->id,
+            'branch_id' => $this->branchB->id,
+            'price' => 200000,
+            'cost_price' => 144000,
+            'hpp' => 144000,
+            'discount_value' => 5,
+            'discount_type' => 'percent',
+        ]);
+        app(SaveDiscountEvent::class)->execute([
+            'branch_id' => $this->branchB->id,
+            'name' => 'Promo Cabang B',
+            'min_margin_percent' => 20,
+            'max_discount_percent' => 50,
+            'is_active' => true,
+        ]);
+
+        $shared = $shared->fresh(['product', 'branchPrices', 'branchStocks']);
+        $sumSharedA = ProductHelper::calculateCatalogPricingSummary($shared->product, $shared, $this->branchA->id);
+        $sumSharedB = ProductHelper::calculateCatalogPricingSummary($shared->product, $shared, $this->branchB->id);
+
+        $this->assertTrue($sumSharedA['has_discount']);
+        $this->assertFalse($sumSharedA['is_event_discount']);
+        $this->assertSame(15.0, $sumSharedA['discount_value']);
+        $this->assertSame(170000, $sumSharedA['net_price']);
+
+        $this->assertTrue($sumSharedB['has_discount']);
+        $this->assertTrue($sumSharedB['is_event_discount']);
+        $this->assertSame('Promo Cabang B', $sumSharedB['event_name']);
+        $this->assertSame(10.0, $sumSharedB['discount_value']);
+        $this->assertSame(180000, $sumSharedB['net_price']);
     }
 }

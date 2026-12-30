@@ -20,7 +20,9 @@ class CalculateVariantEventDiscountTest extends TestCase
         string $productType = 'physical',
         int $branchId = 1,
         ?int $branchStockHpp = null,
-        ?string $category = 'Gitar'
+        ?string $category = 'Gitar',
+        float $discountValue = 0.0,
+        string $discountType = 'percent'
     ): ProductVariant {
         $product = new Product([
             'name' => 'Gitar Test',
@@ -41,8 +43,8 @@ class CalculateVariantEventDiscountTest extends TestCase
             'price' => $price,
             'hpp' => $hpp,
             'cost_price' => $costPrice,
-            'discount_value' => 10,
-            'discount_type' => 'percent',
+            'discount_value' => $discountValue,
+            'discount_type' => $discountType,
         ]);
         $variant->setRelation('branchPrices', new Collection([$branchPrice]));
 
@@ -293,5 +295,107 @@ class CalculateVariantEventDiscountTest extends TestCase
         $this->assertFalse(CalculateVariantEventDiscount::execute($below, 1, null, $event)['has_discount']);
         $this->assertTrue(CalculateVariantEventDiscount::execute($exact, 1, null, $event)['has_discount']);
         $this->assertTrue(CalculateVariantEventDiscount::execute($above, 1, null, $event)['has_discount']);
+    }
+
+    public function test_skips_event_discount_when_calculated_event_discount_is_smaller_than_static_percent_discount(): void
+    {
+        // HPP = 148.000, Min Margin = 20% => minSellingPrice = 185.000
+        // Base Price = 200.000 => rawMaxDiscount = 7.5% => floor = 7% (Rp 14.000) < static 10% (Rp 20.000)
+        $variant = $this->makeVariant(price: 200000, hpp: 148000, discountValue: 10, discountType: 'percent');
+        $event = $this->makeEvent(minMarginPercent: 20, maxDiscountPercent: 50);
+
+        $result = CalculateVariantEventDiscount::execute($variant, 1, null, $event);
+
+        $this->assertFalse($result['has_discount']);
+        $this->assertTrue($result['skipped_by_static_discount']);
+        $this->assertSame(0, $result['discount_percent']);
+        $this->assertSame(0, $result['discount_amount']);
+        $this->assertSame(200000, $result['net_price']);
+        $this->assertNull($result['event_name']);
+    }
+
+    public function test_skips_event_discount_when_calculated_event_discount_equals_static_percent_discount(): void
+    {
+        // HPP = 144.000, Min Margin = 20% => minSellingPrice = 180.000
+        // Base Price = 200.000 => rawMaxDiscount = 10% (Rp 20.000) == static 10% (Rp 20.000)
+        $variant = $this->makeVariant(price: 200000, hpp: 144000, discountValue: 10, discountType: 'percent');
+        $event = $this->makeEvent(minMarginPercent: 20, maxDiscountPercent: 50);
+
+        $result = CalculateVariantEventDiscount::execute($variant, 1, null, $event);
+
+        $this->assertFalse($result['has_discount']);
+        $this->assertTrue($result['skipped_by_static_discount']);
+        $this->assertSame(0, $result['discount_amount']);
+        $this->assertNull($result['event_name']);
+    }
+
+    public function test_applies_event_discount_when_strictly_greater_than_static_percent_discount(): void
+    {
+        // HPP = 100.000, Min Margin = 20% => event = 37% (Rp 74.000) > static 10% (Rp 20.000)
+        $variant = $this->makeVariant(price: 200000, hpp: 100000, discountValue: 10, discountType: 'percent');
+        $event = $this->makeEvent(minMarginPercent: 20, maxDiscountPercent: 50);
+
+        $result = CalculateVariantEventDiscount::execute($variant, 1, null, $event);
+
+        $this->assertTrue($result['has_discount']);
+        $this->assertFalse($result['skipped_by_static_discount']);
+        $this->assertSame(37, $result['discount_percent']);
+        $this->assertSame(74000, $result['discount_amount']);
+    }
+
+    public function test_skips_event_discount_when_smaller_or_equal_to_static_fixed_rupiah_discount(): void
+    {
+        // Price = 1.000.000, HPP = 720.000, Min Margin = 20% => minSellingPrice = 900.000 => event = 10% (Rp 100.000)
+        $event = $this->makeEvent(minMarginPercent: 20, maxDiscountPercent: 50);
+
+        $largerFixed = $this->makeVariant(price: 1000000, hpp: 720000, discountValue: 150000, discountType: 'fixed');
+        $resLarger = CalculateVariantEventDiscount::execute($largerFixed, 1, null, $event);
+        $this->assertFalse($resLarger['has_discount']);
+        $this->assertTrue($resLarger['skipped_by_static_discount']);
+
+        $equalFixed = $this->makeVariant(price: 1000000, hpp: 720000, discountValue: 100000, discountType: 'fixed');
+        $resEqual = CalculateVariantEventDiscount::execute($equalFixed, 1, null, $event);
+        $this->assertFalse($resEqual['has_discount']);
+        $this->assertTrue($resEqual['skipped_by_static_discount']);
+
+        $smallerFixed = $this->makeVariant(price: 1000000, hpp: 720000, discountValue: 90000, discountType: 'fixed');
+        $resSmaller = CalculateVariantEventDiscount::execute($smallerFixed, 1, null, $event);
+        $this->assertTrue($resSmaller['has_discount']);
+        $this->assertFalse($resSmaller['skipped_by_static_discount']);
+        $this->assertSame(100000, $resSmaller['discount_amount']);
+    }
+
+    public function test_skips_amount_capped_event_discount_when_cap_is_smaller_or_equal_to_static_discount(): void
+    {
+        // Price = 20.000.000, HPP = 8.000.000, cap = 1.500.000 (7.5%)
+        $event = $this->makeEvent(minMarginPercent: 20, maxDiscountPercent: 50, maxDiscountAmount: 1500000);
+
+        // Static 10% = 2.000.000 > cap 1.500.000 => skip event
+        $biggerStatic = $this->makeVariant(price: 20000000, hpp: 8000000, discountValue: 10, discountType: 'percent');
+        $resBigger = CalculateVariantEventDiscount::execute($biggerStatic, 1, null, $event);
+        $this->assertFalse($resBigger['has_discount']);
+        $this->assertTrue($resBigger['skipped_by_static_discount']);
+        $this->assertFalse($resBigger['is_amount_capped']);
+
+        // Static 5% = 1.000.000 < cap 1.500.000 => apply capped event
+        $smallerStatic = $this->makeVariant(price: 20000000, hpp: 8000000, discountValue: 5, discountType: 'percent');
+        $resSmaller = CalculateVariantEventDiscount::execute($smallerStatic, 1, null, $event);
+        $this->assertTrue($resSmaller['has_discount']);
+        $this->assertFalse($resSmaller['skipped_by_static_discount']);
+        $this->assertTrue($resSmaller['is_amount_capped']);
+        $this->assertSame(1500000, $resSmaller['discount_amount']);
+    }
+
+    public function test_skips_event_discount_when_fractional_static_percent_is_larger(): void
+    {
+        // Price = 200.000, HPP = 148.000 => raw = 7.5% => floor = 7% (Rp 14.000) < static 7.5% (Rp 15.000)
+        $variant = $this->makeVariant(price: 200000, hpp: 148000, discountValue: 7.5, discountType: 'percent');
+        $event = $this->makeEvent(minMarginPercent: 20, maxDiscountPercent: 50);
+
+        $result = CalculateVariantEventDiscount::execute($variant, 1, null, $event);
+
+        $this->assertFalse($result['has_discount']);
+        $this->assertTrue($result['skipped_by_static_discount']);
+        $this->assertSame(0, $result['discount_amount']);
     }
 }

@@ -613,19 +613,12 @@ class ProductHelper
         }
 
         if (! $usedEventDiscount) {
-            $discountValue = max(0.0, (float) ($pricing['discount_value'] ?? 0));
-            $discountType = ($pricing['discount_type'] ?? 'fixed') === 'percent' ? 'percent' : 'fixed';
-
-            if ($discountValue <= 0) {
-                $discountAmount = 0;
-            } elseif ($discountType === 'percent') {
-                $discountAmount = (int) round($basePrice * ($discountValue / 100));
-            } else {
-                $discountAmount = (int) round($discountValue);
-            }
-
-            $hasDiscount = $discountValue > 0 && $discountAmount > 0;
-            $netPrice = max(0, $basePrice - $discountAmount);
+            $staticCalc = CalculateVariantEventDiscount::calculateStaticDiscount($pricing, $basePrice);
+            $discountValue = $staticCalc['discount_value'];
+            $discountType = $staticCalc['discount_type'];
+            $discountAmount = $staticCalc['discount_amount'];
+            $hasDiscount = $staticCalc['has_discount'];
+            $netPrice = $staticCalc['net_price'];
         }
 
         $variantName = trim((string) ($variant->name ?? ''));
@@ -673,6 +666,69 @@ class ProductHelper
             'event_name' => $eventName,
             'display_title' => $displayTitle,
             'copy_text' => $copyText,
+        ];
+    }
+
+    /**
+     * Resolve effective discount badge & net price for POS product cards, lists, and search modal.
+     * Prioritizes active event discount when strictly larger than static product discount;
+     * otherwise falls back to branch static product discount.
+     *
+     * @return array{
+     *     has_discount: bool,
+     *     is_event_discount: bool,
+     *     badge_label: string,
+     *     discount_amount: int,
+     *     net_price: int,
+     *     event_name: ?string
+     * }
+     */
+    public static function resolvePosItemDisplayDiscount(
+        ProductVariant $variant,
+        ?int $branchId,
+        int $price,
+        ?DiscountEvent $activeEvent = null,
+        ?string $saleCategory = null
+    ): array {
+        $safePrice = max(0, $price);
+
+        if ($activeEvent !== null) {
+            $eventCalc = CalculateVariantEventDiscount::execute($variant, $branchId, $safePrice, $activeEvent, $saleCategory);
+            if (! empty($eventCalc['has_discount'])) {
+                $badgeLabel = ! empty($eventCalc['is_amount_capped'])
+                    ? '-' . FormatHelper::rupiah((int) $eventCalc['discount_amount'])
+                    : '-' . (int) $eventCalc['discount_percent'] . '%';
+
+                return [
+                    'has_discount' => true,
+                    'is_event_discount' => true,
+                    'badge_label' => $badgeLabel,
+                    'discount_amount' => (int) $eventCalc['discount_amount'],
+                    'net_price' => (int) $eventCalc['net_price'],
+                    'event_name' => $eventCalc['event_name'],
+                ];
+            }
+        }
+
+        $staticDiscount = CalculateVariantEventDiscount::calculateStaticDiscount($variant->getBranchPricing($branchId), $safePrice);
+        if ($staticDiscount['has_discount']) {
+            return [
+                'has_discount' => true,
+                'is_event_discount' => false,
+                'badge_label' => $staticDiscount['badge_label'],
+                'discount_amount' => (int) $staticDiscount['discount_amount'],
+                'net_price' => (int) $staticDiscount['net_price'],
+                'event_name' => null,
+            ];
+        }
+
+        return [
+            'has_discount' => false,
+            'is_event_discount' => false,
+            'badge_label' => '',
+            'discount_amount' => 0,
+            'net_price' => $safePrice,
+            'event_name' => null,
         ];
     }
 

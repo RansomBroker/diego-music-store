@@ -179,8 +179,8 @@
     <!-- Header Toko -->
     <div class="header">
         @if ($strukHasLogo)
-            <div style="margin-bottom: 2px;">
-                <img src="{{ \Illuminate\Support\Facades\Storage::url($sale->branch->logo_path) }}" alt="Logo" style="max-height: {{ $logoSize }}px; max-width: 100%; object-fit: contain;">
+            <div style="margin: 0; padding: 0; line-height: 0;">
+                <img src="{{ \App\Helpers\ReceiptFormatterHelper::resolveTrimmedLogoUrl($sale->branch->logo_path) }}" alt="Logo" style="display: block; margin: 0 auto 2px auto; max-height: {{ $logoSize }}px; max-width: 100%; object-fit: contain;">
             </div>
         @endif
         @if (filled($strukDisplayName))
@@ -259,16 +259,13 @@
     @php
         $hasGlobalDiscount = (int) $sale->discount_amount > 0;
         $hasDisplayedTax = $strukShowTax && (int) $sale->tax_amount > 0;
-        $showSubtotal = $hasGlobalDiscount || $hasDisplayedTax;
         $totalSavings = $totalItemDiscount + (int) $sale->discount_amount;
     @endphp
     <div class="section-strong">
-        @if ($showSubtotal)
-            <div class="row">
-                <span>Subtotal:</span>
-                <span class="nowrap">Rp {{ number_format($sale->subtotal, 0, ',', '.') }}</span>
-            </div>
-        @endif
+        <div class="row">
+            <span>Subtotal:</span>
+            <span class="nowrap">Rp {{ number_format($sale->subtotal, 0, ',', '.') }}</span>
+        </div>
         @if ($hasGlobalDiscount)
             <div class="row">
                 <span>Diskon:</span>
@@ -322,7 +319,7 @@
         @endif
 
         @if ($totalSavings > 0)
-            <div class="row bold">
+            <div class="row">
                 <span>Anda Hemat:</span>
                 <span class="nowrap">Rp {{ number_format($totalSavings, 0, ',', '.') }}</span>
             </div>

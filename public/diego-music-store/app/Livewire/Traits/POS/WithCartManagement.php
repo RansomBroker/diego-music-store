@@ -325,7 +325,7 @@ trait WithCartManagement
 
             if ($price === null || ($activeEvent !== null && empty($item['event_discount_cancelled']))) {
                 $variant = ProductVariant::with([
-                    'product:id,name,type',
+                    'product:id,name,type,category',
                     'tierPrices',
                     'branchPrices' => fn ($q) => $q->where('branch_id', $this->selectedBranchId),
                     'branchStocks' => fn ($q) => $q->where('branch_id', $this->selectedBranchId),

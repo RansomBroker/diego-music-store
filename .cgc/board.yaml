@@ -18,7 +18,7 @@ columns:
 - id: done
   label: Done
   description: Selesai & terverifikasi
-next_task_number: 58
+next_task_number: 59
 tasks:
 - id: TASK-001
   prd_id: PRD-001-sensor-harga-menyeluruh-front-office-sesuai-pric
@@ -1480,5 +1480,30 @@ tasks:
   checklist_total_count: 3
   checklist_done_count: 3
   revisions_count: 0
-updated_at: '2026-12-30T00:02:29.812658+00:00'
+- id: TASK-058
+  prd_id: PRD-058-perlindungan-diskon-asli-produk-pada-event-disko
+  epic_id: ''
+  title: Perlindungan Diskon Asli Produk pada Event Diskon
+  summary: Produk yang sudah memiliki diskon asli lebih besar di Menu Produk justru
+    turun diskonnya saat terkena rumus Event Diskon (yang dibatasi minimal margin
+    atau batas nominal). Sistem harus otomatis melindungi diskon asli produk per cabang
+    agar
+  status: testing
+  priority: high
+  task_type: improvement
+  assignee: ''
+  claimed_by: ''
+  claimed_at: ''
+  entities:
+  - DiscountEvent
+  - ProductVariant
+  - ProductBranchPrice
+  created_at: '2026-12-30T04:20:50.063110+00:00'
+  updated_at: '2026-12-30T04:22:42.557338+00:00'
+  affected_pages_count: 0
+  evidence_count: 1
+  checklist_total_count: 8
+  checklist_done_count: 8
+  revisions_count: 0
+updated_at: '2026-12-30T04:22:42.560747+00:00'
 schema_version: 2

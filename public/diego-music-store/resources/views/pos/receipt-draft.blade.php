@@ -87,10 +87,10 @@
             }
             * { box-sizing: border-box; }
             body {
-                font-family: 'Courier New', Courier, monospace;
+                font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
                 font-size: {{ $billFontSize }};
                 line-height: 1.2;
-                color: #000;
+                color: #0f172a;
                 background: #fff;
                 padding: 10px;
                 width: 100%;
@@ -99,15 +99,19 @@
             }
             .text-center { text-align: center; }
             .text-right { text-align: right; }
-            .bold { font-weight: bold; }
-            .header { margin-bottom: 6px; }
-            .store-name { font-size: 14px; font-weight: bold; text-transform: uppercase; }
-            .divider { border-top: 1px dashed #000; margin: 4px 0; }
-            .double-divider { border-top: 1px dashed #000; margin: 4px 0; }
-            .grid { display: flex; justify-content: space-between; gap: 6px; }
+            .bold { font-weight: 700; }
+            .semibold { font-weight: 600; }
+            .muted { color: #475569; }
+            .nowrap { white-space: nowrap; }
+            .header { margin-bottom: 4px; }
+            .store-name { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.02em; }
+            .divider { border-top: 1px dashed #0f172a; margin: 4px 0; }
+            .double-divider { border-top: 1px dashed #0f172a; margin: 4px 0; }
+            .grid { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
+            .grid + .grid { margin-top: 1px; }
             .item-row { margin-bottom: 3px; }
-            .footer { margin-top: 8px; text-align: center; font-size: 9.5px; line-height: 1.25; }
-            .draft-banner { background-color: #000; color: #fff; text-align: center; font-weight: bold; padding: 3px; margin-bottom: 6px; font-size: 11px; }
+            .footer { margin-top: 6px; text-align: center; font-size: 9.5px; line-height: 1.25; color: #334155; }
+            .draft-banner { background-color: #0f172a; color: #fff; text-align: center; font-weight: 700; padding: 3px; margin-bottom: 4px; font-size: 10.5px; }
         @elseif ($format === 'invoice')
             /* Clean A5 Portrait invoice layout (paginated per page) */
             @page { size: {{ $invoicePageSize }}; margin: {{ $invoicePageMargin }}; }
@@ -433,17 +437,22 @@
     </div>
 
     @if ($format === 'bill')
+        @php
+            $isPersistedSale = isset($sale) && $sale !== null;
+        @endphp
         <!-- Bill layout (same as old bill) -->
         <div class="draft-banner">
-            DRAFT TAGIHAN
+            {{ $isPersistedSale ? 'TAGIHAN / BILL' : 'DRAFT TAGIHAN' }}
         </div>
 
         <div class="header text-center">
             @if ($showLogo)
-                <img src="{{ \Illuminate\Support\Facades\Storage::url($draft->branch->logo_path) }}" alt="Logo" style="max-height: {{ $logoSize }}px; max-width: 100%; margin-bottom: 3px;"><br>
+                <div style="margin: 0; padding: 0; line-height: 0;">
+                    <img src="{{ \App\Helpers\ReceiptFormatterHelper::resolveTrimmedLogoUrl($draft->branch->logo_path) }}" alt="Logo" style="display: block; margin: 0 auto 2px auto; max-height: {{ $logoSize }}px; max-width: 100%; object-fit: contain;">
+                </div>
             @endif
             @if (filled($storeDisplayName))
-                <span class="store-name">{{ $storeDisplayName }}</span><br>
+                <div class="store-name">{{ $storeDisplayName }}</div>
             @endif
             @if (! empty($headerNote))
                 <div style="font-size: 9.5px; font-style: italic; margin-bottom: 2px;">{!! nl2br(e($headerNote)) !!}</div>
@@ -496,8 +505,8 @@
             <div class="item-row">
                 <div>{{ $item->variant->product->name }} {{ $item->variant->name ? '('.$item->variant->name.')' : '' }}</div>
                 <div class="grid">
-                    <span>{{ $item->quantity }} x Rp {{ number_format($item->unit_price, 0, ',', '.') }}</span>
-                    <span>Rp {{ number_format($item->total_price, 0, ',', '.') }}</span>
+                    <span class="nowrap">{{ $item->quantity }} x Rp {{ number_format($item->unit_price, 0, ',', '.') }}</span>
+                    <span class="nowrap semibold">Rp {{ number_format($item->total_price, 0, ',', '.') }}</span>
                 </div>
                 @if ($item->discount_amount > 0)
                     <div class="grid text-right" style="font-size: 9.5px; color: #555;">
@@ -517,15 +526,12 @@
         @php
             $billHasGlobalDisc = (int) ($draft->discount_amount ?? 0) > 0;
             $billHasTax = $showTaxDetails && (int) ($draft->tax_amount ?? 0) > 0;
-            $billShowSubtotal = $billHasGlobalDisc || $billHasTax;
             $billTotalSavings = $totalItemDiscountBill + (int) ($draft->discount_amount ?? 0);
         @endphp
-        @if ($billShowSubtotal)
-            <div class="grid">
-                <span>Subtotal:</span>
-                <span>Rp {{ number_format($draft->subtotal, 0, ',', '.') }}</span>
-            </div>
-        @endif
+        <div class="grid">
+            <span>Subtotal:</span>
+            <span class="nowrap">Rp {{ number_format($draft->subtotal, 0, ',', '.') }}</span>
+        </div>
         @if ($billHasGlobalDisc)
             <div class="grid">
                 <span>Diskon:</span>
@@ -547,16 +553,18 @@
             <span class="bold">{{ $totalItemsQtyBill }} Item</span>
         </div>
         @if ($billTotalSavings > 0)
-            <div class="grid bold" style="font-size: 9.5px;">
+            <div class="grid" style="font-size: 9.5px;">
                 <span>Anda Hemat:</span>
-                <span>Rp {{ number_format($billTotalSavings, 0, ',', '.') }}</span>
+                <span class="nowrap">Rp {{ number_format($billTotalSavings, 0, ',', '.') }}</span>
             </div>
         @endif
 
-        <div class="divider"></div>
-        <div class="grid text-center bold" style="justify-content: center; font-size: 9.5px; border: 1px solid #000; padding: 3px;">
-            BUKAN BUKTI PEMBAYARAN RESMI
-        </div>
+        @if (! $isPersistedSale)
+            <div class="divider"></div>
+            <div class="grid text-center bold" style="justify-content: center; font-size: 9.5px; border: 1px solid #000; padding: 3px;">
+                BUKAN BUKTI PEMBAYARAN RESMI
+            </div>
+        @endif
 
         <div class="footer">
             {!! nl2br(e($footerNote)) !!}

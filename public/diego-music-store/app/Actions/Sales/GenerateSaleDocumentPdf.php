@@ -24,6 +24,9 @@ class GenerateSaleDocumentPdf
         ]);
 
         $normalizedFormat = $this->normalizeFormat($format, 'struk');
+        if ($normalizedFormat === 'bill' && $sale->status !== 'pending') {
+            $normalizedFormat = 'struk';
+        }
         $setting = ReceiptSetting::where('branch_id', $sale->branch_id)->first();
         $safeInvoice = $this->sanitizeFilenamePart((string) $sale->invoice_number);
 

@@ -203,17 +203,10 @@ class PosBarcodePrint extends Component
         $eventName = $hasEventDiscount ? $activeEvent->name : null;
 
         if (! $hasEventDiscount) {
-            $defaultDiscountValue = max(0.0, (float) ($branchPricing['discount_value'] ?? 0));
-            $defaultDiscountType = ($branchPricing['discount_type'] ?? 'fixed') === 'percent' ? 'percent' : 'fixed';
-            $defaultDiscountAmount = $defaultDiscountValue > 0
-                ? ($defaultDiscountType === 'percent'
-                    ? (int) round($basePrice * ($defaultDiscountValue / 100))
-                    : (int) round($defaultDiscountValue))
-                : 0;
-            $defaultNetPrice = max(0, $basePrice - $defaultDiscountAmount);
-            if ($defaultDiscountAmount > 0 && $defaultNetPrice < $basePrice) {
+            $staticCalc = CalculateVariantEventDiscount::calculateStaticDiscount($branchPricing, $basePrice);
+            if ($staticCalc['has_discount'] && $staticCalc['net_price'] < $basePrice) {
                 $hasPromo = true;
-                $promoPrice = $defaultNetPrice;
+                $promoPrice = (int) $staticCalc['net_price'];
                 $eventName = null;
             }
         }

@@ -11,7 +11,7 @@
     $isA5Invoice = $categoryKey === 'invoice' && $paperWidth === 'A5';
 
     $logoFullPath = (! empty($draft->branch?->logo_path))
-        ? storage_path('app/public/' . ltrim((string) $draft->branch->logo_path, '/'))
+        ? \App\Helpers\ReceiptFormatterHelper::resolveTrimmedLogoPath($draft->branch->logo_path)
         : null;
     $showLogo = (bool) ($cfg['show_logo'] ?? true) && $logoFullPath && is_file($logoFullPath);
     $storeDisplayName = \App\Helpers\ReceiptFormatterHelper::resolveStoreDisplayName($setting ?? null, $cfg, $draft->branch, $showLogo);
@@ -143,7 +143,7 @@
 
         <div class="text-center" style="margin-bottom: 3px;">
             @if ($showLogo)
-                <img src="file://{{ $logoFullPath }}" alt="Logo" style="max-height: {{ $logoSize }}px; margin-bottom: 2px;"><br>
+                <img src="file://{{ $logoFullPath }}" alt="Logo" style="display: block; margin: 0 auto 2px auto; max-height: {{ $logoSize }}px; max-width: 100%;">
             @endif
             @if (filled($storeDisplayName))
                 <div class="bold" style="font-size: 11px; text-transform: uppercase;">{{ $storeDisplayName }}</div>
@@ -240,16 +240,13 @@
         @php
             $billPdfHasDisc = (int) ($draft->discount_amount ?? 0) > 0;
             $billPdfHasTax = $showTaxDetails && (int) ($draft->tax_amount ?? 0) > 0;
-            $billPdfShowSubtotal = $billPdfHasDisc || $billPdfHasTax;
             $billPdfSavings = $totalItemDiscountBill + (int) ($draft->discount_amount ?? 0);
         @endphp
         <table>
-            @if ($billPdfShowSubtotal)
-                <tr>
-                    <td class="text-left" style="padding: 1px 0;">Subtotal</td>
-                    <td class="text-right" style="padding: 1px 0;">Rp {{ number_format((int) ($draft->subtotal ?? 0), 0, ',', '.') }}</td>
-                </tr>
-            @endif
+            <tr>
+                <td class="text-left" style="padding: 1px 0;">Subtotal</td>
+                <td class="text-right" style="padding: 1px 0;">Rp {{ number_format((int) ($draft->subtotal ?? 0), 0, ',', '.') }}</td>
+            </tr>
             @if ($billPdfHasDisc)
                 <tr>
                     <td class="text-left" style="padding: 1px 0;">Diskon</td>
@@ -272,8 +269,8 @@
             </tr>
             @if ($billPdfSavings > 0)
                 <tr>
-                    <td class="text-left bold" style="padding: 1px 0; font-size: 8px;">Anda Hemat</td>
-                    <td class="text-right bold" style="padding: 1px 0; font-size: 8px;">Rp {{ number_format($billPdfSavings, 0, ',', '.') }}</td>
+                    <td class="text-left" style="padding: 1px 0; font-size: 8px;">Anda Hemat</td>
+                    <td class="text-right" style="padding: 1px 0; font-size: 8px;">Rp {{ number_format($billPdfSavings, 0, ',', '.') }}</td>
                 </tr>
             @endif
         </table>

@@ -4,7 +4,7 @@
         : \App\Models\ReceiptSetting::defaultCategorySettings('80mm')['struk'];
     $logoSize = (int) ($strukCfg['logo_size'] ?? 40);
     $logoFullPath = (! empty($sale->branch?->logo_path))
-        ? storage_path('app/public/' . ltrim((string) $sale->branch->logo_path, '/'))
+        ? \App\Helpers\ReceiptFormatterHelper::resolveTrimmedLogoPath($sale->branch->logo_path)
         : null;
     $showLogo = (bool) ($strukCfg['show_logo'] ?? true) && $logoFullPath && is_file($logoFullPath);
     $storeName = \App\Helpers\ReceiptFormatterHelper::resolveStoreDisplayName($setting ?? null, $strukCfg, $sale->branch, $showLogo);
@@ -90,9 +90,7 @@
     <!-- Store Header -->
     <div class="text-center" style="margin-bottom: 3px;">
         @if ($showLogo)
-            <div style="margin-bottom: 2px;">
-                <img src="file://{{ $logoFullPath }}" alt="Logo" style="max-height: {{ $logoSize }}px; max-width: 100%;">
-            </div>
+            <img src="file://{{ $logoFullPath }}" alt="Logo" style="display: block; margin: 0 auto 2px auto; max-height: {{ $logoSize }}px; max-width: 100%;">
         @endif
         @if (filled($storeName))
             <div class="store-title">{{ $storeName }}</div>
@@ -182,7 +180,6 @@
     @php
         $hasGlobalDiscountPdf = (int) $sale->discount_amount > 0;
         $hasDisplayedTaxPdf = $showTax && (int) $sale->tax_amount > 0;
-        $showSubtotalPdf = $hasGlobalDiscountPdf || $hasDisplayedTaxPdf;
         $totalSavingsPdf = $totalItemDiscountPdf + (int) $sale->discount_amount;
         $paymentMethodLabel = collect($sale->getReceiptPaymentLines())
             ->pluck('name')
@@ -194,12 +191,10 @@
         }
     @endphp
     <table>
-        @if ($showSubtotalPdf)
-            <tr>
-                <td class="text-left" style="color: #64748b;">Subtotal</td>
-                <td class="text-right">Rp {{ number_format($sale->subtotal, 0, ',', '.') }}</td>
-            </tr>
-        @endif
+        <tr>
+            <td class="text-left" style="color: #64748b;">Subtotal</td>
+            <td class="text-right">Rp {{ number_format($sale->subtotal, 0, ',', '.') }}</td>
+        </tr>
         @if ($hasGlobalDiscountPdf)
             <tr>
                 <td class="text-left" style="color: #16a34a;">Diskon Faktur</td>
@@ -241,8 +236,8 @@
         @endif
         @if ($totalSavingsPdf > 0)
             <tr>
-                <td class="text-left font-bold" style="color: #0f172a;">Anda Hemat</td>
-                <td class="text-right font-bold" style="color: #0f172a;">Rp {{ number_format($totalSavingsPdf, 0, ',', '.') }}</td>
+                <td class="text-left" style="color: #64748b;">Anda Hemat</td>
+                <td class="text-right">Rp {{ number_format($totalSavingsPdf, 0, ',', '.') }}</td>
             </tr>
         @endif
         @if ($sale->receipt_sales_rep_name)

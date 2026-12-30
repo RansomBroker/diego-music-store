@@ -74,7 +74,7 @@ class DiscountEventForm
                     ->default(50)
                     ->suffix('%')
                     ->required()
-                    ->helperText('Diskon tiap produk otomatis dihitung berdasarkan margin dan dibatasi maksimal sebesar angka ini (dibulatkan ke bawah ke angka bulat).'),
+                    ->helperText('Diskon tiap produk otomatis dihitung berdasarkan margin dan dibatasi maksimal sebesar angka ini (dibulatkan ke bawah ke angka bulat). Produk yang sudah memiliki diskon asli lebih besar atau sama dengan hasil event akan otomatis tetap memakai diskon aslinya.'),
 
                 TextInput::make('max_discount_amount')
                     ->label('Maksimal Potongan Nominal (Rp)')
