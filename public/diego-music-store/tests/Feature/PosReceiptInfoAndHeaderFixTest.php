@@ -448,7 +448,7 @@ class PosReceiptInfoAndHeaderFixTest extends TestCase
         $this->assertStringNotContainsString('Umum / Walk-in', $pdfHtml);
         $this->assertStringContainsString('Subtotal', $pdfHtml);
         $this->assertStringContainsString('Anda Hemat', $pdfHtml);
-        $this->assertMatchesRegularExpression('/<td class="text-left" style="color: #64748b;">Anda Hemat<\/td>/', $pdfHtml);
+        $this->assertMatchesRegularExpression('/<td class="text-left">Anda Hemat:<\/td>/', $pdfHtml);
         $this->assertStringNotContainsString('Dicetak secara digital', $pdfHtml);
 
         $rawText = ReceiptFormatterHelper::formatThermalText($walkInSale, $settingA);

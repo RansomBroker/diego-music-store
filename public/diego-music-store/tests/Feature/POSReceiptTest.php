@@ -421,7 +421,7 @@ class POSReceiptTest extends TestCase
             $qrisSale->fresh(['branch', 'customer', 'salesRep', 'creator', 'cashSession.user', 'items.variant.product', 'items.salesRep', 'payments.paymentMethod.parent']),
             null
         );
-        $this->assertMatchesRegularExpression('/Pembayaran\s+QRIS BCA/', $qrisRaw);
+        $this->assertMatchesRegularExpression('/Pembayaran:\s+QRIS BCA/', $qrisRaw);
         $this->assertStringNotContainsString('QRIS BCA:', $qrisRaw);
 
         // 2. Cash -> Pembayaran: Cash (tanpa nominal), Dibayar & Kembalian tetap tampil
