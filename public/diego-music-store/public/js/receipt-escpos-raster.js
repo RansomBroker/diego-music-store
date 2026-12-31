@@ -49,7 +49,7 @@
                         img.crossOrigin = 'anonymous';
                     }
                 }
-            } catch (_) { }
+            } catch (_) {}
             let settled = false;
 
             const timer = setTimeout(() => {
