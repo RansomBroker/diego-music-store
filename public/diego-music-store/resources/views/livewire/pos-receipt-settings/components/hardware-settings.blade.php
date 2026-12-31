@@ -30,6 +30,10 @@
         return (this.agentUrl || 'http://127.0.0.1:18920').replace(/\/+$/, '');
     },
 
+    supportsInvoicePdf() {
+        return Array.isArray(this.agentInfo?.capabilities) && this.agentInfo.capabilities.includes('invoice_pdf');
+    },
+
     async checkAgentConnection() {
         this.agentStatus = 'checking';
         const url = this.getBaseUrl();
@@ -41,6 +45,9 @@
                 this.agentStatus = 'online';
                 this.agentInfo = data;
                 this.addLog(`🟢 Terhubung ke ${data.name} v${data.version} (${data.platform})`);
+                if (!this.supportsInvoicePdf()) {
+                    this.addLog(`⚠️ Print Agent di PC ini versi lama (v${data.version || '1.0.0'}) — belum mendukung Direct Print PDF Invoice. Tutup agent lama, unduh & jalankan Print Agent v1.1.0 terbaru.`);
+                }
                 await this.fetchPrinters();
             } else {
                 this.agentStatus = 'offline';
@@ -293,9 +300,11 @@
                     title: 'Test Cetak Invoice PDF'
                 })
             });
-            const data = await res.json();
+            const data = await res.json().catch(() => ({}));
             if (res.ok && data.status === 'success') {
                 this.addLog(`✅ SUKSES: Invoice PDF (${paperSize}) berhasil dikirim ke [${this.selectedInvoicePrinter}].`);
+            } else if (res.status === 404 || /endpoint not found/i.test(data?.message || '')) {
+                this.addLog('❌ GAGAL (HTTP 404): Print Agent di PC ini versi lama (belum memiliki endpoint /api/print/invoice). Tutup Print Agent lama, unduh agent.py (atau diego-print-agent.exe) v1.1.0 terbaru, hapus file .exe lama jika beralih ke .py, lalu jalankan ulang.');
             } else {
                 this.addLog(`❌ GAGAL: ${data.message || 'Terjadi kesalahan'}`);
             }
@@ -417,8 +426,8 @@
                     variant="primary"
                     size="sm"
                     icon="ph-download-simple"
-                    href="/downloads/diego-print-agent/agent.py"
-                    download="diego-print-agent.py"
+                    href="/downloads/diego-print-agent/agent.py?v={{ filemtime(public_path('downloads/diego-print-agent/agent.py')) }}"
+                    download="agent.py"
                 >
                     Unduh Agent (.py)
                 </x-pos.utility.button>
@@ -427,12 +436,19 @@
                     variant="secondary"
                     size="sm"
                     icon="ph-file-code"
-                    href="/downloads/diego-print-agent/run_agent.bat"
+                    href="/downloads/diego-print-agent/run_agent.bat?v={{ filemtime(public_path('downloads/diego-print-agent/run_agent.bat')) }}"
                     download="run_agent.bat"
                 >
                     Unduh Runner (.bat)
                 </x-pos.utility.button>
             </div>
+        </div>
+        <div x-show="agentStatus === 'online' && !supportsInvoicePdf()" x-cloak class="mt-3 p-3 rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-950/40 dark:border-amber-700/60 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-2.5">
+            <i class="ph ph-warning text-base shrink-0 mt-0.5 text-amber-600 dark:text-amber-400"></i>
+            <p class="leading-relaxed">
+                <strong>Print Agent versi lama terdeteksi (v<span x-text="agentInfo?.version || '1.0.0'"></span>).</strong>
+                Direct Print PDF Invoice memerlukan <strong>Print Agent v1.1.0</strong>. Tutup jendela Print Agent lama, unduh <code>agent.py</code> terbaru (atau <code>diego-print-agent.exe</code> v1.1.0), hapus <code>diego-print-agent.exe</code> lama di folder yang sama jika beralih ke <code>.py</code>, lalu jalankan ulang dan klik <strong>Cek Ulang</strong>.
+            </p>
         </div>
     </div>
 

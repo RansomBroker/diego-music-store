@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Diego Music Store - Local Print Agent (v1.0.0)
+Diego Music Store - Local Print Agent (v1.1.0)
 Lightweight HTTP Server for Direct/Silent Printing on Windows, macOS, and Linux.
 Runs on 127.0.0.1:18920
 """
@@ -19,7 +19,7 @@ from http.server import HTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
 
 PORT = 18920
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 AGENT_NAME = "Diego Print Agent"
 
 def get_installed_printers():
@@ -341,7 +341,8 @@ class PrintAgentHandler(BaseHTTPRequestHandler):
                 "version": VERSION,
                 "platform": platform.system(),
                 "node": platform.node(),
-                "port": PORT
+                "port": PORT,
+                "capabilities": ["receipt", "barcode", "invoice_pdf"]
             })
         elif path == "/api/printers":
             printers = get_installed_printers()
@@ -371,32 +372,38 @@ class PrintAgentHandler(BaseHTTPRequestHandler):
                 self._respond_json(400, {"status": "error", "message": "Printer name is required."})
                 return
 
-            # Construct ESC/POS sample test receipt
-            # ESC @ (Initialize), ESC a 1 (Center), etc.
-            lines = [
-                b'\x1b\x40', # Init
-                b'\x1b\x61\x01', # Center align
-                b'\x1b\x21\x30', # Double height & width
-                b'DIEGO MUSIC STORE\n',
-                b'\x1b\x21\x00', # Normal font
-                b'*** TEST CETAK STRUK BERHASIL ***\n',
-                b'--------------------------------\n',
-                b'\x1b\x61\x00', # Left align
-                f"Waktu Cetak : {datetime.now().strftime('%d/%m/%Y %H:%M:%S')}\n".encode('utf-8', errors='ignore'),
-                f"Target Driver: {printer_name}\n".encode('utf-8', errors='ignore'),
-                b"Status Agent: Terhubung (v1.0.0)\n",
-                b"--------------------------------\n",
-                b"Item Sample 1       x1   Rp  50.000\n",
-                b"Item Sample 2       x2   Rp 150.000\n",
-                b"--------------------------------\n",
-                b"TOTAL BELANJA            Rp 200.000\n",
-                b"================================\n",
-                b'\x1b\x61\x01', # Center align
-                b'Direct Print Agent Berfungsi Sempurna!\n\n',
-                b'\x1d\x56\x41\x10', # Paper Cut
-                b'\x1b\x70\x00\x19\xfa' # Cash drawer kick pulse
-            ]
-            raw_data = b''.join(lines)
+            custom_text = payload.get("raw_text", "")
+            if custom_text:
+                raw_data = custom_text.encode('utf-8', errors='ignore')
+                if payload.get("cut", True):
+                    raw_data += b"\n\n\n\x1d\x56\x41\x10"
+            else:
+                # Construct ESC/POS sample test receipt
+                # ESC @ (Initialize), ESC a 1 (Center), etc.
+                lines = [
+                    b'\x1b\x40', # Init
+                    b'\x1b\x61\x01', # Center align
+                    b'\x1b\x21\x30', # Double height & width
+                    b'DIEGO MUSIC STORE\n',
+                    b'\x1b\x21\x00', # Normal font
+                    b'*** TEST CETAK STRUK BERHASIL ***\n',
+                    b'--------------------------------\n',
+                    b'\x1b\x61\x00', # Left align
+                    f"Waktu Cetak : {datetime.now().strftime('%d/%m/%Y %H:%M:%S')}\n".encode('utf-8', errors='ignore'),
+                    f"Target Driver: {printer_name}\n".encode('utf-8', errors='ignore'),
+                    f"Status Agent: Terhubung (v{VERSION})\n".encode('utf-8', errors='ignore'),
+                    b"--------------------------------\n",
+                    b"Item Sample 1       x1   Rp  50.000\n",
+                    b"Item Sample 2       x2   Rp 150.000\n",
+                    b"--------------------------------\n",
+                    b"TOTAL BELANJA            Rp 200.000\n",
+                    b"================================\n",
+                    b'\x1b\x61\x01', # Center align
+                    b'Direct Print Agent Berfungsi Sempurna!\n\n',
+                    b'\x1d\x56\x41\x10', # Paper Cut
+                    b'\x1b\x70\x00\x19\xfa' # Cash drawer kick pulse
+                ]
+                raw_data = b''.join(lines)
             success, msg = send_to_printer(printer_name, raw_data, "Test Print Struk")
             self._respond_json(200 if success else 500, {
                 "status": "success" if success else "error",
@@ -410,19 +417,23 @@ class PrintAgentHandler(BaseHTTPRequestHandler):
                 self._respond_json(400, {"status": "error", "message": "Printer name is required."})
                 return
 
-            # Sample TSPL / ESC-POS / Plain text test for Barcode
-            # TSPL format (Standard for Xprinter / TSC / Zebra label thermal printers)
-            tspl_commands = [
-                b"SIZE 40 mm, 30 mm\n",
-                b"GAP 2 mm, 0 mm\n",
-                b"CLS\n",
-                b'TEXT 20,20,"3",0,1,1,"DIEGO MUSIC STORE"\n',
-                b'TEXT 20,50,"2",0,1,1,"Gitar Yamaha F310"\n',
-                b'BARCODE 20,80,"128",50,1,0,2,2,"899123456789"\n',
-                b'TEXT 20,150,"2",0,1,1,"Rp 1.500.000"\n',
-                b"PRINT 1,1\n"
-            ]
-            raw_data = b''.join(tspl_commands)
+            custom_commands = payload.get("raw_commands", "")
+            if custom_commands:
+                raw_data = custom_commands.encode('utf-8', errors='ignore')
+            else:
+                # Sample TSPL / ESC-POS / Plain text test for Barcode
+                # TSPL format (Standard for Xprinter / TSC / Zebra label thermal printers)
+                tspl_commands = [
+                    b"SIZE 40 mm, 30 mm\n",
+                    b"GAP 2 mm, 0 mm\n",
+                    b"CLS\n",
+                    b'TEXT 20,20,"3",0,1,1,"DIEGO MUSIC STORE"\n',
+                    b'TEXT 20,50,"2",0,1,1,"Gitar Yamaha F310"\n',
+                    b'BARCODE 20,80,"128",50,1,0,2,2,"899123456789"\n',
+                    b'TEXT 20,150,"2",0,1,1,"Rp 1.500.000"\n',
+                    b"PRINT 1,1\n"
+                ]
+                raw_data = b''.join(tspl_commands)
             success, msg = send_to_printer(printer_name, raw_data, "Test Print Barcode")
             self._respond_json(200 if success else 500, {
                 "status": "success" if success else "error",
@@ -450,6 +461,45 @@ class PrintAgentHandler(BaseHTTPRequestHandler):
                     raw_bytes += b"\x1d\x56\x41\x10"
 
             success, msg = send_to_printer(printer_name, raw_bytes, payload.get("title", "Struk Transaksi"))
+            self._respond_json(200 if success else 500, {
+                "status": "success" if success else "error",
+                "message": msg,
+                "printer": printer_name
+            })
+
+        elif path == "/api/test/invoice":
+            printer_name = payload.get("printer")
+            if not printer_name:
+                self._respond_json(400, {"status": "error", "message": "Printer name is required."})
+                return
+
+            custom_text = payload.get("raw_text", "")
+            if custom_text:
+                raw_data = custom_text.encode("utf-8", errors="ignore")
+                if payload.get("form_feed", True):
+                    raw_data += b"\x0c"
+            else:
+                lines = [
+                    "============================================================\r\n",
+                    "                     DIEGO MUSIC STORE                      \r\n",
+                    "            *** TEST CETAK KWITANSI / INVOICE ***           \r\n",
+                    "============================================================\r\n",
+                    f"Waktu Cetak  : {datetime.now().strftime('%d/%m/%Y %H:%M:%S')}\r\n",
+                    f"Target Driver: {printer_name}\r\n",
+                    f"Status Agent : Terhubung (v{VERSION})\r\n",
+                    "------------------------------------------------------------\r\n",
+                    "No. Faktur   : INV-TEST-0001\r\n",
+                    "Pelanggan    : Pelanggan Uji Coba\r\n",
+                    "------------------------------------------------------------\r\n",
+                    "Item Sample Invoice x1                       Rp 1.500.000\r\n",
+                    "------------------------------------------------------------\r\n",
+                    "TOTAL INVOICE                                Rp 1.500.000\r\n",
+                    "============================================================\r\n",
+                    "Direct Print Agent Kwitansi / Invoice Berfungsi Sempurna!\r\n",
+                    "\x0c",
+                ]
+                raw_data = "".join(lines).encode("utf-8", errors="ignore")
+            success, msg = send_to_printer(printer_name, raw_data, "Test Print Kwitansi / Invoice")
             self._respond_json(200 if success else 500, {
                 "status": "success" if success else "error",
                 "message": msg,
