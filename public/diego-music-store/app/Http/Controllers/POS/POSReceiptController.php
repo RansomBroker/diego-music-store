@@ -141,6 +141,7 @@ class POSReceiptController extends Controller
 
             return response()->json([
                 'raw_text' => $rawText,
+                'receipt_data' => \App\Helpers\ReceiptFormatterHelper::buildStructuredReceiptData($sale, $setting, $showLogo),
                 'show_logo' => $showLogo,
                 'logo_url' => $showLogo ? \App\Helpers\ReceiptFormatterHelper::resolveTrimmedLogoUrl($sale->branch->logo_path) : null,
                 'logo_data_uri' => $showLogo ? \App\Helpers\ReceiptFormatterHelper::resolveLogoDataUri($sale->branch->logo_path) : null,

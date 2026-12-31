@@ -57,10 +57,11 @@
             box-sizing: border-box;
         }
         body {
-            font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
             font-size: {{ $fontSize }};
-            line-height: 1.2;
-            color: #0f172a;
+            font-weight: 400;
+            line-height: 1.3;
+            color: #000000;
             background: #fff;
             padding: 10px;
             width: 100%;
@@ -74,17 +75,17 @@
             text-align: right;
         }
         .bold {
-            font-weight: 700;
+            font-weight: 400;
         }
         .semibold {
-            font-weight: 600;
+            font-weight: 400;
         }
         .muted {
-            color: #475569;
+            color: #000000;
         }
         .header {
             text-align: center;
-            border-bottom: 1px dashed #0f172a;
+            border-bottom: 1px dashed #000000;
             padding-bottom: 4px;
             margin-bottom: 4px;
         }
@@ -92,31 +93,35 @@
             margin-top: 1px;
         }
         .store-name {
-            font-size: 13px;
-            font-weight: 700;
+            font-size: {{ $fontSize }};
+            font-weight: 400;
             text-transform: uppercase;
-            letter-spacing: 0.02em;
+            letter-spacing: 0;
         }
         .header-sub {
-            font-size: 9.5px;
-            color: #475569;
-            font-style: italic;
+            font-size: {{ $fontSize }};
+            font-weight: 400;
+            color: #000000;
+            font-style: normal;
         }
         .header-meta {
-            font-size: 9.5px;
-            color: #0f172a;
+            font-size: {{ $fontSize }};
+            font-weight: 400;
+            color: #000000;
         }
         .section {
-            border-bottom: 1px dashed #0f172a;
+            border-bottom: 1px dashed #000000;
             padding-bottom: 4px;
             margin-bottom: 4px;
-            font-size: 10.5px;
+            font-size: {{ $fontSize }};
+            font-weight: 400;
         }
         .section-strong {
-            border-bottom: 1px dashed #0f172a;
+            border-bottom: 1px dashed #000000;
             padding-bottom: 4px;
             margin-bottom: 4px;
-            font-size: 10.5px;
+            font-size: {{ $fontSize }};
+            font-weight: 400;
         }
         .row {
             display: flex;
@@ -142,18 +147,19 @@
             justify-content: space-between;
             align-items: baseline;
             gap: 6px;
-            font-weight: 700;
-            font-size: 13px;
-            padding-top: 2px;
-            margin-top: 2px;
+            font-weight: 400;
+            font-size: {{ $fontSize }};
+            padding-top: 1px;
+            margin-top: 1px;
         }
         .footer {
             margin-top: 5px;
             padding-top: 2px;
             text-align: center;
-            font-size: 9.5px;
-            line-height: 1.25;
-            color: #334155;
+            font-size: {{ $fontSize }};
+            font-weight: 400;
+            line-height: 1.3;
+            color: #000000;
         }
         @media print {
             html, body {
@@ -252,13 +258,13 @@
                     <span class="nowrap semibold">Rp {{ number_format($item->total_price, 0, ',', '.') }}</span>
                 </div>
                 @if ($item->discount_amount > 0)
-                    <div class="row muted" style="font-size: 9.5px;">
+                    <div class="row muted">
                         <span>(Diskon Item)</span>
                         <span class="nowrap">-Rp {{ number_format($item->discount_amount, 0, ',', '.') }}</span>
                     </div>
                 @endif
                 @if (filled(trim((string) ($item->notes ?? ''))))
-                    <div class="muted" style="font-size: 9.5px; font-style: italic; white-space: normal; word-wrap: break-word; overflow-wrap: anywhere; margin-top: 1px;">
+                    <div class="muted" style="white-space: normal; word-wrap: break-word; overflow-wrap: anywhere; margin-top: 1px;">
                         Catatan: {{ trim((string) $item->notes) }}
                     </div>
                 @endif
@@ -306,7 +312,7 @@
             <span>Total:</span>
             <span class="nowrap">Rp {{ number_format($sale->grand_total, 0, ',', '.') }}</span>
         </div>
-        <div class="row" style="margin-top: 1px; font-size: 9.5px;">
+        <div class="row" style="margin-top: 1px;">
             <span class="muted">Total Qty:</span>
             <span class="semibold">{{ $totalItemsQty }} Item</span>
         </div>
@@ -365,7 +371,7 @@
                 : ($sale->customer?->loyaltyPointsForBranch((int) $sale->branch_id) ?? 0);
         @endphp
         @if ($hasLoyaltyInfo)
-            <div style="margin-top: 3px; padding-top: 3px; border-top: 1px dashed #94a3b8;">
+            <div style="margin-top: 3px; padding-top: 3px; border-top: 1px dashed #000000;">
                 @if ($loyaltyRedeemed > 0)
                     <div class="row">
                         <span>Poin Ditukar:</span>
@@ -386,7 +392,7 @@
         @endif
 
         @if ($sale->status === 'pending' || (str_contains(strtolower($sale->payment_method), 'piutang') && !str_contains(strtolower($sale->payment_method), 'lunas')))
-            <div class="row bold" style="margin-top: 2px; color: #b45309;">
+            <div class="row bold" style="margin-top: 2px;">
                 <span>Status:</span>
                 <span>BELUM LUNAS (PIUTANG)</span>
             </div>
@@ -401,9 +407,9 @@
 
     @if ($serviceOrders->isNotEmpty())
         <div class="section">
-            <div class="text-center bold" style="font-size: 11px; margin-bottom: 6px;">INFORMASI BARANG SERVICE</div>
+            <div class="text-center bold" style="margin-bottom: 6px;">INFORMASI BARANG SERVICE</div>
             @foreach ($serviceOrders as $so)
-                <div style="padding-top: 4px; border-top: 1px dashed #94a3b8; margin-top: 4px;">
+                <div style="padding-top: 4px; border-top: 1px dashed #000000; margin-top: 4px;">
                     <div class="row">
                         <span>No. Tiket:</span>
                         <span class="bold">{{ $so->ticket_code }}</span>

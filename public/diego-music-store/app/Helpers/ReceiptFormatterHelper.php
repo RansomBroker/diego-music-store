@@ -439,6 +439,121 @@ class ReceiptFormatterHelper
     }
 
     /**
+     * Build structured receipt payload matching resources/views/pos/receipt.blade.php
+     * for 1:1 203 DPI ESC/POS raster rendering by Direct Print Agent.
+     *
+     * @return array<string, mixed>
+     */
+    public static function buildStructuredReceiptData(Sale $sale, ?ReceiptSetting $setting = null, bool $hasVisibleLogo = false): array
+    {
+        $setting ??= ReceiptSetting::where('branch_id', $sale->branch_id)->first();
+        $strukCfg = $setting
+            ? $setting->getCategoryConfig('struk')
+            : ReceiptSetting::defaultCategorySettings($setting?->paper_width ?: '80mm')['struk'];
+        $showCashier = (bool) ($strukCfg['show_cashier'] ?? ($setting?->show_cashier ?? true));
+        $showCustomer = (bool) ($strukCfg['show_customer'] ?? ($setting?->show_customer ?? true));
+        $showTax = (bool) ($strukCfg['show_tax_details'] ?? ($setting?->show_tax_details ?? true));
+
+        $headerNote = $setting
+            ? (filled($strukCfg['header_text'] ?? null) ? trim((string) $strukCfg['header_text']) : null)
+            : (filled($sale->resolveReceiptHeader(null)) ? trim((string) $sale->resolveReceiptHeader(null)) : null);
+        $footerNote = ($setting
+            ? (filled($strukCfg['footer_text'] ?? null) ? trim((string) $strukCfg['footer_text']) : null)
+            : (filled($sale->resolveReceiptFooter(null)) ? trim((string) $sale->resolveReceiptFooter(null)) : null))
+            ?: 'Terima Kasih atas Kunjungan Anda.';
+
+        $totalQty = 0;
+        $totalItemDiscount = 0;
+        $items = [];
+        foreach ($sale->items as $item) {
+            $qty = (int) $item->quantity;
+            $itemDiscount = (int) $item->discount_amount;
+            $totalQty += $qty;
+            $totalItemDiscount += $itemDiscount;
+
+            $productName = trim((string) ($item->variant?->product?->name ?? 'Produk'));
+            $variantName = trim((string) ($item->variant?->name ?? ''));
+            $title = $variantName !== '' ? "{$productName} ({$variantName})" : $productName;
+
+            $items[] = [
+                'title' => $title,
+                'qty_price_text' => $qty . ' x Rp ' . number_format((int) $item->unit_price, 0, ',', '.'),
+                'total_text' => 'Rp ' . number_format((int) $item->total_price, 0, ',', '.'),
+                'discount_text' => $itemDiscount > 0 ? '-Rp ' . number_format($itemDiscount, 0, ',', '.') : null,
+                'notes' => filled(trim((string) ($item->notes ?? ''))) ? trim((string) $item->notes) : null,
+            ];
+        }
+
+        $paymentMethodLabel = collect($sale->getReceiptPaymentLines())
+            ->pluck('name')
+            ->filter()
+            ->unique()
+            ->implode(', ');
+        if ($paymentMethodLabel === '') {
+            $paymentMethodLabel = trim((string) ($sale->payment_method_display ?: 'Cash'));
+        }
+
+        $usesCash = $sale->usesCashPayment();
+        $paidAmount = (int) ($sale->paid_amount ?? 0);
+        $changeAmount = max(0, (int) ($sale->change_amount ?? 0));
+        $totalSavings = $totalItemDiscount + (int) $sale->discount_amount + (int) ($sale->loyalty_discount_amount ?? 0);
+
+        $loyaltyEarned = (int) ($sale->loyalty_points_earned ?? 0);
+        $loyaltyRedeemed = (int) ($sale->loyalty_points_redeemed ?? 0);
+        $hasLoyaltyInfo = $loyaltyEarned > 0 || $loyaltyRedeemed > 0 || $sale->loyalty_points_balance_after !== null;
+        $loyaltyData = null;
+        if ($hasLoyaltyInfo) {
+            $loyaltyBalanceAfter = $sale->loyalty_points_balance_after !== null
+                ? (int) $sale->loyalty_points_balance_after
+                : ($sale->customer?->loyaltyPointsForBranch((int) $sale->branch_id) ?? 0);
+
+            $loyaltyData = [
+                'redeemed_text' => $loyaltyRedeemed > 0 ? '-' . number_format($loyaltyRedeemed, 0, ',', '.') . ' Poin' : null,
+                'earned_text' => $loyaltyEarned > 0 ? '+' . number_format($loyaltyEarned, 0, ',', '.') . ' Poin' : null,
+                'total_text' => number_format($loyaltyBalanceAfter, 0, ',', '.') . ' Poin',
+            ];
+        }
+
+        $isPendingPiutang = $sale->status === 'pending'
+            || (str_contains(strtolower((string) $sale->payment_method), 'piutang') && ! str_contains(strtolower((string) $sale->payment_method), 'lunas'));
+
+        return [
+            'store_name' => (string) (self::resolveStoreDisplayName($setting, $strukCfg, $sale->branch, $hasVisibleLogo) ?? ''),
+            'header_note' => $headerNote,
+            'address' => filled($sale->branch?->address) ? trim((string) $sale->branch->address) : null,
+            'phone' => filled($sale->branch?->phone) ? trim((string) $sale->branch->phone) : null,
+            'invoice_number' => (string) $sale->invoice_number,
+            'date_text' => ($sale->created_at ?? now())->format('d/m/Y H:i'),
+            'cashier_name' => $showCashier ? (string) ($sale->receipt_cashier_name ?: '-') : null,
+            'customer_name' => ($showCustomer && $sale->customer && filled($sale->customer->name)) ? trim((string) $sale->customer->name) : null,
+            'items' => $items,
+            'subtotal_text' => 'Rp ' . number_format((int) $sale->subtotal, 0, ',', '.'),
+            'discount_text' => (int) $sale->discount_amount > 0 ? '-Rp ' . number_format((int) $sale->discount_amount, 0, ',', '.') : null,
+            'point_discount_label' => (int) ($sale->loyalty_discount_amount ?? 0) > 0
+                ? 'Potongan Poin (' . number_format((int) $sale->loyalty_points_redeemed, 0, ',', '.') . '):'
+                : null,
+            'point_discount_text' => (int) ($sale->loyalty_discount_amount ?? 0) > 0
+                ? '-Rp ' . number_format((int) $sale->loyalty_discount_amount, 0, ',', '.')
+                : null,
+            'tax_text' => ($showTax && (int) $sale->tax_amount > 0) ? 'Rp ' . number_format((int) $sale->tax_amount, 0, ',', '.') : null,
+            'rounding_text' => (int) ($sale->rounding_amount ?? 0) !== 0
+                ? CashRoundingHelper::formatSigned((int) $sale->rounding_amount)
+                : null,
+            'total_text' => 'Rp ' . number_format((int) $sale->grand_total, 0, ',', '.'),
+            'total_qty_text' => $totalQty . ' Item',
+            'payment_method_label' => $paymentMethodLabel,
+            'uses_cash' => $usesCash,
+            'paid_text' => ($usesCash && $paidAmount > 0) ? 'Rp ' . number_format($paidAmount, 0, ',', '.') : null,
+            'change_text' => $usesCash ? 'Rp ' . number_format($changeAmount, 0, ',', '.') : null,
+            'savings_text' => $totalSavings > 0 ? 'Rp ' . number_format($totalSavings, 0, ',', '.') : null,
+            'sales_rep_name' => filled($sale->receipt_sales_rep_name) ? trim((string) $sale->receipt_sales_rep_name) : null,
+            'loyalty' => $loyaltyData,
+            'is_pending_piutang' => $isPendingPiutang,
+            'footer_note' => $footerNote,
+        ];
+    }
+
+    /**
      * Format contoh Struk uji coba mengikuti pengaturan Desain & Format kategori 'struk'.
      */
     public static function formatTestReceiptText(?Branch $branch, array $strukCfg): string
@@ -762,7 +877,7 @@ class ReceiptFormatterHelper
     {
         return match ($paperWidth) {
             '58mm' => 32,
-            '80mm' => 42,
+            '80mm' => 48,
             'A5' => 64,
             default => 72,
         };

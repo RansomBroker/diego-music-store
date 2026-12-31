@@ -109,6 +109,7 @@
                                 headers: { 'Accept': 'application/json' }
                             });
                             let bodyText = '';
+                            let receiptData = null;
                             let logoUrl = null;
                             let logoDataUri = null;
                             let showLogo = false;
@@ -120,6 +121,7 @@
                                 if (contentType.includes('application/json')) {
                                     const meta = await receiptRes.json();
                                     bodyText = meta.raw_text || '';
+                                    receiptData = meta.receipt_data || null;
                                     showLogo = Boolean(meta.show_logo);
                                     logoUrl = meta.logo_url || null;
                                     logoDataUri = meta.logo_data_uri || null;
@@ -134,6 +136,7 @@
                             if (window.DiegoReceiptEscPos) {
                                 const built = await window.DiegoReceiptEscPos.buildReceiptBase64({
                                     rawText: bodyText,
+                                    receiptData,
                                     logoUrl: logoDataUri || logoUrl,
                                     showLogo,
                                     logoSize,
