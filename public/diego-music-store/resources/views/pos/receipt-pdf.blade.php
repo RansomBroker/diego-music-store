@@ -2,6 +2,9 @@
     $strukCfg = $setting
         ? $setting->getCategoryConfig('struk')
         : \App\Models\ReceiptSetting::defaultCategorySettings('80mm')['struk'];
+    $paperWidth = (string) ($strukCfg['paper_width'] ?? '80mm');
+    $lineWidth = \App\Helpers\ReceiptFormatterHelper::resolveLineWidth($paperWidth);
+    $pdfFontSize = $paperWidth === '58mm' ? '8.5px' : '9.5px';
     $logoSize = (int) ($strukCfg['logo_size'] ?? 40);
     $logoFullPath = (! empty($sale->branch?->logo_path))
         ? \App\Helpers\ReceiptFormatterHelper::resolveTrimmedLogoPath($sale->branch->logo_path)
@@ -23,13 +26,13 @@
     <title>Struk #{{ $sale->invoice_number }}</title>
     <style>
         @page {
-            margin: 4px 8px;
+            margin: 4px 6px;
         }
         body {
             font-family: 'DejaVu Sans Mono', 'Courier New', monospace;
-            font-size: 8.5px;
+            font-size: {{ $pdfFontSize }};
             font-weight: normal;
-            line-height: 1.3;
+            line-height: 1.35;
             color: #000000;
             margin: 0;
             padding: 0;
@@ -39,7 +42,7 @@
         .text-left { text-align: left; }
         .font-bold { font-weight: normal; }
         .store-title {
-            font-size: 8.5px;
+            font-size: {{ $pdfFontSize }};
             font-weight: normal;
             color: #000000;
             text-transform: uppercase;
@@ -47,7 +50,7 @@
             margin-bottom: 1px;
         }
         .store-sub {
-            font-size: 8.5px;
+            font-size: {{ $pdfFontSize }};
             font-weight: normal;
             color: #000000;
             margin-bottom: 0;
@@ -63,32 +66,32 @@
         td {
             padding: 1px 0;
             vertical-align: top;
-            font-size: 8.5px;
+            font-size: {{ $pdfFontSize }};
             font-weight: normal;
             color: #000000;
         }
         .item-name {
             font-weight: normal;
             color: #000000;
-            font-size: 8.5px;
+            font-size: {{ $pdfFontSize }};
         }
         .item-calc {
-            font-size: 8.5px;
+            font-size: {{ $pdfFontSize }};
             font-weight: normal;
             color: #000000;
         }
         .total-row td {
             padding: 1px 0;
-            font-size: 8.5px;
+            font-size: {{ $pdfFontSize }};
             font-weight: normal;
             color: #000000;
         }
         .footer {
             margin-top: 5px;
             text-align: center;
-            font-size: 8.5px;
+            font-size: {{ $pdfFontSize }};
             font-weight: normal;
-            line-height: 1.3;
+            line-height: 1.35;
             color: #000000;
         }
     </style>
@@ -106,7 +109,9 @@
             <div class="store-sub">{!! nl2br(e($headerNote)) !!}</div>
         @endif
         @if (!empty($storeAddress))
-            <div class="store-sub">{{ $storeAddress }}</div>
+            @foreach (\App\Helpers\ReceiptFormatterHelper::formatAddressLines((string) $storeAddress, $lineWidth) as $addrLine)
+                <div class="store-sub">{{ $addrLine }}</div>
+            @endforeach
         @endif
         @if (!empty($storePhone))
             <div class="store-sub">Telp: {{ $storePhone }}</div>
@@ -118,22 +123,22 @@
     <!-- Meta Info -->
     <table>
         <tr>
-            <td class="text-left" style="width: 32%;">No. Faktur</td>
-            <td class="text-right font-bold">#{{ $sale->invoice_number }}</td>
+            <td class="text-left" style="width: 34%;">No. Faktur:</td>
+            <td class="text-right font-bold">{{ $sale->invoice_number }}</td>
         </tr>
         <tr>
-            <td class="text-left">Tanggal</td>
+            <td class="text-left">Tanggal:</td>
             <td class="text-right">{{ $sale->created_at ? $sale->created_at->format('d/m/Y H:i') : now()->format('d/m/Y H:i') }}</td>
         </tr>
         @if ($showCashier)
             <tr>
-                <td class="text-left">Kasir</td>
+                <td class="text-left">Kasir:</td>
                 <td class="text-right">{{ $sale->receipt_cashier_name }}</td>
             </tr>
         @endif
         @if ($showCustomer && $sale->customer && filled($sale->customer->name))
             <tr>
-                <td class="text-left">Pelanggan</td>
+                <td class="text-left">Pelanggan:</td>
                 <td class="text-right font-bold">{{ $sale->customer->name }}</td>
             </tr>
         @endif
@@ -161,15 +166,18 @@
                 </tr>
                 <tr>
                     <td class="item-calc">
-                        {{ $item->quantity }} x Rp {{ number_format($item->unit_price, 0, ',', '.') }}
-                        @if ($item->discount_amount > 0)
-                            <span>(Disc -Rp {{ number_format($item->discount_amount, 0, ',', '.') }})</span>
-                        @endif
+                        {{ $item->quantity }} x {{ number_format($item->unit_price, 0, ',', '.') }}
                     </td>
                     <td class="text-right font-bold">
                         Rp {{ number_format($item->total_price, 0, ',', '.') }}
                     </td>
                 </tr>
+                @if ($item->discount_amount > 0)
+                    <tr>
+                        <td class="text-left">(Diskon Item)</td>
+                        <td class="text-right">-Rp {{ number_format($item->discount_amount, 0, ',', '.') }}</td>
+                    </tr>
+                @endif
                 @if (filled(trim((string) ($item->notes ?? ''))))
                     <tr>
                         <td colspan="2" style="white-space: normal; word-wrap: break-word; overflow-wrap: anywhere; padding-bottom: 2px;">
@@ -200,69 +208,69 @@
     @endphp
     <table>
         <tr>
-            <td class="text-left">Subtotal</td>
+            <td class="text-left">Subtotal:</td>
             <td class="text-right">Rp {{ number_format($sale->subtotal, 0, ',', '.') }}</td>
         </tr>
         @if ($hasGlobalDiscountPdf)
             <tr>
-                <td class="text-left">Diskon Faktur</td>
+                <td class="text-left">Diskon:</td>
                 <td class="text-right">-Rp {{ number_format($sale->discount_amount, 0, ',', '.') }}</td>
             </tr>
         @endif
         @if ($hasPointDiscountPdf)
             <tr>
-                <td class="text-left">Potongan Poin ({{ number_format((int) $sale->loyalty_points_redeemed, 0, ',', '.') }})</td>
+                <td class="text-left">Potongan Poin ({{ number_format((int) $sale->loyalty_points_redeemed, 0, ',', '.') }}):</td>
                 <td class="text-right">-Rp {{ number_format((int) $sale->loyalty_discount_amount, 0, ',', '.') }}</td>
             </tr>
         @endif
         @if ($hasDisplayedTaxPdf)
             <tr>
-                <td class="text-left">PPN (11%)</td>
-                <td class="text-right">+Rp {{ number_format($sale->tax_amount, 0, ',', '.') }}</td>
+                <td class="text-left">PPN (11%):</td>
+                <td class="text-right">Rp {{ number_format($sale->tax_amount, 0, ',', '.') }}</td>
             </tr>
         @endif
         @if ((int) ($sale->rounding_amount ?? 0) !== 0)
             <tr>
-                <td class="text-left">Pembulatan</td>
+                <td class="text-left">Pembulatan:</td>
                 <td class="text-right">{{ \App\Helpers\CashRoundingHelper::formatSigned((int) $sale->rounding_amount) }}</td>
             </tr>
         @endif
         <tr class="total-row">
-            <td class="text-left">TOTAL</td>
+            <td class="text-left">TOTAL:</td>
             <td class="text-right">Rp {{ number_format($sale->grand_total, 0, ',', '.') }}</td>
         </tr>
         <tr>
-            <td class="text-left">Total Qty</td>
+            <td class="text-left">Total Qty:</td>
             <td class="text-right">{{ $totalItemsQtyPdf }} Item</td>
         </tr>
         <tr>
             <td colspan="2" style="padding: 2px 0;"><div class="divider-dashed" style="margin: 0;"></div></td>
         </tr>
         <tr>
-            <td class="text-left">Pembayaran</td>
+            <td class="text-left">Pembayaran:</td>
             <td class="text-right font-bold">{{ $paymentMethodLabel }}</td>
         </tr>
         @if ($sale->usesCashPayment())
             @if ((int) ($sale->paid_amount ?? 0) > 0)
                 <tr>
-                    <td class="text-left">Dibayar</td>
+                    <td class="text-left">Dibayar:</td>
                     <td class="text-right">Rp {{ number_format($sale->paid_amount, 0, ',', '.') }}</td>
                 </tr>
             @endif
             <tr>
-                <td class="text-left font-bold">Kembalian</td>
+                <td class="text-left font-bold">Kembalian:</td>
                 <td class="text-right font-bold">Rp {{ number_format((int) ($sale->change_amount ?? 0), 0, ',', '.') }}</td>
             </tr>
         @endif
         @if ($totalSavingsPdf > 0)
             <tr>
-                <td class="text-left">Anda Hemat</td>
+                <td class="text-left">Anda Hemat:</td>
                 <td class="text-right">Rp {{ number_format($totalSavingsPdf, 0, ',', '.') }}</td>
             </tr>
         @endif
         @if ($sale->receipt_sales_rep_name)
             <tr>
-                <td class="text-left">Sales</td>
+                <td class="text-left">Sales:</td>
                 <td class="text-right">{{ $sale->receipt_sales_rep_name }}</td>
             </tr>
         @endif
@@ -280,19 +288,25 @@
             </tr>
             @if ($loyaltyRedeemedPdf > 0)
                 <tr>
-                    <td class="text-left">Poin Ditukar</td>
+                    <td class="text-left">Poin Ditukar:</td>
                     <td class="text-right">-{{ number_format($loyaltyRedeemedPdf, 0, ',', '.') }} Poin</td>
                 </tr>
             @endif
             @if ($loyaltyEarnedPdf > 0)
                 <tr>
-                    <td class="text-left">Poin Didapat</td>
+                    <td class="text-left">Poin Didapat:</td>
                     <td class="text-right">+{{ number_format($loyaltyEarnedPdf, 0, ',', '.') }} Poin</td>
                 </tr>
             @endif
             <tr>
-                <td class="text-left font-bold">Total Poin</td>
+                <td class="text-left font-bold">Total Poin:</td>
                 <td class="text-right font-bold">{{ number_format($loyaltyBalanceAfterPdf, 0, ',', '.') }} Poin</td>
+            </tr>
+        @endif
+        @if ($sale->status === 'pending' || (str_contains(strtolower((string) $sale->payment_method), 'piutang') && !str_contains(strtolower((string) $sale->payment_method), 'lunas')))
+            <tr>
+                <td class="text-left font-bold">Status:</td>
+                <td class="text-right font-bold">BELUM LUNAS (PIUTANG)</td>
             </tr>
         @endif
     </table>
@@ -304,7 +318,7 @@
         @if (!empty($footerNote))
             <div>{!! nl2br(e($footerNote)) !!}</div>
         @else
-            <div class="font-bold">Terima kasih atas kunjungan & pembelian Anda!</div>
+            <div class="font-bold">Terima Kasih atas Kunjungan Anda.</div>
         @endif
     </div>
 </body>

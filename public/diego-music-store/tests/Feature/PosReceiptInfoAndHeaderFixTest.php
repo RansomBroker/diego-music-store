@@ -648,7 +648,7 @@ class PosReceiptInfoAndHeaderFixTest extends TestCase
         ]);
         $sale->load(['branch', 'customer', 'salesRep', 'creator', 'cashSession.user', 'payments.paymentMethod.parent', 'items.variant.product']);
 
-        // 80mm safe line width <= 42 chars
+        // 80mm safe line width <= 48 chars
         $setting80 = ReceiptSetting::create([
             'branch_id' => $this->branchA->id,
             'paper_width' => '80mm',
@@ -656,7 +656,7 @@ class PosReceiptInfoAndHeaderFixTest extends TestCase
         ]);
         $raw80 = ReceiptFormatterHelper::formatThermalText($sale, $setting80);
         foreach (explode("\n", $raw80) as $line) {
-            $this->assertLessThanOrEqual(42, mb_strlen($line), "Line exceeds 42 chars on 80mm: {$line}");
+            $this->assertLessThanOrEqual(48, mb_strlen($line), "Line exceeds 48 chars on 80mm: {$line}");
         }
 
         // 58mm safe line width <= 32 chars

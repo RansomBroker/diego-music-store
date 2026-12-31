@@ -299,7 +299,7 @@ class ReceiptFormatterHelper
         }
 
         if (! empty($sale->branch?->address)) {
-            foreach (self::wrapCenter($sale->branch->address, $width) as $line) {
+            foreach (self::wrapCenterAddress((string) $sale->branch->address, $width) as $line) {
                 $lines[] = $line;
             }
         }
@@ -311,15 +311,15 @@ class ReceiptFormatterHelper
         }
 
         $lines[] = $singleDivider;
-        $lines[] = self::leftRight('No. Faktur', (string) $sale->invoice_number, $width);
-        $lines[] = self::leftRight('Tanggal', ($sale->created_at ?? now())->format('d/m/Y H:i'), $width);
+        $lines[] = self::leftRight('No. Faktur:', (string) $sale->invoice_number, $width);
+        $lines[] = self::leftRight('Tanggal:', ($sale->created_at ?? now())->format('d/m/Y H:i'), $width);
 
         if ($showCashier) {
-            $lines[] = self::leftRight('Kasir', (string) ($sale->receipt_cashier_name ?: '-'), $width);
+            $lines[] = self::leftRight('Kasir:', (string) ($sale->receipt_cashier_name ?: '-'), $width);
         }
 
         if ($showCustomer && $sale->customer && filled($sale->customer->name)) {
-            $lines[] = self::leftRight('Pelanggan', (string) $sale->customer->name, $width);
+            $lines[] = self::leftRight('Pelanggan:', (string) $sale->customer->name, $width);
         }
 
         $lines[] = $singleDivider;
@@ -342,12 +342,12 @@ class ReceiptFormatterHelper
             $lines[] = self::leftRight($qtyPrice, $lineTotal, $width);
 
             if ((int) $item->discount_amount > 0) {
-                $lines[] = self::leftRight('  (Diskon Item)', '-Rp ' . number_format((int) $item->discount_amount, 0, ',', '.'), $width);
+                $lines[] = self::leftRight('(Diskon Item)', '-Rp ' . number_format((int) $item->discount_amount, 0, ',', '.'), $width);
             }
 
             $itemNotes = trim((string) ($item->notes ?? ''));
             if ($itemNotes !== '') {
-                foreach (self::wrapLeft('  Catatan: ' . $itemNotes, $width) as $noteLine) {
+                foreach (self::wrapLeft('Catatan: ' . $itemNotes, $width) as $noteLine) {
                     $lines[] = $noteLine;
                 }
             }
@@ -357,30 +357,30 @@ class ReceiptFormatterHelper
         $hasGlobalDiscount = (int) $sale->discount_amount > 0;
         $hasPointDiscount = (int) ($sale->loyalty_discount_amount ?? 0) > 0;
         $hasDisplayedTax = $showTax && (int) $sale->tax_amount > 0;
-        $lines[] = self::leftRight('Subtotal', 'Rp ' . number_format((int) $sale->subtotal, 0, ',', '.'), $width);
+        $lines[] = self::leftRight('Subtotal:', 'Rp ' . number_format((int) $sale->subtotal, 0, ',', '.'), $width);
 
         if ($hasGlobalDiscount) {
-            $lines[] = self::leftRight('Diskon', '-Rp ' . number_format((int) $sale->discount_amount, 0, ',', '.'), $width);
+            $lines[] = self::leftRight('Diskon:', '-Rp ' . number_format((int) $sale->discount_amount, 0, ',', '.'), $width);
         }
 
         if ($hasPointDiscount) {
             $lines[] = self::leftRight(
-                'Potongan Poin (' . number_format((int) $sale->loyalty_points_redeemed, 0, ',', '.') . ')',
+                'Potongan Poin (' . number_format((int) $sale->loyalty_points_redeemed, 0, ',', '.') . '):',
                 '-Rp ' . number_format((int) $sale->loyalty_discount_amount, 0, ',', '.'),
                 $width
             );
         }
 
         if ($hasDisplayedTax) {
-            $lines[] = self::leftRight('PPN', 'Rp ' . number_format((int) $sale->tax_amount, 0, ',', '.'), $width);
+            $lines[] = self::leftRight('PPN (11%):', 'Rp ' . number_format((int) $sale->tax_amount, 0, ',', '.'), $width);
         }
 
         if ((int) ($sale->rounding_amount ?? 0) !== 0) {
-            $lines[] = self::leftRight('Pembulatan', CashRoundingHelper::formatSigned((int) $sale->rounding_amount), $width);
+            $lines[] = self::leftRight('Pembulatan:', CashRoundingHelper::formatSigned((int) $sale->rounding_amount), $width);
         }
 
-        $lines[] = self::leftRight('TOTAL', 'Rp ' . number_format((int) $sale->grand_total, 0, ',', '.'), $width);
-        $lines[] = self::leftRight('Total Qty', $totalQty . ' Item', $width);
+        $lines[] = self::leftRight('TOTAL:', 'Rp ' . number_format((int) $sale->grand_total, 0, ',', '.'), $width);
+        $lines[] = self::leftRight('Total Qty:', $totalQty . ' Item', $width);
         $lines[] = $singleDivider;
 
         $paymentMethodLabel = collect($sale->getReceiptPaymentLines())
@@ -391,24 +391,24 @@ class ReceiptFormatterHelper
         if ($paymentMethodLabel === '') {
             $paymentMethodLabel = trim((string) ($sale->payment_method_display ?: 'Cash'));
         }
-        $lines[] = self::leftRight('Pembayaran', $paymentMethodLabel, $width);
+        $lines[] = self::leftRight('Pembayaran:', $paymentMethodLabel, $width);
 
         if ($sale->usesCashPayment()) {
             $paidAmount = (int) ($sale->paid_amount ?? 0);
             if ($paidAmount > 0) {
-                $lines[] = self::leftRight('Dibayar', 'Rp ' . number_format($paidAmount, 0, ',', '.'), $width);
+                $lines[] = self::leftRight('Dibayar:', 'Rp ' . number_format($paidAmount, 0, ',', '.'), $width);
             }
             $changeAmount = max(0, (int) ($sale->change_amount ?? 0));
-            $lines[] = self::leftRight('Kembalian', 'Rp ' . number_format($changeAmount, 0, ',', '.'), $width);
+            $lines[] = self::leftRight('Kembalian:', 'Rp ' . number_format($changeAmount, 0, ',', '.'), $width);
         }
 
         $totalSavings = $totalItemDiscount + (int) $sale->discount_amount + (int) ($sale->loyalty_discount_amount ?? 0);
         if ($totalSavings > 0) {
-            $lines[] = self::leftRight('Anda Hemat', 'Rp ' . number_format($totalSavings, 0, ',', '.'), $width);
+            $lines[] = self::leftRight('Anda Hemat:', 'Rp ' . number_format($totalSavings, 0, ',', '.'), $width);
         }
 
         if (! empty($sale->receipt_sales_rep_name)) {
-            $lines[] = self::leftRight('Sales', (string) $sale->receipt_sales_rep_name, $width);
+            $lines[] = self::leftRight('Sales:', (string) $sale->receipt_sales_rep_name, $width);
         }
 
         $loyaltyEarned = (int) ($sale->loyalty_points_earned ?? 0);
@@ -420,12 +420,18 @@ class ReceiptFormatterHelper
                 : ($sale->customer?->loyaltyPointsForBranch((int) $sale->branch_id) ?? 0);
             $lines[] = $singleDivider;
             if ($loyaltyRedeemed > 0) {
-                $lines[] = self::leftRight('Poin Ditukar', '-' . number_format($loyaltyRedeemed, 0, ',', '.') . ' Poin', $width);
+                $lines[] = self::leftRight('Poin Ditukar:', '-' . number_format($loyaltyRedeemed, 0, ',', '.') . ' Poin', $width);
             }
             if ($loyaltyEarned > 0) {
-                $lines[] = self::leftRight('Poin Didapat', '+' . number_format($loyaltyEarned, 0, ',', '.') . ' Poin', $width);
+                $lines[] = self::leftRight('Poin Didapat:', '+' . number_format($loyaltyEarned, 0, ',', '.') . ' Poin', $width);
             }
-            $lines[] = self::leftRight('Total Poin', number_format($loyaltyBalanceAfter, 0, ',', '.') . ' Poin', $width);
+            $lines[] = self::leftRight('Total Poin:', number_format($loyaltyBalanceAfter, 0, ',', '.') . ' Poin', $width);
+        }
+
+        $isPendingPiutang = $sale->status === 'pending'
+            || (str_contains(strtolower((string) $sale->payment_method), 'piutang') && ! str_contains(strtolower((string) $sale->payment_method), 'lunas'));
+        if ($isPendingPiutang) {
+            $lines[] = self::leftRight('Status:', 'BELUM LUNAS (PIUTANG)', $width);
         }
 
         $lines[] = $singleDivider;
@@ -477,7 +483,7 @@ class ReceiptFormatterHelper
 
             $items[] = [
                 'title' => $title,
-                'qty_price_text' => $qty . ' x Rp ' . number_format((int) $item->unit_price, 0, ',', '.'),
+                'qty_price_text' => $qty . ' x ' . number_format((int) $item->unit_price, 0, ',', '.'),
                 'total_text' => 'Rp ' . number_format((int) $item->total_price, 0, ',', '.'),
                 'discount_text' => $itemDiscount > 0 ? '-Rp ' . number_format($itemDiscount, 0, ',', '.') : null,
                 'notes' => filled(trim((string) ($item->notes ?? ''))) ? trim((string) $item->notes) : null,
@@ -582,7 +588,7 @@ class ReceiptFormatterHelper
         }
 
         if (! empty($branch?->address)) {
-            foreach (self::wrapCenter($branch->address, $width) as $line) {
+            foreach (self::wrapCenterAddress((string) $branch->address, $width) as $line) {
                 $lines[] = $line;
             }
         }
@@ -597,14 +603,14 @@ class ReceiptFormatterHelper
             $lines[] = $line;
         }
         $lines[] = $singleDivider;
-        $lines[] = self::leftRight('No. Faktur', 'INV-TEST-0001', $width);
-        $lines[] = self::leftRight('Tanggal', now()->format('d/m/Y H:i'), $width);
+        $lines[] = self::leftRight('No. Faktur:', 'INV-TEST-0001', $width);
+        $lines[] = self::leftRight('Tanggal:', now()->format('d/m/Y H:i'), $width);
 
         if ((bool) ($strukCfg['show_cashier'] ?? true)) {
-            $lines[] = self::leftRight('Kasir', 'Kasir Uji Coba', $width);
+            $lines[] = self::leftRight('Kasir:', 'Kasir Uji Coba', $width);
         }
         if ((bool) ($strukCfg['show_customer'] ?? true)) {
-            $lines[] = self::leftRight('Pelanggan', 'Umum / Walk-in', $width);
+            $lines[] = self::leftRight('Pelanggan:', 'Umum / Walk-in', $width);
         }
 
         $subtotal = 1750000;
@@ -615,19 +621,19 @@ class ReceiptFormatterHelper
         $lines[] = $singleDivider;
         $lines[] = 'Rincian Belanja:';
         $lines[] = 'Gitar Yamaha F310';
-        $lines[] = self::leftRight('  1 x 1.750.000', 'Rp ' . number_format($subtotal, 0, ',', '.'), $width);
+        $lines[] = self::leftRight('1 x 1.750.000', 'Rp ' . number_format($subtotal, 0, ',', '.'), $width);
 
         $lines[] = $singleDivider;
-        $lines[] = self::leftRight('Subtotal', 'Rp ' . number_format($subtotal, 0, ',', '.'), $width);
+        $lines[] = self::leftRight('Subtotal:', 'Rp ' . number_format($subtotal, 0, ',', '.'), $width);
         if ($showTax) {
-            $lines[] = self::leftRight('PPN (11%)', 'Rp ' . number_format($tax, 0, ',', '.'), $width);
+            $lines[] = self::leftRight('PPN (11%):', 'Rp ' . number_format($tax, 0, ',', '.'), $width);
         }
 
         $lines[] = $doubleDivider;
-        $lines[] = self::leftRight('TOTAL AKHIR', 'Rp ' . number_format($grandTotal, 0, ',', '.'), $width);
+        $lines[] = self::leftRight('TOTAL:', 'Rp ' . number_format($grandTotal, 0, ',', '.'), $width);
         $lines[] = $singleDivider;
-        $lines[] = self::leftRight('Pembayaran', 'Cash', $width);
-        $lines[] = self::leftRight('Format Kertas', $paperWidth, $width);
+        $lines[] = self::leftRight('Pembayaran:', 'Cash', $width);
+        $lines[] = self::leftRight('Format Kertas:', $paperWidth, $width);
         $lines[] = $singleDivider;
 
         $footerNote = trim((string) ($strukCfg['footer_text'] ?? ''));
@@ -873,7 +879,7 @@ class ReceiptFormatterHelper
         return implode("\n", $lines) . "\n";
     }
 
-    private static function resolveLineWidth(string $paperWidth): int
+    public static function resolveLineWidth(string $paperWidth): int
     {
         return match ($paperWidth) {
             '58mm' => 32,
@@ -881,6 +887,110 @@ class ReceiptFormatterHelper
             'A5' => 64,
             default => 72,
         };
+    }
+
+    /**
+     * Wrap address into clean lines preferring comma boundaries so phrases like
+     * "Kalimantan Barat" remain intact on their own line.
+     *
+     * @return array<int, string>
+     */
+    public static function formatAddressLines(string $address, int $width = 48): array
+    {
+        $result = [];
+        $width = max(1, $width);
+
+        foreach (preg_split("/\r\n|\n|\r/", $address) ?: [] as $paragraph) {
+            $paragraph = trim(preg_replace('/\s+/', ' ', $paragraph) ?? $paragraph);
+            if ($paragraph === '') {
+                continue;
+            }
+
+            if (mb_strlen($paragraph) <= $width) {
+                $result[] = $paragraph;
+
+                continue;
+            }
+
+            if (str_contains($paragraph, ',')) {
+                $segments = preg_split('/(?<=,)\s+/', $paragraph) ?: [$paragraph];
+                $current = '';
+
+                foreach ($segments as $segment) {
+                    $segment = trim($segment);
+                    if ($segment === '') {
+                        continue;
+                    }
+
+                    if ($current === '') {
+                        if (mb_strlen($segment) <= $width) {
+                            $current = $segment;
+                        } else {
+                            foreach (explode("\n", wordwrap($segment, $width, "\n", true)) as $wrapped) {
+                                $trimmed = trim($wrapped);
+                                if ($trimmed !== '') {
+                                    $result[] = $trimmed;
+                                }
+                            }
+                        }
+
+                        continue;
+                    }
+
+                    $candidate = $current . ' ' . $segment;
+                    if (mb_strlen($candidate) <= $width) {
+                        $current = $candidate;
+                    } else {
+                        $result[] = $current;
+                        if (mb_strlen($segment) <= $width) {
+                            $current = $segment;
+                        } else {
+                            foreach (explode("\n", wordwrap($segment, $width, "\n", true)) as $wrapped) {
+                                $trimmed = trim($wrapped);
+                                if ($trimmed !== '') {
+                                    $result[] = $trimmed;
+                                }
+                            }
+                            $current = '';
+                        }
+                    }
+                }
+
+                if ($current !== '') {
+                    $result[] = $current;
+                }
+
+                continue;
+            }
+
+            foreach (explode("\n", wordwrap($paragraph, $width, "\n", true)) as $wrapped) {
+                $trimmed = trim($wrapped);
+                if ($trimmed !== '') {
+                    $result[] = $trimmed;
+                }
+            }
+        }
+
+        return $result;
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private static function wrapCenterAddress(string $address, int $width): array
+    {
+        $result = [];
+        foreach (self::formatAddressLines($address, $width) as $line) {
+            $len = mb_strlen($line);
+            if ($len >= $width) {
+                $result[] = $line;
+            } else {
+                $padLeft = (int) floor(($width - $len) / 2);
+                $result[] = str_repeat(' ', $padLeft) . $line;
+            }
+        }
+
+        return $result;
     }
 
     private static function leftRight(string $left, string $right, int $width): string

@@ -30,12 +30,13 @@
         default => '1mm 2mm',
     };
     $fontSize = match ($paperWidth) {
-        '58mm' => '10px',
+        '58mm' => '10.5px',
         'A5' => '11.5px',
         'A4', 'Letter' => '12.5px',
-        default => '11px',
+        default => '12px',
     };
     $isThermal = in_array($paperWidth, ['58mm', '80mm'], true);
+    $lineWidth = \App\Helpers\ReceiptFormatterHelper::resolveLineWidth($paperWidth);
     $printMaxWidth = match ($paperWidth) {
         '58mm' => '46mm',
         '80mm' => '70mm',
@@ -60,7 +61,7 @@
             font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
             font-size: {{ $fontSize }};
             font-weight: 400;
-            line-height: 1.3;
+            line-height: 1.35;
             color: #000000;
             background: #fff;
             padding: 10px;
@@ -158,7 +159,7 @@
             text-align: center;
             font-size: {{ $fontSize }};
             font-weight: 400;
-            line-height: 1.3;
+            line-height: 1.35;
             color: #000000;
         }
         @media print {
@@ -166,7 +167,7 @@
                 width: 100%;
                 max-width: {{ $printMaxWidth }};
                 margin: 0 auto;
-                padding: {{ $isThermal ? '1mm 2mm' : '0' }};
+                padding: {{ $isThermal ? '1mm 0' : '0' }};
                 overflow-x: hidden;
             }
             .no-print {
@@ -207,7 +208,9 @@
             <div class="header-sub">{!! nl2br(e($headerNote)) !!}</div>
         @endif
         @if (!empty($sale->branch->address))
-            <div class="header-meta muted">{{ $sale->branch->address }}</div>
+            @foreach (\App\Helpers\ReceiptFormatterHelper::formatAddressLines((string) $sale->branch->address, $lineWidth) as $addrLine)
+                <div class="header-meta muted">{{ $addrLine }}</div>
+            @endforeach
         @endif
         @if (!empty($sale->branch->phone))
             <div class="header-meta">Telp: {{ $sale->branch->phone }}</div>
@@ -217,7 +220,7 @@
     <!-- Meta Transaksi -->
     <div class="section">
         <div class="row">
-            <span>No:</span>
+            <span>No. Faktur:</span>
             <span class="bold text-right">{{ $sale->invoice_number }}</span>
         </div>
         <div class="row">
@@ -254,7 +257,7 @@
                     {{ $item->variant->product->name }} {{ $item->variant->name ? '('.$item->variant->name.')' : '' }}
                 </div>
                 <div class="row">
-                    <span class="nowrap">{{ $item->quantity }} x Rp {{ number_format($item->unit_price, 0, ',', '.') }}</span>
+                    <span class="nowrap">{{ $item->quantity }} x {{ number_format($item->unit_price, 0, ',', '.') }}</span>
                     <span class="nowrap semibold">Rp {{ number_format($item->total_price, 0, ',', '.') }}</span>
                 </div>
                 @if ($item->discount_amount > 0)
@@ -309,7 +312,7 @@
             </div>
         @endif
         <div class="total-row">
-            <span>Total:</span>
+            <span>TOTAL:</span>
             <span class="nowrap">Rp {{ number_format($sale->grand_total, 0, ',', '.') }}</span>
         </div>
         <div class="row" style="margin-top: 1px;">

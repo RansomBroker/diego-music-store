@@ -110,5 +110,147 @@ class PosReceiptDirectPrintTest extends TestCase
             ->assertJsonPath('receipt_data.loyalty.earned_text', '+1 Poin')
             ->assertJsonPath('receipt_data.loyalty.total_text', '11 Poin');
     }
+
+    public function test_receipt_thermal_html_and_pdf_match_colons_item_format_and_smart_address_wrap_per_branch(): void
+    {
+        PermissionHelper::ensureAllPermissionsExist();
+        $ownerRole = Role::firstOrCreate(['name' => 'owner', 'guard_name' => 'web']);
+        $owner = User::factory()->create(['name' => 'Naila Maulidia', 'is_active' => true]);
+        $owner->assignRole($ownerRole);
+        $sales = User::factory()->create(['name' => 'Bagas Satrio', 'is_active' => true]);
+
+        $branchA = Branch::create([
+            'name' => 'Pontianak',
+            'store_name' => 'DIEGO MUSIC STORE',
+            'address' => 'Jl S Parman No 08, Pontianak Selatan, Kalimantan Barat',
+            'phone' => '085157488211',
+            'is_active' => true,
+        ]);
+        $branchB = Branch::create([
+            'name' => 'Sintang',
+            'store_name' => 'DIEGO MUSIC SINTANG',
+            'address' => 'Jl Lintas Melawi No 12, Sintang Timur, Kalimantan Barat',
+            'phone' => '085200001111',
+            'is_active' => true,
+        ]);
+        app(ProvisionBranchCoaAccounts::class)->execute($branchA);
+        app(ProvisionBranchCoaAccounts::class)->execute($branchB);
+        $owner->branches()->attach([$branchA->id, $branchB->id]);
+        $sales->branches()->attach([$branchA->id, $branchB->id]);
+
+        $settingA = ReceiptSetting::create([
+            'branch_id' => $branchA->id,
+            'paper_width' => '80mm',
+            'footer_text' => 'Terima Kasih atas Kunjungan Anda.',
+        ]);
+        $settingB = ReceiptSetting::create([
+            'branch_id' => $branchB->id,
+            'paper_width' => '80mm',
+            'footer_text' => 'Terima Kasih Sintang.',
+        ]);
+
+        $product = Product::create(['name' => 'ADAPTOR YAMAHA PA300C OEM', 'type' => 'physical', 'category' => 'Adaptor', 'is_active' => true]);
+        $variant = ProductVariant::create([
+            'product_id' => $product->id,
+            'name' => '',
+            'sku' => 'ADP-300C',
+            'price' => 350000,
+            'cost_price' => 200000,
+            'hpp' => 200000,
+            'is_active' => true,
+        ]);
+        foreach ([$branchA, $branchB] as $branch) {
+            ProductBranchStock::create(['product_variant_id' => $variant->id, 'branch_id' => $branch->id, 'stock' => 10, 'hpp' => 200000]);
+            ProductBranchPrice::create(['product_variant_id' => $variant->id, 'branch_id' => $branch->id, 'price' => 350000, 'cost_price' => 200000, 'hpp' => 200000]);
+        }
+
+        $sessionA = CashSession::create([
+            'branch_id' => $branchA->id,
+            'user_id' => $owner->id,
+            'opening_cash' => 100000,
+            'opening_balance' => 100000,
+            'opened_at' => now(),
+            'status' => 'open',
+        ]);
+        $sessionB = CashSession::create([
+            'branch_id' => $branchB->id,
+            'user_id' => $owner->id,
+            'opening_cash' => 100000,
+            'opening_balance' => 100000,
+            'opened_at' => now(),
+            'status' => 'open',
+        ]);
+
+        $this->actingAs($owner);
+        session(['pos_active_branch_id' => $branchA->id, 'active_branch_id' => $branchA->id]);
+        $saleA = app(CreatePOSSale::class)->execute([
+            'branch_id' => $branchA->id,
+            'cash_session_id' => $sessionA->id,
+            'sales_rep_id' => $sales->id,
+            'payment_method' => 'Cash',
+            'paid_amount' => 400000,
+            'change_amount' => 50000,
+            'payments' => [['method' => 'cash', 'amount' => 350000]],
+            'items' => [['variant_id' => $variant->id, 'qty' => 1, 'price' => 350000]],
+        ])->fresh(['branch', 'customer', 'salesRep', 'creator', 'cashSession.user', 'payments.paymentMethod.parent', 'items.variant.product']);
+
+        session(['pos_active_branch_id' => $branchB->id, 'active_branch_id' => $branchB->id]);
+        $saleB = app(CreatePOSSale::class)->execute([
+            'branch_id' => $branchB->id,
+            'cash_session_id' => $sessionB->id,
+            'sales_rep_id' => $sales->id,
+            'payment_method' => 'Cash',
+            'paid_amount' => 400000,
+            'change_amount' => 50000,
+            'payments' => [['method' => 'cash', 'amount' => 350000]],
+            'items' => [['variant_id' => $variant->id, 'qty' => 1, 'price' => 350000]],
+        ])->fresh(['branch', 'customer', 'salesRep', 'creator', 'cashSession.user', 'payments.paymentMethod.parent', 'items.variant.product']);
+
+        // Smart comma-based address wrapping keeps "Kalimantan Barat" intact on line 2
+        $linesA = ReceiptFormatterHelper::formatAddressLines((string) $branchA->address, 48);
+        $this->assertSame([
+            'Jl S Parman No 08, Pontianak Selatan,',
+            'Kalimantan Barat',
+        ], $linesA);
+
+        $expectedLabels = [
+            'No. Faktur:',
+            'Tanggal:',
+            'Kasir:',
+            'Subtotal:',
+            'TOTAL:',
+            'Total Qty:',
+            'Pembayaran:',
+            'Dibayar:',
+            'Kembalian:',
+            'Sales:',
+        ];
+
+        $thermalA = ReceiptFormatterHelper::formatThermalText($saleA, $settingA);
+        $htmlA = view('pos.receipt', ['sale' => $saleA])->render();
+        $pdfHtmlA = view('pos.receipt-pdf', ['sale' => $saleA, 'setting' => $settingA])->render();
+
+        foreach (['thermal' => $thermalA, 'html' => $htmlA, 'pdf' => $pdfHtmlA] as $format => $output) {
+            foreach ($expectedLabels as $label) {
+                $this->assertStringContainsString($label, $output, "Missing '{$label}' in {$format} receipt");
+            }
+            $this->assertStringContainsString('1 x 350.000', $output, "Missing '1 x 350.000' in {$format} receipt");
+            $this->assertStringNotContainsString('1 x Rp 350.000', $output, "Unexpected '1 x Rp 350.000' in {$format} receipt");
+            $this->assertStringContainsString('Rp 350.000', $output, "Missing 'Rp 350.000' in {$format} receipt");
+            $this->assertStringContainsString('Jl S Parman No 08, Pontianak Selatan,', $output, "Missing wrapped address line 1 in {$format}");
+            $this->assertStringContainsString('Kalimantan Barat', $output, "Missing intact 'Kalimantan Barat' in {$format}");
+            $this->assertStringNotContainsString('Sintang Timur', $output, "Branch B leaked into Branch A {$format}");
+        }
+
+        // Branch B isolation check
+        $thermalB = ReceiptFormatterHelper::formatThermalText($saleB, $settingB);
+        $htmlB = view('pos.receipt', ['sale' => $saleB])->render();
+        $pdfHtmlB = view('pos.receipt-pdf', ['sale' => $saleB, 'setting' => $settingB])->render();
+        foreach ([$thermalB, $htmlB, $pdfHtmlB] as $outputB) {
+            $this->assertStringContainsString('Jl Lintas Melawi No 12, Sintang Timur,', $outputB);
+            $this->assertStringContainsString('Kalimantan Barat', $outputB);
+            $this->assertStringNotContainsString('Pontianak Selatan', $outputB);
+        }
+    }
 }
 
