@@ -18,7 +18,7 @@ columns:
 - id: done
   label: Done
   description: Selesai & terverifikasi
-next_task_number: 61
+next_task_number: 62
 tasks:
 - id: TASK-001
   prd_id: PRD-001-sensor-harga-menyeluruh-front-office-sesuai-pric
@@ -1563,5 +1563,29 @@ tasks:
   checklist_total_count: 11
   checklist_done_count: 11
   revisions_count: 0
-updated_at: '2026-12-30T22:50:13.482632+00:00'
+- id: TASK-061
+  prd_id: PRD-061-filter-stok-dan-salin-harga-massal-per-kategori-
+  epic_id: ''
+  title: Filter Stok dan Salin Harga Massal per Kategori di Katalog Produk FO
+  summary: Tambahkan filter stok Semua/Habis/Tersedia dan tombol untuk menyalin sekaligus
+    daftar harga produk sesuai kategori terpilih di Katalog Produk FO.
+  status: in_progress
+  priority: medium
+  task_type: feature
+  assignee: ''
+  claimed_by: ''
+  claimed_at: ''
+  entities:
+  - Product
+  - ProductVariant
+  - ProductBranchStock
+  - ProductBranchPrice
+  created_at: '2027-01-01T15:04:21.296385+00:00'
+  updated_at: '2027-01-01T15:11:19.132215+00:00'
+  affected_pages_count: 20
+  evidence_count: 0
+  checklist_total_count: 7
+  checklist_done_count: 2
+  revisions_count: 1
+updated_at: '2027-01-01T15:11:19.132526+00:00'
 schema_version: 2

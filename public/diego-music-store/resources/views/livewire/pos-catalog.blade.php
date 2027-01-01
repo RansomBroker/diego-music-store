@@ -36,7 +36,8 @@
                     </div>
                 @endif
 
-                <div class="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 md:grid-cols-[minmax(0,1fr)_240px_120px]">
+                <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+                    <div class="grid w-full grid-cols-5 items-end gap-3">
                     <label class="block">
                         <span class="mb-1 block text-xs font-semibold text-slate-500">Cari produk, SKU, barcode, merek</span>
                         <input type="search" wire:model.live.debounce.300ms="search" placeholder="Ketik nama produk atau SKU..."
@@ -52,6 +53,14 @@
                         </select>
                     </label>
                     <label class="block">
+                        <span class="mb-1 block text-xs font-semibold text-slate-500">Filter stok</span>
+                        <select wire:model.live="stockFilter" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-white">
+                            <option value="all">Semua stok</option>
+                            <option value="out">Habis</option>
+                            <option value="available">Tersedia</option>
+                        </select>
+                    </label>
+                    <label class="block">
                         <span class="mb-1 block text-xs font-semibold text-slate-500">Baris per halaman</span>
                         <select wire:model.live="perPage" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-white">
                             <option value="20">20</option>
@@ -59,6 +68,12 @@
                             <option value="100">100</option>
                         </select>
                     </label>
+                    <div class="flex items-end">
+                        <x-pos.utility.button type="button" variant="secondary" icon="ph-copy" wire:click="copyCatalogList" class="w-full justify-center whitespace-nowrap">
+                            Salin Daftar Harga
+                        </x-pos.utility.button>
+                    </div>
+                    </div>
                 </div>
 
                 <div class="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
@@ -172,6 +187,16 @@
     </main>
 
     <script>
+        document.addEventListener('livewire:init', () => {
+            Livewire.on('copy-catalog-list', ({ text }) => {
+                if (!text) {
+                    window.dispatchEvent(new CustomEvent('toast', { detail: { type: 'info', title: 'Tidak ada produk', body: 'Tidak ada harga untuk disalin pada filter ini.' } }));
+                    return;
+                }
+                window.copyPosCatalogText(text, () => window.dispatchEvent(new CustomEvent('toast', { detail: { type: 'success', title: 'Tersalin!', body: 'Daftar harga berhasil disalin.' } })));
+            });
+        });
+
         window.copyPosCatalogText = window.copyPosCatalogText || async function (text, onSuccess) {
             if (!text) return;
 

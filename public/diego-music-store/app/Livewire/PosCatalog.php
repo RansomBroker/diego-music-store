@@ -21,6 +21,7 @@ class PosCatalog extends Component
 
     public string $search = '';
     public string $category = '';
+    public string $stockFilter = 'all';
     public int $perPage = 20;
 
     public function boot(): void
@@ -38,10 +39,74 @@ class PosCatalog extends Component
         $this->resetPage();
     }
 
+    public function updatingStockFilter(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatedStockFilter($value): void
+    {
+        if (! in_array($value, ['all', 'out', 'available'], true)) {
+            $this->stockFilter = 'all';
+        }
+    }
+
     public function updatedPerPage($value): void
     {
         $this->perPage = in_array((int) $value, [20, 50, 100], true) ? (int) $value : 20;
         $this->resetPage();
+    }
+
+    public function copyCatalogList(): void
+    {
+        $branchId = BranchHelper::getActiveBranchId();
+        $branch = Branch::findOrFail($branchId);
+        $query = Product::query()
+            ->where('is_active', true)
+            ->whereHas('variants', fn (Builder $variants) => $variants->where('is_active', true)
+                ->whereHas('branchStocks', fn (Builder $stocks) => $stocks->where('branch_id', $branchId)))
+            ->when($this->category !== '', fn (Builder $products) => $products->where('category', $this->category))
+            ->when($this->search !== '', function (Builder $products) use ($branchId) {
+                $term = '%' . trim($this->search) . '%';
+                $products->where(function (Builder $search) use ($term, $branchId) {
+                    $search->where('name', 'like', $term)
+                        ->orWhere('category', 'like', $term)
+                        ->orWhere('brand', 'like', $term)
+                        ->orWhereHas('variants', fn (Builder $variants) => $variants->where('is_active', true)
+                            ->where(fn (Builder $fields) => $fields->where('name', 'like', $term)
+                                ->orWhere('sku', 'like', $term)
+                                ->orWhere('barcode', 'like', $term)
+                                ->orWhereHas('branchStocks', fn (Builder $stocks) => $stocks->where('branch_id', $branchId)
+                                    ->where(fn (Builder $branchFields) => $branchFields->where('branch_sku', 'like', $term)
+                                        ->orWhere('branch_product_name', 'like', $term)))));
+                });
+            })
+            ->when($this->stockFilter === 'out', fn (Builder $products) => $products->where(function (Builder $products) use ($branchId) {
+                $products->where('type', 'service')
+                    ->orWhereDoesntHave('variants', fn (Builder $variants) => $variants->where('is_active', true)
+                        ->whereHas('branchStocks', fn (Builder $stocks) => $stocks->where('branch_id', $branchId)->where('stock', '>', 0)));
+            }))
+            ->when($this->stockFilter === 'available', fn (Builder $products) => $products->where(function (Builder $products) use ($branchId) {
+                $products->where('type', 'service')
+                    ->orWhereHas('variants', fn (Builder $variants) => $variants->where('is_active', true)
+                        ->whereHas('branchStocks', fn (Builder $stocks) => $stocks->where('branch_id', $branchId)->where('stock', '>', 0)));
+            }))
+            ->with(['variants' => fn ($variants) => $variants->where('is_active', true)
+                ->whereHas('branchStocks', fn ($stocks) => $stocks->where('branch_id', $branchId))
+                ->when($this->stockFilter === 'out', fn ($variants) => $variants->whereDoesntHave('branchStocks', fn ($stocks) => $stocks->where('branch_id', $branchId)->where('stock', '>', 0)))
+                ->when($this->stockFilter === 'available', fn ($variants) => $variants->whereHas('branchStocks', fn ($stocks) => $stocks->where('branch_id', $branchId)->where('stock', '>', 0)))
+                ->orderBy('name')]);
+
+        $event = DiscountEvent::activeForBranch($branch->id);
+        $lines = [];
+        foreach ($query->orderBy('name')->get() as $product) {
+            foreach ($product->variants as $variant) {
+                $pricing = ProductHelper::calculateCatalogPricingSummary($product, $variant, $branch->id, $event);
+                $lines[] = $pricing['copy_text'];
+            }
+        }
+
+        $this->dispatch('copy-catalog-list', text: implode("\n\n", $lines));
     }
 
     public function render()
@@ -77,9 +142,25 @@ class PosCatalog extends Component
                 });
             })
             ->when($this->category !== '', fn (Builder $query) => $query->where('category', $this->category))
+            ->when($this->stockFilter === 'out', fn (Builder $query) => $query->where(function (Builder $products) use ($branchId) {
+                $products->where('type', 'service')
+                    ->orWhereDoesntHave('variants', function (Builder $variants) use ($branchId) {
+                        $variants->where('is_active', true)
+                            ->whereHas('branchStocks', fn (Builder $stocks) => $stocks->where('branch_id', $branchId)->where('stock', '>', 0));
+                    });
+            }))
+            ->when($this->stockFilter === 'available', fn (Builder $query) => $query->where(function (Builder $products) use ($branchId) {
+                $products->where('type', 'service')
+                    ->orWhereHas('variants', function (Builder $variants) use ($branchId) {
+                        $variants->where('is_active', true)
+                            ->whereHas('branchStocks', fn (Builder $stocks) => $stocks->where('branch_id', $branchId)->where('stock', '>', 0));
+                    });
+            }))
             ->with([
                 'variants' => fn ($query) => $query->where('is_active', true)
                     ->whereHas('branchStocks', fn ($bs) => $bs->where('branch_id', $branchId))
+                    ->when($this->stockFilter === 'out', fn ($variants) => $variants->whereDoesntHave('branchStocks', fn ($stocks) => $stocks->where('branch_id', $branchId)->where('stock', '>', 0)))
+                    ->when($this->stockFilter === 'available', fn ($variants) => $variants->whereHas('branchStocks', fn ($stocks) => $stocks->where('branch_id', $branchId)->where('stock', '>', 0)))
                     ->orderBy('name'),
                 'variants.branchStocks' => fn ($query) => $query->where('branch_id', $branchId),
                 'variants.branchPrices' => fn ($query) => $query->where('branch_id', $branchId),
